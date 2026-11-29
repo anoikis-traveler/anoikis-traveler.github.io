@@ -39,7 +39,6 @@
     '#sitebar .sde{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11px;color:#8b98b0;border:1px solid #24314c;border-radius:3px;padding:2px 6px}' +
     /* pages made of a full-screen stage with floating windows: leave room for the banner */
     'body.sb-stage #stage{top:var(--sbh)!important}' +
-    'body.sb-stage .widget{margin-top:var(--sbh)}' +
     'body.sb-stage #bgsky{top:var(--sbh)!important}' +
     '@media (max-width:760px){#sitebar{padding:4px 8px;gap:4px}#sitebar .sb-brand{font-size:1.15rem}#sitebar nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;order:3;flex:1 0 100%;scrollbar-width:none}#sitebar nav a{padding:4px 8px;font-size:.9rem}#sitebar .sb-grow{display:none}#sitebar .sb-right{margin-left:auto}}';
 
