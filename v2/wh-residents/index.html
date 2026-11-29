@@ -42,7 +42,8 @@ body.wide2 main{max-width:1500px;grid-template-columns:340px minmax(0,1fr)}
         <button type="submit" class="primary">✓ Certify as resident</button>
       </form>
       <p class="hint">You know who lives there: it goes to the WH holders list of the map and shows there as <b>verified</b>.</p>
-      <div id="certList"></div>
+      <input id="certQ" type="search" placeholder="Search the certified list…" autocomplete="off" spellcheck="false" style="margin-top:8px;display:none" aria-label="Search the certified list">
+      <div id="certList" style="max-height:340px;overflow:auto"></div>
     </section>
   </div>
   <div id="out" aria-live="polite">
@@ -50,6 +51,6 @@ body.wide2 main{max-width:1500px;grid-template-columns:340px minmax(0,1fr)}
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="wh.js?v=3"></script>
+<script src="wh.js?v=4"></script>
 </body>
 </html>

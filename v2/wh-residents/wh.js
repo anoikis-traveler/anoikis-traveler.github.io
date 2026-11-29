@@ -149,13 +149,20 @@ async function go(q){
 /* ---------- Certify by hand: a wormhole and who lives there ---------- */
 function drawCertList(){
   const q = lj(KCERT, []).filter(o => o.op === 'add'), h = lj(KHOLD, {}), rows = [];
-  for (const o of q) rows.push({ sys:o.sys, sn:o.sn, ...o.h, pending:true });
+  for (const o of q) rows.push({ sys:o.sys, sn:o.sn, ...o.h, t:o.t || 0 });
   for (const [sy, r] of Object.entries(h)){ const hs = Array.isArray(r.holders) && r.holders.length ? r.holders : r.holder ? [r.holder] : [];
-    for (const x of hs) if (!rows.some(y => y.sys === sy && y.id === x.id && y.kind === x.kind)) rows.push({ sys:sy, sn:r.n, ...x }); }
-  const live = rows.filter(r => isCert(r.sys, r.kind, r.id));
-  $('#certList').innerHTML = live.length ? `<div class="dim" style="font-size:12px;margin:6px 0 4px">Certified here:</div>` + live.map(r => `<div style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0"><span style="flex:1"><b>${esc(r.name)}</b> <span class="dim">${esc(r.kind)} · ${esc(names.get(Number(r.sys)) || r.sn || r.sys)}</span></span><button type="button" class="small" data-undo="${r.kind}|${r.id}|${r.sys}" title="Remove">✕</button></div>`).join('') : '';
-  $('#certList').querySelectorAll('[data-undo]').forEach(b => b.onclick = () => { const [k, i, sy] = b.dataset.undo.split('|'); const r = live.find(x => x.sys === sy && String(x.id) === i && x.kind === k); setCert(sy, names.get(Number(sy)) || (r && r.sn), k, Number(i), r ? r.name : '', false); drawCertList(); });
+    for (const x of hs) if (!rows.some(y => y.sys === sy && y.id === x.id && y.kind === x.kind)) rows.push({ sys:sy, sn:r.n, ...x, t:r.t || 0 }); }
+  const live = rows.filter(r => isCert(r.sys, r.kind, r.id)).sort((a, b) => b.t - a.t);   // newest first
+  const box = $('#certList'), inp = $('#certQ'), term = inp.value.trim().toLowerCase();
+  inp.style.display = live.length > 5 || term ? '' : 'none';
+  const sname = r => names.get(Number(r.sys)) || r.sn || r.sys;
+  const shown = live.filter(r => !term || [r.name, r.kind, sname(r), r.sys].some(v => String(v).toLowerCase().includes(term)));
+  box.innerHTML = live.length ? `<div class="dim" style="font-size:12px;margin:6px 0 4px">Certified here: ${term ? `${shown.length} of ${live.length}` : live.length}</div>` +
+    (shown.length ? shown.map(r => `<div style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0"><span style="flex:1"><b>${esc(r.name)}</b> <span class="dim">${esc(r.kind)} · <a href="#" data-opensys="${r.sys}">${esc(sname(r))}</a></span></span><button type="button" class="small" data-undo="${r.kind}|${r.id}|${r.sys}" title="Remove">✕</button></div>`).join('') : '<div class="dim" style="font-size:12.5px">Nothing matches.</div>') : '';
+  box.querySelectorAll('[data-opensys]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.opensys); });
+  box.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => { const [k, i, sy] = b.dataset.undo.split('|'); const r = live.find(x => x.sys === sy && String(x.id) === i && x.kind === k); setCert(sy, sname({ sys:sy, sn:r && r.sn }), k, Number(i), r ? r.name : '', false); drawCertList(); });
 }
+$('#certQ').oninput = drawCertList;
 $('#cf').onsubmit = async e => {
   e.preventDefault();
   const sysQ = $('#cSys').value.trim().toUpperCase(), who = $('#cWho').value.trim(); if (!sysQ || !who) return toast('Give the wormhole and the name', true);
