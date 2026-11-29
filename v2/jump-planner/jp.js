@@ -30,7 +30,7 @@ const secCol = s => { const r = secR(s); return r <= 0 ? '#e0524d' : r < 0.5 ? '
 
 /* ---------- state ---------- */
 const P = store.get('at.jp', {});
-let AVOID = store.get('at.jp.avoid', []), route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
+let viewMode = 'auto', AVOID = store.get('at.jp.avoid', []), route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
 let params = null;
 
 function ship(){ return SHIPS.find(s => s.id === $('#ship').value) || SHIPS[0]; }
@@ -114,24 +114,37 @@ function render(){
   html += `<div class="mapbox"><div class="mapbar"><b>Systems in range</b> <span class="dim" id="mapInfo"></span>
     <label>Colour <select id="colBy"><option value="region">by region</option><option value="sec">by security</option></select></label>
     <label><input type="checkbox" id="showAll"> also systems you cannot jump to (high-sec, avoided)</label>
+    ${route && jc(route) > 0 ? `<label>Show <select id="vMode"><option value="auto">the whole route</option><option value="focus">the range around one stop (click a row)</option></select></label>` : ''}
     <button type="button" class="small" id="vTop">Top view</button><button type="button" class="small" id="vReset">Reset view</button></div>
     <canvas id="cv"></canvas><div id="hov" hidden></div><div class="legend" id="legend"></div></div>
     <p class="hint">Drag to rotate · wheel to zoom · click a system to look at the range around it. The ring is the jump range.</p>`;
   out.innerHTML = html;
+  const vm = $('#vMode'); if (vm){ vm.value = viewMode === 'focus' ? 'focus' : 'auto'; vm.onchange = e => { viewMode = e.target.value; buildPts(); draw(); }; }
   $('#colBy').value = colorBy; $('#showAll').checked = showAll;
   $('#colBy').onchange = e => { colorBy = e.target.value; draw(); };
   $('#showAll').onchange = e => { showAll = e.target.checked; buildPts(); draw(); };
   $('#vTop').onclick = () => { view.pitch = Math.PI / 2; view.yaw = 0; draw(); };
   $('#vReset').onclick = () => { view = { yaw:0.6, pitch:0.55, zoom:1 }; draw(); };
-  out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
+  out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; viewMode = 'focus'; if ($('#vMode')) $('#vMode').value = 'focus'; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
   out.querySelectorAll('[data-av]').forEach(b => b.onclick = e => { e.stopPropagation(); avAdd(b.dataset.av); go(); });
   const ua = $('#useAlt'); if (ua) ua.onclick = () => { const alt = route.alt; delete route.alt; const back = route; alt.alt = null; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast('Showing the route with fewer jumps. Press “Plan the jumps” to go back to your settings.'); };
   bindCanvas(); buildPts(); draw();
 }
 
 /* ---------- 3D map ---------- */
+const routeMode = () => !!(route && route.path.length > 1 && (viewMode === 'route' || (viewMode === 'auto' && jc(route) > 0)));
+// the systems you can jump to from any stop of the route (the whole corridor), when the whole route is shown
+function buildRoutePts(){
+  const pr = params, src = route.path.filter((u, k) => route.types[k] === 'j'); inRange = [];
+  for (let j = 0; j < N; j++){ if (!showAll && !OK[j]) continue; let d = Infinity; for (const u of src){ const dd = dist(u, j); if (dd < d) d = dd; } if (d <= pr.range && !route.path.includes(j)) inRange.push({ i:j, d, ok:OK[j] }); }
+  const ok = inRange.filter(p => p.ok), mi = $('#mapInfo'); if (mi) mi.textContent = `whole route: ${fmt(ok.length)} systems within jump range of a stop, ${new Set(ok.map(p => REG[p.i])).size} regions`;
+  const e = $('#nIn'); if (e) e.textContent = fmt(ok.length);
+  const cnt = {}; for (const p of ok) cnt[REG[p.i]] = (cnt[REG[p.i]] || 0) + 1;
+  const lg = $('#legend'); if (lg) lg.innerHTML = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([r, c]) => `<span><i style="background:${regCol(+r)}"></i>${esc(REGN[r])} <span class="dim">${c}</span></span>`).join('');
+}
 function buildPts(){
   const pr = params; inRange = [];
+  if (routeMode()) return buildRoutePts();
   if (focus < 0) return;
   if (HS && HS[focus]){ const mi = $('#mapInfo'); if (mi) mi.textContent = `${NAME[focus]} is high-sec: no jump from here`; const lg = $('#legend'); if (lg) lg.innerHTML = '<span class="dim">Click a row of the table or a system to see a range.</span>'; return; }
   for (let j = 0; j < N; j++){ if (j === focus) continue; const d = dist(focus, j); if (d > pr.range) continue; if (!showAll && !OK[j]) continue; inRange.push({ i:j, d, ok:OK[j] }); }
@@ -160,25 +173,30 @@ function pick(mx, my){
 function hoverBox(){
   const h = $('#hov'); if (!h) return;
   if (hover < 0){ h.hidden = true; return; }
-  const i = hover, d = dist(focus, i); h.hidden = false;
-  h.innerHTML = `<b>${esc(NAME[i])}</b> · ${esc(REGN[REG[i]])} · <span style="color:${secCol(SEC[i])}">${secR(SEC[i]).toFixed(1)}</span> · ${fmt(d, 2)} ly from ${esc(NAME[focus])} · ${fmt(d * params.fuel)} isotopes${OK[i] ? '' : ' · <span class="warn">no jump here</span>'}<br><span class="dim">Click: look at the range around it</span>`;
+  const i = hover; h.hidden = false;
+  let d = dist(focus, i), from = NAME[focus];
+  if (routeMode()){ d = Infinity; for (let k = 0; k < route.path.length - 1; k++) if (route.types[k] === 'j'){ const dd = dist(route.path[k], i); if (dd < d){ d = dd; from = NAME[route.path[k]]; } } }
+  h.innerHTML = `<b>${esc(NAME[i])}</b> · ${esc(REGN[REG[i]])} · <span style="color:${secCol(SEC[i])}">${secR(SEC[i]).toFixed(1)}</span> · ${fmt(d, 2)} ly from ${esc(from)} · ${fmt(d * params.fuel)} isotopes${OK[i] ? '' : ' · <span class="warn">no jump here</span>'}<br><span class="dim">Click: look at the range around it</span>`;
 }
 function draw(){
   const cv = $('#cv'); if (!cv) return;
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
   if (focus < 0){ g.fillStyle = '#8b98b0'; g.font = '14px IBM Plex Sans, sans-serif'; g.textAlign = 'center'; g.fillText('Choose the system you start from.', w / 2, h / 2); pts = []; return; }
-  const pr = params, S = Math.min(w, h) * 0.44 / pr.range * view.zoom, cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
-  const fx = X[focus], fy = Y[focus], fz = Z[focus];
+  const pr = params, RM = routeMode();
+  let fx = X[focus], fy = Y[focus], fz = Z[focus], span = pr.range;
+  if (RM){ const ns = route.path; fx = fy = fz = 0; for (const u of ns){ fx += X[u]; fy += Y[u]; fz += Z[u]; } fx /= ns.length; fy /= ns.length; fz /= ns.length; span = Math.max(...ns.map(u => Math.hypot(X[u] - fx, Y[u] - fy, Z[u] - fz))) * 0.95 + pr.range * 0.3; }
+  const S = Math.min(w, h) * 0.44 / span * view.zoom, cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
   // x east, z north, y up: yaw turns around the vertical axis, pitch tilts the view
   const P3 = i => { const x = X[i] - fx, y = Y[i] - fy, z = Z[i] - fz, rx = x * cy - z * sy, rz = x * sy + z * cy; return { x:w / 2 + rx * S, y:h / 2 - (y * cp + rz * sp) * S, d:rz * cp - y * sp }; };
   // the jump range: a sphere; seen from any side it is a circle
-  g.strokeStyle = 'rgba(143,176,216,.35)'; g.lineWidth = 1; g.setLineDash([5, 5]); g.beginPath(); g.arc(w / 2, h / 2, pr.range * S, 0, 7); g.stroke(); g.setLineDash([]);
-  g.strokeStyle = 'rgba(143,176,216,.12)'; g.beginPath(); g.ellipse(w / 2, h / 2, pr.range * S, Math.abs(pr.range * S * sp), 0, 0, 7); g.stroke();
+  const fq = P3(focus);
+  g.strokeStyle = 'rgba(143,176,216,.35)'; g.lineWidth = 1; g.setLineDash([5, 5]); g.beginPath(); g.arc(fq.x, fq.y, pr.range * S, 0, 7); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(143,176,216,.12)'; g.beginPath(); g.ellipse(fq.x, fq.y, pr.range * S, Math.abs(pr.range * S * sp), 0, 0, 7); g.stroke();
   const list = inRange.map(p => ({ i:p.i, ok:p.ok, ...P3(p.i) })).sort((a, b) => b.d - a.d);   // far first
   pts = [];
   for (const q of list){
-    const near = 0.55 + 0.45 * (1 - (q.d / pr.range + 1) / 2), r = (q.ok ? 3.2 : 2) * near * Math.min(2, Math.max(0.8, view.zoom ** 0.4));
+    const near = 0.55 + 0.45 * (1 - (q.d / span + 1) / 2), r = (q.ok ? 3.2 : 2) * near * Math.min(2, Math.max(0.8, view.zoom ** 0.4));
     g.globalAlpha = q.ok ? 0.5 + 0.5 * near : 0.35; g.fillStyle = q.ok ? (colorBy === 'sec' ? secCol(SEC[q.i]) : regCol(REG[q.i])) : '#6b7385';
     g.beginPath(); g.arc(q.x, q.y, q.i === hover ? r + 2.5 : r, 0, 7); g.fill(); pts.push(q);
     if (q.i === hover){ g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
@@ -193,8 +211,8 @@ function draw(){
     route.path.forEach((i, k) => { const q = P3(i); if (q.x < -20 || q.x > w + 20 || q.y < -20 || q.y > h + 20) return; g.fillStyle = k === 0 ? '#5fd68a' : k === route.path.length - 1 ? '#ef5a5a' : '#f2a74b'; g.beginPath(); g.arc(q.x, q.y, 4.5, 0, 7); g.fill(); g.fillStyle = '#fff'; if (i !== focus) g.fillText(NAME[i], q.x + 8, q.y - 6); pts.push({ i, ...q }); });
   }
   // the system we look from
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, 5, 0, 7); g.fill(); g.strokeStyle = '#f2a74b'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = '#fff'; g.font = '600 13px IBM Plex Sans, sans-serif'; g.textAlign = 'left'; g.fillText(NAME[focus], w / 2 + 10, h / 2 - 8);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(fq.x, fq.y, 5, 0, 7); g.fill(); g.strokeStyle = '#f2a74b'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#fff'; g.font = '600 13px IBM Plex Sans, sans-serif'; g.textAlign = 'left'; g.fillText(NAME[focus], fq.x + 10, fq.y - 8);
   if (hover >= 0){ const q = pts.find(x => x.i === hover); if (q){ g.font = '600 12px IBM Plex Sans, sans-serif'; g.fillStyle = '#fff'; g.fillText(NAME[hover], q.x + 9, q.y - 7); } }
 }
 
@@ -225,7 +243,7 @@ function go(){
   const avoid = new Set(); for (const nm of AVOID) { const k = find(nm); if (k >= 0) avoid.add(k); }
   avoid.delete(a); avoid.delete(b);
   prepare(params, avoid, a);
-  route = null; focus = a; hover = -1; destIdx = b;
+  route = null; focus = a; hover = -1; destIdx = b; viewMode = 'auto';
   const hsOk = params.sh.hs;
   if (REGN[REG[a]] === 'Pochven' || (b >= 0 && REGN[REG[b]] === 'Pochven')){ toast('Pochven cannot be reached by a jump drive or a stargate from known space.', true); }
   else if (HS[a] && !hsOk){ toast(`${NAME[a]} is high-sec: this ship cannot enter high-sec. Start from a low-sec or null-sec system.`, true); }
