@@ -37,7 +37,7 @@ function flowSvg(prod, res){
   for (const i of ids){ const P = pos[i], t = tier(i), sc = byOut[i], f = sc ? res[i] / (sc.oq * 3600 / sc.cy) : 0;
     nodes += `<g><rect x="${P.x}" y="${P.y}" width="${W}" height="${H}" rx="6" fill="#0d1526" stroke="${col[t]}" stroke-width="1.5"/><text x="${P.x + 8}" y="${P.y + 18}" fill="#e6ecf8" font-size="13" font-weight="600">${esc(nm(i))}</text><text x="${P.x + 8}" y="${P.y + 35}" fill="#9aa6bd" font-size="11.5">${t ? 'P' + t + ' · ' : 'P0 · '}${fmt(res[i], res[i] < 10 ? 1 : 0)} / h${sc ? ' · ' + Math.ceil(f - 1e-9) + ' factor' + (Math.ceil(f - 1e-9) > 1 ? 'ies' : 'y') : ''}</text></g>`; }
   const heads = cols.map((_, ci) => `<text x="${10 + ci * (W + GX)}" y="8" fill="${col[ci]}" font-size="11" font-weight="700">P${ci}</text>`).join('');
-  return `<div class="tw" style="border:1px solid var(--line);border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#0f1830,#070a12 80%);padding:8px 0"><svg viewBox="0 -4 ${width} ${height + 4}" width="${width}" height="${height + 4}" style="display:block;margin:auto;max-width:none">${heads}${edges}${nodes}</svg></div>`;
+  return `<div class="tw" style="border:1px solid var(--line);border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#0f1830,#070a12 80%);padding:8px 0"><svg viewBox="0 -4 ${width} ${height + 4}" style="display:block;margin:auto;width:100%;height:auto;max-width:${Math.round(width * 1.35)}px;min-width:${Math.min(width, 900)}px">${heads}${edges}${nodes}</svg></div>`;
 }
 function renderChain(){
   const prod = Number($('#prod').value), q = Math.max(1, Number($('#qty').value) || 1); store.set('pi.prod', prod); store.set('pi.qty', q);
@@ -147,6 +147,35 @@ function planetSvg(pins, links, type, now){
     g += `<g><title>${esc(tip)}</title>${shape}</g>`; }
   return `<svg viewBox="0 0 ${W} ${H}" class="psvg">${g}</svg>`;
 }
+
+/* a photo of the setup, kept per planet in this browser, shown in place of the generated map */
+const SVGS = {}, PH = store.get('pi.pphoto', {}), PHMODE = {};
+function paintCard(k){
+  const v = document.querySelector(`.pview[data-k="${k}"]`), b = document.querySelector(`.pbtn[data-k="${k}"]`); if (!v) return;
+  const has = !!PH[k], showPhoto = has && PHMODE[k] !== 'map';
+  v.innerHTML = showPhoto ? `<img src="${PH[k]}" alt="Setup" data-zoom="${k}">` : SVGS[k];
+  b.innerHTML = has ? `<button type="button" data-a="tog">${showPhoto ? 'Show the map' : 'Show the photo'}</button><button type="button" data-a="ph">Change the photo</button><button type="button" data-a="rm">Remove the photo</button>` : `<button type="button" data-a="ph">📷 Add a photo of my setup</button><span class="dim" style="font-size:12px;align-self:center">or drop / paste an image on this card</span>`;
+}
+async function givePhoto(k, file){
+  if (!file || !/^image\//.test(file.type)) return; try{ const d = await shrink(file); PH[k] = d; PHMODE[k] = 'photo'; try{ localStorage.setItem('pi.pphoto', JSON.stringify(PH)); }catch(e){ delete PH[k]; toast('The browser storage is full: remove a photo or a library setup first.', true); return; } paintCard(k); toast('Photo saved'); }catch(e){ toast('That image could not be read', true); }
+}
+let HOT = null;
+function colEvents(){
+  const out = $('#colOut');
+  out.addEventListener('click', e => {
+    const a = e.target.dataset.a, z = e.target.dataset.zoom;
+    if (z){ $('#lbox img').src = PH[z]; $('#lbox').style.display = 'flex'; return; }
+    const card = e.target.closest('.pcard'); if (!card || !a) return; const k = card.dataset.k;
+    if (a === 'ph'){ const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => givePhoto(k, f.files[0]); f.click(); }
+    else if (a === 'tog'){ PHMODE[k] = PHMODE[k] === 'map' ? 'photo' : 'map'; paintCard(k); }
+    else if (a === 'rm'){ delete PH[k]; try{ localStorage.setItem('pi.pphoto', JSON.stringify(PH)); }catch(err){} paintCard(k); }
+  });
+  out.addEventListener('mouseover', e => { const c = e.target.closest('.pcard'); if (c) HOT = c.dataset.k; });
+  out.addEventListener('dragover', e => { const c = e.target.closest('.pcard'); if (c){ e.preventDefault(); c.classList.add('dragover'); } });
+  out.addEventListener('dragleave', e => { const c = e.target.closest('.pcard'); if (c) c.classList.remove('dragover'); });
+  out.addEventListener('drop', e => { const c = e.target.closest('.pcard'); if (!c) return; e.preventDefault(); c.classList.remove('dragover'); givePhoto(c.dataset.k, e.dataTransfer.files[0]); });
+  document.addEventListener('paste', e => { if (!$('#p-col').classList.contains('on') || !HOT || !document.querySelector(`.pcard[data-k="${HOT}"]`)) return; const it = [...(e.clipboardData || {}).items || []].find(x => x.type.startsWith('image/')); if (it){ e.preventDefault(); givePhoto(HOT, it.getAsFile()); } });
+}
 async function loadCol(){
   const id = $('#who').value, st = $('#colSt'), out = $('#colOut'); store.set('pi.who', id); out.innerHTML = '';
   const t0 = chars().find(t => String(t.charId) === id); if (!t0){ st.textContent = 'Log a character in on the map first, then come back.'; return; }
@@ -168,15 +197,17 @@ async function loadCol(){
       const held = pins.filter(x => !x.extractor_details && !x.schematic_id).flatMap(x => x.contents || []).reduce((m, c) => (m[c.type_id] = (m[c.type_id] || 0) + c.amount, m), {});
       const exRows = ex.map(x => { const e = Date.parse(x.expiry_time || 0), left = e - now, pct = Math.max(0, Math.min(100, left / (7 * 86400000) * 100)), c = left < 0 ? 'bad' : left < 86400000 ? 'warn' : 'good', pr = D.types[x.extractor_details.product_type_id];
         return `<div class="ex"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(pr ? pr[0] : '?')} <span class="dim">· ${x.extractor_details.heads ? x.extractor_details.heads.length : '?'} heads</span></span><span class="${c}">${left < 0 ? 'expired ' + ago(-left) + ' ago' : 'ends in ' + ago(left)}</span></div><div class="bar"><i class="${c}" style="width:${left < 0 ? 100 : Math.max(3, pct)}%"></i></div></div>`; }).join('');
-      cards += `<div class="pcard ${cls}"><div class="ptop"><div><b>${esc(n)}</b><div class="dim">${esc(sysName(p.solar_system_id))} · ${esc(cap(p.planet_type))}</div></div><span class="pill ${cls}">${!ex.length ? 'no extractor' : cls === 'bad' ? 'stopped' : cls === 'warn' ? 'ends < 24 h' : 'running'}</span></div>
-        ${planetSvg(pins, d.links || [], p.planet_type, now)}
+      const k = t.charId + ':' + p.planet_id; SVGS[k] = planetSvg(pins, d.links || [], p.planet_type, now);
+      cards += `<div class="pcard ${cls}" data-k="${k}"><div class="ptop"><div><b>${esc(n)}</b><div class="dim">${esc(sysName(p.solar_system_id))} · ${esc(cap(p.planet_type))}</div></div><span class="pill ${cls}">${!ex.length ? 'no extractor' : cls === 'bad' ? 'stopped' : cls === 'warn' ? 'ends < 24 h' : 'running'}</span></div>
+        <div class="pview" data-k="${k}"></div>
+        <div class="pbtn" data-k="${k}"></div>
         <div class="exl">${exRows || '<span class="dim">No extractor.</span>'}</div>
         <div class="kv"><span class="dim">Factories</span> ${made.map(x => `<span class="chip">${esc(x)}</span>`).join('') || '—'}</div>
         <div class="kv"><span class="dim">Storage</span> ${Object.entries(held).map(([i, a]) => `<span class="chip ok">${fmt(a)} ${esc(D.types[i] ? D.types[i][0] : '#' + i)}</span>`).join('') || '—'}</div>
         <div class="dim" style="font-size:11.5px;margin-top:4px">Last update ${ago(now - Date.parse(p.last_update))} ago</div></div>`;
     }
     st.innerHTML = `${det.length} ${det.length > 1 ? 'colonies' : 'colony'} of ${esc(t.charName)}.${soon ? ` <span class="warn">${soon} need attention (extractors expired or ending within 24 h).</span>` : ' Extractors are running.'}`;
-    out.innerHTML = `<div class="pgrid">${cards}</div>`;
+    out.innerHTML = `<div class="pgrid">${cards}</div>`; out.querySelectorAll('.pcard').forEach(c => paintCard(c.dataset.k));
   }catch(e){ st.innerHTML = `<span class="bad">Could not read the colonies (${esc(e.message)}).</span> If EVE refused the permission, the site's EVE application may not allow <code>${SCOPE}</code> yet.`; }
 }
 
@@ -255,7 +286,7 @@ async function init(){
   $('#load').onclick = loadCol; $('#who').onchange = () => { store.set('pi.who', $('#who').value); };
   $('#login').onclick = () => login(chars().find(t => String($('#who').value) === String(t.charId)) || null);
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'p-' + b.dataset.tab)); store.set('pi.tab', b.dataset.tab); if (b.dataset.tab === 'sys') renderSys(); });
-  libInit(); renderChain();
+  libInit(); colEvents(); renderChain();
   const tab = store.get('pi.tab', 'chain'); if (tab !== 'chain') document.querySelector(`.tabs button[data-tab="${tab}"]`).click();
   if (tab === 'col' && $('#who').value) loadCol();
 }
