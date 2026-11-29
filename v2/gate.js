@@ -10,6 +10,6 @@
   document.write(`<div style="position:fixed;inset:0;z-index:99999;background:#03050b;color:#e2e8f3;font:16px/1.5 'IBM Plex Sans',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px">
     <div><div style="font:700 34px 'Saira Condensed','Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase">Anoikis <b style="color:#f2a74b">Traveler</b></div>
     <p style="color:#9aa6bd;margin:12px 0 18px">Page under construction · Page en construction</p>
-    <a href="${/\/(appraisal|buy-to-reprocess|max-buy|asset-route|wh-residents)\//.test(location.pathname) ? '../../appraisal/' : '../regions/'}" style="color:#f2a74b">Open the current version · Ouvrir la version actuelle</a></div></div>`);
+    <a href="${/\/(appraisal|buy-to-reprocess|max-buy|asset-route|trade-routes|wh-residents)\//.test(location.pathname) ? '../../appraisal/' : '../regions/'}" style="color:#f2a74b">Open the current version · Ouvrir la version actuelle</a></div></div>`);
   document.write('<plaintext style="display:none">');   // the rest of the page becomes inert text: none of its scripts run
 })();

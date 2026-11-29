@@ -14,6 +14,7 @@
     { k: 'appr',    t: 'Appraisal',        h: '/v2/appraisal/',       on: /^\/(v2\/)?appraisal\/$/ },
     { k: 'buyrep',  t: 'Buy to reprocess', h: '/v2/buy-to-reprocess/', on: /^\/v2\/buy-to-reprocess\// },
     { k: 'maxbuy',  t: 'Max buy price',    h: '/v2/max-buy/',         on: /^\/v2\/max-buy\// },
+    { k: 'trade',   t: 'Trade routes',     h: '/v2/trade-routes/',    on: /^\/v2\/trade-routes\// },
     { k: 'route',   t: 'Asset route',      h: '/v2/asset-route/',     on: /^\/v2\/asset-route\// },
     { k: 'wh',      t: 'WH residents',     h: '/v2/wh-residents/',    on: /^\/v2\/wh-residents\// },
     { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// },

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade routes · Anoikis Traveler</title>
+<meta name="description" content="EVE Online: buy at the sell orders of one trade hub, sell straight into the buy orders of another: the routes with the best margins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../appraisal/app.css">
+<style>
+.rt{cursor:pointer} .rt:hover td{background:var(--panel-2)} .rt.on td{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--accent)}
+.good{color:var(--ok)} .r{text-align:right} .hubs{display:flex;flex-wrap:wrap;gap:6px 12px} .hubs label{flex-direction:row!important;align-items:center;gap:5px!important;color:var(--text)!important}
+.pbar{height:6px;background:var(--bg);border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;width:0;background:var(--accent)}
+.cats2{max-height:130px;overflow:auto;border:1px solid var(--line);border-radius:4px;padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+.cats2 label{flex-direction:row!important;gap:5px!important;color:var(--text)!important;align-items:center}
+.tw{overflow-x:auto} h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;font-size:1.05rem;margin:16px 0 6px}
+</style>
+</head>
+<body><script src="/site-nav.js?v=4"></script>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Trade routes</h2>
+      <div class="opts">
+        <label style="grid-column:1/-1">Hubs to compare
+          <span class="hubs" id="hubs"></span></label>
+        <label>Sales tax (%)<input id="tax" type="number" step="0.1" min="0" max="15" value="3.6"></label>
+        <label>Min margin (%)<input id="minM" type="number" step="1" min="0" value="15"></label>
+        <label title="A margin this high is almost always a trap (a stray order): left out">Max margin (%)<input id="maxM" type="number" step="10" min="0" value="300"></label>
+        <label>Min profit per unit (ISK)<input id="minU" type="number" step="1000" min="0" value="100000"></label>
+        <label>Cargo (m³)<input id="cargo" type="number" step="1000" min="0" value="60000"></label>
+        <label>Budget (M ISK)<input id="budget" type="number" step="100" min="0" value="2000"></label>
+        <label title="The market gives the total of the orders, not the depth at the best price: take only a share of it">Share of the volume (%)<input id="share" type="number" step="5" min="1" max="100" value="25"></label>
+        <label>Min units available<input id="minQ" type="number" step="1" min="1" value="3"></label>
+        <label style="grid-column:1/-1">Item name contains<input id="nameQ" placeholder="(optional)" autocomplete="off"></label>
+        <label style="grid-column:1/-1">Categories
+          <span class="cats2" id="cats"></span></label>
+      </div>
+      <div class="go"><button type="button" class="primary" id="go">Read the markets &amp; find the routes</button> <span class="dim" id="st"></span></div>
+      <div class="pbar" id="pb" hidden><i></i></div>
+      <p class="hint"><b>Direct sale</b>: you buy at the sell orders of the origin hub and sell straight into the buy orders of the destination hub: no waiting, no broker fee, only the sales tax. Prices are those of the best 5 % of the volume of each side, volumes are the total of the orders: the cargo is filled with a share of it, as you set. Check in game before you buy.</p>
+    </section>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="empty"><h3>Where does it pay to carry things?</h3><p>The site reads the market of every hub you tick, compares each origin with each destination, and ranks the routes by the profit of one trip. Click a route to see the items to load.</p></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="trade.js"></script>
+</body>
+</html>
