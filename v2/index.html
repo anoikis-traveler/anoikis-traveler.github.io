@@ -1286,7 +1286,7 @@ function chainR(c){
   const P = whcLayout(c, nodes, edges), S = 1e16;
   const systems = nodes.map(id => { const k = !c.mem.includes(id) && !(isJ(id) && !HUB_LIST.includes(id)), r = k ? regionOf(id) : null, p = P[id];
     return { id:Number(id), n:sysName(id), s:k ? (secOfId(id) != null ? secOfId(id) : 0) : -1, x:p[0] * S, y:p[1] * S, z:p[2] * S, c:k ? 2 : 1, ...(k ? { ext:r ? regionName(r) : 'Known space', r } : { cls:classOf(id) }) }; });
-  return { region:{ id:'C:' + c.name, name:c.name }, chain:c.name, hub:c.hub || null, extra:c.links || [], sig:c.mem.join(',') + '|' + [...c.exits].sort().join(','), constellations:{ 1:c.name, 2:'Known space' }, systems, links:[] };
+  return { region:{ id:'C:' + c.name, name:c.name }, chain:c.name, hub:c.hub || null, extra:c.links || [], sig:c.mem.join(',') + '|' + [...c.exits].sort().join(','), constellations:{ 1:c.name, 2:'Known space' }, systems, links:(c.links || []).filter(([a, b]) => ns.has(String(a)) && ns.has(String(b))).map(([a, b]) => [Number(a), Number(b)]) };
 }
 async function openChain(name, keepCam){
   const c = whChains().find(x => x.name === name); if (!c){ toast(`${name}: no such chain any more`, true); return false; }
