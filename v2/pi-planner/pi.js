@@ -126,7 +126,15 @@ function planetSvg(pins, links, type, now){
   const lat0 = pins.reduce((a, q) => a + q.latitude, 0) / pins.length, lon0 = pins.reduce((a, q) => a + q.longitude, 0) / pins.length, k = Math.cos(lat0);
   const pt = q => [(q.longitude - lon0) * k, -(q.latitude - lat0)], P = {}; let m = 0.02;
   for (const q of pins){ P[q.pin_id] = pt(q); m = Math.max(m, Math.abs(P[q.pin_id][0]), Math.abs(P[q.pin_id][1])); }
-  const R = 120, sc = R * 0.82 / m, xy = id => [150 + P[id][0] * sc * 1.15, 110 + P[id][1] * sc], col = PCOL[String(type).toLowerCase()] || '#556';
+  const R = 120, sc = R * 0.82 / m, Q = {}, ids = pins.map(q => q.pin_id);
+  for (const id of ids) Q[id] = [150 + P[id][0] * sc * 1.15, 110 + P[id][1] * sc];
+  // pins are often packed in a corner of the planet: spread them out (keep the layout, push overlapping pins apart, keep linked pins close)
+  for (let it = 0; it < 260; it++){
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++){ const a = Q[ids[i]], b = Q[ids[j]]; let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); if (d < 0.01){ dx = Math.random() - .5; dy = Math.random() - .5; d = Math.hypot(dx, dy); } if (d < 34){ const f = (34 - d) / 2 / d; a[0] -= dx * f; a[1] -= dy * f; b[0] += dx * f; b[1] += dy * f; } }
+    for (const l of links) if (Q[l.source_pin_id] && Q[l.destination_pin_id]){ const a = Q[l.source_pin_id], b = Q[l.destination_pin_id], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); if (d > 70){ const f = (d - 70) / d * 0.04; a[0] += dx * f; a[1] += dy * f; b[0] -= dx * f; b[1] -= dy * f; } }
+    for (const id of ids){ const q = Q[id], ex = (q[0] - 150) / 120, ey = (q[1] - 110) / 88, r = Math.hypot(ex, ey); if (r > 1){ q[0] = 150 + ex / r * 120; q[1] = 110 + ey / r * 88; } }
+  }
+  const xy = id => Q[id], col = PCOL[String(type).toLowerCase()] || '#556';
   let g = `<defs><radialGradient id="pg-${type}" cx="38%" cy="32%"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="#0b1020"/></radialGradient></defs><ellipse cx="150" cy="110" rx="140" ry="100" fill="url(#pg-${type})" stroke="#2a3552"/>`;
   for (const l of links) if (P[l.source_pin_id] && P[l.destination_pin_id]){ const a = xy(l.source_pin_id), b = xy(l.destination_pin_id); g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e6ecf8" stroke-opacity=".5" stroke-width="1.3"/>`; }
   for (const q of pins){ const [x, y] = xy(q.pin_id), nmq = tnames[q.type_id] || '';
