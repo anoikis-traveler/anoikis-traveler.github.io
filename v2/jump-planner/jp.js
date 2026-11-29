@@ -244,6 +244,67 @@ function go(){
   render();
 }
 
+
+/* ---------- the piloting character: skills (Fitting login), position and ship (map login) ---------- */
+const SSO = 'https://login.eveonline.com/v2/oauth', ESI = 'https://esi.evetech.net/latest', FIT_CLIENT = '5a46c9a772c0466888cd6785d4fe7244', SK = { jdc:21611, jfc:21610, jfs:29029 };
+const SHIP_OF = {}; for (const [id, names] of Object.entries({ blops:['Redeemer', 'Sin', 'Widow', 'Panther', 'Marshal', 'Python'], rorqual:['Rorqual'], carrier:['Archon', 'Thanatos', 'Chimera', 'Nidhoggur'], ccarrier:['Salvation', 'Simurgh', 'Gaia', 'Ymir'],
+  dread:['Revelation', 'Naglfar', 'Moros', 'Phoenix', 'Vehement', 'Chemosh', 'Caiman', 'Zirnitra', 'Naglfar Fleet Issue', 'Revelation Navy Issue', 'Moros Navy Issue', 'Phoenix Navy Issue', 'Sarathiel'], fax:['Apostle', 'Minokawa', 'Lif', 'Ninazu', 'Dagon', 'Loggerhead'],
+  'jf-rhea':['Rhea'], 'jf-nomad':['Nomad'], 'jf-anshar':['Anshar'], 'jf-ark':['Ark'], lancer:['Hubris', 'Bane', 'Karura', 'Valravn'], super:['Revenant', 'Hel', 'Nyx', 'Wyvern', 'Aeon', 'Vendetta'],
+  titan:['Erebus', 'Leviathan', 'Avatar', 'Ragnarok', 'Vanquisher', 'Molok', 'Komodo', 'Azariel'] })) for (const n of names) SHIP_OF[n] = id;
+const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }catch(e){ return {}; } };
+const scopesOf = t => { const s = jwt((t && t.access_token) || '').scp || []; return Array.isArray(s) ? s : [s]; };
+async function clientIdOf(){ try{ const r = await fetch('../../site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); if (j.clientId) return j.clientId; } }catch(e){} const c = store.get('whmap.cfg', {}); return c && c.clientId; }
+function pilots(){
+  const m = new Map();
+  try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && t.charId) m.set(String(t.charId), { id:String(t.charId), name:t.charName, map:t }); } } }catch(e){}
+  for (const t of store.get('fit.chars', [])) if (t && t.charId){ const o = m.get(String(t.charId)) || { id:String(t.charId), name:t.charName }; o.fit = t; m.set(o.id, o); }
+  return [...m.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+async function refresh(t, cid, key){
+  if (Date.now() < (t.exp || 0) - 60000) return t;
+  if (!cid || !t.refresh_token) return null;
+  try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'refresh_token', refresh_token:t.refresh_token, client_id:cid }) });
+    if (!r.ok) return null; const j = await r.json(), c = jwt(j.access_token), n = { ...t, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000 };
+    if (key === 'map') store.set('whmap.tok.' + t.charId, n); else store.set('fit.chars', store.get('fit.chars', []).map(x => x.charId === t.charId ? n : x)); return n; }catch(e){ return null; }
+}
+async function loadPilot(){
+  const id = $('#pilot').value, st = $('#pilotSt'); store.set('at.jp.pilot', id);
+  if (!id){ st.textContent = 'Without a character, set the skills below by hand.'; return; }
+  const p = pilots().find(x => x.id === id); if (!p){ st.textContent = ''; return; }
+  st.textContent = 'Reading from EVE…'; const done = [], miss = [];
+  // skills: the Fitting login has the permission
+  try{
+    let sk = null;
+    if (p.fit){ const t = await refresh(p.fit, FIT_CLIENT, 'fit'); if (t){ const r = await fetch(`${ESI}/characters/${p.id}/skills/`, { headers:{ Authorization:'Bearer ' + t.access_token } }); if (r.ok) sk = Object.fromEntries(((await r.json()).skills || []).map(x => [x.skill_id, x.active_skill_level])); } }
+    if (!sk){ const cd = store.get('fit.chardata', {})[id]; if (cd && cd.skills) sk = cd.skills; }
+    if (sk){ $('#jdc').value = String(sk[SK.jdc] || 0); $('#jfc').value = String(sk[SK.jfc] || 0); $('#jfs').value = String(sk[SK.jfs] || 0); done.push(`skills (Jump Drive Calibration ${sk[SK.jdc] || 0}, Jump Fuel Conservation ${sk[SK.jfc] || 0}, Jump Freighters ${sk[SK.jfs] || 0})`); }
+    else miss.push('skills: log this character in once on the <a href="../../fitting/" target="_blank" rel="noopener">Fitting page</a>');
+  }catch(e){ miss.push('skills could not be read'); }
+  // position and ship: the map login
+  if (p.map && scopesOf(p.map).includes('esi-location.read_location.v1')){
+    try{
+      const t = await refresh(p.map, await clientIdOf(), 'map'); if (!t) throw new Error('login');
+      const H = { headers:{ Authorization:'Bearer ' + t.access_token } };
+      const loc = await (await fetch(`${ESI}/characters/${p.id}/location/`, H)).json(), at = ID.indexOf(loc.solar_system_id);
+      if (at >= 0){ $('#from').value = NAME[at]; done.push(`position (${NAME[at]})`); } else miss.push('the position is not in known space');
+      if (scopesOf(t).includes('esi-location.read_ship_type.v1')){ const sh = await (await fetch(`${ESI}/characters/${p.id}/ship/`, H)).json(), ty = await (await fetch(`${ESI}/universe/types/${sh.ship_type_id}/`)).json(), cls = SHIP_OF[ty.name];
+        if (cls){ $('#ship').value = cls; $('#ship').onchange(); done.push(`ship (${ty.name})`); } else miss.push(`the ship (${ty.name}) has no jump drive`); }
+    }catch(e){ miss.push('position: the map login expired, log in again on the <a href="../" target="_blank" rel="noopener">map</a>'); }
+  } else miss.push('position and ship: log this character in on the <a href="../" target="_blank" rel="noopener">map</a>');
+  miss.push('jump fatigue is not readable (EVE gives it only with another permission): type it if you have some');
+  st.innerHTML = (done.length ? `Read for ${esc(p.name)}: ${done.join(', ')}.` : '') + (miss.length ? `<br><span class="warn">${miss.join(' · ')}</span>` : '');
+}
+function fillPilots(){
+  const sel = $('#pilot'), cur = store.get('at.jp.pilot', '');
+  sel.innerHTML = '<option value="">(none: enter the skills by hand)</option>' + pilots().map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  sel.value = pilots().some(p => p.id === cur) ? cur : ''; sel.onchange = loadPilot;
+}
+function clearRoute(){
+  route = null; focus = -1; hover = -1; destIdx = -1; $('#to').value = ''; $('#from').value = ''; $('#st').textContent = '';
+  const keep = { ...store.get('at.jp', {}), from:'', to:'' }; store.set('at.jp', keep);
+  $('#out').innerHTML = '<div class="empty"><h3>How far can you jump, and how fast?</h3><p>Pick a ship and the system you start from: the 3D map shows every system inside your jump range, whatever its region. Add a destination to get the jump-by-jump route with the fuel, the fatigue and the time to wait between jumps.</p></div>';
+}
+
 /* ---------- start ---------- */
 async function init(){
   const sel = $('#ship'); sel.innerHTML = SHIPS.map(s => `<option value="${s.id}">${esc(s.n)}</option>`).join('');
@@ -254,6 +315,7 @@ async function init(){
   $('#sysl').innerHTML = NAME.map(n => `<option value="${esc(n)}">`).join('');
   for (const k of ['ship', 'jdc', 'jfc', 'jfs', 'fat0', 'hsg', 'alt', 'from', 'to', 'mode']) if (P[k] != null && $('#' + k)) $('#' + k).value = P[k];
   const jf = () => { $('#jfL').style.display = ship().jf ? '' : 'none'; $('#hsL').style.display = $('#altL').style.display = ship().hs ? '' : 'none'; }; jf(); $('#ship').onchange = jf;
+  fillPilots(); $('#clr').onclick = clearRoute; if ($('#pilot').value) loadPilot(); else $('#pilotSt').textContent = 'Without a character, set the skills below by hand.';
   avRender(); $('#avAdd').onclick = () => { if (avAdd($('#avIn').value)) $('#avIn').value = ''; }; $('#avIn').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); if (avAdd($('#avIn').value)) $('#avIn').value = ''; } });
   $('#go').onclick = go;
   for (const k of ['from', 'to']) $('#' + k).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
