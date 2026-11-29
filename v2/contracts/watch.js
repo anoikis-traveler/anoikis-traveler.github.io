@@ -105,7 +105,7 @@ function alert1(g, very, jumps){
   d.innerHTML = `<button class="cwx" type="button" aria-label="Dismiss">✕</button><b>${very ? '★ Very interesting contract' : 'Contract nearby'}</b>
     <div>${esc(g.c.title || 'Contract ' + g.c.contract_id)}</div>
     <div class="dim">${esc(sysName(g.sy))} ${secClr(g.sy)} · ${esc(String(g.st).replace(/ - .*$/, ''))}${jumps != null ? ` · <b>${jumps}</b> jump${jumps === 1 ? '' : 's'}` : ' · ' + (POS ? 'no route' : 'position unknown')}</div>
-    <div>Asks <b>${isk(g.c.price)}</b> · worth <b>${isk(g.worth)}</b> · gain <b style="color:#5fd68a">+${isk(g.gain)}</b> (+${Math.round(g.pct)} %)</div>
+    <div>Asks <b>${isk(g.c.price)}</b> · ${g.c.volume != null ? '<b>' + Math.round(g.c.volume).toLocaleString('en-US') + ' m³</b> · ' : ''}worth <b>${isk(g.worth)}</b> · gain <b style="color:#5fd68a">+${isk(g.gain)}</b> (+${Math.round(g.pct)} %)</div>
     <div class="dim">${top}</div><div class="cwb"><button type="button" class="cwcp">Copy the items</button></div>`;
   d.querySelector('.cwx').onclick = () => d.remove();
   d.querySelector('.cwcp').onclick = e => { const t = g.lines.map(l => `${nm(l.id)}\t${l.q}`).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => e.target.textContent = 'Copied ✓').catch(() => e.target.textContent = 'Copy failed'); };
