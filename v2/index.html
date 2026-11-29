@@ -3540,6 +3540,7 @@ function placeHubs(){
 /* On screen: close to its exits, on a free spot (no system, label or other hub under it), inside the view.
    It keeps its spot while that spot stays free, so it does not jump around while the map turns. */
 const hubOff = {}, hubFix = {};
+const stubFlat = store.get('whmap.reg.stubFlat', {});    // the same, in 2D (a card put where you want it)
 const stubPos = store.get('whmap.reg.stubPos', {});      // where you put the system at the end of a hole: offset in the region's own space
 function chainExits(here, start){   // known-space systems of OTHER regions reached through holes only (EVE-Scout hubs left out: they have their own card)
   const reg = R && R.region.id, adjW = {};
@@ -3896,7 +3897,7 @@ function draw(){
       const ang = -Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.55;
       const br = 9 * zs * SET.sysSize / 100, sk = here + '>' + other, so = stubPos[sk], base = norm[here];
       let ex, ey;
-      const fc = flatCell && !(R._flat && R._flat.tree) ? flatFree(here, flatTaken) : null;
+      const sf = flatCell && stubFlat[sk], fc = flatCell && !(R._flat && R._flat.tree) ? (sf && base ? (flatFree(here, flatTaken), { x:base.x + sf.dx, y:0, z:base.z + sf.dz }) : flatFree(here, flatTaken)) : null;
       if (fc){ const q = proj(fc); ex = q.x; ey = q.y; }
       else if (so && base){ const q = proj({ x:base.x + so.dx, y:base.y, z:base.z + so.dz }); ex = q.x; ey = q.y; }   // placed by you: a point of the region, it turns with the map
       else { const sl = 84 + 26 * zs; ex = p.x + Math.cos(ang) * sl; ey = p.y + Math.sin(ang) * sl; }   // farther from the system than before, easier to read
@@ -3906,7 +3907,7 @@ function draw(){
       el('path', { d:dq, class:cls, style:colorMode === 'wh' && !/route|ap/.test(cls) ? `stroke:${hc}` : '' }, gWh);
       const ch0 = isJ(other) && !HUB_LIST.includes(other) ? chainOfSys(other) : null, node0 = mapper.nodes[other] || {};
       if (fc){   // 2D: the system at the other end is a card in a free cell, its chain written inside; a click opens the chain
-        const { w, h } = flatSize(), x0 = ex - w / 2, y0 = ey - h / 2, bg2 = el('g', { class:'stubball sys', 'data-stub':other }, gStub);
+        const { w, h } = flatSize(), x0 = ex - w / 2, y0 = ey - h / 2, bg2 = el('g', { class:'stubball sys', 'data-stub':other, 'data-stubk':sk }, gStub);
         el('rect', { x:x0, y:y0, width:w, height:h, rx:Math.min(5, h / 4), class:'fc stubc' + (sel === String(other) ? ' sel' : ''), style:`stroke:${WH_COL[classOf(other)] || hc}` }, bg2);
         el('rect', { x:x0, y:y0, width:Math.max(2.5, w * 0.045), height:h, fill:WH_COL[classOf(other)] || hc }, bg2);
         const fs = Math.max(7, Math.min(13, h * 0.34));
@@ -4436,7 +4437,7 @@ function setupInput(){
     moved = true; svg.classList.add('dragging');
     if (start.stub && !start.pan && start.stub.dataset.stubk){   // dragging the system at the end of a hole
       const sk = start.stub.dataset.stubk, here = sk.split('>')[0], base = norm[here];
-      if (base){ const r0 = svg.getBoundingClientRect(), w = unproj(e.clientX - r0.left, e.clientY - r0.top, base.y); stubPos[sk] = { dx:w.x - base.x, dz:w.z - base.z }; demoIdle = Date.now(); render(); }
+      if (base){ const r0 = svg.getBoundingClientRect(), w = unproj(e.clientX - r0.left, e.clientY - r0.top, base.y); (flatCell ? stubFlat : stubPos)[sk] = { dx:w.x - base.x, dz:w.z - base.z }; demoIdle = Date.now(); render(); }
       return; }
     if (flatCell && start.target && !start.pan && !start.right && (norm[start.target.dataset.id] || hubNodes.some(x => x.h === start.target.dataset.id))){   // 2D: the card follows the mouse
       const id = start.target.dataset.id, r0 = svg.getBoundingClientRect(), w = unproj(e.clientX - r0.left, e.clientY - r0.top, 0);
@@ -4453,7 +4454,7 @@ function setupInput(){
     render();
   });
   const up = e => {
-    if (moved && start && start.stub && start.stub.dataset.stubk) store.set('whmap.reg.stubPos', stubPos);
+    if (moved && start && start.stub && start.stub.dataset.stubk) store.set(flatCell ? 'whmap.reg.stubFlat' : 'whmap.reg.stubPos', flatCell ? stubFlat : stubPos);
     if (moved && start && start.movedFlat && flatCell){ const id = start.movedFlat, k = flatKey(), q = norm[id] || R._flat.hubAt[id];
       (flatPos[k] = flatPos[k] || {})[id] = { x:q.x, z:q.z }; store.set('whmap.reg.flatPos', flatPos); }
     if (moved && start && start.movedSys && R && R.chain){ const id = start.movedSys, n0 = norm[id], S = 1e16;   // kept: in the chain's own space, pinned
