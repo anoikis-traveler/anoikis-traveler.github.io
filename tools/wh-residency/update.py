@@ -22,6 +22,7 @@ OUT = HERE.parent.parent / 'v2' / 'wh-residents' / 'data' / 'residents.json'
 NAMES = HERE / 'corp_names.json'
 MISSING = HERE / 'missing_days.json'     # days for which EVE Ref has no archive (404): not asked again for 10 days
 WINDOW = 365
+MIN_DAYS = 330                            # below this the ratings would be built on a too short history
 CLASSIC = range(31000007, 31002605)       # classic wormholes; 31000001-4 and 31000006 are Drifter holes, 31000005 is Thera
 ESI = 'https://esi.evetech.net/latest'
 UA = 'anoikis-traveler wh-residency (github.com/anoikis-traveler/anoikis-traveler.github.io)'
@@ -107,6 +108,8 @@ def corp_names(ids):
 def rebuild(today):
     files = sorted(p for p in DAYS.glob('*.json.gz') if p.name[:10] >= (today - dt.timedelta(days=WINDOW)).isoformat())
     if not files: raise SystemExit('no shard to build from')
+    if len(files) < MIN_DAYS and OUT.exists():            # catching up a year: keep the published file until the window is nearly complete
+        log(f'{len(files)} days of {WINDOW} stored: residents.json is kept as it is until at least {MIN_DAYS} days are there'); return
     agg = {}                                                    # (system, corp) -> [killmails, pilots, days]
     sysk = {}
     for p in files:
