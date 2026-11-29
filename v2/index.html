@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="gate.js?v=2"></script>
+<script src="gate.js?v=3"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anoikis Traveler · Region map</title>
@@ -1696,7 +1696,7 @@ function shareOpen(){
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
       if (m.id != null){ const w = share.wait.get(m.id); if (w){ share.wait.delete(m.id); m.ok ? w.res(m) : w.rej(Object.assign(new Error(m.error || 'Refused'), { status:m.status })); } return; }
       if (m.ev === 'put' && share.map) shareApply(m.path, m.data);
-      if (m.ev === 'sub'){ share.sub = m.data; renderChars(); shareState(share.state); }
+      if (m.ev === 'sub'){ share.sub = m.data; saveEnt(); renderChars(); shareState(share.state); }
     };
     ws.onclose = () => {
       clearInterval(share.ping);
@@ -1749,7 +1749,7 @@ async function shareConnect(){
     const [data, pilots] = await Promise.all([shareGet(`maps/${owner}/data`), shareGet(`maps/${owner}/pilots`)]);
     shareApply('/', { data, pilots }); store.set('whmap.reg.payMap', payMapName()); renderChars();
     const sr = await shareSend({ op:'sub', map:owner }).catch(e => { if (e.status === 403){ shareState('err', 'access removed'); } return null; });
-    if (sr && sr.sub){ share.sub = sr.sub; renderChars(); shareState(share.state); }
+    if (sr && sr.sub){ share.sub = sr.sub; saveEnt(); renderChars(); shareState(share.state); }
     sharePublish(true);
   }catch(e){ shareState('err', /refused|auth/i.test(e.message) ? 'log in again' : 'unreachable'); }
 }
@@ -3334,6 +3334,8 @@ function renderWatch(){
 }
 // payment reason: it names the MAP (its owner), so any member can pay for the whole group
 const payMapName = () => share.owner ? (share.ownerName || (share.owner === share.uid ? share.name : '')) : '';
+/* the subscription of your map, kept for the market tools pages (Trade routes, Buy to reprocess, Max buy price, Contracts, Contract watch) */
+function saveEnt(){ try{ const s = share.sub || {}; store.set('at.ent', { site:!!siteMap(), paidMax:Number(s.paidMax) || 0, paidUntil:Number(s.paidUntil) || 0, t:Date.now() }); }catch(e){} }
 const siteMap = () => !!share.owner && ((share.site && share.owner === share.site.owner) || (share.sub && share.sub.site));
 const payV = () => `Anoikis-${payMapName()}-${store.get('whmap.reg.payTier', 10)}`;
 
@@ -5302,6 +5304,6 @@ function setupWidgets(){
 })();
 </script>
 <div id="chainMenu" class="cmenu" role="menu" hidden></div>
-<script src="contracts/watch.js?v=2"></script>
+<script src="contracts/watch.js?v=3"></script>
 </body>
 </html>

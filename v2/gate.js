@@ -1,17 +1,23 @@
-/* v2 gate (currently OPEN to everyone, see OPEN below). When closed: only the site owner's characters (logged in on this browser) can open it.
-   Everyone else gets an "under construction" page. */
+/* v2 gate.
+   - Every v2 page is open to everyone, except the four market tools (Trade routes, Buy to reprocess, Max buy price, Contracts):
+     they are for maps on the 10-characters tier or above (a paid subscription of at least 10), and for the site owner's characters.
+   - The subscription is learnt by the map page (it asks the live server about your map) and kept in localStorage "at.ent";
+     this is a convenience check in the browser, not a security barrier (the site is static). */
 (function(){
-  const OPEN = true;   // v2 is open to everyone; set to false to bring back the owner-only gate
-  if (OPEN) return;
+  const PAID = /\/(trade-routes|buy-to-reprocess|max-buy|contracts)\//.test(location.pathname);
+  if (!PAID) return;
   const OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
   let ok = false;
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWNERS.includes(t.charName)) ok = true; } } }catch(e){}
-  try{ for (const t of JSON.parse(localStorage.getItem('fit.chars') || '[]')) if (OWNERS.includes(t.charName)) ok = true; }catch(e){}   // logged in on the Fitting page only
-  if (ok || /[?&]code=/.test(location.search)) return;          // a login coming back is let through, it checks itself
+  try{ for (const t of JSON.parse(localStorage.getItem('fit.chars') || '[]')) if (OWNERS.includes(t.charName)) ok = true; }catch(e){}
+  try{ const e = JSON.parse(localStorage.getItem('at.ent') || 'null'); if (e && (e.site || (e.paidMax >= 10 && e.paidUntil > Date.now()))) ok = true; }catch(e){}
+  if (ok || /[?&]code=/.test(location.search)) return;
+  let fr = false; try{ fr = (new URLSearchParams(location.search).get('lang') || localStorage.getItem('at.lang') || navigator.language || '').slice(0, 2) === 'fr'; }catch(e){}
   document.documentElement.style.background = '#03050b';
   document.write(`<div style="position:fixed;inset:0;z-index:99999;background:#03050b;color:#e2e8f3;font:16px/1.5 'IBM Plex Sans',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px">
-    <div><div style="font:700 34px 'Saira Condensed','Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase">Anoikis <b style="color:#f2a74b">Traveler</b></div>
-    <p style="color:#9aa6bd;margin:12px 0 18px">Page under construction · Page en construction</p>
-    <a href="${/\/(appraisal|buy-to-reprocess|max-buy|asset-route|trade-routes|contracts|wh-residents)\//.test(location.pathname) ? '../../appraisal/' : '../regions/'}" style="color:#f2a74b">Open the current version · Ouvrir la version actuelle</a></div></div>`);
-  document.write('<plaintext style="display:none">');   // the rest of the page becomes inert text: none of its scripts run
+    <div style="max-width:520px"><div style="font:700 34px 'Saira Condensed','Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase">Anoikis <b style="color:#f2a74b">Traveler</b></div>
+    <p style="color:#9aa6bd;margin:12px 0 10px">${fr ? 'Cet outil est réservé aux cartes à partir de l\'accès 10 personnages.' : 'This tool is for maps from the 10-characters tier up.'}</p>
+    <p style="color:#9aa6bd;margin:0 0 18px;font-size:14px">${fr ? 'Ouvre la carte (connecté avec EVE) pour que ton abonnement soit reconnu, ou consulte les tarifs.' : 'Open the map (logged in with EVE) so your subscription is recognised, or see the pricing.'}</p>
+    <a href="../../guide/#pricing" style="color:#f2a74b">${fr ? 'Voir les tarifs' : 'See the pricing'}</a> · <a href="../" style="color:#f2a74b">${fr ? 'Ouvrir la carte' : 'Open the map'}</a></div></div>`);
+  document.write('<plaintext style="display:none">');
 })();

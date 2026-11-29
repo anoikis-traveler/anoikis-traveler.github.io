@@ -115,7 +115,7 @@ function alert1(g, very, jumps){
 
 /* ---- the loop ---- */
 async function loop(){
-  if (running) return; running = true;
+  if (running || !entOK()) return; running = true;
   try{ const s = await idb.get('seen'); if (Array.isArray(s)) SEEN = new Set(s); }catch(e){}
   await graph(); const p = window.__cwPos && window.__cwPos(); if (p) await setPos(p);
   while (S.on){
@@ -128,6 +128,14 @@ async function loop(){
 }
 setInterval(() => { const p = window.__cwPos && window.__cwPos(); if (S.on && p && Number(p) !== POS) setPos(p); }, 3000);
 
+/* the watch is part of the market tools: maps on the 10-characters tier or above (and the site owner's characters) */
+function entOK(){
+  const OWN = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
+  try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWN.includes(t.charName)) return true; } } }catch(e){}
+  try{ for (const t of JSON.parse(localStorage.getItem('fit.chars') || '[]')) if (OWN.includes(t.charName)) return true; }catch(e){}
+  try{ const e = JSON.parse(localStorage.getItem('at.ent') || 'null'); if (e && (e.site || (e.paidMax >= 10 && e.paidUntil > Date.now()))) return true; }catch(e){}
+  return false;
+}
 /* ---- settings panel ---- */
 const F = [['nearJ', 'Nearby: max jumps from my pilot', 1], ['nearG', 'Nearby: min gain (M ISK)', 1], ['nearP', 'Nearby: min gain (%)', 1], ['anyG', 'Very interesting: min gain (M ISK)', 1], ['anyP', 'Very interesting: min gain (%)', 1],
   ['pMin', 'Contract price from (M ISK)', 1], ['pMax', 'Contract price to (M ISK, 0 = no limit)', 1], ['age', 'Only contracts issued in the last (hours, 0 = all)', 1], ['every', 'Re-read the lists every (minutes, 15 min.)', 1], ['tax', 'Tax on the resale (%)', 1]];
@@ -145,6 +153,7 @@ function css(){ if ($('#cwCss')) return; const s = document.createElement('style
 function panel(){
   css(); let p = $('#cwPanel'); if (p){ p.remove(); return; }
   p = document.createElement('div'); p.id = 'cwPanel';
+  if (!entOK()){ p.innerHTML = '<h3>Contract watch</h3><p>This tool is for maps from the <b>10-characters tier</b> up. Open the map logged in with EVE so your subscription is recognised, or see the <a href="../guide/#pricing" style="color:#f2a74b">pricing</a>.</p><button id="cwClose" type="button">Close</button>'; document.body.appendChild(p); $('#cwClose').onclick = () => p.remove(); return; }
   p.innerHTML = `<h3>Contract watch</h3><div class="dim">Reads the public contracts in the background while this page is open, values them at Jita buy orders (blueprints left out) and pops up the good ones. Nothing runs when the page is closed.</div><hr>
   <button id="cwOn" type="button">${S.on ? 'Watching: ON' : 'Watching: OFF'}</button><button id="cwTest" type="button">Test a popup</button><button id="cwReset" type="button" title="Forget the contracts already valued and already shown, and scan again">Scan again</button><button id="cwClose" type="button" style="float:right">Close</button>
   <div class="dim" id="cwStat" style="margin-top:8px">${esc(stat)}</div><hr>
@@ -163,7 +172,7 @@ function panel(){
   $('#cwTest').onclick = () => { const id = -Date.now(); NAMES.set(34, NAMES.get(34) || 'Tritanium'); alert1({ c:{ contract_id:id, title:'Test contract', price:50e6 }, lines:[{ id:34, q:1000000, v:120e6 }], worth:120e6, gain:70e6, pct:140, sy:POS || 30000142, st:'Jita IV - Moon 4' }, false, 3); };
 }
 function syncBtn(){ const b = $('#btnCw'); if (b) b.setAttribute('aria-pressed', S.on ? 'true' : 'false'); }
-function init(){ const b = $('#btnCw'); if (b) b.onclick = panel; syncBtn(); css(); if (S.on) loop(); }
+function init(){ const b = $('#btnCw'); if (b) b.onclick = panel; syncBtn(); css(); if (S.on && entOK()) loop(); }
 window.CWatch = { open:panel };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
