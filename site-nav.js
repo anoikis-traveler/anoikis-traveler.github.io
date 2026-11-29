@@ -38,6 +38,9 @@
     '#sitebar .sb-v2{font:600 11px "IBM Plex Mono",ui-monospace,monospace;color:#f2a74b;border:1px solid #f2a74b;border-radius:3px;padding:0 5px;margin-left:4px}' +
     '#sitebar .sb-grow{flex:1}' +
     '#sitebar .sb-right{display:flex;align-items:center;gap:8px}' +
+    '#sitebar .sb-lang{display:flex;gap:2px;border:1px solid #24314c;border-radius:4px;padding:2px;background:#070a12}' +
+    '#sitebar .sb-lang button{font:600 12px "IBM Plex Mono",ui-monospace,monospace;background:none;border:0;color:#8b98b0;padding:4px 7px;border-radius:3px;cursor:pointer}' +
+    '#sitebar .sb-lang button:hover{color:#e2e8f3}#sitebar .sb-lang button[aria-pressed="true"]{background:#f2a74b;color:#1b1206}' +
     '#sitebar .sde{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11px;color:#8b98b0;border:1px solid #24314c;border-radius:3px;padding:2px 6px}' +
     /* pages made of a full-screen stage with floating windows: leave room for the banner */
     'body.sb-stage #stage{top:var(--sbh)!important}' +
@@ -58,7 +61,28 @@
   bar.innerHTML = '<a class="sb-brand" href="/" title="Home">Anoikis <b>Traveler</b></a>' +
     '<nav aria-label="Site">' + nav + '</nav>' +
     (inV2 ? '<span class="sb-v2">v2</span>' : '') +
-    '<span class="sb-grow"></span><span class="sb-right" id="sbRight"></span>';
+    '<span class="sb-grow"></span><span class="sb-right" id="sbRight"></span><span class="sb-lang" role="group" aria-label="Language" data-noi18n></span>';
+
+  /* language: one choice for the whole site (localStorage "at.lang"); pages are written in English and i18n.js translates the interface, never the game's own names */
+  var LANGS = ['en', 'fr', 'de', 'es'], cur = 'en';
+  (function () {
+    var q = new URLSearchParams(location.search).get('lang'), sv = null;
+    try { sv = localStorage.getItem('at.lang'); } catch (e) {}
+    if (LANGS.indexOf(q) >= 0) cur = q; else if (LANGS.indexOf(sv) >= 0) cur = sv;
+    else { var nl = (navigator.languages || [navigator.language || 'en']); for (var i = 0; i < nl.length; i++) { var c = String(nl[i]).slice(0, 2).toLowerCase(); if (LANGS.indexOf(c) >= 0) { cur = c; break; } } }
+  })();
+  var lb = bar.querySelector('.sb-lang');
+  lb.innerHTML = LANGS.map(function (l) { return '<button type="button" data-l="' + l + '" aria-pressed="' + (l === cur) + '">' + l.toUpperCase() + '</button>'; }).join('');
+  lb.addEventListener('click', function (e) {
+    var l = e.target && e.target.getAttribute && e.target.getAttribute('data-l'); if (!l || l === cur) return;
+    try { localStorage.setItem('at.lang', l); } catch (x) {}
+    var u = new URL(location.href); u.searchParams.delete('lang'); location.href = u.toString();
+  });
+  if (!window.I18N) {
+    /* the guide has its own translations: only the banner goes through i18n.js there */
+    if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
+    var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=3'; document.head.appendChild(sc);
+  }
 
   function put() {
     var body = document.body;

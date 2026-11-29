@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="i18n.js"></script>
+<script src="i18n.js?v=3"></script>
 <style>
 /* Region map: real EVE coordinates in 3D, live position from the mapper's EVE login, wormholes from the mapper. */
 :root{
@@ -683,7 +683,7 @@ body.nf #hint{transform:translateY(-16px)}
 @media (max-width:820px){ #wInfo,#wChars{width:min(330px,calc(100vw - 24px))} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=5"></script>
+<body><script src="/site-nav.js?v=7"></script>
 <div id="stage">
   <canvas id="bgsky" aria-hidden="true"></canvas>
   <svg id="map" aria-label="3D region map"></svg>
@@ -703,7 +703,7 @@ body.nf #hint{transform:translateY(-16px)}
   <div id="zoomBtns"><button id="zIn" type="button" aria-label="Zoom in">+</button><button id="zOut" type="button" aria-label="Zoom out">−</button></div>
 
   <section class="widget" id="wTool" data-title="Anoikis Traveler">
-    <header class="wh"><span class="wt">Tools</span><nav class="wnav" hidden><a id="navAdmin" class="navadm" href="../admin/" hidden>Admin</a><a id="navPay" class="navadm" href="../pay/" hidden>Payments</a></nav><span class="lang" data-langs role="group" aria-label="Language"></span><button class="wcol" type="button" aria-label="Fold">–</button></header>
+    <header class="wh"><span class="wt">Tools</span><nav class="wnav" hidden><a id="navAdmin" class="navadm" href="../admin/" hidden>Admin</a><a id="navPay" class="navadm" href="../pay/" hidden>Payments</a></nav><button class="wcol" type="button" aria-label="Fold">–</button></header>
     <div class="v2bar"><b>v2</b><span>New version, being rebuilt</span>·<a href="../regions/">Back to the current map</a></div>
     <div class="wb tool">
       <select id="regSel" aria-label="Region"></select>
