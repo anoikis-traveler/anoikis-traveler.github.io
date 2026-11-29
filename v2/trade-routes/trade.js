@@ -113,25 +113,31 @@ async function nameStations(ids){
   try{ const r = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need.slice(0, 900)) }); if (r.ok) for (const x of await r.json()) stNames.set(x.id, x.name); }catch(e){}
 }
 async function refine(route, say){
-  const tax = S.tax / 100, list = route.load.slice(0, 40), res = []; let next = 0, done = 0;
-  const worker = async () => { while (next < list.length){ const it = list[next++];
+  const tax = S.tax / 100, list = route.items.slice(0, 160), res = []; let next = 0, done = 0, fails = 0;   // candidates, best region-wide gain first, until 30 are confirmed
+  const worker = async () => { while (next < list.length && res.length < 30){ const it = list[next++]; const n0 = Math.max(it.q, 1);
     try{ const [sells, buys] = await Promise.all([ordersOf(route.A.region, it.id, 'sell'), ordersOf(route.B.region, it.id, 'buy')]);
       sells.sort((a, b) => a.price - b.price); buys.sort((a, b) => b.price - a.price);
       const sa = [...new Set(sells.map(o => o.location_id))], sb = [...new Set(buys.map(o => o.location_id))]; let best = null;
-      for (const la of sa){ const bookA = sells.filter(o => o.location_id === la), wa = walk(bookA, it.n, () => true); if (!wa.q) continue;
+      for (const la of sa){ const bookA = sells.filter(o => o.location_id === la), wa = walk(bookA, n0, () => true); if (!wa.q) continue;
         for (const lb of sb){ const bookB = buys.filter(o => o.location_id === lb), wb = walk(bookB, wa.q, (o, n) => (o.min_volume || 1) <= n); if (!wb.q) continue;
           const u = Math.min(wa.q, wb.q), a2 = walk(bookA, u, () => true), b2 = walk(bookB, u, (o, n) => (o.min_volume || 1) <= n), prof = u * (b2.avg * (1 - tax) - a2.avg);
           if (!best || prof > best.prof) best = { prof, u, la, lb, ca:a2.avg, cb:b2.avg, sa:sells.find(o => o.location_id === la).system_id, sb:buys.find(o => o.location_id === lb).system_id }; } }
-      if (best && best.prof > 0) res.push({ ...it, n:best.u, buyA:best.ca, sellB:best.cb, net:best.cb * (1 - tax), unit:best.cb * (1 - tax) - best.ca, m:(best.cb * (1 - tax) - best.ca) / best.ca * 100, la:best.la, lb:best.lb, sysA:best.sa, sysB:best.sb, exact:true });
-    }catch(e){ /* this item stays unrefined: left out */ }
-    say(++done, list.length); } };
+      if (best && best.u >= S.minQ) { const unit = best.cb * (1 - tax) - best.ca, m = unit / best.ca * 100;
+        if (unit >= S.minU && m >= S.minM) res.push({ ...it, q:best.u, buyA:best.ca, sellB:best.cb, net:best.cb * (1 - tax), unit, m, perM3:unit / it.vol, la:best.la, lb:best.lb, sysA:best.sa, sysB:best.sb, exact:true }); }
+    }catch(e){ fails++; }
+    say(++done, Math.min(list.length, 160)); } };
   await Promise.all(Array.from({ length:6 }, worker));
   await nameStations(res.flatMap(x => [x.la, x.lb]));
   const dcache = new Map(); const dist = sy => { if (!dcache.has(sy)) dcache.set(sy, hsDist(sy)); return dcache.get(sy); };
   for (const x of res) x.jumps = dist(x.sysA).get(x.sysB) ?? null;
-  route.exact = res.filter(x => x.jumps != null).sort((a, b) => b.n * b.unit - a.n * a.unit); route.refined = true;
-  route.exactProfit = route.exact.reduce((m, x) => m + x.n * x.unit, 0);
+  // fill the cargo and the budget again, with the real prices
+  let cargo = S.cargo || Infinity, cash = (S.budget || 0) * 1e6 || Infinity; const exact = [];
+  for (const x of res.filter(x => x.jumps != null).sort((a, b) => b.perM3 - a.perM3)){ if (cargo <= 0 || cash <= 0) break;
+    const n = Math.floor(Math.min(x.q, cargo / x.vol, cash / x.buyA)); if (n < 1) continue; exact.push({ ...x, n }); cargo -= n * x.vol; cash -= n * x.buyA; }
+  route.exact = exact.sort((a, b) => b.n * b.unit - a.n * a.unit); route.refined = true; route.fails = fails; route.tried = Math.min(list.length, next);
+  route.exactProfit = exact.reduce((m, x) => m + x.n * x.unit, 0); route.exactSpent = exact.reduce((m, x) => m + x.n * x.buyA, 0);
 }
+const effProfit = r => r.refined ? r.exactProfit : r.profit;
 
 let ROUTES = [], PICK = -1;
 const mname = m => esc(m.short);
@@ -144,28 +150,30 @@ function render(){
   out.innerHTML = `<div class="how"><b>How it works.</b> You <u>buy</u> items in one market, carry them to another, and <u>sell them straight</u> to the people who already want them (their buy orders): no waiting. The <b>gain</b> is what is left after the sales tax, for one full cargo. Each line below is a <b>route</b>: the best one is on top. <b>Click a line</b> to see what to buy.</div>
     <p class="dim" style="font-size:12px;margin:0 0 6px">Prices read at ${new Date().toLocaleTimeString()}. ${reg ? 'Clicking a line looks up the exact stations and real prices (a few seconds).' : ''}</p>
     <div class="tw"><table class="compact"><thead><tr><th title="Buy in the first market, sell in the second">Route (buy in → sell in)</th><th class="r" title="Money gained for one full cargo, after tax">Gain per trip (ISK)</th><th class="r" title="Gain divided by the money you put in">Return on money</th><th class="r" title="Money to spend buying the cargo">Money to put in (ISK)</th>${reg ? '' : '<th class="r" title="Gate jumps in high-sec">Jumps</th>'}</tr></thead><tbody>
-    ${rows.map((r, i) => { const p = r.refined ? r.exactProfit : r.profit; return `<tr class="rt${i === PICK ? ' on' : ''}" data-r="${i}"><td><b>${mname(r.A)} → ${mname(r.B)}</b>${r.refined ? ' <span class="good" title="Exact stations found">✓</span>' : ''}</td><td class="r num good"><b>${isk(p)}</b></td><td class="r num">${r.spent ? (p / r.spent * 100).toFixed(1) : 0} %</td><td class="r num">${isk(r.spent)}</td>${reg ? '' : `<td class="r num">${r.jumps == null ? '—' : r.jumps}</td>`}</tr>`; }).join('')}
+    ${rows.map((r, i) => { const p = r.refined ? r.exactProfit : r.profit; return `<tr class="rt${i === PICK ? ' on' : ''}" data-r="${i}"><td><b>${mname(r.A)} → ${mname(r.B)}</b>${r.refined ? ' <span class="good" title="Exact stations found">✓</span>' : ''}</td><td class="r num good"><b>${isk(p)}</b></td><td class="r num">${(r.refined ? r.exactSpent : r.spent) ? (p / ((r.refined ? r.exactSpent : r.spent) || 1) * 100).toFixed(1) : 0} %</td><td class="r num">${isk(r.refined ? r.exactSpent : r.spent)}</td>${reg ? '' : `<td class="r num">${r.jumps == null ? '—' : r.jumps}</td>`}</tr>`; }).join('')}
     </tbody></table></div>${ROUTES.length > SHOW_R ? `<p><button type="button" class="small" id="moreR">Show ${Math.min(12, ROUTES.length - SHOW_R)} more routes</button></p>` : ''}<div id="detail"></div>`;
   out.querySelectorAll('[data-r]').forEach(tr => tr.onclick = () => pick(Number(tr.dataset.r)));
   const mr = $('#moreR'); if (mr) mr.onclick = () => { SHOW_R += 12; render(); };
   if (PICK >= 0) detail(ROUTES[PICK]);
 }
 async function pick(i){
-  PICK = i; SHOW_L = 15; render(); const r = ROUTES[i];
+  const r = ROUTES[i]; if (!r) return; PICK = i; SHOW_L = 15; render();
   document.getElementById('detail').scrollIntoView({ behavior:'smooth', block:'nearest' });
   if (S.scope === 'regions' && !r.refined && !r.busy){
-    r.busy = true; const d = $('#detail'); const say = (n, t) => { const e = $('#refSt'); if (e) e.textContent = `Looking at the real orders… ${n} / ${t}`; };
-    d.insertAdjacentHTML('afterbegin', '<p class="dim" id="refSt">Looking at the real orders…</p>');
+    r.busy = true; const say = (n, t) => { const e = $('#refSt'); if (e) e.textContent = `Looking at the real orders… ${n} / ${t}`; };
+    const d = $('#detail'); if (d) d.insertAdjacentHTML('afterbegin', '<p class="dim" id="refSt">Looking at the real orders…</p>');
     try{ await refine(r, say); }catch(e){ toast(e.message, true); }
-    r.busy = false; if (PICK === i) render();
-  }
+    r.busy = false;
+    const cur = ROUTES[PICK]; ROUTES.sort((a, b) => effProfit(b) - effProfit(a)); PICK = ROUTES.indexOf(cur); if (PICK >= SHOW_R) SHOW_R = PICK + 1;   // re-ranked with the real figures; the picked route stays picked
+    render();
+  } else if (S.scope === 'regions' && r.busy){ /* already looking */ }
 }
 function detail(r){
   const d = $('#detail'), reg = S.scope === 'regions';
   if (reg && !r.refined){ d.innerHTML = '<p class="dim" id="refSt">Looking at the real orders…</p>'; return; }
   const rows = reg ? r.exact : r.load, profit = reg ? r.exactProfit : r.profit, spent = rows.reduce((m, x) => m + x.n * x.buyA, 0), used = rows.reduce((m, x) => m + x.n * x.vol, 0);
   const multibuy = rows.map(x => `${x.name} ${x.n}`).join('\n');
-  if (!rows.length){ d.innerHTML = `<h3 class="sub">${mname(r.A)} → ${mname(r.B)}</h3><div class="empty"><h3>Nothing left at the real orders</h3><p>The region-wide best prices are not in the same high-sec NPC stations, or the orders are too thin. Try another route.</p></div>`; return; }
+  if (!rows.length){ d.innerHTML = `<h3 class="sub">${mname(r.A)} → ${mname(r.B)}</h3><div class="empty"><h3>No real deal found on this route</h3><p>The region-wide prices looked good, but at the real orders of the high-sec NPC stations nothing stays above your minimum margin and gain (the best prices were in structures, in low-sec, or on very thin orders)${r.fails ? `, and ${r.fails} lookup${r.fails > 1 ? 's' : ''} failed` : ''}. Tried ${r.tried || 0} items. The route is now at the bottom; try another one.</p></div>`; return; }
   const shown = rows.slice(0, SHOW_L);
   d.innerHTML = `<h3 class="sub">What to do: ${mname(r.A)} → ${mname(r.B)}</h3>
     <ol class="steps2"><li><b>Buy</b> the ${rows.length} items below in <b>${mname(r.A)}</b>: about <b>${isk(spent)} ISK</b>, taking <b>${fmt(used)} m³</b> of cargo.</li><li><b>Fly</b> to <b>${mname(r.B)}</b>${reg ? ' (the number of jumps is on each line)' : r.jumps != null ? ` (${r.jumps} jumps in high-sec)` : ''}.</li><li><b>Sell</b> them straight to the existing buy orders. After the tax you gain about <b class="good">${isk(profit)} ISK</b>.</li></ol>
