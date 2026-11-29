@@ -241,7 +241,7 @@ function libInit(){
 
 /* ---------- init ---------- */
 async function init(){
-  D = await (await fetch('pi.json')).json();
+  D = await (await fetch('pi.json?v=2')).json();
   for (const s of D.sch){ SCH[s.id] = s; byOut[s.out] = s; }
   for (const [id, v] of Object.entries(D.types)) byName.set(v[0], Number(id));
   const opts = [1, 2, 3, 4].map(t => `<optgroup label="P${t}">${Object.keys(D.types).filter(i => tier(i) === t).sort((a, b) => nm(a).localeCompare(nm(b))).map(i => `<option value="${i}">${esc(nm(i))}</option>`).join('')}</optgroup>`).join('');
