@@ -26,6 +26,10 @@ table.compact td.nm{max-width:min(34vw,420px)}
 @media (max-width:1700px){table.compact td,table.compact th{white-space:normal;padding:5px 6px;font-size:13px}table.compact td.nm{max-width:none;overflow:visible;text-overflow:clip}table.compact td.num,table.compact th.num{white-space:nowrap}}
 @media (max-width:1400px){table.compact td,table.compact th{padding:5px 4px;font-size:12px}}
 table.compact th.srt{cursor:pointer;user-select:none}table.compact th.srt:hover{color:var(--accent,#f2a93b)}
+/* frozen column headers: the table scrolls inside its own box, the header row stays on top */
+.tw{max-height:calc(100vh - var(--sbh,50px) - 24px);overflow:auto}
+table.compact{overflow:visible}
+table.compact thead th{position:sticky;top:0;z-index:2;background:#0e1626;box-shadow:0 1px 0 #2c3d5a}
 </style>
 </head>
 <body><script src="/site-nav.js?v=5"></script>
@@ -64,6 +68,6 @@ table.compact th.srt{cursor:pointer;user-select:none}table.compact th.srt:hover{
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="contracts.js?v=9"></script>
+<script src="contracts.js?v=10"></script>
 </body>
 </html>
