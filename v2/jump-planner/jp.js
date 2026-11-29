@@ -1,0 +1,237 @@
+/* Jump planner: route of a jump-drive ship across known space, with fuel, fatigue, waiting time, and a 3D map of the systems in range */
+(() => {
+'use strict';
+const $ = s => document.querySelector(s), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+// range (ly, base), fuel per ly, share of the distance that counts for fatigue, jump-freighter skill applies — values read from CCP's static data
+const SHIPS = [
+  { id:'carrier', n:'Carrier (Archon, Chimera, Thanatos, Nidhoggur)', r:3.5, f:3000, fm:1 },
+  { id:'ccarrier', n:'Command carrier (Gaia, Ymir, Salvation, Simurgh)', r:3.75, f:3000, fm:1 },
+  { id:'dread', n:'Dreadnought (Revelation, Naglfar, Moros, Phoenix…)', r:3.5, f:3000, fm:1 },
+  { id:'lancer', n:'Lancer dreadnought (Hubris, Bane, Karura, Valravn)', r:4, f:3000, fm:1 },
+  { id:'fax', n:'Force auxiliary (Apostle, Lif, Minokawa, Ninazu…)', r:3.5, f:3000, fm:1 },
+  { id:'super', n:'Supercarrier (Aeon, Hel, Nyx, Wyvern, Revenant)', r:3, f:3000, fm:1 },
+  { id:'titan', n:'Titan (Avatar, Erebus, Leviathan, Ragnarok…)', r:3, f:3000, fm:1 },
+  { id:'blops', n:'Black ops (Redeemer, Sin, Widow, Panther, Marshal, Python)', r:4, f:700, fm:0.25, hs:1 },
+  { id:'jf-anshar', n:'Jump freighter: Anshar', r:5, f:9400, fm:0.1, jf:1, hs:1 },
+  { id:'jf-ark', n:'Jump freighter: Ark', r:5, f:8800, fm:0.1, jf:1, hs:1 },
+  { id:'jf-nomad', n:'Jump freighter: Nomad', r:5, f:8200, fm:0.1, jf:1, hs:1 },
+  { id:'jf-rhea', n:'Jump freighter: Rhea', r:5, f:10000, fm:0.1, jf:1, hs:1 },
+  { id:'rorqual', n:'Rorqual', r:5, f:4000, fm:0.1 },
+];
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+let GATES = [], GN = [], N = 0, ID = [], NAME = [], REG = [], SEC = [], X, Y, Z, REGN = [], byName = new Map(), OK = [];
+const secR = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
+const fmt = (n, d = 0) => Number(n).toLocaleString('en', { minimumFractionDigits:d, maximumFractionDigits:d });
+const mins = m => { m = Math.max(0, m); if (m < 1) return Math.round(m * 60) + ' s'; if (m < 120) return fmt(m, m < 10 ? 1 : 0) + ' min'; const h = m / 60; if (h < 48) return Math.floor(h) + ' h ' + String(Math.round(m % 60)).padStart(2, '0') + ' min'; return fmt(h / 24, 1) + ' days'; };
+const dist = (i, j) => Math.hypot(X[i] - X[j], Y[i] - Y[j], Z[i] - Z[j]);
+const toast = (t, bad) => { const e = $('#toast'); e.textContent = t; e.className = bad ? 'bad' : ''; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 3500); };
+const regHue = r => (r * 137.508) % 360, regCol = r => `hsl(${regHue(r).toFixed(0)} 70% 62%)`;
+const secCol = s => { const r = secR(s); return r <= 0 ? '#e0524d' : r < 0.5 ? '#e8a23b' : '#5fd68a'; };
+
+/* ---------- state ---------- */
+const P = store.get('at.jp', {});
+let route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
+let params = null;
+
+function ship(){ return SHIPS.find(s => s.id === $('#ship').value) || SHIPS[0]; }
+function readParams(){
+  const sh = ship(), jdc = +$('#jdc').value, jfc = +$('#jfc').value, jfs = +$('#jfs').value;
+  return { sh, range:sh.r * (1 + 0.2 * jdc), fuel:sh.f * (1 - 0.1 * jfc) * (sh.jf ? 1 - 0.1 * jfs : 1), fm:sh.fm, fat0:Math.max(0, +$('#fat0').value || 0), H:sh.hs ? Math.max(0, Math.min(30, Math.floor(+$('#hsg').value || 0))) : 0 };
+}
+function find(txt){ const k = String(txt || '').trim().toLowerCase(); return k ? (byName.has(k) ? byName.get(k) : -1) : -2; }   // -2: empty, -1: unknown
+
+/* ---------- route search ---------- */
+// jump drive between two systems you can light a cynosural field in (never high-sec, never Pochven); ships that may enter high-sec
+// (jump freighters, black ops) can also take stargates through high-sec, up to the number of gate jumps you accept there
+let HS = null, POCH = null, JC = null, NB = null, NBD = null;
+function prepare(pr, avoid){
+  HS = new Uint8Array(N); POCH = new Uint8Array(N); JC = new Uint8Array(N);
+  for (let i = 0; i < N; i++){ HS[i] = secR(SEC[i]) >= 0.5 ? 1 : 0; POCH[i] = REGN[REG[i]] === 'Pochven' ? 1 : 0; JC[i] = (!HS[i] && !POCH[i] && !avoid.has(i)) ? 1 : 0; OK[i] = JC[i]; }
+  const R = pr.range; NB = new Array(N); NBD = new Array(N);
+  for (let u = 0; u < N; u++){
+    if (!JC[u]){ NB[u] = []; NBD[u] = []; continue; }
+    const l = [], dl = [], ux = X[u], uy = Y[u], uz = Z[u];
+    for (let v = 0; v < N; v++){ if (v === u || !JC[v]) continue; const dx = X[v] - ux; if (dx > R || dx < -R) continue; const dy = Y[v] - uy; if (dy > R || dy < -R) continue; const dz = Z[v] - uz; if (dz > R || dz < -R) continue; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d <= R){ l.push(v); dl.push(d); } }
+    NB[u] = l; NBD[u] = dl;
+  }
+}
+function plan(a, b, pr, mode, avoid){
+  const fm = pr.fm, H = pr.H, L = H + 1, M = N * L, dd = new Float64Array(M).fill(Infinity), prev = new Int32Array(M).fill(-1), done = new Uint8Array(M);
+  const jcost = d => mode === 'jumps' ? 1000 + d : mode === 'dist' ? d + 0.001 : Math.log(1 + d * fm) + 0.02, gcost = mode === 'jumps' ? 1 : 0.0005;
+  const heap = []; const push = it => { heap.push(it); let i = heap.length - 1; while (i > 0){ const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length){ heap[0] = last; let i = 0; for (;;){ let l = 2 * i + 1, r = l + 1, m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const s0 = a * L; dd[s0] = 0; push([0, s0]); let goal = -1;
+  while (heap.length){
+    const [c, st] = pop(); if (done[st]) continue; done[st] = 1;
+    const u = (st / L) | 0, h = st % L; if (u === b){ goal = st; break; }
+    if (JC[u]){ const nb = NB[u], nd = NBD[u]; for (let k = 0; k < nb.length; k++){ const v = nb[k], t = v * L + h; if (done[t]) continue; const nc = c + jcost(nd[k]); if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
+    if (pr.sh.hs && h < H){ for (const v of GN[u]){ if (POCH[v] || avoid.has(v) || !(HS[u] || HS[v])) continue; const t = v * L + h + 1; if (done[t]) continue; const nc = c + gcost; if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
+  }
+  const rebuild = st => { const nodes = []; for (let x = st; x !== -1; x = prev[x]) nodes.push((x / L) | 0); nodes.reverse();
+    const types = []; for (let k = 0; k + 1 < nodes.length; k++) types.push(GN[nodes[k]].includes(nodes[k + 1]) && !(NB[nodes[k]].includes(nodes[k + 1])) ? 'g' : (NB[nodes[k]].includes(nodes[k + 1]) ? 'j' : 'g')); return { path:nodes, types }; };
+  if (goal >= 0) return rebuild(goal);
+  // no route: the reached system that gets closest to the destination is the best intermediate stop
+  let best = -1, bd = Infinity; for (let st = 0; st < M; st++){ if (!done[st]) continue; const u = (st / L) | 0, d = dist(u, b); if (d < bd){ bd = d; best = st; } }
+  const r = best >= 0 ? rebuild(best) : { path:[a], types:[] }; r.partial = true; r.gap = bd; return r;
+}
+// fatigue & cooldown, CCP's Phoebe rules (stargates never give fatigue)
+function legs(route, pr){
+  let F = pr.fat0, t = 0, ready = 0; const rows = [], p = route.path;
+  for (let i = 0; i + 1 < p.length; i++){
+    if (route.types[i] === 'g'){ const last = rows[rows.length - 1]; if (last && last.gate){ last.to = p[i + 1]; last.names.push(p[i + 1]); last.n++; } else rows.push({ gate:true, from:p[i], to:p[i + 1], names:[p[i], p[i + 1]], n:1 }); continue; }
+    const d = dist(p[i], p[i + 1]), e = d * pr.fm, cd = Math.max(1 + e, F / 10), Fa = Math.min(43200, Math.max(F * (1 + e), 10 * (1 + e)));
+    rows.push({ a:p[i], b:p[i + 1], d, fuel:d * pr.fuel, before:F, after:Fa, cd }); ready = cd; t += cd; F = Math.max(0, Fa - cd);
+  }
+  const jr = rows.filter(r => !r.gate);
+  return { rows, jumps:jr.length, gates:rows.filter(r => r.gate).reduce((s, r) => s + r.n, 0), dist:jr.reduce((s, r) => s + r.d, 0), fuel:jr.reduce((s, r) => s + r.fuel, 0), wait:t - ready, ready, fatEnd:jr.length ? jr[jr.length - 1].after : pr.fat0, jr };
+}
+
+/* ---------- output ---------- */
+function render(){
+  const out = $('#out'), pr = params;
+  let html = '';
+    if (route){
+    const L = legs(route, pr); route.L = L;
+    if (route.partial){ const nm = esc(NAME[route.path[route.path.length - 1]]), dn = esc(NAME[destIdx]);
+      html += HS[destIdx] && pr.sh.hs
+        ? `<div class="how warn">A jump drive cannot land in high-sec, and you accept no high-sec stargate jumps. The jumps below take you to <b>${nm}</b>, <b>${fmt(route.gap, 2)} ly</b> from <b>${dn}</b>: allow some high-sec stargate jumps to finish the trip by gate.</div>`
+        : `<div class="how warn">No complete route with these settings. The closest you can get is <b>${nm}</b>, still <b>${fmt(route.gap, 2)} ly</b> from <b>${dn}</b>: ${HS[destIdx] ? 'a jump drive cannot land in high-sec.' : 'the gap is wider than your jump range, with no stop in between that works.'} ${pr.sh.hs ? 'Allow more high-sec stargate jumps, raise Jump Drive Calibration or remove avoided systems.' : 'Raise Jump Drive Calibration or remove avoided systems (only jump freighters and black ops can use high-sec stargates as a shortcut).'} The route below leads to that closest stop.</div>`; }
+    html += `<div class="kpis"><div><small>Jumps</small><b>${L.jumps}</b></div>${pr.sh.hs ? `<div><small>High-sec gate jumps</small><b>${L.gates}</b></div>` : ''}<div><small>Distance</small><b>${fmt(L.dist, 2)} ly</b></div><div><small>Isotopes</small><b>${fmt(L.fuel)}</b></div><div><small>Time between first and last jump</small><b>${mins(L.wait)}</b></div><div><small>Fatigue at the end</small><b>${mins(L.fatEnd)}</b></div><div><small>Ready to jump again in</small><b>${mins(L.ready)}</b></div></div>`;
+    let ji = 0;
+    html += `<div class="tw"><table class="compact"><thead><tr><th>#</th><th>From</th><th>To</th><th>Region</th><th class="r">Sec</th><th class="r">Distance</th><th class="r">Isotopes</th><th class="r">Fatigue before</th><th class="r">Fatigue after</th><th class="r">Wait after</th></tr></thead><tbody>`
+      + L.rows.map((l, i) => l.gate
+        ? `<tr data-f="${l.from}" class="gt"><td>⇢</td><td>${esc(NAME[l.from])}</td><td><b>${esc(NAME[l.to])}</b></td><td>${esc(REGN[REG[l.to]])}</td><td class="r" style="color:${secCol(SEC[l.to])}">${secR(SEC[l.to]).toFixed(1)}</td><td class="r" colspan="5"><span class="dim">${l.n} stargate jump${l.n > 1 ? 's' : ''} (${l.names.map(x => esc(NAME[x])).join(' → ')}): no fatigue</span></td></tr>`
+        : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b></td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
+      + `</tbody></table></div><p class="hint">Click a row to see the range around the system you leave from. The wait after the last jump is the time before you can jump again. Gate jumps count no fatigue and are taken as instant.</p>`;
+  } else if (focus >= 0){
+    html += `<div class="kpis"><div><small>Range</small><b>${fmt(pr.range, 2)} ly</b></div><div><small>Systems in range</small><b id="nIn">…</b></div><div><small>Isotopes at full range</small><b>${fmt(pr.range * pr.fuel)}</b></div></div>`;
+  }
+  html += `<div class="mapbox"><div class="mapbar"><b>Systems in range</b> <span class="dim" id="mapInfo"></span>
+    <label>Colour <select id="colBy"><option value="region">by region</option><option value="sec">by security</option></select></label>
+    <label><input type="checkbox" id="showAll"> also systems you cannot jump to (high-sec, avoided)</label>
+    <button type="button" class="small" id="vTop">Top view</button><button type="button" class="small" id="vReset">Reset view</button></div>
+    <canvas id="cv"></canvas><div id="hov" hidden></div><div class="legend" id="legend"></div></div>
+    <p class="hint">Drag to rotate · wheel to zoom · click a system to look at the range around it. The ring is the jump range.</p>`;
+  out.innerHTML = html;
+  $('#colBy').value = colorBy; $('#showAll').checked = showAll;
+  $('#colBy').onchange = e => { colorBy = e.target.value; draw(); };
+  $('#showAll').onchange = e => { showAll = e.target.checked; buildPts(); draw(); };
+  $('#vTop').onclick = () => { view.pitch = Math.PI / 2; view.yaw = 0; draw(); };
+  $('#vReset').onclick = () => { view = { yaw:0.6, pitch:0.55, zoom:1 }; draw(); };
+  out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
+  bindCanvas(); buildPts(); draw();
+}
+
+/* ---------- 3D map ---------- */
+function buildPts(){
+  const pr = params; inRange = [];
+  if (focus < 0) return;
+  if (HS && HS[focus]){ const mi = $('#mapInfo'); if (mi) mi.textContent = `${NAME[focus]} is high-sec: no jump from here`; const lg = $('#legend'); if (lg) lg.innerHTML = '<span class="dim">Click a row of the table or a system to see a range.</span>'; return; }
+  for (let j = 0; j < N; j++){ if (j === focus) continue; const d = dist(focus, j); if (d > pr.range) continue; if (!showAll && !OK[j]) continue; inRange.push({ i:j, d, ok:OK[j] }); }
+  const n = inRange.filter(p => p.ok).length; const e = $('#nIn'); if (e) e.textContent = fmt(n);
+  const mi = $('#mapInfo'); if (mi) mi.textContent = `around ${NAME[focus]}: ${fmt(n)} systems to jump to, ${new Set(inRange.filter(p => p.ok).map(p => REG[p.i])).size} regions`;
+  const cnt = {}; for (const p of inRange) if (p.ok) cnt[REG[p.i]] = (cnt[REG[p.i]] || 0) + 1;
+  const lg = $('#legend'); if (lg) lg.innerHTML = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([r, c]) => `<span><i style="background:${regCol(+r)}"></i>${esc(REGN[r])} <span class="dim">${c}</span></span>`).join('') || '<span class="dim">No system to jump to in range.</span>';
+}
+function bindCanvas(){
+  const cv = $('#cv'); let drag = null;
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); drag = { x:e.clientX, y:e.clientY, moved:false }; cv.classList.add('drag'); };
+  cv.onpointermove = e => {
+    const r = cv.getBoundingClientRect();
+    if (drag){ const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 3) drag.moved = true; if (drag.moved){ view.yaw += dx * 0.008; view.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, view.pitch + dy * 0.008)); drag.x = e.clientX; drag.y = e.clientY; draw(); } return; }
+    pick(e.clientX - r.left, e.clientY - r.top);
+  };
+  cv.onpointerup = e => { cv.classList.remove('drag'); if (drag && !drag.moved){ const r = cv.getBoundingClientRect(); pick(e.clientX - r.left, e.clientY - r.top); if (hover >= 0){ focus = hover; buildPts(); draw(); } } drag = null; };
+  cv.onwheel = e => { e.preventDefault(); view.zoom = Math.max(0.4, Math.min(6, view.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); draw(); };
+  cv.onpointerleave = () => { if (!drag){ hover = -1; hoverBox(); draw(); } };
+  window.addEventListener('resize', draw);
+}
+function pick(mx, my){
+  let best = -1, bd = 12 * 12; for (const q of pts){ const d = (q.x - mx) ** 2 + (q.y - my) ** 2; if (d < bd){ bd = d; best = q.i; } }
+  if (best !== hover){ hover = best; hoverBox(); draw(); }
+}
+function hoverBox(){
+  const h = $('#hov'); if (!h) return;
+  if (hover < 0){ h.hidden = true; return; }
+  const i = hover, d = dist(focus, i); h.hidden = false;
+  h.innerHTML = `<b>${esc(NAME[i])}</b> · ${esc(REGN[REG[i]])} · <span style="color:${secCol(SEC[i])}">${secR(SEC[i]).toFixed(1)}</span> · ${fmt(d, 2)} ly from ${esc(NAME[focus])} · ${fmt(d * params.fuel)} isotopes${OK[i] ? '' : ' · <span class="warn">no jump here</span>'}<br><span class="dim">Click: look at the range around it</span>`;
+}
+function draw(){
+  const cv = $('#cv'); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (focus < 0){ g.fillStyle = '#8b98b0'; g.font = '14px IBM Plex Sans, sans-serif'; g.textAlign = 'center'; g.fillText('Choose the system you start from.', w / 2, h / 2); pts = []; return; }
+  const pr = params, S = Math.min(w, h) * 0.44 / pr.range * view.zoom, cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  const fx = X[focus], fy = Y[focus], fz = Z[focus];
+  // x east, z north, y up: yaw turns around the vertical axis, pitch tilts the view
+  const P3 = i => { const x = X[i] - fx, y = Y[i] - fy, z = Z[i] - fz, rx = x * cy - z * sy, rz = x * sy + z * cy; return { x:w / 2 + rx * S, y:h / 2 - (y * cp + rz * sp) * S, d:rz * cp - y * sp }; };
+  // the jump range: a sphere; seen from any side it is a circle
+  g.strokeStyle = 'rgba(143,176,216,.35)'; g.lineWidth = 1; g.setLineDash([5, 5]); g.beginPath(); g.arc(w / 2, h / 2, pr.range * S, 0, 7); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(143,176,216,.12)'; g.beginPath(); g.ellipse(w / 2, h / 2, pr.range * S, Math.abs(pr.range * S * sp), 0, 0, 7); g.stroke();
+  const list = inRange.map(p => ({ i:p.i, ok:p.ok, ...P3(p.i) })).sort((a, b) => b.d - a.d);   // far first
+  pts = [];
+  for (const q of list){
+    const near = 0.55 + 0.45 * (1 - (q.d / pr.range + 1) / 2), r = (q.ok ? 3.2 : 2) * near * Math.min(2, Math.max(0.8, view.zoom ** 0.4));
+    g.globalAlpha = q.ok ? 0.5 + 0.5 * near : 0.35; g.fillStyle = q.ok ? (colorBy === 'sec' ? secCol(SEC[q.i]) : regCol(REG[q.i])) : '#6b7385';
+    g.beginPath(); g.arc(q.x, q.y, q.i === hover ? r + 2.5 : r, 0, 7); g.fill(); pts.push(q);
+    if (q.i === hover){ g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
+  }
+  g.globalAlpha = 1;
+  // the route, wherever it goes
+  if (route){
+    g.lineWidth = 2; g.shadowColor = '#f2a74b'; g.shadowBlur = 6;
+    for (let k = 0; k + 1 < route.path.length; k++){ const q0 = P3(route.path[k]), q1 = P3(route.path[k + 1]), gate = route.types[k] === 'g'; g.strokeStyle = gate ? '#4fd2ff' : '#f2a74b'; g.setLineDash(gate ? [4, 4] : []); g.beginPath(); g.moveTo(q0.x, q0.y); g.lineTo(q1.x, q1.y); g.stroke(); }
+    g.setLineDash([]); g.shadowBlur = 0;
+    g.font = '12px IBM Plex Mono, monospace'; g.textAlign = 'left';
+    route.path.forEach((i, k) => { const q = P3(i); if (q.x < -20 || q.x > w + 20 || q.y < -20 || q.y > h + 20) return; g.fillStyle = k === 0 ? '#5fd68a' : k === route.path.length - 1 ? '#ef5a5a' : '#f2a74b'; g.beginPath(); g.arc(q.x, q.y, 4.5, 0, 7); g.fill(); g.fillStyle = '#fff'; if (i !== focus) g.fillText(NAME[i], q.x + 8, q.y - 6); pts.push({ i, ...q }); });
+  }
+  // the system we look from
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, 5, 0, 7); g.fill(); g.strokeStyle = '#f2a74b'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#fff'; g.font = '600 13px IBM Plex Sans, sans-serif'; g.textAlign = 'left'; g.fillText(NAME[focus], w / 2 + 10, h / 2 - 8);
+  if (hover >= 0){ const q = pts.find(x => x.i === hover); if (q){ g.font = '600 12px IBM Plex Sans, sans-serif'; g.fillStyle = '#fff'; g.fillText(NAME[hover], q.x + 9, q.y - 7); } }
+}
+
+/* ---------- run ---------- */
+let destIdx = -1;
+function go(){
+  params = readParams();
+  const a = find($('#from').value), b = find($('#to').value);
+  store.set('at.jp', { ship:$('#ship').value, jdc:$('#jdc').value, jfc:$('#jfc').value, jfs:$('#jfs').value, fat0:$('#fat0').value, hsg:$('#hsg').value, from:$('#from').value, to:$('#to').value, mode:$('#mode').value, avoid:$('#avoid').value });
+  if (a === -2 || a < 0){ toast(a === -1 ? 'Unknown starting system.' : 'Choose the system you start from.', true); return; }
+  if (b === -1){ toast('Unknown destination system.', true); return; }
+  const avoid = new Set(); for (const nm of $('#avoid').value.split(',')) { const k = find(nm); if (k >= 0) avoid.add(k); }
+  avoid.delete(a); avoid.delete(b);
+  prepare(params, avoid);
+  route = null; focus = a; hover = -1; destIdx = b;
+  const hsOk = params.sh.hs;
+  if (REGN[REG[a]] === 'Pochven' || (b >= 0 && REGN[REG[b]] === 'Pochven')){ toast('Pochven cannot be reached by a jump drive or a stargate from known space.', true); }
+  else if (HS[a] && !hsOk){ toast(`${NAME[a]} is high-sec: a cynosural field cannot be lit there and this ship cannot take the stargates. Start from a low-sec or null-sec system.`, true); }
+  else if (b >= 0){
+    if (HS[b] && !hsOk){ toast(`${NAME[b]} is high-sec: this ship cannot go there. Choose a low-sec or null-sec destination.`, true); }
+    else if (a === b){ toast('Start and destination are the same system.', true); }
+    else {
+      const t0 = performance.now(), r = plan(a, b, params, $('#mode').value, avoid);
+      $('#st').textContent = `${Math.round(performance.now() - t0)} ms`;
+      route = r;
+    }
+  }
+  if (route){ const fj = route.path.find((u, k) => route.types[k] === 'j'); if (fj != null) focus = fj; }
+  render();
+}
+
+/* ---------- start ---------- */
+async function init(){
+  const sel = $('#ship'); sel.innerHTML = SHIPS.map(s => `<option value="${s.id}">${esc(s.n)}</option>`).join('');
+  let d; try{ d = await (await fetch('systems.json?v=1')).json(); }catch(e){ $('#out').innerHTML = '<div class="empty"><h3>Data not available</h3></div>'; return; }
+  REGN = d.r; N = d.s.length; X = new Float64Array(N); Y = new Float64Array(N); Z = new Float64Array(N);
+  d.s.forEach((s, i) => { ID[i] = s[0]; NAME[i] = s[1]; REG[i] = s[2]; SEC[i] = s[3]; X[i] = s[4]; Y[i] = s[5]; Z[i] = s[6]; byName.set(String(s[1]).toLowerCase(), i); });
+  try{ const gp = await (await fetch('gates.json?v=1')).json(), ix = new Map(ID.map((x, i) => [x, i])); GN = Array.from({ length:N }, () => []); for (const [x, y] of gp){ const i = ix.get(x), j = ix.get(y); if (i != null && j != null){ GN[i].push(j); GN[j].push(i); } } }catch(e){ GN = Array.from({ length:N }, () => []); }
+  $('#sysl').innerHTML = NAME.map(n => `<option value="${esc(n)}">`).join('');
+  for (const k of ['ship', 'jdc', 'jfc', 'jfs', 'fat0', 'hsg', 'from', 'to', 'mode', 'avoid']) if (P[k] != null && $('#' + k)) $('#' + k).value = P[k];
+  const jf = () => { $('#jfL').style.display = ship().jf ? '' : 'none'; $('#hsL').style.display = ship().hs ? '' : 'none'; }; jf(); $('#ship').onchange = jf;
+  $('#go').onclick = go;
+  for (const k of ['from', 'to']) $('#' + k).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  if (P.from && find(P.from) >= 0) go();
+}
+init();
+})();

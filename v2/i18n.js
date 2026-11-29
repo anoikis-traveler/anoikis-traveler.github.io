@@ -264,6 +264,26 @@ const RX = [
   X('Buy to reprocess', 'Acheter pour recycler', 'Zum Wiederaufbereiten kaufen', 'Comprar para reprocesar'); X('Max buy price', 'Prix d\'achat max', 'Max. Kaufpreis', 'Precio máximo de compra');
   X('Trade routes', 'Routes commerciales', 'Handelsrouten', 'Rutas comerciales'); X('Contracts', 'Contrats', 'Verträge', 'Contratos'); X('Asset route', 'Route des assets', 'Besitzroute', 'Ruta de activos');
   X('WH residents', 'Habitants des WH', 'WH-Bewohner', 'Residentes de WH');
+  // Jump planner
+  X('Jump planner', 'Planificateur de sauts', 'Sprungplaner', 'Planificador de saltos'); X('Ship', 'Vaisseau', 'Schiff', 'Nave');
+  X('Jump Drive Calibration', 'Jump Drive Calibration (calibrage)', 'Jump Drive Calibration (Kalibrierung)', 'Jump Drive Calibration (calibración)');
+  X('Current jump fatigue (min)', 'Fatigue de saut actuelle (min)', 'Aktuelle Sprungermüdung (Min.)', 'Fatiga de salto actual (min)');
+  X('From', 'Départ', 'Von', 'Desde'); X('To (optional: leave empty to see only the range)', 'Arrivée (facultatif : vide = voir seulement la portée)', 'Nach (optional: leer = nur Reichweite anzeigen)', 'Hasta (opcional: vacío = ver solo el alcance)');
+  X('Optimise for', 'Optimiser', 'Optimieren nach', 'Optimizar para'); X('Fewest jumps', 'Moins de sauts', 'Wenigste Sprünge', 'Menos saltos');
+  X('Lowest jump fatigue (shortest total waiting)', 'Fatigue minimale (attente totale la plus courte)', 'Geringste Ermüdung (kürzeste Wartezeit)', 'Menor fatiga (menor espera total)');
+  X('Shortest total distance (least fuel)', 'Distance totale la plus courte (moins de carburant)', 'Kürzeste Gesamtstrecke (wenigster Treibstoff)', 'Menor distancia total (menos combustible)');
+  X('Systems to avoid (comma separated)', 'Systèmes à éviter (séparés par des virgules)', 'Zu meidende Systeme (Komma-getrennt)', 'Sistemas a evitar (separados por comas)');
+  X('Avoid Pochven', 'Éviter Pochven', 'Pochven meiden', 'Evitar Pochven'); X('Plan the jumps', 'Planifier les sauts', 'Sprünge planen', 'Planificar los saltos');
+  X('How far can you jump, and how fast?', 'Jusqu\'où pouvez-vous sauter, et à quelle vitesse ?', 'Wie weit und wie schnell können Sie springen?', '¿Hasta dónde puedes saltar, y a qué velocidad?');
+  X('High-sec stargate jumps you accept (max)', 'Sauts de stargate en high-sec acceptés (max)', 'Akzeptierte Stargate-Sprünge im High-Sec (max.)', 'Saltos de stargate en alta seguridad aceptados (máx.)'); X('High-sec gate jumps', 'Sauts de gate en HS', 'Gate-Sprünge im High-Sec', 'Saltos de gate en HS');
+  X('Jumps', 'Sauts', 'Sprünge', 'Saltos'); X('Distance', 'Distance', 'Entfernung', 'Distancia'); X('Isotopes', 'Isotopes', 'Isotope', 'Isótopos');
+  X('Time between first and last jump', 'Durée entre le premier et le dernier saut', 'Zeit zwischen erstem und letztem Sprung', 'Tiempo entre el primer y el último salto');
+  X('Fatigue at the end', 'Fatigue à l\'arrivée', 'Ermüdung am Ende', 'Fatiga al final'); X('Ready to jump again in', 'Prêt à sauter de nouveau dans', 'Wieder sprungbereit in', 'Listo para saltar de nuevo en');
+  X('Region', 'Région', 'Region', 'Región'); X('Sec', 'Sec', 'Sek', 'Seg'); X('Fatigue before', 'Fatigue avant', 'Ermüdung vorher', 'Fatiga antes'); X('Fatigue after', 'Fatigue après', 'Ermüdung nachher', 'Fatiga después'); X('Wait after', 'Attente après', 'Wartezeit danach', 'Espera después');
+  X('Systems in range', 'Systèmes à portée', 'Systeme in Reichweite', 'Sistemas al alcance'); X('Range', 'Portée', 'Reichweite', 'Alcance'); X('Isotopes at full range', 'Isotopes à pleine portée', 'Isotope bei voller Reichweite', 'Isótopos a alcance máximo');
+  X('Colour', 'Couleur', 'Farbe', 'Color'); X('by region', 'par région', 'nach Region', 'por región'); X('by security', 'par sécurité', 'nach Sicherheit', 'por seguridad');
+  X('Top view', 'Vue de dessus', 'Draufsicht', 'Vista superior'); X('Reset view', 'Réinitialiser la vue', 'Ansicht zurücksetzen', 'Restablecer vista');
+  X('Drag to rotate · wheel to zoom · click a system to look at the range around it. The ring is the jump range.', 'Glisser pour tourner · molette pour zoomer · cliquer un système pour voir la portée autour de lui. Le cercle est la portée de saut.', 'Ziehen zum Drehen · Mausrad zum Zoomen · System anklicken, um dessen Reichweite zu sehen. Der Ring ist die Sprungreichweite.', 'Arrastra para girar · rueda para hacer zoom · haz clic en un sistema para ver su alcance. El círculo es el alcance de salto.');
   R(/^(.+) region$/, 'Région $1', 'Region $1', 'Región $1');
   // Contracts
   X('Everywhere (all regions)', 'Partout (toutes les régions)', 'Überall (alle Regionen)', 'Todas partes (todas las regiones)'); X('Where', 'Où', 'Wo', 'Dónde');

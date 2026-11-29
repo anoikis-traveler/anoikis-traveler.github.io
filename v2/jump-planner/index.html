@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../gate.js?v=4"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump planner · Anoikis Traveler</title>
+<meta name="description" content="EVE Online jump planner: the jump route of a capital ship, jump freighter, Rorqual or Black Ops between two systems, with fuel, jump fatigue, waiting time, and a 3D map of every system in range.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../appraisal/app.css">
+<style>
+.good{color:var(--ok)} .r{text-align:right} .tw{overflow-x:auto}
+table.compact td,table.compact th{padding:5px 9px;white-space:nowrap}
+table.compact tbody tr{cursor:pointer} table.compact tbody tr:hover td{background:var(--panel-2)} table.compact tbody tr.on td{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--accent)}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}.kpis>div{flex:1 1 140px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 12px}.kpis small{display:block;color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}.kpis b{font-size:19px;font-family:var(--mono)}
+.warn{color:var(--warn)} .bad{color:var(--bad)}
+main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0,1fr)!important}
+@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)!important}.left{position:static!important;max-height:none!important}}
+.mapbox{position:relative;border:1px solid var(--line);border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#0f1830 0%,#070a12 75%);margin:12px 0;overflow:hidden}
+.mapbox canvas{display:block;width:100%;height:560px;cursor:grab;touch-action:none}
+.mapbox canvas.drag{cursor:grabbing}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
+.mapbar label{flex-direction:row!important;gap:5px!important;align-items:center;color:var(--text)!important}
+.mapbar select{padding:3px 6px}
+#hov{position:absolute;left:10px;bottom:10px;max-width:70%;background:rgba(7,10,18,.88);border:1px solid var(--line);border-radius:5px;padding:6px 10px;font-size:13px;pointer-events:none}
+#hov button{pointer-events:auto}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 10px;border-top:1px solid var(--line);font-size:12.5px;background:var(--panel)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.rules{font-size:12.5px;color:var(--dim);line-height:1.5;margin-top:10px}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+</style>
+</head>
+<body><script src="/site-nav.js?v=10"></script>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Jump planner</h2>
+      <div class="opts">
+        <label style="grid-column:1/-1">Ship
+          <select id="ship"></select></label>
+        <label>Jump Drive Calibration<select id="jdc"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+        <label>Jump Fuel Conservation<select id="jfc"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+        <label id="jfL">Jump Freighters skill<select id="jfs"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+        <label>Current jump fatigue (min)<input id="fat0" type="number" min="0" step="1" value="0"></label>
+        <label id="hsL" style="grid-column:1/-1" title="Jump freighters and black ops can take stargates through high-sec between two jumps: a regional gate can save many light-years">High-sec stargate jumps you accept (max)<input id="hsg" type="number" min="0" max="30" step="1" value="8"></label>
+        <label style="grid-column:1/-1">From<input id="from" list="sysl" placeholder="system name" autocomplete="off"></label>
+        <label style="grid-column:1/-1">To (optional: leave empty to see only the range)<input id="to" list="sysl" placeholder="system name" autocomplete="off"></label>
+        <label style="grid-column:1/-1">Optimise for
+          <select id="mode"><option value="jumps">Fewest jumps</option><option value="fat">Lowest jump fatigue (shortest total waiting)</option><option value="dist">Shortest total distance (least fuel)</option></select></label>
+        <label style="grid-column:1/-1">Systems to avoid (comma separated)<input id="avoid" placeholder="(optional)" autocomplete="off"></label>
+      </div>
+      <datalist id="sysl"></datalist>
+      <div class="go"><button type="button" class="primary" id="go">Plan the jumps</button> <span class="dim" id="st"></span></div>
+      <p class="rules"><b>Rules used</b>: a jump drive needs a cynosural field, which cannot be lit in high-sec, so every jump starts and ends in a low-sec or null-sec system. Pochven cannot be entered. Jump freighters and black ops may also use stargates through high-sec, and so can start from or finish in high-sec: you choose how many high-sec gate jumps you accept; the planner uses them wherever they save jumps. Carriers, dreadnoughts, supers, titans and Rorquals cannot enter high-sec. Range = base range × (1 + 20 % per Jump Drive Calibration level). Fuel = distance × fuel per light-year × (1 − 10 % per Jump Fuel Conservation level), and for jump freighters also × (1 − 10 % per Jump Freighters level); Jump Drive Economizer rigs are not counted. Fatigue and cooldown follow CCP's Phoebe rules: after a jump, fatigue is multiplied by (1 + distance), at least 10 × (1 + distance) minutes; the cooldown is the larger of 1 + distance minutes and a tenth of the fatigue you had before the jump. Jump freighters and Rorquals count 10 % of the distance, black ops 25 %.</p>
+    </section>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="empty"><h3>How far can you jump, and how fast?</h3><p>Pick a ship and the system you start from: the 3D map shows every system inside your jump range, whatever its region. Add a destination to get the jump-by-jump route with the fuel, the fatigue and the time to wait between jumps.</p></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="jp.js?v=1"></script>
+</body>
+</html>
