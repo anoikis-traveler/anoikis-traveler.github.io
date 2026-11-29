@@ -135,19 +135,23 @@ async function refine(route, say){
 
 let ROUTES = [], PICK = -1;
 const mname = m => esc(m.short);
+let SHOW_R = 12, SHOW_L = 15;
+const short = n => String(n || '').replace(/ - .*$/, '').replace(/\s+(Moon|Planet)\s.*$/, ' ').trim() || n;   // "Jita IV - Moon 4 - Caldari Navy Assembly Plant" -> "Jita IV"
 function render(){
   const out = $('#out');
   if (!ROUTES.length){ out.innerHTML = '<div class="empty"><h3>No route with these limits</h3><p>Lower the minimum margin or the minimum profit per unit, or raise the share of the volume.</p></div>'; return; }
-  const reg = S.scope === 'regions';
-  out.innerHTML = `<div class="dim" style="font-size:12.5px;margin-bottom:8px">Each line: one trip with the cargo and budget you set${reg ? '. These are region-wide prices: click a line to find the exact stations (and the real prices there)' : ''}. Data read at ${new Date().toLocaleTimeString()}.</div>
-    <div class="tw"><table><thead><tr><th>Route</th>${reg ? '' : '<th class="r">Jumps (high-sec)</th>'}<th class="r">Items</th><th class="r">Cargo used</th><th class="r">Invested</th><th class="r">Profit per trip</th><th class="r" title="Profit per trip divided by invested ISK">Return</th></tr></thead><tbody>
-    ${ROUTES.slice(0, 150).map((r, i) => `<tr class="rt${i === PICK ? ' on' : ''}" data-r="${i}"><td><b>${mname(r.A)} → ${mname(r.B)}</b>${r.refined ? ' <span class="good" title="Exact stations found">✓</span>' : ''}</td>${reg ? '' : `<td class="r num">${r.jumps == null ? '<span class="dim" title="No high-sec-only path">—</span>' : r.jumps}</td>`}<td class="r num">${r.items.length}</td><td class="r num">${fmt(r.used)} m³</td><td class="r num">${isk(r.spent)}</td><td class="r num good"><b>${isk(r.refined ? r.exactProfit : r.profit)}</b></td><td class="r num">${r.spent ? ((r.refined ? r.exactProfit : r.profit) / r.spent * 100).toFixed(1) : 0} %</td></tr>`).join('')}
-    </tbody></table></div>${ROUTES.length > 150 ? `<p class="dim" style="font-size:12.5px">${ROUTES.length - 150} more routes, less profitable.</p>` : ''}<div id="detail"></div>`;
+  const reg = S.scope === 'regions', best = ROUTES[0], rows = ROUTES.slice(0, SHOW_R);
+  out.innerHTML = `<div class="kpis"><div><small>Best route</small><b>${mname(best.A)} → ${mname(best.B)}</b></div><div><small>Profit of one trip</small><b class="good">${isk(best.refined ? best.exactProfit : best.profit)}</b></div><div><small>Routes found</small><b>${ROUTES.length}</b></div></div>
+    <p class="dim" style="font-size:12.5px;margin:0 0 6px">Click a route: ${reg ? 'the exact stations and real prices are looked up, then the items to load appear below.' : 'the items to load appear below.'} Read at ${new Date().toLocaleTimeString()}.</p>
+    <div class="tw"><table class="compact"><thead><tr><th>Route</th><th class="r">Profit / trip</th><th class="r">Return</th><th class="r">Invested</th>${reg ? '' : '<th class="r">Jumps</th>'}</tr></thead><tbody>
+    ${rows.map((r, i) => { const p = r.refined ? r.exactProfit : r.profit; return `<tr class="rt${i === PICK ? ' on' : ''}" data-r="${i}"><td><b>${mname(r.A)} → ${mname(r.B)}</b>${r.refined ? ' <span class="good" title="Exact stations found">✓</span>' : ''}</td><td class="r num good"><b>${isk(p)}</b></td><td class="r num">${r.spent ? (p / r.spent * 100).toFixed(1) : 0} %</td><td class="r num">${isk(r.spent)}</td>${reg ? '' : `<td class="r num">${r.jumps == null ? '—' : r.jumps}</td>`}</tr>`; }).join('')}
+    </tbody></table></div>${ROUTES.length > SHOW_R ? `<p><button type="button" class="small" id="moreR">Show ${Math.min(12, ROUTES.length - SHOW_R)} more routes</button></p>` : ''}<div id="detail"></div>`;
   out.querySelectorAll('[data-r]').forEach(tr => tr.onclick = () => pick(Number(tr.dataset.r)));
+  const mr = $('#moreR'); if (mr) mr.onclick = () => { SHOW_R += 12; render(); };
   if (PICK >= 0) detail(ROUTES[PICK]);
 }
 async function pick(i){
-  PICK = i; render(); const r = ROUTES[i];
+  PICK = i; SHOW_L = 15; render(); const r = ROUTES[i];
   document.getElementById('detail').scrollIntoView({ behavior:'smooth', block:'nearest' });
   if (S.scope === 'regions' && !r.refined && !r.busy){
     r.busy = true; const d = $('#detail'); const say = (n, t) => { const e = $('#refSt'); if (e) e.textContent = `Looking at the real orders… ${n} / ${t}`; };
@@ -162,14 +166,16 @@ function detail(r){
   const rows = reg ? r.exact : r.load, profit = reg ? r.exactProfit : r.profit, spent = rows.reduce((m, x) => m + x.n * x.buyA, 0), used = rows.reduce((m, x) => m + x.n * x.vol, 0);
   const multibuy = rows.map(x => `${x.name} ${x.n}`).join('\n');
   if (!rows.length){ d.innerHTML = `<h3 class="sub">${mname(r.A)} → ${mname(r.B)}</h3><div class="empty"><h3>Nothing left at the real orders</h3><p>The region-wide best prices are not in the same high-sec NPC stations, or the orders are too thin. Try another route.</p></div>`; return; }
-  d.innerHTML = `<h3 class="sub">${mname(r.A)} → ${mname(r.B)}: the load</h3>
-    <div class="cats"><span>Profit<b>${isk(profit)}</b></span><span>Invested<b>${isk(spent)}</b></span><span>Cargo<b>${fmt(used)} / ${S.cargo ? fmt(S.cargo) : '∞'} m³</b></span><span>Lines<b>${rows.length}</b></span></div>
-    <div style="margin-bottom:8px"><button type="button" class="small" id="cpAll">Copy the shopping list (name, quantity)</button></div>
-    <div class="tw"><table><thead><tr><th>Item</th><th class="r">Quantity</th>${reg ? '<th>Buy at</th><th>Sell at</th><th class="r">Jumps</th>' : ''}<th class="r">Buy${reg ? '' : ' at ' + mname(r.A)}</th><th class="r">Sell${reg ? '' : ' at ' + mname(r.B)}</th><th class="r" title="After the sales tax">Margin</th><th class="r">Profit / unit</th><th class="r">m³ / unit</th><th class="r">Profit</th>${reg ? '' : '<th class="r" title="Total of the orders on each side">In the market (buy / sell)</th>'}</tr></thead><tbody>
-    ${rows.map(x => `<tr><td><b>${esc(x.name)}</b> <button type="button" class="small ghost" data-cp="${esc(x.name)}" title="Copy the name">⧉</button></td><td class="r num">${fmt(x.n)}</td>${reg ? `<td>${esc(stNames.get(x.la) || x.la)}</td><td>${esc(stNames.get(x.lb) || x.lb)}</td><td class="r num">${x.jumps}</td>` : ''}<td class="r num">${isk(x.buyA)}</td><td class="r num">${isk(x.sellB)}</td><td class="r num good">${x.m.toFixed(1)} %</td><td class="r num">${isk(x.unit)}</td><td class="r num">${x.vol >= 100 ? fmt(x.vol) : x.vol}</td><td class="r num"><b>${isk(x.n * x.unit)}</b></td>${reg ? '' : `<td class="r num dim">${fmt(x.availA)} / ${fmt(x.availB)}</td>`}</tr>`).join('')}
+  const shown = rows.slice(0, SHOW_L);
+  d.innerHTML = `<h3 class="sub">${mname(r.A)} → ${mname(r.B)}</h3>
+    <div class="kpis"><div><small>Profit</small><b class="good">${isk(profit)}</b></div><div><small>Invested</small><b>${isk(spent)}</b></div><div><small>Cargo</small><b>${fmt(used)} m³</b></div><div><small>Items</small><b>${rows.length}</b></div><div style="flex:0 0 auto;align-self:center"><button type="button" class="small" id="cpAll">Copy the shopping list</button></div></div>
+    <div class="tw"><table class="compact"><thead><tr><th>Item</th><th class="r">Qty</th>${reg ? '<th>Buy at</th>' : ''}<th class="r">Buy</th>${reg ? '<th>Sell at</th>' : ''}<th class="r">Sell</th><th class="r" title="After the sales tax">Margin</th><th class="r">Profit</th></tr></thead><tbody>
+    ${shown.map(x => `<tr><td class="nm" title="${esc(x.name)}"><b>${esc(x.name)}</b> <button type="button" class="small ghost" data-cp="${esc(x.name)}" title="Copy the name">⧉</button></td><td class="r num">${fmt(x.n)}</td>${reg ? `<td class="dim" title="${esc(stNames.get(x.la) || '')}">${esc(short(stNames.get(x.la) || x.la))}</td>` : ''}<td class="r num">${isk(x.buyA)}</td>${reg ? `<td class="dim" title="${esc(stNames.get(x.lb) || '')}">${esc(short(stNames.get(x.lb) || x.lb))}${x.jumps != null ? ` <span title="Jumps in high-sec">· ${x.jumps} j</span>` : ''}</td>` : ''}<td class="r num">${isk(x.sellB)}</td><td class="r num good">${x.m.toFixed(0)} %</td><td class="r num" title="${isk(x.unit)} per unit"><b>${isk(x.n * x.unit)}</b></td></tr>`).join('')}
     </tbody></table></div>
-    ${reg ? '<p class="dim" style="font-size:12.5px">Prices are the real averages for the quantity, from the order books of the NPC stations in high-sec (structures are left out). Sell prices respect the minimum volume of each buy order.</p>' : r.items.length > r.load.length ? `<p class="dim" style="font-size:12.5px">${r.items.length - r.load.length} more item${r.items.length - r.load.length > 1 ? 's' : ''} pay but do not fit in the cargo or the budget.</p>` : ''}`;
+    ${rows.length > shown.length ? `<p><button type="button" class="small" id="moreL">Show ${Math.min(15, rows.length - shown.length)} more items (${rows.length - shown.length} left)</button></p>` : ''}
+    <p class="dim" style="font-size:12px">${reg ? 'Real averages for the quantity, from the order books of the NPC stations in high-sec (structures left out).' : 'Prices are the best 5 % of the volume of each side.'} Hover a line for the profit per unit.</p>`;
   $('#cpAll').onclick = () => navigator.clipboard.writeText(multibuy).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true));
+  const ml = $('#moreL'); if (ml) ml.onclick = () => { SHOW_L += 15; detail(r); };
   d.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.cp).then(() => toast('Copied: ' + b.dataset.cp)));
 }
 
