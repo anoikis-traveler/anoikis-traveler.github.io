@@ -170,11 +170,12 @@ function wireAuto(root){
   if (S.autoAn){ await sysInfo(); const loc = await whereIs(RT ? RT.charId : rtChar()); if (!loc){ toast('Position unknown: log the character in on the map with the location option', true); } else { rtHere = loc.solar_system_id; rtDock = loc.station_id || loc.structure_id || null; toast(`Auto-analysis on: next system after ${sysNm(rtHere)}`); } }
   routePoll(); }); }
 // the window can be moved by its title bar; its place is kept (and kept inside the screen)
+const sbH = () => { const b = document.getElementById('sitebar'); return b ? b.offsetHeight : 0; };   // floating windows stop under the site banner
 let rtPos = store.get('appr.routePos', null);
 function rtPlace(w){
   if (!rtPos){ w.style.left = ''; w.style.top = ''; w.style.right = ''; return; }
   const W = w.offsetWidth || 330, H = Math.min(w.offsetHeight || 60, 60);
-  const x = Math.max(0, Math.min(innerWidth - W, rtPos.x)), y = Math.max(0, Math.min(innerHeight - H, rtPos.y));
+  const x = Math.max(0, Math.min(innerWidth - W, rtPos.x)), y = Math.max(sbH(), Math.min(innerHeight - H, rtPos.y));
   w.style.left = x + 'px'; w.style.top = y + 'px'; w.style.right = 'auto';
 }
 addEventListener('resize', () => { const w = $('#routeW'); if (w && !w.hidden) rtPlace(w); });
@@ -1200,7 +1201,7 @@ async function spotsOf(found, locName, locSys, jumpTxt){
 // any floating window: dragged by its title, place kept (and kept on screen)
 function dragBy(win, handle, key){
   const place = () => { const p = store.get(key, null); if (!p) return;
-    const W = win.offsetWidth || 300, x = Math.max(0, Math.min(innerWidth - W, p.x)), y = Math.max(0, Math.min(innerHeight - 50, p.y));
+    const W = win.offsetWidth || 300, x = Math.max(0, Math.min(innerWidth - W, p.x)), y = Math.max(sbH(), Math.min(innerHeight - 50, p.y));
     win.style.left = x + 'px'; win.style.top = y + 'px'; win.style.right = 'auto'; win.style.bottom = 'auto'; };
   place();
   let d = null; handle.style.cursor = 'move'; handle.style.touchAction = 'none'; handle.style.userSelect = 'none';
