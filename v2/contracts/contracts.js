@@ -15,7 +15,7 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 const isk = n => { const a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 1e9 ? (a / 1e9).toFixed(2) + ' B' : a >= 1e6 ? (a / 1e6).toFixed(2) + ' M' : a >= 1e3 ? (a / 1e3).toFixed(1) + ' k' : a.toFixed(0)); };
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
-const S = Object.assign({ reg:0, struct:false, where:'all', mkt:60003760, pMin:10, pMax:2000, maxN:500, tax:3.6, minG:10, minI:5 }, store.get('contracts.s', {}));
+const S = Object.assign({ reg:0, order:'new', struct:false, where:'all', mkt:60003760, pMin:1, pMax:2000, maxN:1500, tax:3.6, minG:10, minI:5 }, store.get('contracts.s2', {}));
 let REGS = [];   // every region that has contracts: k-space and Pochven
 let NAMES = new Map();   // type id -> name
 const itemsCache = new Map();   // contract id -> items (they never change)
@@ -78,11 +78,15 @@ async function locate(ids){
 }
 const sysOf = c => STN.get(c.start_location_id) || 0;
 const secTxt = sy => { const x = SECS && SECS[sy]; return x ? ` <span style="color:${x[1] >= 0.45 ? '#5fd68a' : x[1] > 0 ? '#f2c94b' : '#ef5a5a'}">${x[1].toFixed(1)}</span>` : ''; };
+function exWhy(){ const e = META.ex; if (!e) return '';
+  const p = []; if (e.other) p.push(`${fmt(e.other)} are not item exchanges (auctions, couriers)`); if (e.price) p.push(`${fmt(e.price)} are outside the price range`); if (e.where) p.push(`${fmt(e.where)} are not in the hub station`); if (e.struct) p.push(`${fmt(e.struct)} are in player structures (tick the box to include them)`);
+  const cut = e.pool - META.candidates;
+  return `<p class="dim" style="font-size:12.5px;margin:0 0 10px">Of the ${fmt(e.total)} contracts read: ${p.join(', ')}. ${fmt(e.pool)} match${cut > 0 ? `, and ${fmt(cut)} were not opened because of the limit “Contracts to open” (raise it, or change the order)` : ': all of them were opened'}.</p>`; }
 let RES = [], PICK = -1, SHOW = 20, META = {};
 async function go(){
   await loadRegions();
-  for (const k of ['reg', 'mkt']) S[k] = Number($('#' + k).value); S.where = $('#where').value; S.struct = $('#struct').checked;
-  for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) S[k] = Number($('#' + k).value) || 0; store.set('contracts.s', S);
+  for (const k of ['reg', 'mkt']) S[k] = Number($('#' + k).value); S.where = $('#where').value; S.struct = $('#struct').checked; S.order = $('#order').value;
+  for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) S[k] = Number($('#' + k).value) || 0; store.set('contracts.s2', S);
   const st = $('#st'), pb = $('#pb'), bar = pb.firstElementChild, say = m => st.textContent = m; $('#go').disabled = true; pb.hidden = false; bar.style.width = '0';
   try{
     const hubReg = HUBS.find(h => h.region === S.reg), hubSt = hubReg ? hubReg.station : 0;
@@ -92,13 +96,20 @@ async function go(){
     else { const rs = REGS.slice(); let k = 0, nxt = 0, fail = 0;   // everywhere: every region, four at a time
       const w = async () => { while (nxt < rs.length){ const g = rs[nxt++]; try{ const l = await allContracts(g.id, () => {}); for (const c of l) c.region = g.id; all.push(...l); }catch(e){ fail++; } bar.style.width = Math.round(++k / rs.length * 30) + '%'; say(`Reading the contract lists… region ${k} / ${rs.length}`); } };
       await Promise.all(Array.from({ length:4 }, w)); if (!all.length) throw new Error('ESI did not give any contract list'); }
-    const cand = all.filter(c => c.type === 'item_exchange' && c.price >= S.pMin * 1e6 && (!S.pMax || c.price <= S.pMax * 1e6) && (S.where === 'all' || c.start_location_id === hubSt) && (S.struct || c.start_location_id < 1e9))
-      .sort((a, b) => new Date(b.date_issued) - new Date(a.date_issued)).slice(0, S.maxN);
-    META = { total:all.length, candidates:cand.length };
+    const ex = { total:all.length, other:0, price:0, where:0, struct:0 };
+    const pool = all.filter(c => {
+      if (c.type !== 'item_exchange'){ ex.other++; return false; }
+      if (c.price < S.pMin * 1e6 || (S.pMax && c.price > S.pMax * 1e6)){ ex.price++; return false; }
+      if (S.where !== 'all' && c.start_location_id !== hubSt){ ex.where++; return false; }
+      if (!S.struct && c.start_location_id >= 1e9){ ex.struct++; return false; }
+      return true; });
+    const order = { new:(a, b) => new Date(b.date_issued) - new Date(a.date_issued), high:(a, b) => b.price - a.price, low:(a, b) => a.price - b.price }[S.order] || (() => 0);
+    const cand = pool.sort(order).slice(0, S.maxN); ex.pool = pool.length;
+    META = { total:all.length, candidates:cand.length, ex };
     if (!cand.length){ RES = []; render(); st.textContent = ''; return; }
     let done = 0; const opened = []; let next = 0;
     const worker = async () => { while (next < cand.length){ const c = cand[next++]; let it = null; try{ it = await contractItems(c.contract_id); }catch(e){} if (it && it.length) opened.push({ c, it }); bar.style.width = Math.round((S.reg ? 0 : 30) + ++done / cand.length * (S.reg ? 100 : 70)) + '%'; say(`Opening the contracts… ${done} / ${cand.length}`); } };
-    await Promise.all(Array.from({ length:6 }, worker));
+    await Promise.all(Array.from({ length:10 }, worker));
     const ids = new Set(); for (const o of opened) for (const x of o.it) if (x.is_included !== false) ids.add(x.type_id);
     await names([...ids]);
     for (const o of opened) for (const x of o.it) if (x.is_blueprint_copy) ids.delete(x.type_id);
@@ -130,7 +141,8 @@ function render(){
   if (!RES.length){ out.innerHTML = `<div class="empty"><h3>No contract cheaper than its content</h3><p>${META.candidates ? `${META.candidates} contract${META.candidates > 1 ? 's' : ''} opened (among ${fmt(META.total || 0)} in the region): none gains the minimum you set. Lower the minimum gain, or widen the price range and the number of contracts to open.` : `Nothing in the region matches this price range${S.where === 'hub' ? ' in the hub station' : ''}. Widen the range, or choose “Anywhere in the region”.`}</p></div>`; return; }
   const best = RES[0];
   out.innerHTML = `<div class="how"><b>How to read it.</b> <b>Price</b> is what the contract asks. <b>Worth</b> is what its items would bring <u>if you sell them at once</u> to the buy orders of ${esc((HUBS.find(h => h.station === S.mkt) || {}).short || 'the hub')}, after the tax. <b>Gain</b> = worth − price. Click a contract to see its items. Blueprints are left out of the value; check the items in game.</div>
-    <div class="kpis"><div><small>Best gain</small><b class="good">${isk(best.gain)} ISK</b></div><div><small>Contracts found</small><b>${RES.length}</b></div><div><small>Opened</small><b>${META.candidates} / ${fmt(META.total || 0)}</b></div></div>
+    <div class="kpis"><div><small>Best gain</small><b class="good">${isk(best.gain)} ISK</b></div><div><small>Contracts found</small><b>${RES.length}</b></div><div><small>Opened</small><b>${fmt(META.candidates)} / ${fmt(META.total || 0)}</b></div></div>
+    ${exWhy()}
     <div class="tw"><table class="compact"><thead><tr><th>Contract</th><th title="The character who made the contract">Issuer</th><th>System</th><th>Station</th><th>Region</th><th class="r" title="What the contract asks">Price (ISK)</th><th class="r" title="Value if sold at once to the buy orders, after tax">Worth (ISK)</th><th class="r">Gain (ISK)</th><th class="r">Gain %</th><th class="r" title="Items with no market price (blueprints are always left out)">Unpriced</th><th class="r" title="Blueprints in the contract: left out of the value">Blueprints</th></tr></thead><tbody>
     ${RES.slice(0, SHOW).map((r, i) => `<tr class="ct${i === PICK ? ' on' : ''}" data-i="${i}"><td class="nm" title="${esc(r.c.title || '')}"><b>${esc(r.c.title || (r.lines.length + ' item' + (r.lines.length > 1 ? 's' : '')))}</b></td><td class="nm" title="${esc(nm(r.c.issuer_corporation_id))}">${esc(nm(r.c.issuer_id))}${r.c.for_corporation ? ' <span class="dim" title="Contract made for the corporation">(corp)</span>' : ''}</td><td>${sysOf(r.c) ? `<b>${esc(nm(sysOf(r.c)))}</b>${secTxt(sysOf(r.c))}` : '<span class="dim">?</span>'}</td><td class="nm" title="${esc(nm(r.c.start_location_id))}">${r.c.start_location_id < 1e9 ? esc(nm(r.c.start_location_id)) : '<span class="dim">Player structure ' + r.c.start_location_id + '</span>'}</td><td class="dim">${esc(nm(r.c.region))}</td><td class="r num">${isk(r.c.price)}</td><td class="r num">${isk(r.sellNow)}</td><td class="r num good"><b>${isk(r.gain)}</b></td><td class="r num">${r.pct.toFixed(0)} %</td><td class="r num ${r.unpriced ? 'bad' : 'dim'}">${r.unpriced ? fmt(r.unpriced) : '—'}</td><td class="r num dim">${r.bp ? fmt(r.bp) : '—'}</td></tr>`).join('')}
     </tbody></table></div>${RES.length > SHOW ? `<p><button type="button" class="small" id="more">Show ${Math.min(20, RES.length - SHOW)} more</button></p>` : ''}<div id="detail"></div>`;
@@ -154,7 +166,7 @@ function detail(r){
 (function setup(){
   $('#reg').innerHTML = '<option value="0">Everywhere (all regions)</option>' + HUBS.map(h => `<option value="${h.region}">${h.short} region</option>`).join('');
   loadRegions().then(() => { $('#reg').innerHTML = '<option value="0">Everywhere (all regions)</option>' + REGS.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join(''); $('#reg').value = S.reg; });
-  $('#struct').checked = !!S.struct;
+  $('#struct').checked = !!S.struct; $('#order').value = S.order || 'new';
   $('#mkt').innerHTML = HUBS.map(h => `<option value="${h.station}">${h.name}</option>`).join('');
   $('#reg').value = S.reg; $('#where').value = S.where; $('#mkt').value = S.mkt;
   for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) $('#' + k).value = S[k];
