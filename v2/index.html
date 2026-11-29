@@ -2554,7 +2554,26 @@ async function areaSplash(id, r, fromWh){
     sovSplash(id, a, fromWh ? 'out of a wormhole' : 'entering the region'); }
   else regionSplash(id, r, fromWh ? 'out of a wormhole into' : 'entering the region at');
 }
+/* Certifications made on the WH residents page: moved into the WH holders list (verified) */
+let certBusy = false;
+async function importCerts(){
+  if (certBusy || DEMO) return;
+  let q; try{ q = JSON.parse(localStorage.getItem('whmap.reg.holders.cert') || '[]'); }catch(e){ return; }
+  if (!Array.isArray(q) || !q.length) return;
+  if (share.owner && !share.ws) return;                       // shared map not connected yet: next time
+  certBusy = true; let n = 0; const left = [];
+  try{ for (const o of q){
+    const id = String(o.sys), r = holdAll()[id] || { n:o.sn || sysName(id), lvl:0 };
+    let hs = holdersOf(r).filter(x => !(x.id === o.h.id && x.kind === o.h.kind));
+    if (o.op === 'add') hs.push({ id:o.h.id, name:o.h.name, kind:o.h.kind });
+    const rec = hs.length || r.lvl ? withHolders({ ...r, n:r.n || sysName(id), guessed:undefined, by:tok ? tok.charName : '', t:Date.now() }, hs) : null;
+    if (await saveHold(id, rec)) n++; else left.push(o); }
+  localStorage.setItem('whmap.reg.holders.cert', JSON.stringify(left)); }catch(e){}
+  certBusy = false;
+  if (n){ toast(`${n} certification${n > 1 ? 's' : ''} from the WH residents page added to WH holders`); renderHold(); renderPanel(); }
+}
 function setupHold(){
+  setTimeout(importCerts, 3000); setInterval(importCerts, 5000); addEventListener('storage', e => { if (e.key === 'whmap.reg.holders.cert') importCerts(); });
   const box = $('#wHold'), btn = $('#btnHold');
   const show = on => { box.hidden = !on; btn.setAttribute('aria-pressed', String(on)); if (on){ renderHold(); placeWidget(box); box.style.zIndex = ++wz; } };
   btn.onclick = () => show(box.hidden);

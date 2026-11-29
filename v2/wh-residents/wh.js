@@ -34,6 +34,24 @@ const allianceCell = id => { const c = corpInfo.get(id); if (!c) return '<span c
 
 /* ---------- Views ---------- */
 function ago(last){ const d = dayDiff(last, DATA.span[1]); return d <= 0 ? 'the last day of the data' : `${d} day${d > 1 ? 's' : ''} before the data ends`; }
+/* Certification: "this corporation / alliance really lives here". Written to an inbox in the browser's storage; the map (same site) moves it into its WH holders list,
+   where it shows as verified. Undo removes it again. */
+const KCERT = 'whmap.reg.holders.cert', KHOLD = 'whmap.reg.holders';
+const lj = (k, d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } };
+function isCert(sys, kind, id){
+  let v = null; for (const o of lj(KCERT, [])) if (String(o.sys) === String(sys) && o.h.id === id && o.h.kind === kind) v = o.op === 'add';
+  if (v !== null) return v;
+  const r = lj(KHOLD, {})[String(sys)], hs = !r ? [] : Array.isArray(r.holders) && r.holders.length ? r.holders : r.holder ? [r.holder] : [];
+  return hs.some(h => h.id === id && h.kind === kind);
+}
+function setCert(sys, sysName, kind, id, name, on){
+  const q = lj(KCERT, []).filter(o => !(String(o.sys) === String(sys) && o.h.id === id && o.h.kind === kind));
+  q.push({ sys:String(sys), sn:sysName || '', op:on ? 'add' : 'remove', h:{ id, name, kind }, t:Date.now() });
+  try{ localStorage.setItem(KCERT, JSON.stringify(q)); }catch(e){ toast('Could not save in this browser', true); return; }
+  toast(on ? `${name}: certified as resident of ${sysName || sys}` : `${name}: certification removed`);
+}
+const certBtn = (sys, kind, id, name) => { const on = isCert(sys, kind, id);
+  return `<button type="button" class="small${on ? ' primary' : ''}" data-cert="${kind}|${id}" data-cname="${esc(name)}" title="${on ? 'Certified: click to remove' : 'Certify that ' + esc(name) + ' lives here: it goes to the WH holders list of the map, as verified'}">${on ? '✓ Certified' : 'Certify'}${kind === 'alliance' ? ' (alliance)' : ''}</button>`; };
 function showSystem(id, sysName){
   const out = $('#out'), rows = DATA.systems[String(id)] || [], tot = DATA.sysKills[String(id)];
   const head = `<h2 style="margin:0 0 4px;font-family:var(--display);font-size:1.6rem;letter-spacing:.04em">${esc(sysName || 'System ' + id)} <small class="dim" style="font-size:.9rem">#${id}</small></h2>
@@ -51,10 +69,12 @@ function showSystem(id, sysName){
     const al = [...byAl.values()].filter(o => o.aid).sort((a, b) => b.ri - a.ri);
     out.innerHTML = head + `<div class="verdict ${verdict[0]}"><div><b>${verdict[1]}</b><div class="dim" style="font-size:12.5px">Last activity of a resident candidate: <b>${esc(last)}</b> (${ago(last)}; data ends ${esc(DATA.span[1])}). ${best === 0 ? 'Only recurring activity: someone comes back, but not enough to call it a home.' : ''}</div></div></div>
       ${al.length ? `<div class="cats" style="margin:10px 0">${al.map(o => `<span>${esc((ally.get(o.aid) || {}).name || 'alliance')}<b>${o.corps.length} corp${o.corps.length > 1 ? 's' : ''}</b></span>`).join('')}</div>` : ''}
-      <table><thead><tr><th>Corporation</th><th>Alliance</th><th>Verdict</th><th class="r" title="Residency index, 0 to 100">Index</th><th class="r" title="How much evidence the rating rests on, 0 to 100">Evidence</th><th class="r">Killmails</th><th class="r">Pilots</th><th class="r" title="Days with at least one killmail / months with activity">Days · months</th><th>Last seen</th></tr></thead><tbody>
+      <table><thead><tr><th>Corporation</th><th>Alliance</th><th>Verdict</th><th class="r" title="Residency index, 0 to 100">Index</th><th class="r" title="How much evidence the rating rests on, 0 to 100">Evidence</th><th class="r">Killmails</th><th class="r">Pilots</th><th class="r" title="Days with at least one killmail / months with activity">Days · months</th><th>Last seen</th><th>Certify</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><b>${esc(r[1] || corpName(r[0]))}</b><small class="dim" style="display:block"><a href="https://zkillboard.com/corporation/${r[0]}/" target="_blank" rel="noopener">zKillboard</a>${r[11] ? ` · with ${esc(r[11])}` : ''}</small></td>
-        <td>${allianceCell(r[0])}</td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td class="r num">${fmt(r[3])}</td><td class="r num">${r[4]} · ${r[5]}</td><td class="num">${esc(r[7])}<small class="dim" style="display:block">${dayDiff(r[7], DATA.span[1])} d before end</small></td></tr>`).join('')}
-      </tbody></table>`;
+        <td>${allianceCell(r[0])}</td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td class="r num">${fmt(r[3])}</td><td class="r num">${r[4]} · ${r[5]}</td><td class="num">${esc(r[7])}<small class="dim" style="display:block">${dayDiff(r[7], DATA.span[1])} d before end</small></td><td>${r[10] >= 1 ? certBtn(id, 'corporation', r[0], r[1] || corpName(r[0])) : ''}${(() => { const c = corpInfo.get(r[0]); return r[10] >= 1 && c && c.aid ? `<div style="margin-top:4px">${certBtn(id, 'alliance', c.aid, (ally.get(c.aid) || {}).name || 'alliance ' + c.aid)}</div>` : ''; })()}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="dim" style="font-size:12px">Certify = you know they live here. It goes to the WH holders list of the map (shown there as <b>verified</b>); the map takes it over when it is open on this browser.</p>`;
+    out.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.cert.split('|'); setCert(id, sysName || names.get(id), k, Number(i), b.dataset.cname, !isCert(id, k, Number(i))); draw(); });
   };
   draw(); resolveAlliances(rows.map(r => r[0]), draw);
   nameMany(rows.filter(r => !r[1]).map(r => r[0])).then(draw).catch(() => {});
