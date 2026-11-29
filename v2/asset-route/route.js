@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const fmt = n => Math.round(n).toLocaleString('en-US');
 function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
-const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'' }, store.get('route.cfg', {}));
+const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[] }, store.get('route.cfg', {}));   // skip: the regions the user unticked
 const saveCfg = () => store.set('route.cfg', CFG);
 
 /* ---------- Login (same EVE application as the rest of the site; the Appraisal page receives the answer and sends us back) ---------- */
@@ -103,12 +103,13 @@ async function loadStations(t, say){
 
 /* ---------- Plan ---------- */
 async function regionNames(ids){ const out = {}; await Promise.all([...ids].filter(Boolean).map(async g => { try{ const r = await fetch(`${ESI}/universe/regions/${g}/`); out[g] = r.ok ? (await r.json()).name : 'Region ' + g; }catch(e){ out[g] = 'Region ' + g; } })); return out; }
-function plan(data, start, mode, ret){
+function plan(data, start, mode, ret, skip){
   // one stop per system, with its stations
   const stops = new Map(), ignored = { notHS:0, unknown:0, unreachable:0, notHSStations:[] };
   for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i){ ignored.unknown++; continue; }
     if (!isHS(i.sys)){ ignored.notHS++; ignored.notHSStations.push(`${i.name} (${secTxt(secOf(i.sys))})`); continue; }
     if (D(start, i.sys) === Infinity){ ignored.unreachable++; continue; }
+    if (skip.has(regionOf(i.sys))) continue;                                                  // a region the user left out
     const s = stops.get(i.sys) || { sys:i.sys, stations:[] }; s.stations.push({ id:stId, name:i.name, items:cnt }); stops.set(i.sys, s); }
   const groups = new Map();       // region -> systems
   for (const sy of stops.keys()){ const g = mode === 'region' ? regionOf(sy) : 0; (groups.get(g) || groups.set(g, []).get(g)).push(sy); }
@@ -126,7 +127,6 @@ function plan(data, start, mode, ret){
 }
 
 /* ---------- Screen ---------- */
-let LAST = null;
 function showPlan(P, names, start, data){
   const out = $('#out');
   const stationsTxt = s => s.stations.map(x => `${esc(x.name)} <span class="dim">· ${fmt(x.items)} item${x.items > 1 ? 's' : ''}</span>`).join('<br>');
@@ -162,6 +162,35 @@ function showPlan(P, names, start, data){
     try{ await navigator.clipboard.writeText(L.join('\n')); toast('Route copied'); }catch(e){ toast('Copy refused by the browser', true); } };
 }
 
+/* ---------- Regions to visit: the user picks them ---------- */
+let STATE = null;   // { data, start, names, regions:[{id, name, stations, items}] }
+function regionList(data, start){
+  const by = new Map();
+  for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i || !isHS(i.sys) || D(start, i.sys) === Infinity) continue;
+    const g = regionOf(i.sys), r = by.get(g) || by.set(g, { id:g, stations:0, items:0 }).get(g); r.stations++; r.items += cnt; }
+  return [...by.values()];
+}
+function drawRegions(){
+  const box = $('#regBox'); if (!STATE){ box.hidden = true; return; }
+  const skip = new Set(CFG.skip), rs = STATE.regions.slice().sort((a, b) => (STATE.names[a.id] || '').localeCompare(STATE.names[b.id] || ''));
+  box.hidden = false;
+  box.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><b style="font-size:12px;color:var(--dim)">REGIONS TO VISIT</b><span class="grow" style="flex:1"></span><button type="button" class="small" id="regAll">All</button><button type="button" class="small" id="regNone">None</button></div>
+    ${rs.map(r => `<label class="chk" style="display:flex;gap:6px;align-items:center;padding:2px 0"><input type="checkbox" data-reg="${r.id}"${skip.has(r.id) ? '' : ' checked'}><span style="flex:1">${esc(STATE.names[r.id] || 'Region ' + r.id)}</span><span class="dim num" style="font-size:12px">${r.stations} station${r.stations > 1 ? 's' : ''} · ${fmt(r.items)} items</span></label>`).join('')}`;
+  const set = fn => { CFG.skip = fn(); saveCfg(); drawRegions(); replan(); };
+  box.querySelectorAll('[data-reg]').forEach(c => c.onchange = () => set(() => [...box.querySelectorAll('[data-reg]')].filter(x => !x.checked).map(x => Number(x.dataset.reg))));
+  $('#regAll').onclick = () => set(() => []);
+  $('#regNone').onclick = () => set(() => STATE.regions.map(r => r.id));
+}
+// the assets are read once; changing the regions, the mode or the return only recomputes
+function replan(){
+  if (!STATE) return;
+  CFG.mode = document.querySelector('[data-mode][aria-pressed=true]').dataset.mode; CFG.ret = $('#ret').checked; saveCfg();
+  const { data, start, names } = STATE, P = plan(data, start, CFG.mode, CFG.ret, new Set(CFG.skip));
+  if (!P.legs.length){ $('#out').innerHTML = '<div class="empty"><h3>No region selected</h3><p>Tick at least one region on the left.</p></div>'; return; }
+  for (const l of P.legs) for (const x of l.seq){ const g = regionOf(x.stop.sys); if (!(g in names)) names[g] = 'Region ' + g; }
+  showPlan(P, names, start, data);
+}
+
 /* ---------- Controls ---------- */
 const say = m => { $('#st').textContent = m; };
 function fillChars(){
@@ -194,9 +223,9 @@ async function run(){
     if (!isHS(start)) throw new Error(`The start (${nameOf(start)}, ${secTxt(secOf(start))}) is not in high-sec: type a high-sec starting system`);
     const data = await loadStations(t, say);
     say('Computing the route…'); await new Promise(r => setTimeout(r, 30));
-    const P = plan(data, start, CFG.mode, CFG.ret);
-    const names = await regionNames(new Set(P.legs.flatMap(l => l.seq.map(x => regionOf(x.stop.sys)))).values());
-    LAST = { P, names, start, data }; showPlan(P, names, start, data); say('');
+    const regions = regionList(data, start), names = await regionNames(regions.map(r => r.id));
+    CFG.skip = CFG.skip.filter(g => regions.some(r => r.id === g)); saveCfg();   // regions that no longer hold assets are forgotten
+    STATE = { data, start, names, regions }; drawRegions(); replan(); say('');
   }catch(e){ say(''); toast(e.message || 'Something went wrong', true); }
   $('#go').disabled = false;
 }
@@ -208,6 +237,8 @@ function setup(){
     b.onclick = () => document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   $('#ret').checked = !!CFG.ret;
   $('#go').onclick = run;
+  document.querySelectorAll('[data-mode]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); replan(); }; });
+  $('#ret').onchange = replan;
   loadMap().then(() => { $('#sysList').innerHTML = Object.values(SYS).filter(v => v[1] >= 0.45).map(v => `<option value="${esc(v[0])}">`).join(''); });
 }
 setup();
