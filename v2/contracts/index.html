@@ -30,6 +30,8 @@ table.compact th.srt{cursor:pointer;user-select:none}table.compact th.srt:hover{
 .tw{max-height:calc(100vh - var(--sbh,50px) - 24px);overflow:auto}
 table.compact{overflow:visible}
 table.compact thead th{position:sticky;top:0;z-index:2;background:#0e1626;box-shadow:0 1px 0 #2c3d5a}
+/* wide screens: the table never scrolls by itself, so the header sticks under the banner while the page scrolls */
+@media (min-width:1100px){.tw{overflow:clip;max-height:none}table.compact thead th{top:var(--sbh,50px)}}
 </style>
 </head>
 <body><script src="/site-nav.js?v=5"></script>
