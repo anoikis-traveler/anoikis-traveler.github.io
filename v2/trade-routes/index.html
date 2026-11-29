@@ -30,7 +30,8 @@ table.compact td.nm{max-width:min(34vw,420px)}
 /* frozen column headers: the table scrolls inside its own box, the header row stays on top */
 .tw{max-height:calc(100vh - var(--sbh,50px) - 24px);overflow:auto}
 table.compact{overflow:visible}
-table.compact thead th{position:sticky;top:0;z-index:2;background:#0e1626;box-shadow:0 1px 0 #2c3d5a}
+table.compact thead th{position:sticky;top:0;z-index:2;background:#f2a93b;color:#141414;font-weight:700;box-shadow:0 2px 0 #b9761a,0 4px 10px #0009}
+table.compact thead th.srt:hover{color:#fff;background:#d98f22}
 /* wide screens: the table never scrolls by itself, so the header sticks under the banner while the page scrolls */
 @media (min-width:1100px){.tw{overflow:clip;max-height:none}table.compact thead th{top:var(--sbh,50px)}}
 </style>
