@@ -8,6 +8,7 @@ const toast = (t, bad) => { const e = $('#toast'); e.textContent = t; e.classNam
 const SSO = 'https://login.eveonline.com/v2/oauth', ESI = 'https://esi.evetech.net/latest', SCOPE = 'esi-planets.manage_planets.v1';
 let D, SCH = {}, byOut = {}, byName = new Map();
 
+const ico = (id, s = 20) => `<img class="ico" src="https://images.evetech.net/types/${id}/icon?size=${s > 32 ? 64 : 32}" width="${s}" height="${s}" alt="" loading="lazy">`;
 /* ---------- chain ---------- */
 const nm = id => D.types[id][0], tier = id => D.types[id][1];
 function need(prod, perHour){
@@ -27,7 +28,7 @@ function covers(p0s){                               // smallest sets of planet t
 
 function flowSvg(prod, res){
   const ids = Object.keys(res).map(Number), maxT = tier(prod), cols = []; for (let t = 0; t <= maxT; t++) cols.push(ids.filter(i => tier(i) === t).sort((a, b) => nm(a).localeCompare(nm(b))));
-  const W = 168, H = 46, GX = 92, GY = 14, rows = Math.max(...cols.map(c => c.length)), width = cols.length * (W + GX) - GX + 20, height = rows * (H + GY) + 20, pos = {};
+  const W = 214, H = 46, GX = 92, GY = 14, rows = Math.max(...cols.map(c => c.length)), width = cols.length * (W + GX) - GX + 20, height = rows * (H + GY) + 20, pos = {};
   cols.forEach((c, ci) => { const off = (rows - c.length) * (H + GY) / 2; c.forEach((i, ri) => pos[i] = { x:10 + ci * (W + GX), y:10 + off + ri * (H + GY) }); });
   const col = ['#c9913a', '#5fb4d6', '#7bd88f', '#c58be8', '#ef7d6b'];
   let edges = '', nodes = ''; const maxQ = Math.max(...Object.values(res));
@@ -35,7 +36,7 @@ function flowSvg(prod, res){
     for (const [a, aq] of sc.in){ const A = pos[a], B = pos[i], flow = runs * aq, w = 1 + 5 * Math.sqrt(flow / (maxQ * 1.2)), x1 = A.x + W, y1 = A.y + H / 2, x2 = B.x, y2 = B.y + H / 2, mx = (x1 + x2) / 2;
       edges += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col[tier(a)]}" stroke-opacity=".45" stroke-width="${w.toFixed(1)}"><title>${esc(nm(a))} → ${esc(nm(i))}: ${fmt(flow)} / h</title></path>`; } }
   for (const i of ids){ const P = pos[i], t = tier(i), sc = byOut[i], f = sc ? res[i] / (sc.oq * 3600 / sc.cy) : 0;
-    nodes += `<g><rect x="${P.x}" y="${P.y}" width="${W}" height="${H}" rx="6" fill="#0d1526" stroke="${col[t]}" stroke-width="1.5"/><text x="${P.x + 8}" y="${P.y + 18}" fill="#e6ecf8" font-size="13" font-weight="600">${esc(nm(i))}</text><text x="${P.x + 8}" y="${P.y + 35}" fill="#9aa6bd" font-size="11.5">${t ? 'P' + t + ' · ' : 'P0 · '}${fmt(res[i], res[i] < 10 ? 1 : 0)} / h${sc ? ' · ' + Math.ceil(f - 1e-9) + ' factor' + (Math.ceil(f - 1e-9) > 1 ? 'ies' : 'y') : ''}</text></g>`; }
+    nodes += `<g><rect x="${P.x}" y="${P.y}" width="${W}" height="${H}" rx="6" fill="#0d1526" stroke="${col[t]}" stroke-width="1.5"/><image href="https://images.evetech.net/types/${i}/icon?size=64" x="${P.x + 6}" y="${P.y + 6}" width="34" height="34"/><text x="${P.x + 46}" y="${P.y + 19}" fill="#e6ecf8" font-size="13" font-weight="600">${esc(nm(i))}</text><text x="${P.x + 46}" y="${P.y + 36}" fill="#9aa6bd" font-size="11.5">${t ? 'P' + t + ' · ' : 'P0 · '}${fmt(res[i], res[i] < 10 ? 1 : 0)} / h${sc ? ' · ' + Math.ceil(f - 1e-9) + ' factor' + (Math.ceil(f - 1e-9) > 1 ? 'ies' : 'y') : ''}</text></g>`; }
   const heads = cols.map((_, ci) => `<text x="${10 + ci * (W + GX)}" y="8" fill="${col[ci]}" font-size="11" font-weight="700">P${ci}</text>`).join('');
   return `<div class="tw" style="border:1px solid var(--line);border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#0f1830,#070a12 80%);padding:8px 0"><svg viewBox="0 -4 ${width} ${height + 4}" style="display:block;margin:auto;width:100%;height:auto;max-width:${Math.round(width * 1.35)}px;min-width:${Math.min(width, 900)}px">${heads}${edges}${nodes}</svg></div>`;
 }
@@ -46,7 +47,7 @@ function renderChain(){
   let fac = 0, rows = '';
   for (let t = 4; t >= 1; t--) for (const i of lv[4 - t]){
     const s = byOut[i], per = s.oq * 3600 / s.cy, f = res[i] / per; fac += Math.ceil(f - 1e-9);
-    rows += `<tr><td>P${t}</td><td>${esc(nm(i))}</td><td class="r">${fmt(res[i], res[i] < 10 ? 2 : 0)}</td><td class="r">${fmt(per, per < 10 ? 1 : 0)}</td><td class="r"><b>${fmt(f, 2)}</b> → ${Math.ceil(f - 1e-9)}</td><td>${s.in.map(([a, aq]) => `<span class="chip">${fmt(aq)} ${esc(nm(a))}</span>`).join('')} → ${s.oq} per ${s.cy / 60} min</td></tr>`;
+    rows += `<tr><td>P${t}</td><td>${ico(i)}${esc(nm(i))}</td><td class="r">${fmt(res[i], res[i] < 10 ? 2 : 0)}</td><td class="r">${fmt(per, per < 10 ? 1 : 0)}</td><td class="r"><b>${fmt(f, 2)}</b> → ${Math.ceil(f - 1e-9)}</td><td>${s.in.map(([a, aq]) => `<span class="chip">${fmt(aq)} ${ico(a, 16)}${esc(nm(a))}</span>`).join('')} → ${s.oq} per ${s.cy / 60} min</td></tr>`;
   }
   const p0 = lv[4];
   let h = `<div class="kpis"><div><small>Factories needed (rounded up)</small><b>${fac}</b></div><div><small>Raw materials (P0)</small><b>${p0.length}</b></div><div><small>Raw materials per hour</small><b>${fmt(p0.reduce((a, i) => a + res[i], 0))}</b></div></div>`;
@@ -54,7 +55,7 @@ function renderChain(){
   else {
     h += flowSvg(prod, res) + '<p class="dim" style="margin:6px 0 14px;font-size:12.5px">Line thickness follows the quantity moved. Hover a line for the exact flow.</p>';
     h += `<div class="tw"><table class="compact"><thead><tr><th>Tier</th><th>Product</th><th class="r">Needed / h</th><th class="r">One factory makes / h</th><th class="r">Factories</th><th>Recipe</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    h += `<h3 style="margin:16px 0 6px">Raw materials (P0) per hour, and where they come from</h3><div class="tw"><table class="compact"><thead><tr><th>Raw material</th><th class="r">Per hour</th><th>Found on</th></tr></thead><tbody>${p0.map(i => `<tr><td>${esc(nm(i))}</td><td class="r">${fmt(res[i])}</td><td>${p0Planets(i).map(p => `<span class="chip">${p}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>`;
+    h += `<h3 style="margin:16px 0 6px">Raw materials (P0) per hour, and where they come from</h3><div class="tw"><table class="compact"><thead><tr><th>Raw material</th><th class="r">Per hour</th><th>Found on</th></tr></thead><tbody>${p0.map(i => `<tr><td>${ico(i)}${esc(nm(i))}</td><td class="r">${fmt(res[i])}</td><td>${p0Planets(i).map(p => `<span class="chip">${p}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>`;
     const cv = covers(p0);
     h += `<h3 style="margin:16px 0 6px">Fewest planet types that give every raw material</h3>` + (cv.length ? `<p>${cv[0].length > 1 ? cv[0].length + ' planet types are' : '1 planet type is'} enough:</p><p>${cv.slice(0, 8).map(s => `<span class="chip ok">${s.join(' + ')}</span>`).join(' ')}</p>` : '<p class="dim">No combination.</p>');
   }
@@ -87,8 +88,8 @@ function renderSys(){
   out.sort((a, b) => b.ok - a.ok || b.planets - a.planets || a.v[0].localeCompare(b.v[0]));
   const full = out.filter(o => o.ok === p0.length).length, top = out.slice(0, 150);
   const secCol = s => s >= 0.45 ? 'good' : s > 0 ? 'warn' : 'bad';
-  $('#sysOut').innerHTML = `<p>${p0.length} raw materials needed: ${p0.map(t => `<span class="chip t0">${esc(nm(t))}</span>`).join('')}</p><p>${full ? `<b class="good">${fmt(full)}</b> system${full > 1 ? 's' : ''} supply${full > 1 ? '' : 's'} all of them${rad ? ' (with the neighbours)' : ''}.` : '<span class="warn">No system supplies every raw material from this selection; the best ones are listed.</span>'}</p>
-    <div class="tw"><table class="compact"><thead><tr><th>System</th><th>Region</th><th class="r">Sec</th><th class="r">Raw materials</th><th>Missing</th><th>Planets</th></tr></thead><tbody>${top.map(o => `<tr><td><b>${esc(o.v[0])}</b></td><td>${esc(D.reg[o.v[2]])}</td><td class="r ${secCol(o.v[1])}">${o.kd === 'wh' ? 'WH' : (o.v[1] + 0).toFixed(1).replace('-0.0', '0.0')}</td><td class="r">${o.ok} / ${p0.length}</td><td>${o.miss.map(t => `<span class="chip no">${esc(nm(t))}</span>`).join('') || '<span class="good">none</span>'}</td><td>${D.order.map((p, k) => o.v[3][k] ? `${o.v[3][k]} ${p}` : '').filter(Boolean).join(', ')}</td></tr>`).join('')}</tbody></table></div>${out.length > 150 ? `<p class="dim">First 150 of ${fmt(out.length)}. Narrow with a region or "near system".</p>` : ''}`;
+  $('#sysOut').innerHTML = `<p>${p0.length} raw materials needed: ${p0.map(t => `<span class="chip t0">${ico(t)}${esc(nm(t))}</span>`).join('')}</p><p>${full ? `<b class="good">${fmt(full)}</b> system${full > 1 ? 's' : ''} supply${full > 1 ? '' : 's'} all of them${rad ? ' (with the neighbours)' : ''}.` : '<span class="warn">No system supplies every raw material from this selection; the best ones are listed.</span>'}</p>
+    <div class="tw"><table class="compact"><thead><tr><th>System</th><th>Region</th><th class="r">Sec</th><th class="r">Raw materials</th><th>Missing</th><th>Planets</th></tr></thead><tbody>${top.map(o => `<tr><td><b>${esc(o.v[0])}</b></td><td>${esc(D.reg[o.v[2]])}</td><td class="r ${secCol(o.v[1])}">${o.kd === 'wh' ? 'WH' : (o.v[1] + 0).toFixed(1).replace('-0.0', '0.0')}</td><td class="r">${o.ok} / ${p0.length}</td><td>${o.miss.map(t => `<span class="chip no">${ico(t)}${esc(nm(t))}</span>`).join('') || '<span class="good">none</span>'}</td><td>${D.order.map((p, k) => o.v[3][k] ? `${o.v[3][k]} ${p}` : '').filter(Boolean).join(', ')}</td></tr>`).join('')}</tbody></table></div>${out.length > 150 ? `<p class="dim">First 150 of ${fmt(out.length)}. Narrow with a region or "near system".</p>` : ''}`;
 }
 
 /* ---------- colonies ---------- */
@@ -171,17 +172,17 @@ async function loadCol(){
       const pins = (d && d.pins) || [], ex = pins.filter(x => x.extractor_details), fa = pins.filter(x => x.schematic_id);
       const exp = ex.map(x => x.expiry_time ? Date.parse(x.expiry_time) : 0).filter(Boolean).sort((a, b) => a - b), first = exp[0];
       const cls = !ex.length ? '' : first < now ? 'bad' : first - now < 86400000 ? 'warn' : 'good'; if (cls === 'bad' || cls === 'warn') soon++;
-      const made = [...new Set(fa.map(x => SCH[x.schematic_id] ? nm(SCH[x.schematic_id].out) : '').filter(Boolean))];
+      const made = [...new Set(fa.map(x => SCH[x.schematic_id] ? SCH[x.schematic_id].out : 0).filter(Boolean))];
       const held = pins.filter(x => !x.extractor_details && !x.schematic_id).flatMap(x => x.contents || []).reduce((m, c) => (m[c.type_id] = (m[c.type_id] || 0) + c.amount, m), {});
       const exRows = ex.map(x => { const e = Date.parse(x.expiry_time || 0), left = e - now, pct = Math.max(0, Math.min(100, left / (7 * 86400000) * 100)), c = left < 0 ? 'bad' : left < 86400000 ? 'warn' : 'good', pr = D.types[x.extractor_details.product_type_id];
-        return `<div class="ex"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(pr ? pr[0] : '?')} <span class="dim">· ${x.extractor_details.heads ? x.extractor_details.heads.length : '?'} heads</span></span><span class="${c}">${left < 0 ? 'expired ' + ago(-left) + ' ago' : 'ends in ' + ago(left)}</span></div><div class="bar"><i class="${c}" style="width:${left < 0 ? 100 : Math.max(3, pct)}%"></i></div></div>`; }).join('');
+        return `<div class="ex"><div style="display:flex;justify-content:space-between;gap:8px"><span>${x.extractor_details.product_type_id ? ico(x.extractor_details.product_type_id, 18) : ''}${esc(pr ? pr[0] : '?')} <span class="dim">· ${x.extractor_details.heads ? x.extractor_details.heads.length : '?'} heads</span></span><span class="${c}">${left < 0 ? 'expired ' + ago(-left) + ' ago' : 'ends in ' + ago(left)}</span></div><div class="bar"><i class="${c}" style="width:${left < 0 ? 100 : Math.max(3, pct)}%"></i></div></div>`; }).join('');
       const k = t.charId + ':' + p.planet_id;
       cards += `<div class="pcard ${cls}" data-k="${k}"><div class="ptop"><div><b>${esc(n)}</b><div class="dim">${esc(sysName(p.solar_system_id))} · ${esc(cap(p.planet_type))}</div></div><span class="pill ${cls}">${!ex.length ? 'no extractor' : cls === 'bad' ? 'stopped' : cls === 'warn' ? 'ends < 24 h' : 'running'}</span></div>
         <div class="pview" data-k="${k}"></div>
         <div class="pbtn" data-k="${k}"></div>
         <div class="exl">${exRows || '<span class="dim">No extractor.</span>'}</div>
-        <div class="kv"><span class="dim">Factories</span> ${made.map(x => `<span class="chip">${esc(x)}</span>`).join('') || '—'}</div>
-        <div class="kv"><span class="dim">Storage</span> ${Object.entries(held).map(([i, a]) => `<span class="chip ok">${fmt(a)} ${esc(D.types[i] ? D.types[i][0] : '#' + i)}</span>`).join('') || '—'}</div>
+        <div class="kv"><span class="dim">Factories</span> ${made.map(x => `<span class="chip">${ico(x, 16)}${esc(nm(x))}</span>`).join('') || '—'}</div>
+        <div class="kv"><span class="dim">Storage</span> ${Object.entries(held).map(([i, a]) => `<span class="chip ok">${fmt(a)} ${ico(i, 16)}${esc(D.types[i] ? D.types[i][0] : '#' + i)}</span>`).join('') || '—'}</div>
         <div class="dim" style="font-size:11.5px;margin-top:4px">Last update ${ago(now - Date.parse(p.last_update))} ago</div></div>`;
     }
     const exph = r.headers.get('expires'), nextOk = exph ? new Date(exph).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) : '';
@@ -216,7 +217,7 @@ function renderLib(){
   if (!LIB.length){ $('#libOut').innerHTML = '<p class="dim">Nothing yet. Add a setup above: its name, the template exported from the game, and a screenshot of the installation.</p>'; return; }
   $('#libOut').innerHTML = `<div class="lgrid">${list.map(x => { const i = tplInfo(x.json);
     return `<div class="lcard" data-id="${x.id}">${x.img ? `<img src="${x.img}" alt="${esc(x.name)}" data-zoom="1">` : '<div class="noimg">No screenshot</div>'}<div class="lb"><b>${esc(x.name)}</b>
-      <div>${x.type ? `<span class="chip">${esc(x.type)}</span>` : ''}${x.prod ? `<span class="chip ok">${esc(nm(x.prod))}</span>` : ''}${i ? `<span class="chip">${i.pins ? i.pins + ' pins · ' : ''}${i.links} links${i.routes ? ' · ' + i.routes + ' routes' : ''}${i.lv != null ? ' · CC ' + i.lv : ''}</span>` : ''}</div>
+      <div>${x.type ? `<span class="chip">${esc(x.type)}</span>` : ''}${x.prod ? `<span class="chip ok">${ico(x.prod)}${esc(nm(x.prod))}</span>` : ''}${i ? `<span class="chip">${i.pins ? i.pins + ' pins · ' : ''}${i.links} links${i.routes ? ' · ' + i.routes + ' routes' : ''}${i.lv != null ? ' · CC ' + i.lv : ''}</span>` : ''}</div>
       ${x.notes ? `<div class="dim" style="font-size:12.5px;white-space:pre-wrap">${esc(x.notes)}</div>` : ''}
       <div class="la">${x.json ? '<button type="button" data-a="copy">Copy JSON</button><button type="button" data-a="dl">Download .json</button>' : ''}<button type="button" data-a="edit">Edit</button><button type="button" data-a="del">Delete</button></div></div></div>`; }).join('')}</div>${list.length ? '' : '<p class="dim">No setup matches.</p>'}`;
 }
@@ -252,7 +253,7 @@ async function init(){
   D = await (await fetch('pi.json?v=2')).json();
   for (const s of D.sch){ SCH[s.id] = s; byOut[s.out] = s; }
   for (const [id, v] of Object.entries(D.types)) byName.set(v[0], Number(id));
-  const opts = [1, 2, 3, 4].map(t => `<optgroup label="P${t}">${Object.keys(D.types).filter(i => tier(i) === t).sort((a, b) => nm(a).localeCompare(nm(b))).map(i => `<option value="${i}">${esc(nm(i))}</option>`).join('')}</optgroup>`).join('');
+  const opts = [1, 2, 3, 4].map(t => `<optgroup label="P${t}">${Object.keys(D.types).filter(i => tier(i) === t).sort((a, b) => nm(a).localeCompare(nm(b))).map(i => `<option value="${i}">${ico(i)}${esc(nm(i))}</option>`).join('')}</optgroup>`).join('');
   $('#prod').innerHTML = opts; $('#prod2').innerHTML = opts;
   const p = store.get('pi.prod', 0), s = store.get('pi.sys', {});
   if (p) $('#prod').value = p; $('#qty').value = store.get('pi.qty', 10); if (s.prod) $('#prod2').value = s.prod; else if (p) $('#prod2').value = p;
