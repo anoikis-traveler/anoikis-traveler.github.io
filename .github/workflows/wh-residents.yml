@@ -1,0 +1,49 @@
+name: WH residents
+
+# Every Monday: fetches the new daily killmail archives of EVE Ref, recomputes who lives in each wormhole
+# and publishes v2/wh-residents/data/residents.json (read by the WH residents page and by the wormhole map).
+# Free: standard GitHub runners cost nothing in a public repository.
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      batches:
+        description: 'Number of batches of 30 days to fetch (the first run needs about 12 to catch up a whole year)'
+        default: '12'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wh-residents
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch, compute, publish
+        env:
+          BATCHES: ${{ github.event.inputs.batches || '12' }}
+        run: |
+          git config user.name "wh-residents bot"
+          git config user.email "actions@users.noreply.github.com"
+          for i in $(seq 1 "$BATCHES"); do
+            code=0
+            python3 tools/wh-residency/update.py --max-days 30 || code=$?
+            if [ "$code" -ne 0 ] && [ "$code" -ne 10 ]; then exit "$code"; fi
+            git add -A tools/wh-residency v2/wh-residents/data
+            if ! git diff --cached --quiet; then
+              git commit -m "WH residents: data update"
+              git pull --rebase -q origin "${GITHUB_REF_NAME}"
+              git push -q origin "HEAD:${GITHUB_REF_NAME}"
+            fi
+            [ "$code" -eq 0 ] && break
+          done
+          true

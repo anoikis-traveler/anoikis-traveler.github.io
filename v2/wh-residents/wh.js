@@ -98,5 +98,5 @@ async function go(q){
   }catch(e){ $('#out').innerHTML = `<div class="empty"><h3>Something went wrong</h3><p>${esc(e.message)}</p></div>`; }
 }
 $('#f').onsubmit = e => { e.preventDefault(); go($('#q').value); };
-loadData().then(() => { $('#asof').textContent = `Data: killmails from ${DATA.span[0]} to ${DATA.span[1]} (analysis v2.0 of ${DATA.generated}) · ${fmt(Object.keys(DATA.systems).length)} wormholes with a rated corporation`; if (location.hash.length > 1) go(decodeURIComponent(location.hash.slice(1))); }).catch(e => toast(e.message, true));
+loadData().then(() => { $('#asof').textContent = `Data: killmails from ${DATA.span[0]} to ${DATA.span[1]} (updated ${DATA.generated}) · ${fmt(Object.keys(DATA.systems).length)} wormholes with a rated corporation`; if (location.hash.length > 1) go(decodeURIComponent(location.hash.slice(1))); }).catch(e => toast(e.message, true));
 })();
