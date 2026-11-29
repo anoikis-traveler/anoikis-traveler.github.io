@@ -20,6 +20,7 @@ let REGS = [];   // every region that has contracts: k-space and Pochven
 let NAMES = new Map();   // type id -> name
 const itemsCache = new Map();   // contract id -> items (they never change)
 
+const jr = async (r, d) => { try{ const t = await r.text(); return t ? JSON.parse(t) : d; }catch(e){ return d; } };   // an empty or cut answer is not an error: nothing there
 async function esiGet(url){
   let r = null;
   for (let a = 0; a < 3; a++){ try{ r = await fetch(url); }catch(e){ r = null; } if (r && (r.ok || r.status === 404 || r.status === 403)) break; await new Promise(z => setTimeout(z, 700 * (a + 1))); }
@@ -27,22 +28,22 @@ async function esiGet(url){
 }
 async function loadRegions(){
   if (REGS.length) return;
-  try{ const r = await fetch(ESI + '/universe/regions/'); const ids = (await r.json()).filter(i => i < 11000000);
+  try{ const r = await fetch(ESI + '/universe/regions/'); const ids = (await jr(r, [])).filter(i => i < 11000000); if (!ids.length) throw new Error('no regions');
     const n = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(ids) });
-    const nm = new Map((n.ok ? await n.json() : []).map(x => [x.id, x.name])); REGS = ids.map(id => ({ id, name:nm.get(id) || 'Region ' + id })).sort((a, b) => a.name.localeCompare(b.name));
+    const nm = new Map((n.ok ? await jr(n, []) : []).map(x => [x.id, x.name])); REGS = ids.map(id => ({ id, name:nm.get(id) || 'Region ' + id })).sort((a, b) => a.name.localeCompare(b.name));
   }catch(e){ REGS = HUBS.map(h => ({ id:h.region, name:h.short + ' region' })); }
 }
 async function allContracts(region, say){
   const out = []; let page = 1, pages = 1;
   do{ const r = await esiGet(`${ESI}/contracts/public/${region}/?page=${page}`); if (!r || !r.ok) { if (page === 1) throw new Error('ESI did not give the contracts (' + (r ? r.status : 'network') + ')'); break; }
-    pages = Number(r.headers.get('x-pages')) || 1; out.push(...await r.json()); say(`Reading the contract list… page ${page} / ${pages}`); } while (++page <= pages);
+    pages = Number(r.headers.get('x-pages')) || 1; out.push(...await jr(r, [])); say(`Reading the contract list… page ${page} / ${pages}`); } while (++page <= pages);
   return out;
 }
 async function contractItems(id){
   if (itemsCache.has(id)) return itemsCache.get(id);
   const r = await esiGet(`${ESI}/contracts/public/items/${id}/`); if (!r || !r.ok) return null;
-  let items = await r.json(); const pages = Number(r.headers.get('x-pages')) || 1;
-  for (let p = 2; p <= pages; p++){ const q = await esiGet(`${ESI}/contracts/public/items/${id}/?page=${p}`); if (q && q.ok) items = items.concat(await q.json()); }
+  let items = await jr(r, []); const pages = Number(r.headers.get('x-pages')) || 1;
+  for (let p = 2; p <= pages; p++){ const q = await esiGet(`${ESI}/contracts/public/items/${id}/?page=${p}`); if (q && q.ok) items = items.concat(await jr(q, [])); }
   itemsCache.set(id, items); return items;
 }
 async function prices(station, ids, say){
@@ -54,14 +55,14 @@ async function prices(station, ids, say){
 async function esiFuzz(station, ids){
   let r = null; for (let a = 0; a < 3; a++){ try{ r = await fetch(`https://market.fuzzwork.co.uk/aggregates/?station=${station}&types=${ids.join(',')}`); }catch(e){ r = null; } if (r && r.ok) break; await new Promise(z => setTimeout(z, 700 * (a + 1))); }
   if (!r || !r.ok) throw new Error('Fuzzwork did not answer');
-  const j = await r.json(), o = {};
+  const j = await jr(r, {}), o = {};
   for (const k in j){ const x = j[k], bo = Number(x.buy.orderCount) || 0, so = Number(x.sell.orderCount) || 0;
     o[k] = { buy: bo ? (Number(x.buy.percentile) || Number(x.buy.max) || 0) : 0, sell: so ? (Number(x.sell.percentile) || Number(x.sell.min) || 0) : 0 }; }
   return o;
 }
 async function names(ids){
   const need = [...new Set(ids)].filter(i => !NAMES.has(i)); for (let i = 0; i < need.length; i += 900){
-    try{ const r = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need.slice(i, i + 900)) }); if (r.ok) for (const x of await r.json()) NAMES.set(x.id, x.name); }catch(e){} }
+    try{ const r = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need.slice(i, i + 900)) }); if (r.ok) for (const x of await jr(r, [])) NAMES.set(x.id, x.name); }catch(e){} }
 }
 const nm = id => NAMES.get(id) || ('#' + id);
 const shortSt = n => String(n || '').replace(/ - .*$/, '');
@@ -70,7 +71,7 @@ const STN = new Map();   // station id -> system id
 let SECS = null;         // system id -> [name, security]
 async function locate(ids){
   const need = [...new Set(ids)].filter(i => i < 1e9 && !STN.has(i)); let n = 0;
-  const w = async () => { while (n < need.length){ const id = need[n++]; try{ const r = await fetch(`${ESI}/universe/stations/${id}/`); STN.set(id, r.ok ? (await r.json()).system_id : 0); }catch(e){ STN.set(id, 0); } } };
+  const w = async () => { while (n < need.length){ const id = need[n++]; try{ const r = await fetch(`${ESI}/universe/stations/${id}/`); STN.set(id, r.ok ? ((await jr(r, {})).system_id || 0) : 0); }catch(e){ STN.set(id, 0); } } };
   await Promise.all(Array.from({ length:6 }, w));
   await names([...STN.values()].filter(Boolean));
   if (!SECS){ try{ SECS = await (await fetch('../../appraisal/data/sys.json')).json(); }catch(e){ SECS = {}; } }
@@ -96,7 +97,7 @@ async function go(){
     META = { total:all.length, candidates:cand.length };
     if (!cand.length){ RES = []; render(); st.textContent = ''; return; }
     let done = 0; const opened = []; let next = 0;
-    const worker = async () => { while (next < cand.length){ const c = cand[next++]; const it = await contractItems(c.contract_id); if (it) opened.push({ c, it }); bar.style.width = Math.round((S.reg ? 0 : 30) + ++done / cand.length * (S.reg ? 100 : 70)) + '%'; say(`Opening the contracts… ${done} / ${cand.length}`); } };
+    const worker = async () => { while (next < cand.length){ const c = cand[next++]; let it = null; try{ it = await contractItems(c.contract_id); }catch(e){} if (it && it.length) opened.push({ c, it }); bar.style.width = Math.round((S.reg ? 0 : 30) + ++done / cand.length * (S.reg ? 100 : 70)) + '%'; say(`Opening the contracts… ${done} / ${cand.length}`); } };
     await Promise.all(Array.from({ length:6 }, worker));
     const ids = new Set(); for (const o of opened) for (const x of o.it) if (x.is_included !== false) ids.add(x.type_id);
     await names([...ids]);
