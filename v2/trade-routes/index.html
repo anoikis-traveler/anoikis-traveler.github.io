@@ -25,8 +25,11 @@
     <section class="card">
       <h2>Trade routes</h2>
       <div class="opts">
-        <label style="grid-column:1/-1">Hubs to compare
-          <span class="hubs" id="hubs"></span></label>
+        <label style="grid-column:1/-1">Markets
+          <select id="scope"><option value="regions">Whole regions (every high-sec station)</option><option value="hubs">The five trade hubs only</option></select></label>
+        <label style="grid-column:1/-1"><span id="mkLbl">Regions to compare</span>
+          <span class="hubs" id="hubs"></span>
+          <span style="display:flex;gap:6px"><button type="button" class="small" id="regAll">All</button><button type="button" class="small" id="regHub">Hub regions</button><button type="button" class="small" id="regNone">None</button></span></label>
         <label>Sales tax (%)<input id="tax" type="number" step="0.1" min="0" max="15" value="3.6"></label>
         <label>Min margin (%)<input id="minM" type="number" step="1" min="0" value="15"></label>
         <label title="A margin this high is almost always a trap (a stray order): left out">Max margin (%)<input id="maxM" type="number" step="10" min="0" value="300"></label>
@@ -49,6 +52,6 @@
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="trade.js"></script>
+<script src="trade.js?v=2"></script>
 </body>
 </html>

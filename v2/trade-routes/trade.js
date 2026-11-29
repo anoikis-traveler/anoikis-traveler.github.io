@@ -2,6 +2,7 @@
 'use strict';
 /* Trade routes between the five hubs, by direct sale: buy at the sell orders of A, sell into the buy orders of B.
    Prices and volumes: Fuzzwork market aggregates (one station each). Distances: high-sec gates only. */
+const ESI = 'https://esi.evetech.net/latest';
 const HUBS = [
   { k:'jita', short:'Jita', station:60003760, sys:30000142 },
   { k:'amarr', short:'Amarr', station:60008494, sys:30002187 },
@@ -9,6 +10,7 @@ const HUBS = [
   { k:'rens', short:'Rens', station:60004588, sys:30002510 },
   { k:'hek', short:'Hek', station:60005686, sys:30002053 },
 ];
+const HUB_REGIONS = [10000002, 10000043, 10000032, 10000030, 10000042];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -16,11 +18,16 @@ const isk = n => { const a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 1e9 
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
 
-let TYPES = null, GATES = null, SYS = null, CATS = {}, GROUPS = {};
+let TYPES = null, GATES = null, SYS = null, CATS = {}, GROUPS = {}, REGIONS = [];   // REGIONS: regions with at least one high-sec system
 async function loadStatic(){
   if (TYPES) return;
   const [t, g, s] = await Promise.all(['types', 'gates', 'sys'].map(f => fetch(`../../appraisal/data/${f}.json`).then(r => { if (!r.ok) throw new Error('Data file ' + f); return r.json(); })));
   TYPES = t.t; GROUPS = t.g; CATS = t.c; GATES = g; SYS = s;
+  const rs = new Set(); for (const id in g) if (s[id] && s[id][1] >= 0.45) rs.add(g[id][0]);
+  REGIONS = [...rs].map(id => ({ id, name:'Region ' + id }));
+  try{ const r = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(REGIONS.map(x => x.id)) });
+    if (r.ok) for (const x of await r.json()){ const o = REGIONS.find(q => q.id === x.id); if (o) o.name = x.name; } }catch(e){}
+  REGIONS.sort((a, b) => a.name.localeCompare(b.name));
 }
 // high-sec jumps between two systems (gates through low/null excluded)
 const hs = id => SYS[id] && SYS[id][1] >= 0.45;
@@ -31,21 +38,23 @@ function hsDist(a){
 }
 
 // ---- settings
-const S = Object.assign({ hubs:['jita', 'amarr', 'dodixie', 'rens', 'hek'], tax:3.6, minM:15, maxM:300, minU:100000, cargo:60000, budget:2000, share:25, minQ:3, nameQ:'', cats:null }, store.get('trade.s', {}));
+const S = Object.assign({ scope:'regions', regs:null, hubs:['jita', 'amarr', 'dodixie', 'rens', 'hek'], tax:3.6, minM:15, maxM:300, minU:100000, cargo:60000, budget:2000, share:25, minQ:3, nameQ:'', cats:null }, store.get('trade.s', {}));
 const saveS = () => store.set('trade.s', S);
 function readForm(){
-  S.hubs = [...document.querySelectorAll('#hubs input:checked')].map(i => i.value);
+  S.scope = $('#scope').value;
+  if (S.scope === 'hubs') S.hubs = [...document.querySelectorAll('#hubs input:checked')].map(i => i.value);
+  else S.regs = [...document.querySelectorAll('#hubs input:checked')].map(i => Number(i.value));
   for (const k of ['tax', 'minM', 'maxM', 'minU', 'cargo', 'budget', 'share', 'minQ']) S[k] = Number($('#' + k).value) || 0;
   S.nameQ = $('#nameQ').value.trim(); S.cats = [...document.querySelectorAll('#cats input:checked')].map(i => Number(i.value)); saveS();
 }
 
 // ---- market data
 const market = {};   // hub k -> { type id -> { sell, sellVol, buy, buyVol } }
-async function fetchHub(h, ids, onStep){
+async function fetchMkt(h, ids, onStep){
   const out = {}; const chunks = []; for (let i = 0; i < ids.length; i += 200) chunks.push(ids.slice(i, i + 200));
   let next = 0;
   const worker = async () => { while (next < chunks.length){ const c = chunks[next++];
-    let r = null; for (let a = 0; a < 3 && !(r && r.ok); a++){ try{ r = await fetch(`https://market.fuzzwork.co.uk/aggregates/?station=${h.station}&types=${c.join(',')}`); }catch(e){ r = null; } if (!r || !r.ok) await new Promise(z => setTimeout(z, 800 * (a + 1))); }
+    let r = null; for (let a = 0; a < 3 && !(r && r.ok); a++){ try{ r = await fetch(`https://market.fuzzwork.co.uk/aggregates/?${h.station ? 'station=' + h.station : 'region=' + h.region}&types=${c.join(',')}`); }catch(e){ r = null; } if (!r || !r.ok) await new Promise(z => setTimeout(z, 800 * (a + 1))); }
     if (!r || !r.ok) throw new Error('Fuzzwork did not answer for ' + h.short);
     const j = await r.json();
     for (const k in j){ const x = j[k], so = Number(x.sell.orderCount) || 0, bo = Number(x.buy.orderCount) || 0;
@@ -56,11 +65,16 @@ async function fetchHub(h, ids, onStep){
 }
 
 // ---- analysis
+function marketsNow(){
+  if (S.scope === 'hubs') return HUBS.filter(h => S.hubs.includes(h.k)).map(h => ({ ...h, key:h.k }));
+  return REGIONS.filter(r => (S.regs || []).includes(r.id)).map(r => ({ key:'r' + r.id, short:r.name, region:r.id }));
+}
 function analyse(){
-  const tax = S.tax / 100, nameQ = S.nameQ.toLowerCase(), cats = new Set(S.cats), routes = [];
+  const tax = S.tax / 100, nameQ = S.nameQ.toLowerCase(), routes = [], mk = marketsNow();
   const info = new Map(TYPES.map(r => [r[0], r]));
-  for (const A of HUBS) for (const B of HUBS){ if (A === B || !S.hubs.includes(A.k) || !S.hubs.includes(B.k)) continue;
-    const ma = market[A.k], mb = market[B.k]; if (!ma || !mb) continue;
+  const dcache = new Map(); const dist = sy => { if (!dcache.has(sy)) dcache.set(sy, hsDist(sy)); return dcache.get(sy); };
+  for (const A of mk) for (const B of mk){ if (A === B) continue;
+    const ma = market[A.key], mb = market[B.key]; if (!ma || !mb) continue;
     const items = [];
     for (const id in ma){ const a = ma[id], b = mb[id]; if (!b || !a.sell || !b.buy) continue;
       const row = info.get(Number(id)); if (!row) continue;
@@ -69,39 +83,92 @@ function analyse(){
       if (unit < S.minU || m < S.minM || (S.maxM && m > S.maxM)) continue;
       let q = Math.floor(Math.min(a.sellVol, b.buyVol) * S.share / 100); if (q < S.minQ) continue;
       const vol = row[4] || 0.01; items.push({ id:Number(id), name:row[1], buyA:a.sell, sellB:b.buy, net, unit, m, q, vol, perM3:unit / vol, availA:a.sellVol, availB:b.buyVol }); }
-    // fill the cargo and the budget: best profit per m3 first
-    let cargo = S.cargo || Infinity, cash = (S.budget || 0) * 1e6 || Infinity, profit = 0, spent = 0, used = 0; const load = [];
-    for (const it of items.sort((x, y) => y.perM3 - x.perM3)){ if (cargo <= 0 || cash <= 0) break;
-      const n = Math.floor(Math.min(it.q, cargo / it.vol, cash / it.buyA)); if (n < 1) continue;
-      load.push({ ...it, n }); cargo -= n * it.vol; cash -= n * it.buyA; profit += n * it.unit; spent += n * it.buyA; used += n * it.vol; }
     if (!items.length) continue;
-    const d = hsDist(A.sys).get(B.sys);
-    routes.push({ A, B, items:items.sort((x, y) => y.unit * y.q - x.unit * x.q), load, profit, spent, used, jumps:d == null ? null : d });
+    const route = { A, B, items, refined:false, jumps: A.sys && B.sys ? (dist(A.sys).get(B.sys) ?? null) : null };
+    fillLoad(route); routes.push(route);
   }
   return routes.sort((a, b) => b.profit - a.profit);
 }
+// fill the cargo and the budget: best profit per m3 first
+function fillLoad(r){
+  let cargo = S.cargo || Infinity, cash = (S.budget || 0) * 1e6 || Infinity, profit = 0, spent = 0, used = 0; const load = [];
+  for (const it of r.items.slice().sort((x, y) => y.perM3 - x.perM3)){ if (cargo <= 0 || cash <= 0) break;
+    const n = Math.floor(Math.min(it.q, cargo / it.vol, cash / it.buyA)); if (n < 1) continue;
+    load.push({ ...it, n }); cargo -= n * it.vol; cash -= n * it.buyA; profit += n * it.unit; spent += n * it.buyA; used += n * it.vol; }
+  r.items.sort((x, y) => y.unit * y.q - x.unit * x.q); Object.assign(r, { load, profit, spent, used });
+}
+
+// ---- exact orders (regions): where exactly to buy and sell, from the real order books of the NPC stations in high-sec
+async function ordersOf(region, id, type){
+  const out = []; let page = 1, pages = 1;
+  do{ let r = null; for (let a = 0; a < 3 && !(r && (r.ok || r.status === 404)); a++){ try{ r = await fetch(`${ESI}/markets/${region}/orders/?order_type=${type}&type_id=${id}&page=${page}`); }catch(e){ r = null; } if (!r || !(r.ok || r.status === 404)) await new Promise(z => setTimeout(z, 600 * (a + 1))); }
+    if (!r || r.status === 404) break; if (!r.ok) throw new Error('ESI ' + r.status);
+    pages = Number(r.headers.get('x-pages')) || 1; out.push(...await r.json()); } while (++page <= pages);
+  return out.filter(o => o.location_id < 1e9 && SYS[o.system_id] && SYS[o.system_id][1] >= 0.45);   // NPC stations in high-sec
+}
+const walk = (book, n, ok) => { let q = 0, t = 0; for (const o of book){ if (!ok(o, n)) continue; const take = Math.min(o.volume_remain, n - q); q += take; t += take * o.price; if (q >= n) break; } return { q, avg: q ? t / q : 0 }; };
+const stNames = new Map();
+async function nameStations(ids){
+  const need = [...new Set(ids)].filter(i => !stNames.has(i)); if (!need.length) return;
+  try{ const r = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need.slice(0, 900)) }); if (r.ok) for (const x of await r.json()) stNames.set(x.id, x.name); }catch(e){}
+}
+async function refine(route, say){
+  const tax = S.tax / 100, list = route.load.slice(0, 40), res = []; let next = 0, done = 0;
+  const worker = async () => { while (next < list.length){ const it = list[next++];
+    try{ const [sells, buys] = await Promise.all([ordersOf(route.A.region, it.id, 'sell'), ordersOf(route.B.region, it.id, 'buy')]);
+      sells.sort((a, b) => a.price - b.price); buys.sort((a, b) => b.price - a.price);
+      const sa = [...new Set(sells.map(o => o.location_id))], sb = [...new Set(buys.map(o => o.location_id))]; let best = null;
+      for (const la of sa){ const bookA = sells.filter(o => o.location_id === la), wa = walk(bookA, it.n, () => true); if (!wa.q) continue;
+        for (const lb of sb){ const bookB = buys.filter(o => o.location_id === lb), wb = walk(bookB, wa.q, (o, n) => (o.min_volume || 1) <= n); if (!wb.q) continue;
+          const u = Math.min(wa.q, wb.q), a2 = walk(bookA, u, () => true), b2 = walk(bookB, u, (o, n) => (o.min_volume || 1) <= n), prof = u * (b2.avg * (1 - tax) - a2.avg);
+          if (!best || prof > best.prof) best = { prof, u, la, lb, ca:a2.avg, cb:b2.avg, sa:sells.find(o => o.location_id === la).system_id, sb:buys.find(o => o.location_id === lb).system_id }; } }
+      if (best && best.prof > 0) res.push({ ...it, n:best.u, buyA:best.ca, sellB:best.cb, net:best.cb * (1 - tax), unit:best.cb * (1 - tax) - best.ca, m:(best.cb * (1 - tax) - best.ca) / best.ca * 100, la:best.la, lb:best.lb, sysA:best.sa, sysB:best.sb, exact:true });
+    }catch(e){ /* this item stays unrefined: left out */ }
+    say(++done, list.length); } };
+  await Promise.all(Array.from({ length:6 }, worker));
+  await nameStations(res.flatMap(x => [x.la, x.lb]));
+  const dcache = new Map(); const dist = sy => { if (!dcache.has(sy)) dcache.set(sy, hsDist(sy)); return dcache.get(sy); };
+  for (const x of res) x.jumps = dist(x.sysA).get(x.sysB) ?? null;
+  route.exact = res.filter(x => x.jumps != null).sort((a, b) => b.n * b.unit - a.n * a.unit); route.refined = true;
+  route.exactProfit = route.exact.reduce((m, x) => m + x.n * x.unit, 0);
+}
 
 let ROUTES = [], PICK = -1;
+const mname = m => esc(m.short);
 function render(){
   const out = $('#out');
   if (!ROUTES.length){ out.innerHTML = '<div class="empty"><h3>No route with these limits</h3><p>Lower the minimum margin or the minimum profit per unit, or raise the share of the volume.</p></div>'; return; }
-  out.innerHTML = `<div class="dim" style="font-size:12.5px;margin-bottom:8px">Each line: one trip with the cargo and budget you set. Data read at ${new Date(Date.now()).toLocaleTimeString()}.</div>
-    <div class="tw"><table><thead><tr><th>Route</th><th class="r">Jumps (high-sec)</th><th class="r">Items</th><th class="r">Cargo used</th><th class="r">Invested</th><th class="r">Profit per trip</th><th class="r" title="Profit per trip divided by invested ISK">Return</th><th class="r">Profit / jump</th></tr></thead><tbody>
-    ${ROUTES.map((r, i) => `<tr class="rt${i === PICK ? ' on' : ''}" data-r="${i}"><td><b>${esc(r.A.short)} → ${esc(r.B.short)}</b></td><td class="r num">${r.jumps == null ? '<span class="dim" title="No high-sec-only path">—</span>' : r.jumps}</td><td class="r num">${r.items.length}</td><td class="r num">${fmt(r.used)} m³</td><td class="r num">${isk(r.spent)}</td><td class="r num good"><b>${isk(r.profit)}</b></td><td class="r num">${r.spent ? (r.profit / r.spent * 100).toFixed(1) : 0} %</td><td class="r num">${r.jumps ? isk(r.profit / r.jumps) : '—'}</td></tr>`).join('')}
-    </tbody></table></div><div id="detail"></div>`;
-  out.querySelectorAll('[data-r]').forEach(tr => tr.onclick = () => { PICK = Number(tr.dataset.r); render(); document.getElementById('detail').scrollIntoView({ behavior:'smooth', block:'nearest' }); });
+  const reg = S.scope === 'regions';
+  out.innerHTML = `<div class="dim" style="font-size:12.5px;margin-bottom:8px">Each line: one trip with the cargo and budget you set${reg ? '. These are region-wide prices: click a line to find the exact stations (and the real prices there)' : ''}. Data read at ${new Date().toLocaleTimeString()}.</div>
+    <div class="tw"><table><thead><tr><th>Route</th>${reg ? '' : '<th class="r">Jumps (high-sec)</th>'}<th class="r">Items</th><th class="r">Cargo used</th><th class="r">Invested</th><th class="r">Profit per trip</th><th class="r" title="Profit per trip divided by invested ISK">Return</th></tr></thead><tbody>
+    ${ROUTES.slice(0, 150).map((r, i) => `<tr class="rt${i === PICK ? ' on' : ''}" data-r="${i}"><td><b>${mname(r.A)} → ${mname(r.B)}</b>${r.refined ? ' <span class="good" title="Exact stations found">✓</span>' : ''}</td>${reg ? '' : `<td class="r num">${r.jumps == null ? '<span class="dim" title="No high-sec-only path">—</span>' : r.jumps}</td>`}<td class="r num">${r.items.length}</td><td class="r num">${fmt(r.used)} m³</td><td class="r num">${isk(r.spent)}</td><td class="r num good"><b>${isk(r.refined ? r.exactProfit : r.profit)}</b></td><td class="r num">${r.spent ? ((r.refined ? r.exactProfit : r.profit) / r.spent * 100).toFixed(1) : 0} %</td></tr>`).join('')}
+    </tbody></table></div>${ROUTES.length > 150 ? `<p class="dim" style="font-size:12.5px">${ROUTES.length - 150} more routes, less profitable.</p>` : ''}<div id="detail"></div>`;
+  out.querySelectorAll('[data-r]').forEach(tr => tr.onclick = () => pick(Number(tr.dataset.r)));
   if (PICK >= 0) detail(ROUTES[PICK]);
 }
+async function pick(i){
+  PICK = i; render(); const r = ROUTES[i];
+  document.getElementById('detail').scrollIntoView({ behavior:'smooth', block:'nearest' });
+  if (S.scope === 'regions' && !r.refined && !r.busy){
+    r.busy = true; const d = $('#detail'); const say = (n, t) => { const e = $('#refSt'); if (e) e.textContent = `Looking at the real orders… ${n} / ${t}`; };
+    d.insertAdjacentHTML('afterbegin', '<p class="dim" id="refSt">Looking at the real orders…</p>');
+    try{ await refine(r, say); }catch(e){ toast(e.message, true); }
+    r.busy = false; if (PICK === i) render();
+  }
+}
 function detail(r){
-  const d = $('#detail');
-  const multibuy = r.load.map(x => `${x.name} ${x.n}`).join('\n');
-  d.innerHTML = `<h3 class="sub">${esc(r.A.short)} → ${esc(r.B.short)}: the load</h3>
-    <div class="cats"><span>Profit<b>${isk(r.profit)}</b></span><span>Invested<b>${isk(r.spent)}</b></span><span>Cargo<b>${fmt(r.used)} / ${S.cargo ? fmt(S.cargo) : '∞'} m³</b></span><span>Lines<b>${r.load.length}</b></span></div>
+  const d = $('#detail'), reg = S.scope === 'regions';
+  if (reg && !r.refined){ d.innerHTML = '<p class="dim" id="refSt">Looking at the real orders…</p>'; return; }
+  const rows = reg ? r.exact : r.load, profit = reg ? r.exactProfit : r.profit, spent = rows.reduce((m, x) => m + x.n * x.buyA, 0), used = rows.reduce((m, x) => m + x.n * x.vol, 0);
+  const multibuy = rows.map(x => `${x.name} ${x.n}`).join('\n');
+  if (!rows.length){ d.innerHTML = `<h3 class="sub">${mname(r.A)} → ${mname(r.B)}</h3><div class="empty"><h3>Nothing left at the real orders</h3><p>The region-wide best prices are not in the same high-sec NPC stations, or the orders are too thin. Try another route.</p></div>`; return; }
+  d.innerHTML = `<h3 class="sub">${mname(r.A)} → ${mname(r.B)}: the load</h3>
+    <div class="cats"><span>Profit<b>${isk(profit)}</b></span><span>Invested<b>${isk(spent)}</b></span><span>Cargo<b>${fmt(used)} / ${S.cargo ? fmt(S.cargo) : '∞'} m³</b></span><span>Lines<b>${rows.length}</b></span></div>
     <div style="margin-bottom:8px"><button type="button" class="small" id="cpAll">Copy the shopping list (name, quantity)</button></div>
-    <div class="tw"><table><thead><tr><th>Item</th><th class="r">Quantity</th><th class="r">Buy at ${esc(r.A.short)}</th><th class="r">Sell at ${esc(r.B.short)}</th><th class="r" title="After the sales tax">Margin</th><th class="r">Profit / unit</th><th class="r">m³ / unit</th><th class="r">Profit</th><th class="r" title="Total of the orders on each side">In the market (buy / sell)</th></tr></thead><tbody>
-    ${r.load.sort((a, b) => b.n * b.unit - a.n * a.unit).map(x => `<tr><td><b>${esc(x.name)}</b> <button type="button" class="small ghost" data-cp="${esc(x.name)}" title="Copy the name">⧉</button></td><td class="r num">${fmt(x.n)}</td><td class="r num">${isk(x.buyA)}</td><td class="r num">${isk(x.sellB)}</td><td class="r num good">${x.m.toFixed(1)} %</td><td class="r num">${isk(x.unit)}</td><td class="r num">${x.vol >= 100 ? fmt(x.vol) : x.vol}</td><td class="r num"><b>${isk(x.n * x.unit)}</b></td><td class="r num dim">${fmt(x.availA)} / ${fmt(x.availB)}</td></tr>`).join('')}
+    <div class="tw"><table><thead><tr><th>Item</th><th class="r">Quantity</th>${reg ? '<th>Buy at</th><th>Sell at</th><th class="r">Jumps</th>' : ''}<th class="r">Buy${reg ? '' : ' at ' + mname(r.A)}</th><th class="r">Sell${reg ? '' : ' at ' + mname(r.B)}</th><th class="r" title="After the sales tax">Margin</th><th class="r">Profit / unit</th><th class="r">m³ / unit</th><th class="r">Profit</th>${reg ? '' : '<th class="r" title="Total of the orders on each side">In the market (buy / sell)</th>'}</tr></thead><tbody>
+    ${rows.map(x => `<tr><td><b>${esc(x.name)}</b> <button type="button" class="small ghost" data-cp="${esc(x.name)}" title="Copy the name">⧉</button></td><td class="r num">${fmt(x.n)}</td>${reg ? `<td>${esc(stNames.get(x.la) || x.la)}</td><td>${esc(stNames.get(x.lb) || x.lb)}</td><td class="r num">${x.jumps}</td>` : ''}<td class="r num">${isk(x.buyA)}</td><td class="r num">${isk(x.sellB)}</td><td class="r num good">${x.m.toFixed(1)} %</td><td class="r num">${isk(x.unit)}</td><td class="r num">${x.vol >= 100 ? fmt(x.vol) : x.vol}</td><td class="r num"><b>${isk(x.n * x.unit)}</b></td>${reg ? '' : `<td class="r num dim">${fmt(x.availA)} / ${fmt(x.availB)}</td>`}</tr>`).join('')}
     </tbody></table></div>
-    ${r.items.length > r.load.length ? `<p class="dim" style="font-size:12.5px">${r.items.length - r.load.length} more item${r.items.length - r.load.length > 1 ? 's' : ''} pay but do not fit in the cargo or the budget.</p>` : ''}`;
+    ${reg ? '<p class="dim" style="font-size:12.5px">Prices are the real averages for the quantity, from the order books of the NPC stations in high-sec (structures are left out). Sell prices respect the minimum volume of each buy order.</p>' : r.items.length > r.load.length ? `<p class="dim" style="font-size:12.5px">${r.items.length - r.load.length} more item${r.items.length - r.load.length > 1 ? 's' : ''} pay but do not fit in the cargo or the budget.</p>` : ''}`;
   $('#cpAll').onclick = () => navigator.clipboard.writeText(multibuy).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true));
   d.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.cp).then(() => toast('Copied: ' + b.dataset.cp)));
 }
@@ -109,27 +176,41 @@ function detail(r){
 // ---- go
 async function go(){
   readForm();
-  if (S.hubs.length < 2) return toast('Tick at least two hubs', true);
+  const mk = marketsNow();
+  if (mk.length < 2) return toast('Tick at least two markets', true);
   const st = $('#st'), pb = $('#pb'), bar = pb.firstElementChild; $('#go').disabled = true; pb.hidden = false; bar.style.width = '0';
   try{
     await loadStatic();
     const cats = new Set(S.cats);
     const ids = TYPES.filter(r => r[6] > 0 && GROUPS[r[5]] && cats.has(GROUPS[r[5]][1])).map(r => r[0]);
-    const hubs = HUBS.filter(h => S.hubs.includes(h.k)); let done = 0; const total = hubs.length * Math.ceil(ids.length / 200);
-    st.textContent = `Reading ${ids.length} items in ${hubs.length} hubs…`;
-    for (const h of hubs){ market[h.k] = null; }
-    await Promise.all(hubs.map(async h => { market[h.k] = await fetchHub(h, ids, () => { done++; bar.style.width = Math.round(done / total * 100) + '%'; st.textContent = `Reading the markets… ${done} / ${total}`; }); }));
-    ROUTES = analyse(); PICK = ROUTES.length ? 0 : -1; render(); st.textContent = ROUTES.length + ' route' + (ROUTES.length === 1 ? '' : 's');
+    let done = 0; const total = mk.length * Math.ceil(ids.length / 200);
+    st.textContent = `Reading ${ids.length} items in ${mk.length} markets…`;
+    for (const m of mk){ market[m.key] = null; }
+    await Promise.all(mk.map(async m => { market[m.key] = await fetchMkt(m, ids, () => { done++; bar.style.width = Math.round(done / total * 100) + '%'; st.textContent = `Reading the markets… ${done} / ${total}`; }); }));
+    ROUTES = analyse(); PICK = -1; render(); st.textContent = ROUTES.length + ' route' + (ROUTES.length === 1 ? '' : 's');
+    if (ROUTES.length) pick(0);
   }catch(e){ st.textContent = ''; toast(e.message, true); }
   $('#go').disabled = false; pb.hidden = true;
 }
 
 // ---- setup
+function drawMarkets(){
+  const box = $('#hubs');
+  if (S.scope === 'hubs'){ box.className = 'hubs'; box.innerHTML = HUBS.map(h => `<label><input type="checkbox" value="${h.k}"${S.hubs.includes(h.k) ? ' checked' : ''}>${h.short}</label>`).join(''); $('#mkLbl').textContent = 'Hubs to compare (the station of each hub)'; return; }
+  $('#mkLbl').textContent = 'Regions to compare (all their high-sec stations)';
+  box.className = 'cats2'; box.style.maxHeight = '190px';
+  box.innerHTML = REGIONS.map(r => `<label><input type="checkbox" value="${r.id}"${S.regs.includes(r.id) ? ' checked' : ''}>${esc(r.name)}${HUB_REGIONS.includes(r.id) ? ' <span class="dim">hub</span>' : ''}</label>`).join('');
+}
 (async function setup(){
-  $('#hubs').innerHTML = HUBS.map(h => `<label><input type="checkbox" value="${h.k}"${S.hubs.includes(h.k) ? ' checked' : ''}>${h.short}</label>`).join('');
+  try{ await loadStatic(); }catch(e){ toast(e.message, true); return; }
+  if (!S.regs) S.regs = REGIONS.map(r => r.id);
+  $('#scope').value = S.scope; drawMarkets();
+  $('#scope').onchange = () => { S.scope = $('#scope').value; saveS(); drawMarkets(); };
+  $('#regAll').onclick = () => { document.querySelectorAll('#hubs input').forEach(i => i.checked = true); };
+  $('#regNone').onclick = () => { document.querySelectorAll('#hubs input').forEach(i => i.checked = false); };
+  $('#regHub').onclick = () => { document.querySelectorAll('#hubs input').forEach(i => { i.checked = S.scope === 'hubs' || HUB_REGIONS.includes(Number(i.value)); }); };
   for (const k of ['tax', 'minM', 'maxM', 'minU', 'cargo', 'budget', 'share', 'minQ']) $('#' + k).value = S[k];
   $('#nameQ').value = S.nameQ;
-  try{ await loadStatic(); }catch(e){ toast(e.message, true); return; }
   const have = {}; for (const r of TYPES) if (r[6] > 0 && GROUPS[r[5]]) have[GROUPS[r[5]][1]] = (have[GROUPS[r[5]][1]] || 0) + 1;
   const skip = new Set([9, 91, 16, 2118]);   // blueprints, skins, skills, sequence binders: not worth carrying by default
   if (!S.cats) S.cats = Object.keys(have).map(Number).filter(c => !skip.has(c));
