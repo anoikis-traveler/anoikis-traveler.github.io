@@ -20,6 +20,13 @@
 .kpis{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}.kpis>div{flex:1 1 140px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 12px}.kpis small{display:block;color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}.kpis b{font-family:var(--display);font-size:1.45rem;letter-spacing:.03em}
 .how{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:4px;padding:10px 14px;margin:0 0 12px;font-size:13.5px;line-height:1.5}.steps2{margin:6px 0 12px;padding-left:20px;line-height:1.6;font-size:14px}
 details.adv summary{cursor:pointer;color:var(--dim);font-size:12.5px;margin-top:10px} h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;font-size:1.05rem;margin:16px 0 6px}
+
+/* use the whole screen: the table gets every pixel the window has, and stacks under the form on a narrow one */
+main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0,1fr)!important}
+table.compact td.nm{max-width:min(34vw,420px)}
+@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)!important}.left{position:static!important;max-height:none!important}}
+@media (max-width:1700px){table.compact td,table.compact th{white-space:normal;padding:5px 6px;font-size:13px}table.compact td.nm{max-width:none;overflow:visible;text-overflow:clip}table.compact td.num,table.compact th.num{white-space:nowrap}}
+@media (max-width:1400px){table.compact td,table.compact th{padding:5px 4px;font-size:12px}}
 </style>
 </head>
 <body><script src="/site-nav.js?v=5"></script>
