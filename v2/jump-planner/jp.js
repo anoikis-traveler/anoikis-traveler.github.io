@@ -30,7 +30,7 @@ const secCol = s => { const r = secR(s); return r <= 0 ? '#e0524d' : r < 0.5 ? '
 
 /* ---------- state ---------- */
 const P = store.get('at.jp', {});
-let route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
+let AVOID = store.get('at.jp.avoid', []), route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
 let params = null;
 
 function ship(){ return SHIPS.find(s => s.id === $('#ship').value) || SHIPS[0]; }
@@ -99,12 +99,14 @@ function render(){
       html += HS[destIdx] && pr.sh.hs
         ? `<div class="how warn">A jump drive cannot land in high-sec, and you accept no high-sec stargate jumps. The jumps below take you to <b>${nm}</b>, <b>${fmt(route.gap, 2)} ly</b> from <b>${dn}</b>: allow some high-sec stargate jumps to finish the trip by gate.</div>`
         : `<div class="how warn">No complete route with these settings. The closest you can get is <b>${nm}</b>, still <b>${fmt(route.gap, 2)} ly</b> from <b>${dn}</b>: ${HS[destIdx] ? 'a jump drive cannot land in high-sec.' : 'the gap is wider than your jump range, with no stop in between that works.'} ${pr.sh.hs ? 'Allow more high-sec stargate jumps, raise Jump Drive Calibration or remove avoided systems.' : 'Raise Jump Drive Calibration or remove avoided systems (only jump freighters and black ops can use high-sec stargates as a shortcut).'} The route below leads to that closest stop.</div>`; }
+    if (route.alt){ const A = legs(route.alt, pr), cur = route.partial;
+      html += `<div class="how alt"><b>${cur ? 'A complete route exists with a few high-sec gate jumps' : (L.jumps - A.jumps) + ' jump' + (L.jumps - A.jumps > 1 ? 's' : '') + ' fewer is possible with ' + A.gates + ' high-sec gate jump' + (A.gates > 1 ? 's' : '')}</b>: ${A.jumps} jumps, ${A.gates} gate jumps, ${fmt(A.dist, 2)} ly, ${fmt(A.fuel)} isotopes, fatigue at the end ${mins(A.fatEnd)} (now ${mins(L.fatEnd)}). <button type="button" class="small" id="useAlt">Show this route</button></div>`; }
     html += `<div class="kpis"><div><small>Jumps</small><b>${L.jumps}</b></div>${pr.sh.hs ? `<div><small>High-sec gate jumps</small><b>${L.gates}</b></div>` : ''}<div><small>Distance</small><b>${fmt(L.dist, 2)} ly</b></div><div><small>Isotopes</small><b>${fmt(L.fuel)}</b></div><div><small>Time between first and last jump</small><b>${mins(L.wait)}</b></div><div><small>Fatigue at the end</small><b>${mins(L.fatEnd)}</b></div><div><small>Ready to jump again in</small><b>${mins(L.ready)}</b></div></div>`;
     let ji = 0;
     html += `<div class="tw"><table class="compact"><thead><tr><th>#</th><th>From</th><th>To</th><th>Region</th><th class="r">Sec</th><th class="r">Distance</th><th class="r">Isotopes</th><th class="r">Fatigue before</th><th class="r">Fatigue after</th><th class="r">Wait after</th></tr></thead><tbody>`
       + L.rows.map((l, i) => l.gate
         ? `<tr data-f="${l.from}" class="gt"><td>⇢</td><td>${esc(NAME[l.from])}</td><td><b>${esc(NAME[l.to])}</b></td><td>${esc(REGN[REG[l.to]])}</td><td class="r" style="color:${secCol(SEC[l.to])}">${secR(SEC[l.to]).toFixed(1)}</td><td class="r" colspan="5"><span class="dim">${l.n} stargate jump${l.n > 1 ? 's' : ''} (${l.names.map(x => esc(NAME[x])).join(' → ')}): no fatigue</span></td></tr>`
-        : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b></td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly${l.gj != null ? ` <span class="dim">(${l.gj} by gate)</span>` : ''}</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
+        : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b>${l.b !== destIdx ? ` <button type="button" class="small" data-av="${esc(NAME[l.b])}" title="Plan again without this system" style="padding:0 5px;font-size:11px">avoid</button>` : ''}</td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly${l.gj != null ? ` <span class="dim">(${l.gj} by gate)</span>` : ''}</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
       + `</tbody></table></div><p class="hint">Click a row to see the range around the system you leave from. The wait after the last jump is the time before you can jump again. Gate jumps count no fatigue and are taken as instant.</p>`;
   } else if (focus >= 0){
     html += `<div class="kpis"><div><small>Range</small><b>${fmt(pr.range, 2)} ly</b></div><div><small>Systems in range</small><b id="nIn">…</b></div><div><small>Isotopes at full range</small><b>${fmt(pr.range * pr.fuel)}</b></div></div>`;
@@ -122,6 +124,8 @@ function render(){
   $('#vTop').onclick = () => { view.pitch = Math.PI / 2; view.yaw = 0; draw(); };
   $('#vReset').onclick = () => { view = { yaw:0.6, pitch:0.55, zoom:1 }; draw(); };
   out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
+  out.querySelectorAll('[data-av]').forEach(b => b.onclick = e => { e.stopPropagation(); avAdd(b.dataset.av); go(); });
+  const ua = $('#useAlt'); if (ua) ua.onclick = () => { const alt = route.alt; delete route.alt; const back = route; alt.alt = null; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast('Showing the route with fewer jumps. Press “Plan the jumps” to go back to your settings.'); };
   bindCanvas(); buildPts(); draw();
 }
 
@@ -195,14 +199,30 @@ function draw(){
 }
 
 /* ---------- run ---------- */
+function avRender(){
+  const box = $('#avList'); if (!box) return;
+  box.innerHTML = AVOID.length ? AVOID.map((n, i) => `<span style="display:inline-flex;align-items:center;gap:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:2px 4px 2px 9px;font-size:12.5px">${esc(n)}<button type="button" data-rm="${i}" title="Use it again" style="border:0;background:none;color:var(--dim);padding:0 4px;cursor:pointer">✕</button></span>`).join('') : '<span class="dim" style="font-size:12.5px">None. You can also click “avoid” beside a stop in the route.</span>';
+  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { AVOID.splice(+b.dataset.rm, 1); store.set('at.jp.avoid', AVOID); avRender(); });
+}
+function avAdd(name){ const k = find(name); if (k < 0){ toast('Unknown system.', true); return false; } const n = NAME[k]; if (!AVOID.includes(n)){ AVOID.push(n); store.set('at.jp.avoid', AVOID); } avRender(); return true; }
 let destIdx = -1;
+const jc = r => r.types.filter(t => t === 'j').length, gc = r => r.types.filter(t => t === 'g').length;
+// is there a shorter way (fewer jumps) that needs only a few high-sec stargate jumps? Look for the smallest number of gates that gets it
+function alternative(a, b, pr, avoid, cur, altMax){
+  if (!pr.sh.hs || altMax <= 0) return null;
+  const run = h => plan(a, b, { ...pr, H:h }, 'jumps', avoid), better = r => !r.partial && (cur.partial || jc(r) < jc(cur));
+  let hi = run(altMax); if (!better(hi)) return null;
+  let lo = 0, best = hi, bh = altMax;                       // the smallest budget that already does it
+  while (lo < bh){ const m = (lo + bh) >> 1, r = run(m); if (better(r)){ best = r; bh = m; } else lo = m + 1; }
+  return best;
+}
 function go(){
   params = readParams();
   const a = find($('#from').value), b = find($('#to').value);
-  store.set('at.jp', { ship:$('#ship').value, jdc:$('#jdc').value, jfc:$('#jfc').value, jfs:$('#jfs').value, fat0:$('#fat0').value, hsg:$('#hsg').value, from:$('#from').value, to:$('#to').value, mode:$('#mode').value, avoid:$('#avoid').value });
+  store.set('at.jp', { ship:$('#ship').value, jdc:$('#jdc').value, jfc:$('#jfc').value, jfs:$('#jfs').value, fat0:$('#fat0').value, hsg:$('#hsg').value, alt:$('#alt').value, from:$('#from').value, to:$('#to').value, mode:$('#mode').value });
   if (a === -2 || a < 0){ toast(a === -1 ? 'Unknown starting system.' : 'Choose the system you start from.', true); return; }
   if (b === -1){ toast('Unknown destination system.', true); return; }
-  const avoid = new Set(); for (const nm of $('#avoid').value.split(',')) { const k = find(nm); if (k >= 0) avoid.add(k); }
+  const avoid = new Set(); for (const nm of AVOID) { const k = find(nm); if (k >= 0) avoid.add(k); }
   avoid.delete(a); avoid.delete(b);
   prepare(params, avoid, a);
   route = null; focus = a; hover = -1; destIdx = b;
@@ -216,6 +236,8 @@ function go(){
       const t0 = performance.now(), r = plan(a, b, params, $('#mode').value, avoid);
       $('#st').textContent = `${Math.round(performance.now() - t0)} ms`;
       route = r;
+      const alt = alternative(a, b, params, avoid, r, Math.max(0, Math.min(30, Math.floor(+$('#alt').value || 0))));
+      if (alt) route.alt = alt;
     }
   }
   if (route){ const fj = route.path.find((u, k) => route.types[k] === 'j'); if (fj != null) focus = fj; }
@@ -230,8 +252,9 @@ async function init(){
   d.s.forEach((s, i) => { ID[i] = s[0]; NAME[i] = s[1]; REG[i] = s[2]; SEC[i] = s[3]; X[i] = s[4]; Y[i] = s[5]; Z[i] = s[6]; byName.set(String(s[1]).toLowerCase(), i); });
   try{ const gp = await (await fetch('gates.json?v=1')).json(), ix = new Map(ID.map((x, i) => [x, i])); GN = Array.from({ length:N }, () => []); for (const [x, y] of gp){ const i = ix.get(x), j = ix.get(y); if (i != null && j != null){ GN[i].push(j); GN[j].push(i); } } }catch(e){ GN = Array.from({ length:N }, () => []); }
   $('#sysl').innerHTML = NAME.map(n => `<option value="${esc(n)}">`).join('');
-  for (const k of ['ship', 'jdc', 'jfc', 'jfs', 'fat0', 'hsg', 'from', 'to', 'mode', 'avoid']) if (P[k] != null && $('#' + k)) $('#' + k).value = P[k];
-  const jf = () => { $('#jfL').style.display = ship().jf ? '' : 'none'; $('#hsL').style.display = ship().hs ? '' : 'none'; }; jf(); $('#ship').onchange = jf;
+  for (const k of ['ship', 'jdc', 'jfc', 'jfs', 'fat0', 'hsg', 'alt', 'from', 'to', 'mode']) if (P[k] != null && $('#' + k)) $('#' + k).value = P[k];
+  const jf = () => { $('#jfL').style.display = ship().jf ? '' : 'none'; $('#hsL').style.display = $('#altL').style.display = ship().hs ? '' : 'none'; }; jf(); $('#ship').onchange = jf;
+  avRender(); $('#avAdd').onclick = () => { if (avAdd($('#avIn').value)) $('#avIn').value = ''; }; $('#avIn').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); if (avAdd($('#avIn').value)) $('#avIn').value = ''; } });
   $('#go').onclick = go;
   for (const k of ['from', 'to']) $('#' + k).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   if (P.from && find(P.from) >= 0) go();

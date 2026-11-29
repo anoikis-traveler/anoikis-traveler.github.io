@@ -32,7 +32,7 @@ main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0
 .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 </style>
 </head>
-<body><script src="/site-nav.js?v=10"></script>
+<body><script src="/site-nav.js?v=11"></script>
 <main>
   <div class="left">
     <section class="card">
@@ -45,11 +45,14 @@ main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0
         <label id="jfL">Jump Freighters skill<select id="jfs"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
         <label>Current jump fatigue (min)<input id="fat0" type="number" min="0" step="1" value="0"></label>
         <label id="hsL" style="grid-column:1/-1" title="Jump freighters and black ops can take stargates through high-sec between two jumps: a regional gate can save many light-years">High-sec stargate jumps you accept (max)<input id="hsg" type="number" min="0" max="30" step="1" value="8"></label>
+        <label id="altL" style="grid-column:1/-1" title="Each time, the planner also checks whether a route with fewer jumps exists that needs only a few high-sec stargate jumps, and suggests it">Suggest a route with fewer jumps if it needs at most (high-sec gate jumps)<input id="alt" type="number" min="0" max="30" step="1" value="6"></label>
         <label style="grid-column:1/-1">From<input id="from" list="sysl" placeholder="system name" autocomplete="off"></label>
         <label style="grid-column:1/-1">To (optional: leave empty to see only the range)<input id="to" list="sysl" placeholder="system name" autocomplete="off"></label>
         <label style="grid-column:1/-1">Optimise for
           <select id="mode"><option value="jumps">Fewest jumps</option><option value="fat">Lowest jump fatigue (shortest total waiting)</option><option value="dist">Shortest total distance (least fuel)</option></select></label>
-        <label style="grid-column:1/-1">Systems to avoid (comma separated)<input id="avoid" placeholder="(optional)" autocomplete="off"></label>
+        <div style="grid-column:1/-1"><span style="font-size:12.5px;color:var(--dim)">Systems never to use (jumps or gates)</span>
+          <div style="display:flex;gap:6px;margin-top:4px"><input id="avIn" list="sysl" placeholder="add a system…" autocomplete="off" style="flex:1"><button type="button" class="small" id="avAdd">Add</button></div>
+          <div id="avList" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"></div></div>
       </div>
       <datalist id="sysl"></datalist>
       <div class="go"><button type="button" class="primary" id="go">Plan the jumps</button> <span class="dim" id="st"></span></div>
@@ -61,6 +64,6 @@ main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="jp.js?v=2"></script>
+<script src="jp.js?v=4"></script>
 </body>
 </html>

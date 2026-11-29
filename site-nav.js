@@ -90,7 +90,7 @@
   if (!window.I18N) {
     /* the guide has its own translations: only the banner goes through i18n.js there */
     if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
-    var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=5'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=6'; document.head.appendChild(sc);
   }
 
   function put() {
