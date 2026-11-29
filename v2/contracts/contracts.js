@@ -66,6 +66,17 @@ async function names(ids){
 const nm = id => NAMES.get(id) || ('#' + id);
 const shortSt = n => String(n || '').replace(/ - .*$/, '');
 
+const STN = new Map();   // station id -> system id
+let SECS = null;         // system id -> [name, security]
+async function locate(ids){
+  const need = [...new Set(ids)].filter(i => i < 1e9 && !STN.has(i)); let n = 0;
+  const w = async () => { while (n < need.length){ const id = need[n++]; try{ const r = await fetch(`${ESI}/universe/stations/${id}/`); STN.set(id, r.ok ? (await r.json()).system_id : 0); }catch(e){ STN.set(id, 0); } } };
+  await Promise.all(Array.from({ length:6 }, w));
+  await names([...STN.values()].filter(Boolean));
+  if (!SECS){ try{ SECS = await (await fetch('../../appraisal/data/sys.json')).json(); }catch(e){ SECS = {}; } }
+}
+const sysOf = c => STN.get(c.start_location_id) || 0;
+const secTxt = sy => { const x = SECS && SECS[sy]; return x ? ` <span style="color:${x[1] >= 0.45 ? '#5fd68a' : x[1] > 0 ? '#f2c94b' : '#ef5a5a'}">${x[1].toFixed(1)}</span>` : ''; };
 let RES = [], PICK = -1, SHOW = 20, META = {};
 async function go(){
   await loadRegions();
@@ -106,6 +117,7 @@ async function go(){
     }
     await names(RES.filter(r => r.c.start_location_id < 1e9).map(r => r.c.start_location_id)); await names(RES.map(r => r.c.region));
     RES = RES.filter(r => r.gain >= S.minI * 1e6 && r.pct >= S.minG).sort((a, b) => b.gain - a.gain);
+    say('Locating the stations…'); await locate(RES.map(r => r.c.start_location_id));
     PICK = RES.length ? 0 : -1; SHOW = 20; render(); st.textContent = RES.length + ' contract' + (RES.length === 1 ? '' : 's');
   }catch(e){ st.textContent = ''; toast(e.message, true); }
   $('#go').disabled = false; pb.hidden = true;
@@ -117,8 +129,8 @@ function render(){
   const best = RES[0];
   out.innerHTML = `<div class="how"><b>How to read it.</b> <b>Price</b> is what the contract asks. <b>Worth</b> is what its items would bring <u>if you sell them at once</u> to the buy orders of ${esc((HUBS.find(h => h.station === S.mkt) || {}).short || 'the hub')}, after the tax. <b>Gain</b> = worth − price. Click a contract to see its items. Blueprints are left out of the value; check the items in game.</div>
     <div class="kpis"><div><small>Best gain</small><b class="good">${isk(best.gain)} ISK</b></div><div><small>Contracts found</small><b>${RES.length}</b></div><div><small>Opened</small><b>${META.candidates} / ${fmt(META.total || 0)}</b></div></div>
-    <div class="tw"><table class="compact"><thead><tr><th>Contract</th><th>Where</th><th class="r" title="What the contract asks">Price (ISK)</th><th class="r" title="Value if sold at once to the buy orders, after tax">Worth (ISK)</th><th class="r">Gain (ISK)</th><th class="r">Gain %</th><th class="r" title="Items with no market price (blueprints are always left out)">Unpriced</th><th class="r" title="Blueprints in the contract: left out of the value">Blueprints</th></tr></thead><tbody>
-    ${RES.slice(0, SHOW).map((r, i) => `<tr class="ct${i === PICK ? ' on' : ''}" data-i="${i}"><td class="nm" title="${esc(r.c.title || '')}"><b>${esc(r.c.title || (r.lines.length + ' item' + (r.lines.length > 1 ? 's' : '')))}</b></td><td class="dim" title="${esc(nm(r.c.start_location_id))}">${r.c.start_location_id < 1e9 ? esc(shortSt(nm(r.c.start_location_id))) : 'Structure'} <span title="Region">· ${esc(nm(r.c.region))}</span></td><td class="r num">${isk(r.c.price)}</td><td class="r num">${isk(r.sellNow)}</td><td class="r num good"><b>${isk(r.gain)}</b></td><td class="r num">${r.pct.toFixed(0)} %</td><td class="r num ${r.unpriced ? 'bad' : 'dim'}">${r.unpriced ? fmt(r.unpriced) : '—'}</td><td class="r num dim">${r.bp ? fmt(r.bp) : '—'}</td></tr>`).join('')}
+    <div class="tw"><table class="compact"><thead><tr><th>Contract</th><th>System</th><th>Station</th><th>Region</th><th class="r" title="What the contract asks">Price (ISK)</th><th class="r" title="Value if sold at once to the buy orders, after tax">Worth (ISK)</th><th class="r">Gain (ISK)</th><th class="r">Gain %</th><th class="r" title="Items with no market price (blueprints are always left out)">Unpriced</th><th class="r" title="Blueprints in the contract: left out of the value">Blueprints</th></tr></thead><tbody>
+    ${RES.slice(0, SHOW).map((r, i) => `<tr class="ct${i === PICK ? ' on' : ''}" data-i="${i}"><td class="nm" title="${esc(r.c.title || '')}"><b>${esc(r.c.title || (r.lines.length + ' item' + (r.lines.length > 1 ? 's' : '')))}</b></td><td>${sysOf(r.c) ? `<b>${esc(nm(sysOf(r.c)))}</b>${secTxt(sysOf(r.c))}` : '<span class="dim">?</span>'}</td><td class="nm" title="${esc(nm(r.c.start_location_id))}">${r.c.start_location_id < 1e9 ? esc(nm(r.c.start_location_id)) : '<span class="dim">Player structure ' + r.c.start_location_id + '</span>'}</td><td class="dim">${esc(nm(r.c.region))}</td><td class="r num">${isk(r.c.price)}</td><td class="r num">${isk(r.sellNow)}</td><td class="r num good"><b>${isk(r.gain)}</b></td><td class="r num">${r.pct.toFixed(0)} %</td><td class="r num ${r.unpriced ? 'bad' : 'dim'}">${r.unpriced ? fmt(r.unpriced) : '—'}</td><td class="r num dim">${r.bp ? fmt(r.bp) : '—'}</td></tr>`).join('')}
     </tbody></table></div>${RES.length > SHOW ? `<p><button type="button" class="small" id="more">Show ${Math.min(20, RES.length - SHOW)} more</button></p>` : ''}<div id="detail"></div>`;
   out.querySelectorAll('[data-i]').forEach(tr => tr.onclick = () => { PICK = Number(tr.dataset.i); render(); document.getElementById('detail').scrollIntoView({ behavior:'smooth', block:'nearest' }); });
   const m = $('#more'); if (m) m.onclick = () => { SHOW += 20; render(); };
@@ -127,7 +139,7 @@ function render(){
 function detail(r){
   const d = $('#detail'), lines = r.lines.slice().sort((a, b) => b.q * b.buy - a.q * a.buy);
   d.innerHTML = `<h3 class="sub">Contract ${r.c.contract_id}${r.c.title ? ' · ' + esc(r.c.title) : ''}</h3>
-    <ol class="steps2" style="margin:6px 0 12px;padding-left:20px;line-height:1.6"><li>Go to <b>${r.c.start_location_id < 1e9 ? esc(nm(r.c.start_location_id)) : 'the structure ' + r.c.start_location_id}</b> (${esc(nm(r.c.region))}) and open the public contracts (Contracts → Public → search by the issuer or the price).</li><li>It asks <b>${fmt(r.c.price)} ISK</b>; its items are worth about <b>${fmt(r.sellNow)} ISK</b> sold at once, or <b>${fmt(r.listed)} ISK</b> if you list them (both after tax).</li><li>Expected gain: <b class="good">${isk(r.gain)} ISK</b> sold at once, <b>${isk(r.gainL)} ISK</b> listed.</li></ol>
+    <ol class="steps2" style="margin:6px 0 12px;padding-left:20px;line-height:1.6"><li>Go to <b>${r.c.start_location_id < 1e9 ? esc(nm(r.c.start_location_id)) : 'the structure ' + r.c.start_location_id}</b>${sysOf(r.c) ? ' in the system <b>' + esc(nm(sysOf(r.c))) + '</b>' + secTxt(sysOf(r.c)) : ''}, region ${esc(nm(r.c.region))} and open the public contracts (Contracts → Public → search by the issuer or the price).</li><li>It asks <b>${fmt(r.c.price)} ISK</b>; its items are worth about <b>${fmt(r.sellNow)} ISK</b> sold at once, or <b>${fmt(r.listed)} ISK</b> if you list them (both after tax).</li><li>Expected gain: <b class="good">${isk(r.gain)} ISK</b> sold at once, <b>${isk(r.gainL)} ISK</b> listed.</li></ol>
     <p style="margin:0 0 8px"><button type="button" class="small" id="cpItems">Copy the items (name, quantity)</button> <button type="button" class="small" id="cpItems2" title="Item name and quantity separated by a tab: pastes into a spreadsheet">Copy as a table</button></p>
     <div class="tw"><table class="compact"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r" title="Price at the buy orders">Buy order</th><th class="r" title="Price at the sell orders">Sell order</th><th class="r">Worth (ISK)</th></tr></thead><tbody>
     ${lines.slice(0, 40).map(x => `<tr><td class="nm"><b>${esc(NAMES.get(x.id) || '#' + x.id)}</b>${x.bpc ? ' <span class="dim">(blueprint copy)</span>' : ''}</td><td class="r num">${fmt(x.q)}</td><td class="r num">${x.bp ? '<span class="dim">left out</span>' : x.buy ? isk(x.buy) : '<span class="bad">no price</span>'}</td><td class="r num">${x.sell ? isk(x.sell) : '—'}</td><td class="r num"><b>${isk(x.q * x.buy)}</b></td></tr>`).join('')}
