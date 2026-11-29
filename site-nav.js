@@ -25,13 +25,13 @@
     { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// }
   ];
 
-  // the PI planner and the wallet are for the site owner's characters only, for now: the link only shows for them
+  // the wallet is for the site owner's characters only, for now: the link only shows for them
   var OWN = false;
   try { var OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
     for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('whmap.tok.') === 0) { var t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWNERS.indexOf(t.charName) >= 0) OWN = true; } }
     JSON.parse(localStorage.getItem('fit.chars') || '[]').forEach(function (t) { if (OWNERS.indexOf(t.charName) >= 0) OWN = true; });
   } catch (e) {}
-  if (!OWN) LINKS = LINKS.filter(function (l) { return l.k !== 'pi' && l.k !== 'wallet'; });
+  if (!OWN) LINKS = LINKS.filter(function (l) { return l.k !== 'wallet'; });
 
   var css = '' +
     ':root{--sbh:46px}' +
@@ -92,7 +92,7 @@
   if (!window.I18N) {
     /* the guide has its own translations: only the banner goes through i18n.js there */
     if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
-    var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=14'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=15'; document.head.appendChild(sc);
   }
 
   function put() {
