@@ -29,6 +29,7 @@ const D = {
   // Display
   'Display':['Affichage', 'Anzeige', 'Visualización'], 'Colour':['Couleur', 'Farbe', 'Color'], 'Colour systems by':['Colorer les systèmes selon', 'Systeme färben nach', 'Colorear los sistemas por'],
   'Grey + wormholes':['Gris + wormholes', 'Grau + Wurmlöcher', 'Gris + agujeros de gusano'], 'Security':['Sécurité', 'Sicherheit', 'Seguridad'], 'Constellation':['Constellation', 'Konstellation', 'Constelación'],
+  'Switch to 3D':['Passer en 3D', 'Zu 3D wechseln', 'Cambiar a 3D'], 'Switch to 2D':['Passer en 2D', 'Zu 2D wechseln', 'Cambiar a 2D'],
   'Follow me':['Me suivre', 'Mir folgen', 'Seguirme'], 'Top view':['Vue de dessus', 'Draufsicht', 'Vista superior'], 'Alliance logos':['Logos d\'alliance', 'Allianzlogos', 'Logos de alianza'],
   'Height lines':['Lignes de hauteur', 'Höhenlinien', 'Líneas de altura'], 'Recenter':['Recentrer', 'Zentrieren', 'Centrar'],
   'Switch region and recenter automatically when your character jumps':['Change de région et recentre quand ton perso saute', 'Wechselt die Region und zentriert, wenn dein Charakter springt', 'Cambia de región y centra cuando tu personaje salta'],
