@@ -196,15 +196,15 @@ const say = m => { $('#st').textContent = m; };
 function fillChars(){
   const cs = chars(), sel = $('#char');
   sel.innerHTML = cs.map(t => `<option value="${t.charId}">${esc(t.charName)}</option>`).join('');
-  if (!cs.length){ $('#charSt').innerHTML = 'Log in on the <a href="../">map</a> first: your characters then show here.'; return; }
-  if (!cs.some(t => String(t.charId) === String(CFG.char))) CFG.char = String(cs[0].charId);
-  sel.value = CFG.char; scopeSt();
+  if (cs.length){ if (!cs.some(t => String(t.charId) === String(CFG.char))) CFG.char = String(cs[0].charId); sel.value = CFG.char; }
+  scopeSt();
 }
+// the login button is always there: it asks EVE for the assets (and location) access, for the character chosen above or for any character
 function scopeSt(){
-  const t = store.get('whmap.tok.' + CFG.char, null), ok = t && scopesOf(t).includes(SCOPE_ASSETS), box = $('#charSt');
-  if (!t){ box.textContent = ''; return; }
-  box.innerHTML = ok ? '<span style="color:var(--ok)">✓ Assets access granted</span>' : 'This character has not allowed access to its assets yet. <button type="button" class="small" id="allow">Allow assets (EVE login)</button>';
-  const b = $('#allow'); if (b) b.onclick = () => login(t);
+  const t = store.get('whmap.tok.' + CFG.char, null), ok = t && scopesOf(t).includes(SCOPE_ASSETS), box = $('#charSt'), b = $('#allow');
+  box.innerHTML = !chars().length ? 'No character logged in on this browser yet.' : ok ? '<span style="color:var(--ok)">✓ Assets access granted</span>' : '<span class="bad">Assets access not granted yet.</span>';
+  b.textContent = ok ? 'Log in again with EVE' : 'Allow the assets access (EVE login)';
+  b.classList.toggle('primary', !ok); b.onclick = () => login(t);
 }
 async function startOf(t){
   const typed = $('#startIn').value.trim();
