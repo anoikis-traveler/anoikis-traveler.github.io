@@ -128,9 +128,13 @@ function detail(r){
   const d = $('#detail'), lines = r.lines.slice().sort((a, b) => b.q * b.buy - a.q * a.buy);
   d.innerHTML = `<h3 class="sub">Contract ${r.c.contract_id}${r.c.title ? ' · ' + esc(r.c.title) : ''}</h3>
     <ol class="steps2" style="margin:6px 0 12px;padding-left:20px;line-height:1.6"><li>Go to <b>${r.c.start_location_id < 1e9 ? esc(nm(r.c.start_location_id)) : 'the structure ' + r.c.start_location_id}</b> (${esc(nm(r.c.region))}) and open the public contracts (Contracts → Public → search by the issuer or the price).</li><li>It asks <b>${fmt(r.c.price)} ISK</b>; its items are worth about <b>${fmt(r.sellNow)} ISK</b> sold at once, or <b>${fmt(r.listed)} ISK</b> if you list them (both after tax).</li><li>Expected gain: <b class="good">${isk(r.gain)} ISK</b> sold at once, <b>${isk(r.gainL)} ISK</b> listed.</li></ol>
+    <p style="margin:0 0 8px"><button type="button" class="small" id="cpItems">Copy the items (name, quantity)</button> <button type="button" class="small" id="cpItems2" title="Item name and quantity separated by a tab: pastes into a spreadsheet">Copy as a table</button></p>
     <div class="tw"><table class="compact"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r" title="Price at the buy orders">Buy order</th><th class="r" title="Price at the sell orders">Sell order</th><th class="r">Worth (ISK)</th></tr></thead><tbody>
     ${lines.slice(0, 40).map(x => `<tr><td class="nm"><b>${esc(NAMES.get(x.id) || '#' + x.id)}</b>${x.bpc ? ' <span class="dim">(blueprint copy)</span>' : ''}</td><td class="r num">${fmt(x.q)}</td><td class="r num">${x.bp ? '<span class="dim">left out</span>' : x.buy ? isk(x.buy) : '<span class="bad">no price</span>'}</td><td class="r num">${x.sell ? isk(x.sell) : '—'}</td><td class="r num"><b>${isk(x.q * x.buy)}</b></td></tr>`).join('')}
     </tbody></table></div>${lines.length > 40 ? `<p class="dim" style="font-size:12px">${lines.length - 40} more lines (small values).</p>` : ''}`;
+  const nameOf = x => NAMES.get(x.id) || ('#' + x.id), real = lines.filter(x => !x.bp);
+  $('#cpItems').onclick = () => navigator.clipboard.writeText(real.map(x => `${nameOf(x)} ${x.q}`).join('\n')).then(() => toast(real.length + ' lines copied'), () => toast('Copy not allowed', true));
+  $('#cpItems2').onclick = () => navigator.clipboard.writeText(real.map(x => `${nameOf(x)}\t${x.q}`).join('\n')).then(() => toast(real.length + ' lines copied (name, quantity)'), () => toast('Copy not allowed', true));
 }
 
 (function setup(){
