@@ -20,6 +20,11 @@ let REGS = [];   // every region that has contracts: k-space and Pochven
 let NAMES = new Map();   // type id -> name
 const itemsCache = new Map();   // contract id -> items (they never change)
 
+/* The result is kept in the browser (IndexedDB): leaving the page, or reloading it, loses nothing. The items of a contract never change, so they are kept too. */
+const idb = { db:null,
+  open(){ return this.db || (this.db = new Promise((ok, no) => { const q = indexedDB.open('trade-contracts', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); })); },
+  async get(k){ try{ const d = await this.open(); return await new Promise(ok => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); }catch(e){ return undefined; } },
+  async set(k, v){ try{ const d = await this.open(); await new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = ok; }); }catch(e){} } };
 const jr = async (r, d) => { try{ const t = await r.text(); return t ? JSON.parse(t) : d; }catch(e){ return d; } };   // an empty or cut answer is not an error: nothing there
 async function esiGet(url){
   let r = null;
@@ -82,7 +87,7 @@ function exWhy(){ const e = META.ex; if (!e) return '';
   const p = []; if (e.other) p.push(`${fmt(e.other)} are not item exchanges (auctions, couriers)`); if (e.price) p.push(`${fmt(e.price)} are outside the price range`); if (e.where) p.push(`${fmt(e.where)} are not in the hub station`); if (e.struct) p.push(`${fmt(e.struct)} are in player structures (tick the box to include them)`);
   const cut = e.pool - META.candidates;
   return `<p class="dim" style="font-size:12.5px;margin:0 0 10px">Of the ${fmt(e.total)} contracts read: ${p.join(', ')}. ${fmt(e.pool)} match${cut > 0 ? `, and ${fmt(cut)} were not opened because of the limit “Contracts to open” (raise it, or change the order)` : ': all of them were opened'}.</p>`; }
-let RES = [], PICK = -1, SHOW = 20, META = {};
+let RES = [], PICK = -1, SHOW = 20, META = {}, saved = null;
 async function go(){
   await loadRegions();
   for (const k of ['reg', 'mkt']) S[k] = Number($('#' + k).value); S.where = $('#where').value; S.struct = $('#struct').checked; S.order = $('#order').value;
@@ -108,8 +113,9 @@ async function go(){
     META = { total:all.length, candidates:cand.length, ex };
     if (!cand.length){ RES = []; render(); st.textContent = ''; return; }
     let done = 0; const opened = []; let next = 0;
-    const worker = async () => { while (next < cand.length){ const c = cand[next++]; let it = null; try{ it = await contractItems(c.contract_id); }catch(e){} if (it && it.length) opened.push({ c, it }); bar.style.width = Math.round((S.reg ? 0 : 30) + ++done / cand.length * (S.reg ? 100 : 70)) + '%'; say(`Opening the contracts… ${done} / ${cand.length}`); } };
+    const worker = async () => { while (next < cand.length){ const c = cand[next++]; let it = null; try{ it = await contractItems(c.contract_id); }catch(e){} if (it && it.length) opened.push({ c, it }); bar.style.width = Math.round((S.reg ? 0 : 30) + ++done / cand.length * (S.reg ? 100 : 70)) + '%'; say(`Opening the contracts… ${done} / ${cand.length}`); if (done % 200 === 0) idb.set('items', [...itemsCache.entries()]); } };
     await Promise.all(Array.from({ length:10 }, worker));
+    idb.set('items', [...itemsCache.entries()].filter(([k]) => cand.some(c => c.contract_id === k)));
     const ids = new Set(); for (const o of opened) for (const x of o.it) if (x.is_included !== false) ids.add(x.type_id);
     await names([...ids]);
     for (const o of opened) for (const x of o.it) if (x.is_blueprint_copy) ids.delete(x.type_id);
@@ -131,7 +137,8 @@ async function go(){
     RES = RES.filter(r => r.gain >= S.minI * 1e6 && r.pct >= S.minG).sort((a, b) => b.gain - a.gain);
     await names(RES.flatMap(r => [r.c.issuer_id, r.c.issuer_corporation_id]).filter(Boolean));
     say('Locating the stations…'); await locate(RES.map(r => r.c.start_location_id));
-    PICK = RES.length ? 0 : -1; SHOW = 20; render(); st.textContent = RES.length + ' contract' + (RES.length === 1 ? '' : 's');
+    PICK = RES.length ? 0 : -1; SHOW = 20; saved = null; render(); st.textContent = RES.length + ' contract' + (RES.length === 1 ? '' : 's');
+    idb.set('result', { t:Date.now(), S:{ ...S }, RES, META, names:[...NAMES.entries()], stn:[...STN.entries()] });
   }catch(e){ st.textContent = ''; toast(e.message, true); }
   $('#go').disabled = false; pb.hidden = true;
 }
@@ -140,7 +147,7 @@ function render(){
   const out = $('#out');
   if (!RES.length){ out.innerHTML = `<div class="empty"><h3>No contract cheaper than its content</h3><p>${META.candidates ? `${META.candidates} contract${META.candidates > 1 ? 's' : ''} opened (among ${fmt(META.total || 0)} in the region): none gains the minimum you set. Lower the minimum gain, or widen the price range and the number of contracts to open.` : `Nothing in the region matches this price range${S.where === 'hub' ? ' in the hub station' : ''}. Widen the range, or choose “Anywhere in the region”.`}</p></div>`; return; }
   const best = RES[0];
-  out.innerHTML = `<div class="how"><b>How to read it.</b> <b>Price</b> is what the contract asks. <b>Worth</b> is what its items would bring <u>if you sell them at once</u> to the buy orders of ${esc((HUBS.find(h => h.station === S.mkt) || {}).short || 'the hub')}, after the tax. <b>Gain</b> = worth − price. Click a contract to see its items. Blueprints are left out of the value; check the items in game.</div>
+  out.innerHTML = (saved ? `<div class="how" style="border-left-color:var(--ok)">Results kept from <b>${new Date(saved).toLocaleString()}</b>: they stay here when you change page. Prices and contracts move, so press <b>Read the contracts</b> again to refresh.</div>` : '') + `<div class="how"><b>How to read it.</b> <b>Price</b> is what the contract asks. <b>Worth</b> is what its items would bring <u>if you sell them at once</u> to the buy orders of ${esc((HUBS.find(h => h.station === S.mkt) || {}).short || 'the hub')}, after the tax. <b>Gain</b> = worth − price. Click a contract to see its items. Blueprints are left out of the value; check the items in game.</div>
     <div class="kpis"><div><small>Best gain</small><b class="good">${isk(best.gain)} ISK</b></div><div><small>Contracts found</small><b>${RES.length}</b></div><div><small>Opened</small><b>${fmt(META.candidates)} / ${fmt(META.total || 0)}</b></div></div>
     ${exWhy()}
     <div class="tw"><table class="compact"><thead><tr><th>Contract</th><th title="The character who made the contract">Issuer</th><th>System</th><th>Station</th><th>Region</th><th class="r" title="What the contract asks">Price (ISK)</th><th class="r" title="Value if sold at once to the buy orders, after tax">Worth (ISK)</th><th class="r">Gain (ISK)</th><th class="r">Gain %</th><th class="r" title="Items with no market price (blueprints are always left out)">Unpriced</th><th class="r" title="Blueprints in the contract: left out of the value">Blueprints</th></tr></thead><tbody>
@@ -171,5 +178,10 @@ function detail(r){
   $('#reg').value = S.reg; $('#where').value = S.where; $('#mkt').value = S.mkt;
   for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) $('#' + k).value = S[k];
   $('#go').onclick = go;
+  (async () => { const [it, res] = await Promise.all([idb.get('items'), idb.get('result')]);
+    if (Array.isArray(it)) for (const [k, v] of it) if (!itemsCache.has(k)) itemsCache.set(k, v);
+    if (res && Array.isArray(res.RES)){ for (const [k, v] of res.names || []) NAMES.set(k, v); for (const [k, v] of res.stn || []) STN.set(k, v);
+      if (!SECS){ try{ SECS = await (await fetch('../../appraisal/data/sys.json')).json(); }catch(e){ SECS = {}; } }
+      RES = res.RES; META = res.META || {}; saved = res.t; PICK = RES.length ? 0 : -1; render(); $('#st').textContent = RES.length + ' contract' + (RES.length === 1 ? '' : 's') + ' (kept)'; } })();
 })();
 })();
