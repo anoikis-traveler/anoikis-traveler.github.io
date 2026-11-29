@@ -34,6 +34,10 @@ h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;
         <label class="chk" style="grid-column:1/-1"><input id="struct" type="checkbox"> Include player structures (you need the right to dock)</label>
         <label style="grid-column:1/-1">Value the items at the prices of
           <select id="mkt"></select></label>
+        <label style="grid-column:1/-1">My position <span style="font-size:11.5px">(to count the jumps to each contract)</span>
+          <input id="posIn" list="sysList" placeholder="System name, e.g. Jita" autocomplete="off"><datalist id="sysList"></datalist>
+          <span style="display:flex;gap:6px;align-items:center"><select id="posChar" style="flex:1"></select><button type="button" class="small" id="posMe">Use my character</button></span>
+          <span class="dim" id="posSt" style="font-size:11.5px"></span></label>
         <label>Price from (M ISK)<input id="pMin" type="number" step="1" min="0" value="1"></label>
         <label>Price to (M ISK)<input id="pMax" type="number" step="100" min="0" value="2000"></label>
         <label title="Each contract needs one request: more contracts, longer wait">Contracts to open<input id="maxN" type="number" step="50" min="10" max="20000" value="1500"></label>
@@ -52,6 +56,6 @@ h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="contracts.js?v=4"></script>
+<script src="contracts.js?v=5"></script>
 </body>
 </html>
