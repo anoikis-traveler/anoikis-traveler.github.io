@@ -722,7 +722,7 @@ body.nf #hint{transform:translateY(-16px)}
       <div class="btns">
         <button id="btnFollow" type="button" aria-pressed="true" title="Switch region and recenter automatically when your character jumps">Follow me</button>
         <button id="btnTop" type="button" title="Top-down view, like the in-game map">Top view</button>
-        <button id="btnFlat" type="button" aria-pressed="false" title="2D: the chain as cards, like a wormhole mapper" hidden>2D</button>
+        <button id="btnFlat" type="button" aria-pressed="false" title="2D: systems laid out flat, like DOTLAN">2D</button>
         <button id="btnSov" type="button" aria-pressed="true" title="Null-sec: the logo of the alliance holding the sovereignty on each system">Alliance logos</button>
         <button id="btnChain" class="proxy" type="button" aria-pressed="false" title="Flat map of your chains">Chain</button>
         <button id="btnAll" class="proxy" type="button" aria-pressed="false" title="A small flat map of each of your chains, side by side">All chains</button>
@@ -1077,8 +1077,8 @@ function setupR(id, keepCam){
   if (typeof statMax === 'function'){ statMaxCache = statMax(); setTimeout(renderStats, 0); }
   if (!keepCam){ cam.zoom = R.chain ? 0.85 : 1; cam.px = 0; cam.py = 0; if (isFlat()) flatOpenView(); }
   // a chain map (Alpha, Beta…) opens seen from above; the regional maps get back the angle you had
-  if (R.chain && !keepCam){ if (cam.pitchBefore == null) cam.pitchBefore = cam.pitch; cam.yaw = 0; cam.pitch = Math.PI / 2; }
-  else if (!R.chain && cam.pitchBefore != null){ cam.pitch = cam.pitchBefore; cam.pitchBefore = null; }
+  if (R.chain && chain2d && !keepCam){ if (cam.pitchBefore == null) cam.pitchBefore = cam.pitch; cam.yaw = 0; cam.pitch = Math.PI / 2; }
+  else if ((!R.chain || !chain2d) && cam.pitchBefore != null){ cam.pitch = cam.pitchBefore; cam.pitchBefore = null; }
   if (isFlat()){ cam.yaw = 0; cam.pitch = Math.PI / 2; }
   if (sel && !byId[sel]) sel = null;
   computeRoute(); render(); renderPanel(); if (typeof renderAct === 'function') renderAct();
@@ -3413,7 +3413,10 @@ function proj(p){
 /* ---------- 2D view: each system a card on a grid, none over another (chain maps open in it; regional maps on demand) ----------
    The cards keep the layout of the map seen from above: each takes the free grid cell nearest to its real place. */
 let norm3 = null, flatCell = null, pitch3 = null, flatTaken = new Set();
-const isFlat = () => !!(R && R.chain);   // chain maps (Alpha, Beta…, Thera, Turnur, Pochven): always the 2D mapper
+let flat2d = !!store.get('whmap.reg.flat2d', false);
+let chain2d = store.get('whmap.reg.chain2d', true) !== false;   // chain maps open in 2D, as before
+const isFlat = () => !!(R && (R.chain ? chain2d : flat2d));
+const flatOn = () => R && R.chain ? chain2d : flat2d;   // chain maps (Alpha, Beta…, Thera, Turnur, Pochven): always the 2D mapper
 /* a chain in 2D, like the wormhole mappers (Pathfinder, Wanderer): a tree from its way in, left to right, one card per system */
 function flatTree(){
   const ids = Object.keys(norm3), set = new Set(ids), adjm = {};
@@ -3438,18 +3441,31 @@ function flatTree(){
 function flatGrid(){
   if (R.chain) return flatTree();
   const ids = Object.keys(norm3), own = ids.filter(id => !byId[id] || !byId[id].ext), n = Math.max(1, ids.length);
-  const xs = ids.map(id => norm3[id].x), zs = ids.map(id => norm3[id].z);
+  // the game's own 2D map (CCP's position2D) when the region file has it, else the top view of the 3D positions
+  const has = ids.every(id => byId[id] && byId[id].u != null), B = {};
+  if (has){ const o2 = own.length ? own : ids, cu = o2.reduce((a, id) => a + byId[id].u, 0) / o2.length, cv = o2.reduce((a, id) => a + byId[id].v, 0) / o2.length;
+    let r2 = 1e-9; for (const id of o2) r2 = Math.max(r2, Math.hypot(byId[id].u - cu, byId[id].v - cv));
+    for (const id of ids) B[id] = { x:(byId[id].u - cu) / r2, z:(byId[id].v - cv) / r2 }; }
+  else for (const id of ids) B[id] = { x:norm3[id].x, z:norm3[id].z };
+  const bi = own.length ? own : ids, xs = bi.map(id => B[id].x), zs = bi.map(id => B[id].z);
   const bw = Math.max(0.3, Math.max(...xs) - Math.min(...xs)), bh = Math.max(0.3, Math.max(...zs) - Math.min(...zs)), A = 2.6;   // a card is 2.6 times wider than tall
-  const ch = Math.sqrt(bw * bh / (4.5 * A * n)), cw = ch * A, mx = (Math.max(...xs) + Math.min(...xs)) / 2, mz = (Math.max(...zs) + Math.min(...zs)) / 2;
-  const taken = new Set(), out = {};
-  const order = own.slice().sort((a, b) => Math.hypot(norm3[a].x - mx, norm3[a].z - mz) - Math.hypot(norm3[b].x - mx, norm3[b].z - mz)).concat(ids.filter(id => !own.includes(id)));
-  for (const id of order){
-    const gx = Math.round((norm3[id].x - mx) / cw), gz = Math.round((norm3[id].z - mz) / ch); let best = null;
-    for (let r = 0; r < 60 && !best; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++){
-      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const k = (gx + dx) + ',' + (gz + dz); if (taken.has(k)) continue;
-      const d = (dx * cw) ** 2 + (dz * ch) ** 2; if (!best || d < best.d) best = { k, x:gx + dx, z:gz + dz, d }; }
-    taken.add(best.k); out[id] = { x:mx + best.x * cw, y:0, z:mz + best.z * ch };
+  const ch = Math.sqrt(bw * bh / ((has ? 4.5 : 4.5) * A * n)), cw = ch * A, mx = (Math.max(...xs) + Math.min(...xs)) / 2, mz = (Math.max(...zs) + Math.min(...zs)) / 2;
+  // DOTLAN way: every system keeps its true place seen from above; boxes that touch are pushed apart, the least possible
+  const out = {}, P = {}, O = {}, bw2 = cw * 1.0, bh2 = ch * 1.15;
+  for (const id of ids){ P[id] = { x:mx + (B[id].x - mx) * 1.0, z:mz + (B[id].z - mz) * 1.0 }; O[id] = { x:P[id].x, z:P[id].z }; }
+  for (let it = 0; it < 900; it++){
+    let moved = 0;
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++){
+      const a = P[ids[i]], b = P[ids[j]]; if (Math.abs(b.x - a.x) > bw2 || Math.abs(b.z - a.z) > bh2) continue; const dx = b.x - a.x, dz = b.z - a.z, ox = bw2 - Math.abs(dx), oz = bh2 - Math.abs(dz);
+      if (ox <= 0 || oz <= 0) continue; moved++;
+      if (ox * 1.6 < oz * 1) { const m = ox / 2 * (dx >= 0 ? 1 : -1) || ox / 2; a.x -= m; b.x += m; }
+      else { const m = oz / 2 * (dz >= 0 ? 1 : -1) || oz / 2; a.z -= m; b.z += m; }
+    }
+    if (it < 500) for (const id of ids){ P[id].x += (O[id].x - P[id].x) * 0.03; P[id].z += (O[id].z - P[id].z) * 0.03; }
+    if (!moved && it > 500) break;
   }
+  const taken = new Set();
+  for (const id of ids){ out[id] = { x:P[id].x, y:0, z:P[id].z }; taken.add(Math.round((P[id].x - mx) / cw) + ',' + Math.round((P[id].z - mz) / ch)); }
   return { norm:out, hubAt:{}, cell:{ cw, ch }, mx, mz, taken };
 }
 // the free grid cell nearest to a system (for a wormhole end drawn as a card next to it); `more` = cells taken in this drawing
@@ -3474,7 +3490,7 @@ const flatPos = store.get('whmap.reg.flatPos', {});     // systems moved by hand
 const flatKey = () => R ? String(R.chain ? 'C:' + R.chain : R.region.id) : '';
 function applyFlat(toggled){
   if (!norm3) return;
-  const b = $('#btnFlat'); if (b){ b.setAttribute('aria-pressed', String(isFlat())); b.hidden = true; }
+    const b = $('#btnFlat'); if (b){ b.setAttribute('aria-pressed', String(isFlat())); b.hidden = false; b.textContent = flatOn() ? '3D' : '2D'; b.title = flatOn() ? 'Back to the 3D map' : '2D: systems laid out flat, like DOTLAN'; }
   if (isFlat()){
     if (!R._flat){ R._flat = flatGrid(); const mv = flatPos[flatKey()] || {};
       for (const id in mv){ if (R._flat.norm[id]) R._flat.norm[id] = { x:mv[id].x, y:0, z:mv[id].z }; else if (R._flat.hubAt && R._flat.hubAt[id]) R._flat.hubAt[id] = { x:mv[id].x, y:0, z:mv[id].z }; } }
@@ -4481,7 +4497,8 @@ function setupInput(){
   $('#btnRF').onclick = () => { SET.routeFocus = SET.routeFocus ? 0 : 1; saveSettings(); applySettings('routeFocus'); syncRF(); if (!$('#wSet').hidden) renderSettings(); };
   syncRF();
   $('#btnTop').onclick = () => { if (isFlat()) return; keepPivot(() => { cam.yaw = 0; cam.pitch = Math.PI / 2; }); render(); };
-  $('#btnFlat').onclick = () => { if (!R || !R.chain) return; const k = 'flatChain'; SET[k] = SET[k] ? 0 : 1; saveSettings(); applyFlat(true); if (isFlat()) flatOpenView(); else { cam.zoom = 0.85; cam.px = 0; cam.py = 0; } render(); if (!$('#wSet').hidden) renderSettings(); };
+  $('#btnFlat').onclick = () => { if (!R) return; if (R.chain){ chain2d = !chain2d; store.set('whmap.reg.chain2d', chain2d); } else { flat2d = !flat2d; store.set('whmap.reg.flat2d', flat2d); }
+    applyFlat(true); if (isFlat()){ flatOpenView(); if (!R.chain) cam.zoom = 1.5; } else { cam.zoom = R.chain ? 0.85 : 1; cam.px = 0; cam.py = 0; if (R.chain){ cam.yaw = 0.6; cam.pitch = 0.9; } } render(); };
   const ab = $('#btnAssets'); ab.setAttribute('aria-pressed', String(assetsOn));
   ab.onclick = async () => { assetsOn = !assetsOn; store.set('whmap.reg.assets', assetsOn); ab.setAttribute('aria-pressed', String(assetsOn)); render(); renderPanel();
     if (assetsOn){ await loadAssets(); const miss = vaultChars().filter(c => assetData[c.charId] && assetData[c.charId].err === 'scope').map(c => c.charName);
