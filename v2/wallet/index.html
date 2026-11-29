@@ -41,15 +41,15 @@ table.compact td,table.compact th{padding:5px 9px;white-space:nowrap}
       <label>Period<select id="per"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option><option value="0">Everything kept</option></select></label>
       <button type="button" id="load" class="primary">Read my wallet</button>
       <button type="button" id="login">Give access to my wallet</button>
-      <button type="button" id="loginOrd" style="display:none">Give access to my market orders</button>
+      <button type="button" id="loginOrd" style="display:none">Give access to my market orders</button><button type="button" id="loginCon" style="display:none">Give access to my contracts</button>
     </div>
     <div id="st" class="dim" style="font-size:12.5px;line-height:1.5;margin-bottom:10px"></div>
-    <div class="tabs"><button type="button" data-tab="bal" class="on">Balance &amp; history</button><button type="button" data-tab="inc">Income by source</button><button type="button" data-tab="ord">Market orders</button><button type="button" data-tab="trn">Transactions &amp; profit</button></div>
-    <div class="pane on" id="p-bal"></div><div class="pane" id="p-inc"></div><div class="pane" id="p-ord"></div><div class="pane" id="p-trn"></div>
+    <div class="tabs"><button type="button" data-tab="bal" class="on">Balance &amp; history</button><button type="button" data-tab="inc">Income by source</button><button type="button" data-tab="ord">Market orders</button><button type="button" data-tab="trn">Transactions &amp; profit</button><button type="button" data-tab="con">Contracts</button></div>
+    <div class="pane on" id="p-bal"></div><div class="pane" id="p-inc"></div><div class="pane" id="p-ord"></div><div class="pane" id="p-trn"></div><div class="pane" id="p-con"></div>
     <p id="foot" class="dim" style="font-size:12.5px;margin-top:14px">EVE only gives about the last 30 days of the journal: every time you read it, the new entries are added to the ones kept in this browser, so the history grows over time. The data stays in this browser.</p>
   </section>
 </main>
 <div id="toast" role="status"></div>
-<script src="wallet.js?v=3"></script>
+<script src="wallet.js?v=5"></script>
 </body>
 </html>

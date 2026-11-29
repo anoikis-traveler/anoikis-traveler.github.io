@@ -7,7 +7,7 @@ const fmt = (n, d = 0) => Number(n).toLocaleString('en', { minimumFractionDigits
 const isk = n => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e9 ? fmt(a / 1e9, 2) + ' B' : a >= 1e6 ? fmt(a / 1e6, 2) + ' M' : a >= 1e3 ? fmt(a / 1e3, 1) + ' k' : fmt(a, 0)); };
 const iskF = n => fmt(n, 2);
 const toast = (t, bad) => { const e = $('#toast'); e.textContent = t; e.className = bad ? 'bad' : ''; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', bad ? 6000 : 2500); };
-const SSO = 'https://login.eveonline.com/v2/oauth', ESI = 'https://esi.evetech.net/latest', S_W = 'esi-wallet.read_character_wallet.v1', S_O = 'esi-markets.read_character_orders.v1';
+const SSO = 'https://login.eveonline.com/v2/oauth', ESI = 'https://esi.evetech.net/latest', S_W = 'esi-wallet.read_character_wallet.v1', S_O = 'esi-markets.read_character_orders.v1', S_C = 'esi-contracts.read_character_contracts.v1';
 const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }catch(e){ return {}; } };
 const scopesOf = t => { const s = jwt((t && t.access_token) || '').scp || []; return Array.isArray(s) ? s : [s]; };
 async function clientIdOf(){ try{ const r = await fetch('../../site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); if (j.clientId) return j.clientId; } }catch(e){} const c = store.get('whmap.cfg', {}); return c && c.clientId; }
@@ -32,15 +32,15 @@ async function login(t, extra){
 
 const LANG = (() => { try{ const q = new URLSearchParams(location.search).get('lang'); if (['fr', 'de', 'es', 'en'].includes(q)) return q; const l = localStorage.getItem('at.lang'); if (['fr', 'de', 'es', 'en'].includes(l)) return l; }catch(e){} return (navigator.language || 'en').slice(0, 2); })();
 const TT = {
- fr:{ 'items':'objets', 'item':'objet', 'profit':'profit', 'invested':'investis', 'on':'sur', 'of sales':'des ventes', 'of the amounts traded':'des montants échangés', 'First 200 shown.':'200 premiers affichés.', 'Nothing.':'Rien.',
+ fr:{ 'single-item contracts are included (price ÷ units).':'contrats à un seul objet sont inclus (prix ÷ unités).', 'items':'objets', 'item':'objet', 'profit':'profit', 'invested':'investis', 'on':'sur', 'of sales':'des ventes', 'of the amounts traded':'des montants échangés', 'First 200 shown.':'200 premiers affichés.', 'Nothing.':'Rien.',
   'How to read':"Comment lire : les objets sont répartis en trois listes. « Achetés puis revendus » est le vrai négoce : profit = unités revendues × (prix de vente moyen − prix d'achat moyen). « Vendus sans achat » : ce que tu n'as pas acheté sur la période (miné, produit, looté…), c'est du revenu pur, sans coût connu. « Achetés, pas encore vendus » : du stock, des vaisseaux ou modules gardés ou utilisés. Les taxes et frais sont affichés à part : ils sont payés sur chaque vente ou ordre.",
   'Same item':"Même objet acheté puis vendu sur la période. Unités comptées = le plus petit nombre entre achetées et vendues.", 'Mined':"Miné, produit, looté ou acheté avant la période. La vente est un revenu ; il n'y a pas de coût à comparer.", 'Bought, not':"Acheté sur la période et pas vendu : du stock en attente d'acheteur, ou des objets que tu as utilisés (vaisseaux, modules, matériaux).",
   'No tx':"Aucune transaction sur cette période (ou elles n'ont pas pu être lues).", 'foot':"EVE ne donne qu'environ les 30 derniers jours du journal : à chaque lecture, les nouvelles écritures sont ajoutées à celles gardées dans ce navigateur, l'historique grandit donc avec le temps. Les données restent dans ce navigateur." },
- de:{ 'items':'Artikel', 'item':'Artikel', 'profit':'Gewinn', 'invested':'investiert', 'on':'auf', 'of sales':'der Verkäufe', 'of the amounts traded':'der gehandelten Beträge', 'First 200 shown.':'Die ersten 200 werden angezeigt.', 'Nothing.':'Nichts.',
+ de:{ 'single-item contracts are included (price ÷ units).':'Verträge mit nur einem Artikel sind enthalten (Preis ÷ Einheiten).', 'items':'Artikel', 'item':'Artikel', 'profit':'Gewinn', 'invested':'investiert', 'on':'auf', 'of sales':'der Verkäufe', 'of the amounts traded':'der gehandelten Beträge', 'First 200 shown.':'Die ersten 200 werden angezeigt.', 'Nothing.':'Nichts.',
   'How to read':"So liest du das: Die Artikel stehen in drei Listen. „Gekauft und weiterverkauft“ ist echter Handel: Gewinn = weiterverkaufte Einheiten × (Ø-Verkaufspreis − Ø-Einkaufspreis). „Ohne Kauf verkauft“: was du im Zeitraum nicht gekauft hast (gemint, produziert, erbeutet…), reiner Ertrag ohne bekannte Kosten. „Gekauft, noch nicht verkauft“: Lager, Schiffe oder Module, die du behalten oder benutzt hast. Steuern und Gebühren stehen separat, sie fallen bei jedem Verkauf oder Auftrag an.",
   'Same item':"Derselbe Artikel im Zeitraum gekauft und verkauft. Gezählte Einheiten = die kleinere Zahl aus gekauft und verkauft.", 'Mined':"Gemint, produziert, erbeutet oder vor dem Zeitraum gekauft. Der Verkauf ist Ertrag; es gibt keine Kosten zum Vergleichen.", 'Bought, not':"Im Zeitraum gekauft und nicht verkauft: Lager, das auf Käufer wartet, oder Dinge, die du benutzt hast (Schiffe, Module, Materialien).",
   'No tx':"Keine Transaktion in diesem Zeitraum (oder sie konnten nicht gelesen werden).", 'foot':"EVE liefert nur etwa die letzten 30 Tage des Journals: bei jedem Lesen werden die neuen Einträge zu den im Browser gespeicherten hinzugefügt, der Verlauf wächst also mit der Zeit. Die Daten bleiben in diesem Browser." },
- es:{ 'items':'objetos', 'item':'objeto', 'profit':'beneficio', 'invested':'invertidos', 'on':'sobre', 'of sales':'de las ventas', 'of the amounts traded':'de los importes negociados', 'First 200 shown.':'Se muestran los primeros 200.', 'Nothing.':'Nada.',
+ es:{ 'single-item contracts are included (price ÷ units).':'contratos de un solo objeto están incluidos (precio ÷ unidades).', 'items':'objetos', 'item':'objeto', 'profit':'beneficio', 'invested':'invertidos', 'on':'sobre', 'of sales':'de las ventas', 'of the amounts traded':'de los importes negociados', 'First 200 shown.':'Se muestran los primeros 200.', 'Nothing.':'Nada.',
   'How to read':"Cómo leerlo: los objetos se reparten en tres listas. «Comprados y revendidos» es comercio real: beneficio = unidades revendidas × (precio de venta medio − precio de compra medio). «Vendidos sin compra»: lo que no compraste en el periodo (minado, producido, saqueado…), ingreso puro sin coste conocido. «Comprados, aún sin vender»: existencias, naves o módulos que guardaste o usaste. Los impuestos y comisiones se muestran aparte: se pagan en cada venta u orden.",
   'Same item':"El mismo objeto comprado y vendido en el periodo. Unidades contadas = la menor entre compradas y vendidas.", 'Mined':"Minado, producido, saqueado o comprado antes del periodo. La venta es un ingreso; no hay coste con el que comparar.", 'Bought, not':"Comprado en el periodo y no vendido: existencias a la espera de comprador, u objetos que usaste (naves, módulos, materiales).",
   'No tx':"No hay transacciones en este periodo (o no se pudieron leer).", 'foot':"EVE solo da unos 30 días del diario: cada vez que lees, las entradas nuevas se añaden a las guardadas en este navegador, así que el historial crece con el tiempo. Los datos se quedan en este navegador." } };
@@ -56,7 +56,7 @@ const groupOf = ref => { for (const [n, re] of GROUPS) if (re.test(ref)) return 
 const refName = r => r.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 
 /* ---------- data ---------- */
-let CH = null, BAL = null, ORD = null, J = [], TR = [], ORDMSG = '';
+let CH = null, BAL = null, ORD = null, J = [], TR = [], ORDMSG = '', CON = [], CI = {}, CONMSG = '';
 const names = store.get('wl.names', {});
 async function nameOf(ids){
   const todo = [...new Set(ids)].filter(i => i && !names[i]); if (!todo.length) return;
@@ -96,6 +96,8 @@ async function load(){
     ORD = null; ORDMSG = '';
     if (scopesOf(t).includes(S_O)){ try{ const o = await fetch(`${ESI}/characters/${t.charId}/orders/`, H); if (!o.ok) throw new Error('ESI ' + o.status); ORD = await o.json(); await nameOf([...ORD.map(x => x.type_id), ...ORD.map(x => x.location_id).filter(x => x < 1e8)]); }catch(e){ ORDMSG = 'Could not read the orders (' + e.message + ').'; } }
     else ORDMSG = 'noscope';
+    CON = []; CONMSG = '';
+    if (scopesOf(t).includes(S_C)){ try{ await loadContracts(t, H); }catch(e){ CONMSG = 'Could not read the contracts (' + e.message + ').'; } } else CONMSG = 'noscope';
     await nameOf([...TR.map(x => x[2])]);
     const exph = bal.headers.get('expires');
     st.innerHTML = `Read at ${new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })}${exph ? ' · EVE keeps this answer until ' + new Date(exph).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) : ''}. ${fmt(J.length)} journal entries kept (${J.length ? new Date(J[0][1] * 1000).toLocaleDateString('en-GB') : '—'} → today).`;
@@ -104,10 +106,10 @@ async function load(){
 }
 function loadKept(){
   const id = $('#who').value; if (!id) return; const t = chars().find(x => String(x.charId) === String(id));
-  J = store.get('wl.j.' + id, []); TR = store.get('wl.t.' + id, []); CH = t || null; BAL = store.get('wl.b.' + id, null); ORD = null;
+  J = store.get('wl.j.' + id, []); TR = store.get('wl.t.' + id, []); CH = t || null; BAL = store.get('wl.b.' + id, null); ORD = null; CON = store.get('wl.c.' + id, []); CI = store.get('wl.ci.' + id, {}); CONMSG = CON.length ? '' : (t && scopesOf(t).includes(S_C) ? '' : 'noscope');
   if (J.length){ $('#st').innerHTML = `Showing the ${fmt(J.length)} entries kept in this browser. Click “Read my wallet” to update.`; render(); } else show(null);
 }
-function show(x){ for (const p of ['bal', 'inc', 'ord', 'trn']) $('#p-' + p).innerHTML = x == null ? '' : x; }
+function show(x){ for (const p of ['bal', 'inc', 'ord', 'trn', 'con']) $('#p-' + p).innerHTML = x == null ? '' : x; }
 
 /* ---------- charts ---------- */
 function lineChart(pts, w = 1000, h = 260){
@@ -179,19 +181,63 @@ async function checkMarket(){
 function renderTrn(){
   const t = tIn(), it = {};
   for (const x of t){ const q = (it[x[2]] = it[x[2]] || { bq:0, bi:0, sq:0, si:0 }); if (x[5]){ q.bq += x[3]; q.bi += x[3] * x[4]; } else { q.sq += x[3]; q.si += x[3] * x[4]; } }
+  let nCon = 0;
+  for (const c of conIn()){ if (!FIN.has(c.st) || !c.p || c.ty === 'courier') continue; const fl = contractFlow(c); const one = a => a.length === 1 ? a[0] : null; let tid, qty, buy;
+    if (fl.dir === 'bought' && one(fl.recv) && fl.iskOut){ [tid, qty] = one(fl.recv); buy = true; } else if (fl.dir === 'sold' && one(fl.gave) && fl.iskIn){ [tid, qty] = one(fl.gave); buy = false; } else continue;
+    const q = (it[tid] = it[tid] || { bq:0, bi:0, sq:0, si:0 }); if (buy){ q.bq += qty; q.bi += c.p; } else { q.sq += qty; q.si += c.p; } nCon++; }
   const j = jIn(), tax = 0 - j.filter(x => x[2] === 'transaction_tax').reduce((a, x) => a + x[3], 0), brk = 0 - j.filter(x => x[2] === 'brokers_fee').reduce((a, x) => a + x[3], 0);
   const all = Object.entries(it).map(([k, q]) => ({ k, q, ab: q.bq ? q.bi / q.bq : 0, as: q.sq ? q.si / q.sq : 0 }));
   const both = all.filter(r => r.q.bq && r.q.sq).map(r => { const m = Math.min(r.q.bq, r.q.sq); return { ...r, m, prof: m * (r.as - r.ab), cost: m * r.ab }; }).sort((a, b) => b.prof - a.prof);
   const soldOnly = all.filter(r => !r.q.bq && r.q.sq).sort((a, b) => b.q.si - a.q.si), boughtOnly = all.filter(r => r.q.bq && !r.q.sq).sort((a, b) => b.q.bi - a.q.bi);
   const sold = all.reduce((a, r) => a + r.q.si, 0), bought = all.reduce((a, r) => a + r.q.bi, 0), profit = both.reduce((a, r) => a + r.prof, 0), cost = both.reduce((a, r) => a + r.cost, 0);
   const sec = (title, sub, head, rows, open, tot) => `<details ${open ? 'open' : ''} style="margin:12px 0"><summary style="cursor:pointer;font-weight:600;font-size:15px">${title} <span class="dim" style="font-weight:400">· ${rows.length} ${rows.length === 1 ? tt('item', 'item') : tt('items', 'items')}${tot ? ' · ' + tot : ''}</span></summary><p class="dim" style="font-size:12.5px;margin:4px 0 6px">${sub}</p>${rows.length ? `<div class="tw"><table class="compact"><thead><tr>${head}</tr></thead><tbody>${rows.slice(0, 200).join('')}</tbody></table></div>${rows.length > 200 ? `<p class="dim">${tt('First 200 shown.', 'First 200 shown.')}</p>` : ''}` : `<p class="dim">${tt('Nothing.', 'Nothing.')}</p>`}</details>`;
-  $('#p-trn').innerHTML = !t.length ? '<p class="dim">' + tt('No tx', 'No transaction in this period (or the transactions could not be read).') + '</p>' : `<div class="kpis"><div><small>Total sales</small><b class="good">${isk(sold)}</b></div><div><small>Total purchases</small><b class="bad">${isk(bought)}</b></div><div><small>Profit on resold items</small><b class="${profit >= 0 ? 'good' : 'bad'}">${isk(profit)}</b><small>${cost ? fmt(profit / cost * 100, 1) + ' % ' + tt('on', 'on') + ' ' + isk(cost) + ' ' + tt('invested', 'invested') : ''}</small></div><div><small>Sales tax paid</small><b>${isk(tax)}</b><small>${sold ? fmt(tax / sold * 100, 2) + ' % ' + tt('of sales', 'of sales') : ''}</small></div><div><small>Broker fees paid</small><b>${isk(brk)}</b><small>${sold + bought ? fmt(brk / (sold + bought) * 100, 2) + ' % ' + tt('of the amounts traded', 'of the amounts traded') : ''}</small></div></div>
-  <p class="dim" style="font-size:12.5px">${tt('How to read', 'How to read this: the items are sorted in three lists. “Bought and resold” is real trading: profit = units resold × (average selling price − average buying price). “Sold without a purchase” is what you did not buy in this period (mined, produced, looted…): that is all profit, with no cost known. “Bought, not sold yet” is stock, ships and modules you kept or used. Taxes and fees are shown apart, they are paid on every sale or order.')}</p>
+  $('#p-trn').innerHTML = !t.length && !nCon ? '<p class="dim">' + tt('No tx', 'No transaction in this period (or the transactions could not be read).') + '</p>' : `<div class="kpis"><div><small>Total sales</small><b class="good">${isk(sold)}</b></div><div><small>Total purchases</small><b class="bad">${isk(bought)}</b></div><div><small>Profit on resold items</small><b class="${profit >= 0 ? 'good' : 'bad'}">${isk(profit)}</b><small>${cost ? fmt(profit / cost * 100, 1) + ' % ' + tt('on', 'on') + ' ' + isk(cost) + ' ' + tt('invested', 'invested') : ''}</small></div><div><small>Sales tax paid</small><b>${isk(tax)}</b><small>${sold ? fmt(tax / sold * 100, 2) + ' % ' + tt('of sales', 'of sales') : ''}</small></div><div><small>Broker fees paid</small><b>${isk(brk)}</b><small>${sold + bought ? fmt(brk / (sold + bought) * 100, 2) + ' % ' + tt('of the amounts traded', 'of the amounts traded') : ''}</small></div></div>
+  ${nCon ? `<p class="dim" style="font-size:12.5px">${nCon} ${tt('single-item contracts are included (price ÷ units).', 'single-item contracts are included (price ÷ units).')}</p>` : ''}<p class="dim" style="font-size:12.5px">${tt('How to read', 'How to read this: the items are sorted in three lists. “Bought and resold” is real trading: profit = units resold × (average selling price − average buying price). “Sold without a purchase” is what you did not buy in this period (mined, produced, looted…): that is all profit, with no cost known. “Bought, not sold yet” is stock, ships and modules you kept or used. Taxes and fees are shown apart, they are paid on every sale or order.')}</p>
   ${sec('Bought and resold', tt('Same item', 'Same item bought then sold in this period. Units matched = the smaller of the units bought and sold.'), '<th>Item</th><th class="r">Units bought</th><th class="r">Bought at (avg)</th><th class="r">Units sold</th><th class="r">Sold at (avg)</th><th class="r">Profit</th><th class="r">Profit %</th>', both.map(r => `<tr><td>${esc(nm(r.k))}</td><td class="r">${fmt(r.q.bq)}</td><td class="r">${iskF(r.ab)}</td><td class="r">${fmt(r.q.sq)}</td><td class="r">${iskF(r.as)}</td><td class="r ${r.prof >= 0 ? 'good' : 'bad'}">${iskF(r.prof)}</td><td class="r">${r.ab ? fmt((r.as / r.ab - 1) * 100, 1) + ' %' : ''}</td></tr>`), true, tt('profit', 'profit') + ' ' + isk(profit))}
   ${sec('Sold without a purchase in this period', tt('Mined', 'Mined, produced, looted or bought before the period. The sale is income; there is no cost to compare with.'), '<th>Item</th><th class="r">Units sold</th><th class="r">Sold at (avg)</th><th class="r">Total</th>', soldOnly.map(r => `<tr><td>${esc(nm(r.k))}</td><td class="r">${fmt(r.q.sq)}</td><td class="r">${iskF(r.as)}</td><td class="r good">${iskF(r.q.si)}</td></tr>`), true, isk(soldOnly.reduce((a, r) => a + r.q.si, 0)))}
   ${sec('Bought, not sold yet', tt('Bought, not', 'Bought in this period and not sold: stock waiting for a buyer, or items you used (ships, modules, materials).'), '<th>Item</th><th class="r">Units bought</th><th class="r">Bought at (avg)</th><th class="r">Total spent</th>', boughtOnly.map(r => `<tr><td>${esc(nm(r.k))}</td><td class="r">${fmt(r.q.bq)}</td><td class="r">${iskF(r.ab)}</td><td class="r bad">${iskF(r.q.bi)}</td></tr>`), false, isk(boughtOnly.reduce((a, r) => a + r.q.bi, 0)))}`;
 }
-function render(){ if (CH && BAL != null) store.set('wl.b.' + CH.charId, BAL); renderBal(); renderInc(); renderOrd(); renderTrn(); }
+
+/* ---------- contracts ---------- */
+const FIN = new Set(['finished', 'finished_issuer', 'finished_contractor']);
+async function loadContracts(t, H){
+  const kc = 'wl.c.' + t.charId, ki = 'wl.ci.' + t.charId, cm = new Map(store.get(kc, []).map(x => [x.id, x])); CI = store.get(ki, {});
+  const cs = await paged(`/characters/${t.charId}/contracts/`, H);
+  for (const c of cs) cm.set(c.contract_id, { id:c.contract_id, i:c.issuer_id, a:c.acceptor_id || 0, as:c.assignee_id || 0, ty:c.type, st:c.status, p:c.price || 0, r:c.reward || 0, t:Math.floor(Date.parse(c.date_issued) / 1000), d:c.date_completed ? Math.floor(Date.parse(c.date_completed) / 1000) : 0, ti:c.title || '', fc:c.for_corporation ? 1 : 0 });
+  CON = [...cm.values()].sort((a, b) => (a.d || a.t) - (b.d || b.t)).slice(-5000); store.set(kc, CON);
+  const need = CON.filter(c => FIN.has(c.st) && (c.ty === 'item_exchange' || c.ty === 'auction') && !CI[c.id] && !c.fc).slice(-150);
+  for (let k = 0; k < need.length; k += 8) await Promise.all(need.slice(k, k + 8).map(async c => { try{ const r = await fetch(`${ESI}/characters/${t.charId}/contracts/${c.id}/items/`, H); if (r.ok) CI[c.id] = (await r.json()).map(x => [x.type_id, x.quantity, x.is_included ? 1 : 0]); else if (r.status === 404 || r.status === 403) CI[c.id] = []; }catch(e){} }));
+  store.set(ki, CI);
+  await nameOf([...Object.values(CI).flatMap(a => a.map(x => x[0])), ...CON.flatMap(c => [c.i, c.a])].filter(x => x));
+}
+const me = () => CH ? Number(CH.charId) : 0;
+// what the character received and gave in a finished contract, and the ISK that moved
+function contractFlow(c){
+  const items = CI[c.id] || [], acc = c.a === me(), iss = c.i === me() && !acc;
+  const recv = items.filter(x => acc ? x[2] : !x[2]).map(x => [x[0], x[1]]), gave = items.filter(x => acc ? !x[2] : x[2]).map(x => [x[0], x[1]]);
+  const iskOut = acc ? c.p : 0, iskIn = iss ? c.p : 0, role = acc ? 'acceptor' : iss ? 'issuer' : '';
+  const dir = !role || c.ty === 'courier' ? 'other' : recv.length && !gave.length ? 'bought' : gave.length && !recv.length ? 'sold' : recv.length || gave.length ? 'swap' : 'other';
+  return { items, recv, gave, iskOut, iskIn, role, dir };
+}
+const conIn = () => CON.filter(c => (c.d || c.t) >= since());
+function renderCon(){
+  const p = $('#p-con');
+  if (CONMSG === 'noscope'){ p.innerHTML = '<p class="warn">Your contracts need one more permission. Use “Give access to my contracts” above.</p>'; $('#loginCon').style.display = ''; return; }
+  $('#loginCon').style.display = 'none';
+  if (!CON.length){ p.innerHTML = `<p class="dim">${esc(CONMSG || 'No contract kept yet. Click “Read my wallet”.')}</p>`; return; }
+  const f = $('#cf') ? $('#cf').value : store.get('wl.cf', 'all'), list = conIn().map(c => ({ c, fl: FIN.has(c.st) ? contractFlow(c) : null }));
+  const bought = list.filter(x => x.fl && x.fl.dir === 'bought'), sold = list.filter(x => x.fl && x.fl.dir === 'sold'), open = list.filter(x => x.c.st === 'outstanding' || x.c.st === 'in_progress');
+  const sum = (a, k) => a.reduce((s, x) => s + x.fl[k], 0), shown = list.filter(x => f === 'all' ? true : f === 'open' ? open.includes(x) : f === 'bought' ? bought.includes(x) : f === 'sold' ? sold.includes(x) : f === 'done' ? !!x.fl : true).slice().reverse();
+  const pn = id => !id ? '—' : id === me() ? 'me' : nm(id);
+  const chips = a => a.slice(0, 4).map(x => `<span class="chip">${fmt(x[1])} × ${esc(nm(x[0]))}</span>`).join(' ') + (a.length > 4 ? ` <span class="dim" title="${esc(a.map(x => x[1] + ' × ' + nm(x[0])).join(', '))}">+${a.length - 4}</span>` : '');
+  const stN = { outstanding:'open', in_progress:'in progress', finished:'finished', finished_issuer:'finished', finished_contractor:'finished', cancelled:'cancelled', rejected:'rejected', failed:'failed', deleted:'deleted', reversed:'reversed', expired:'expired' };
+  p.innerHTML = `<div class="kpis"><div><small>Bought by contract</small><b>${bought.length}</b><small>${isk(sum(bought, 'iskOut'))} ISK paid</small></div><div><small>Sold by contract</small><b>${sold.length}</b><small>${isk(sum(sold, 'iskIn'))} ISK received</small></div><div><small>Open contracts</small><b>${open.length}</b></div><div><small>Contracts in this period</small><b>${list.length}</b></div></div>
+  <div class="row"><label>Show<select id="cf"><option value="all">All</option><option value="bought">Bought</option><option value="sold">Sold</option><option value="open">Open</option><option value="done">Finished</option></select></label></div>
+  <div class="tw"><table class="compact"><thead><tr><th>Date</th><th>What</th><th>Type</th><th>Status</th><th>From</th><th>To</th><th class="r">ISK</th><th>Items received</th><th>Items given</th></tr></thead><tbody>${shown.slice(0, 300).map(({ c, fl }) => `<tr><td>${new Date((c.d || c.t) * 1000).toLocaleDateString('en-GB')}</td><td>${fl ? `<span class="chip">${fl.dir === 'bought' ? 'Bought' : fl.dir === 'sold' ? 'Sold' : fl.dir === 'swap' ? 'Exchange' : 'Other'}</span>` : ''}${c.ti ? ' ' + esc(c.ti) : ''}</td><td>${esc(c.ty.replace('_', ' '))}</td><td class="${FIN.has(c.st) ? 'good' : c.st === 'outstanding' ? 'warn' : 'dim'}">${esc(stN[c.st] || c.st)}</td><td>${esc(pn(c.i))}</td><td>${esc(c.a ? pn(c.a) : (c.as ? pn(c.as) : 'anyone'))}</td><td class="r ${fl && fl.iskOut ? 'bad' : fl && fl.iskIn ? 'good' : ''}">${c.p ? (fl && fl.iskOut ? '−' : '') + iskF(c.p) : ''}</td><td>${fl ? chips(fl.recv) : ''}</td><td>${fl ? chips(fl.gave) : ''}</td></tr>`).join('')}</tbody></table></div>${shown.length > 300 ? '<p class="dim">First 300 shown.</p>' : ''}
+  <p class="dim" style="font-size:12.5px">Items are read for finished item-exchange and auction contracts. EVE keeps contracts for a limited time: the ones already read stay in this browser. For an auction, the ISK shown is the contract price, which may differ from the final bid.</p>`;
+  $('#cf').value = f; $('#cf').onchange = () => { store.set('wl.cf', $('#cf').value); renderCon(); };
+}
+function render(){ if (CH && BAL != null) store.set('wl.b.' + CH.charId, BAL); renderBal(); renderInc(); renderOrd(); renderTrn(); renderCon(); }
 
 /* ---------- init ---------- */
 function init(){
@@ -202,6 +248,7 @@ function init(){
   $('#per').onchange = () => { store.set('wl.per', Number($('#per').value)); if (J.length) render(); };
   $('#who').onchange = () => { J = []; TR = []; BAL = null; ORD = null; show(null); $('#st').textContent = ''; loadKept(); };
   $('#load').onclick = load; $('#login').onclick = () => login(chars().find(t => String(t.charId) === String($('#who').value)) || null);
+  $('#loginCon').onclick = () => login(chars().find(t => String($('#who').value) === String(t.charId)) || null, [S_C]);
   $('#loginOrd').onclick = () => login(chars().find(t => String(t.charId) === String($('#who').value)) || null, [S_O]);
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'p-' + b.dataset.tab)); store.set('wl.tab', b.dataset.tab); });
   const tab = store.get('wl.tab', 'bal'); const tb = document.querySelector(`.tabs button[data-tab="${tab}"]`); if (tb) tb.click();
