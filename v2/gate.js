@@ -4,8 +4,8 @@
    - The subscription is learnt by the map page (it asks the live server about your map) and kept in localStorage "at.ent";
      this is a convenience check in the browser, not a security barrier (the site is static). */
 (function(){
-  const PAID = /\/(trade-routes|buy-to-reprocess|max-buy|contracts)\//.test(location.pathname), PRIVATE = false;
-  if (!PAID) return;
+  const PAID = /\/(trade-routes|buy-to-reprocess|max-buy|contracts)\//.test(location.pathname), PRIVATE = /\/pi-planner\//.test(location.pathname);   // PRIVATE: the site owner's characters only
+  if (!PAID && !PRIVATE) return;
   const OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
   let ok = false;
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWNERS.includes(t.charName)) ok = true; } } }catch(e){}
