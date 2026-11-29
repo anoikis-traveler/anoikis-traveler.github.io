@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset route · Anoikis Traveler</title>
+<meta name="description" content="EVE Online: the shortest high-sec trip through every station where your character has assets, region by region.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../appraisal/app.css">
+</head>
+<body>
+<header>
+  <h1><a href="../../">Anoikis <b>Traveler</b></a></h1>
+  <nav class="tools" aria-label="Tools">
+    <a href="../">Map</a><a href="../../fitting/">Fitting</a><a href="../appraisal/">Appraisal</a><a href="../buy-to-reprocess/">Buy to reprocess</a><a href="../max-buy/">Max buy price</a><a href="./" aria-current="page">Asset route</a><span class="v2tag" title="New version, being rebuilt">v2</span>
+  </nav>
+  <span class="grow"></span>
+</header>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Asset route</h2>
+      <div class="opts">
+        <label style="grid-column:1/-1">Character
+          <select id="char"></select>
+          <span id="charSt" class="dim" style="font-size:11.5px"></span>
+        </label>
+        <label style="grid-column:1/-1">Starting system <span style="font-size:11.5px">(empty: where your character is now)</span>
+          <input id="startIn" list="sysList" placeholder="e.g. Jita" autocomplete="off">
+          <datalist id="sysList"></datalist>
+        </label>
+        <label style="grid-column:1/-1">Compute
+          <span class="seg" role="group" aria-label="Mode"><button type="button" data-mode="region">Region by region</button><button type="button" data-mode="all">All at once</button></span>
+        </label>
+        <label class="chk" style="grid-column:1/-1"><input id="ret" type="checkbox"> Come back to the starting system</label>
+      </div>
+      <div class="go"><button type="button" class="primary" id="go">Find the route</button> <span class="dim" id="st"></span></div>
+      <p class="hint">Every NPC station where the character has assets. High-sec only: low-sec, null-sec and wormhole stations are left out, and so are all the paths through them.</p>
+    </section>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="empty"><h3>Pick up everything in the shortest way</h3><p>The site reads the assets of your character, keeps the high-sec stations and finds the shortest trip through them, region after region, without ever leaving high-sec.</p></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="route.js"></script>
+</body>
+</html>

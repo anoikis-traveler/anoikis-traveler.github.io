@@ -1,0 +1,214 @@
+(() => {
+'use strict';
+/* Asset route: every NPC station where the character has assets, a shortest tour through them,
+   high-sec only (paths and stations), region by region or all at once. */
+const ESI = 'https://esi.evetech.net/latest', SSO = 'https://login.eveonline.com/v2/oauth';
+const SCOPE_ASSETS = 'esi-assets.read_assets.v1', SCOPE_LOC = 'esi-location.read_location.v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const fmt = n => Math.round(n).toLocaleString('en-US');
+function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
+const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'' }, store.get('route.cfg', {}));
+const saveCfg = () => store.set('route.cfg', CFG);
+
+/* ---------- Login (same EVE application as the rest of the site; the Appraisal page receives the answer and sends us back) ---------- */
+const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }catch(e){ return {}; } };
+const scopesOf = t => { const s = jwt((t && t.access_token) || '').scp || []; return Array.isArray(s) ? s : [s]; };
+async function clientIdOf(){ try{ const r = await fetch('../../site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); if (j.clientId) return j.clientId; } }catch(e){} const c = store.get('whmap.cfg', {}); return c && c.clientId; }
+async function freshTok(t){
+  if (Date.now() < t.exp - 60000) return t;
+  const cid = await clientIdOf(); if (!cid || !t.refresh_token) return null;
+  try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'refresh_token', refresh_token:t.refresh_token, client_id:cid }) });
+    if (!r.ok) return null; const j = await r.json(), c = jwt(j.access_token);
+    const n = { ...t, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000 }; store.set('whmap.tok.' + t.charId, n); return n; }catch(e){ return null; }
+}
+function chars(){ const out = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId) out.push(t); } } }catch(e){} return out.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); }
+async function login(t){
+  const cid = await clientIdOf(); if (!cid){ toast('No EVE application set for the site', true); return; }
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = 'ap' + b64(crypto.getRandomValues(new Uint8Array(12)));
+  sessionStorage.setItem('appr.pkce', JSON.stringify({ verifier, state })); sessionStorage.setItem('appr.back', 'route');
+  const scope = [...new Set([...scopesOf(t), 'esi-skills.read_skills.v1', 'esi-clones.read_implants.v1', SCOPE_LOC, SCOPE_ASSETS])].join(' ');
+  const root = location.origin + location.pathname.replace(/v2\/asset-route\/(index\.html)?$/, '');
+  location.href = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:root, client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
+}
+const tokOf = async id => { const t = store.get('whmap.tok.' + id, null); return t ? await freshTok(t) : null; };
+async function esiAuth(t, path){ const r = await fetch(ESI + path, { headers:{ Authorization:'Bearer ' + t.access_token } }); if (!r.ok) throw new Error('ESI ' + r.status); return r; }
+
+/* ---------- Map data: systems (name, security) and the stargate graph (region, neighbours) ---------- */
+let SYS = null, GATES = null;
+async function loadMap(){ if (SYS) return; [SYS, GATES] = await Promise.all(['sys', 'gates'].map(async f => (await fetch(`../../appraisal/data/${f}.json`)).json())); }
+const secOf = sy => SYS[sy] ? SYS[sy][1] : null, nameOf = sy => SYS[sy] ? SYS[sy][0] : 'system ' + sy;
+const isHS = sy => { const v = secOf(sy); return v != null && v >= 0.45; };                 // 0.45 and up shows as 0.5 in game
+const secColor = v => v == null ? 'var(--dim)' : v >= 0.45 ? (v >= 0.75 ? '#5fb8f2' : '#5fd68a') : v > 0 ? '#f2a74b' : '#ef5a5a';
+const secTxt = v => v == null ? '' : (v > 0 && v < 0.05 ? 0.1 : Math.round(v * 10) / 10).toFixed(1);
+const hsNeighbours = sy => ((GATES[sy] || []).slice(1)).filter(isHS);
+const regionOf = sy => (GATES[sy] || [])[0];
+
+// breadth-first search over high-sec systems only; cached per source
+const bfsCache = new Map();
+function bfs(src){
+  if (bfsCache.has(src)) return bfsCache.get(src);
+  const dist = new Map([[src, 0]]), par = new Map(); let ring = [src];
+  while (ring.length){ const next = []; for (const s of ring) for (const t of hsNeighbours(s)) if (!dist.has(t)){ dist.set(t, dist.get(s) + 1); par.set(t, s); next.push(t); } ring = next; }
+  const o = { dist, par }; bfsCache.set(src, o); return o;
+}
+const D = (a, b) => { const d = bfs(a).dist.get(b); return d === undefined ? Infinity : d; };
+function pathBetween(a, b){ const { par } = bfs(a), out = [b]; let c = b; while (c !== a){ c = par.get(c); if (c === undefined) return [a, b]; out.unshift(c); } return out; }   // systems from a to b, both included
+
+/* ---------- Shortest tour ---------- */
+// nodes: systems to visit; start: where we are; ret: come back to the start. Exact up to 14 nodes (dynamic programming), else nearest neighbour + 2-opt.
+function tour(nodes, start, ret){
+  const n = nodes.length; if (n <= 1) return nodes.slice();
+  if (n <= 14){
+    const N = 1 << n, dp = new Float64Array(N * n).fill(Infinity), from = new Int8Array(N * n).fill(-1);
+    for (let i = 0; i < n; i++) dp[(1 << i) * n + i] = D(start, nodes[i]);
+    for (let m = 1; m < N; m++) for (let i = 0; i < n; i++){ const c = dp[m * n + i]; if (c === Infinity || !(m & (1 << i))) continue;
+      for (let j = 0; j < n; j++){ if (m & (1 << j)) continue; const m2 = m | (1 << j), v = c + D(nodes[i], nodes[j]); if (v < dp[m2 * n + j]){ dp[m2 * n + j] = v; from[m2 * n + j] = i; } } }
+    let best = Infinity, bi = 0; for (let i = 0; i < n; i++){ const v = dp[(N - 1) * n + i] + (ret ? D(nodes[i], start) : 0); if (v < best){ best = v; bi = i; } }
+    const order = []; let m = N - 1, i = bi; while (i >= 0){ order.unshift(nodes[i]); const p = from[m * n + i]; m &= ~(1 << i); i = p; }
+    return order;
+  }
+  const left = new Set(nodes), order = []; let cur = start;
+  while (left.size){ let b = null, bd = Infinity; for (const x of left){ const d = D(cur, x); if (d < bd){ bd = d; b = x; } } order.push(b); left.delete(b); cur = b; }
+  const len = o => { let t = D(start, o[0]); for (let i = 1; i < o.length; i++) t += D(o[i - 1], o[i]); return t + (ret ? D(o[o.length - 1], start) : 0); };
+  let improved = true, guard = 0;
+  while (improved && guard++ < 50){ improved = false;
+    for (let i = 0; i < order.length - 1; i++) for (let j = i + 1; j < order.length; j++){
+      const cand = order.slice(0, i).concat(order.slice(i, j + 1).reverse(), order.slice(j + 1));
+      if (len(cand) < len(order) - 1e-9){ order.splice(0, order.length, ...cand); improved = true; } } }
+  return order;
+}
+
+/* ---------- Assets -> stations ---------- */
+async function loadStations(t, say){
+  say('Reading the assets…');
+  const first = await esiAuth(t, `/characters/${t.charId}/assets/?page=1`), pages = Number(first.headers.get('x-pages')) || 1, all = await first.json();
+  for (let p = 2; p <= pages; p++){ say(`Reading the assets… page ${p} / ${pages}`); all.push(...await (await esiAuth(t, `/characters/${t.charId}/assets/?page=${p}`)).json()); }
+  const byId = new Map(all.map(a => [a.item_id, a]));
+  const root = a => { let c = a, n = 0; while (c.location_type === 'item' && byId.has(c.location_id) && n++ < 30) c = byId.get(c.location_id); return c; };
+  const perStation = new Map(); let inSpace = 0, structures = 0, safety = 0;
+  for (const a of all){ const r = root(a);
+    if (a.location_flag === 'AssetSafety' || r.location_flag === 'AssetSafety'){ safety++; continue; }          // asset safety wraps are collected elsewhere
+    if (r.location_type === 'station'){ perStation.set(r.location_id, (perStation.get(r.location_id) || 0) + 1); }
+    else if (r.location_type === 'solar_system') inSpace++; else structures++; }
+  const ids = [...perStation.keys()], info = new Map(); let done = 0;
+  await Promise.all(Array.from({ length:8 }, async () => { while (ids.length){ const id = ids.pop();
+    try{ const r = await fetch(`${ESI}/universe/stations/${id}/`); if (r.ok){ const x = await r.json(); info.set(id, { name:x.name, sys:x.system_id }); } }catch(e){}
+    say(`Stations: ${++done} / ${perStation.size}`); } }));
+  return { total:all.length, perStation, info, inSpace, structures, safety };
+}
+
+/* ---------- Plan ---------- */
+async function regionNames(ids){ const out = {}; await Promise.all([...ids].filter(Boolean).map(async g => { try{ const r = await fetch(`${ESI}/universe/regions/${g}/`); out[g] = r.ok ? (await r.json()).name : 'Region ' + g; }catch(e){ out[g] = 'Region ' + g; } })); return out; }
+function plan(data, start, mode, ret){
+  // one stop per system, with its stations
+  const stops = new Map(), ignored = { notHS:0, unknown:0, unreachable:0, notHSStations:[] };
+  for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i){ ignored.unknown++; continue; }
+    if (!isHS(i.sys)){ ignored.notHS++; ignored.notHSStations.push(`${i.name} (${secTxt(secOf(i.sys))})`); continue; }
+    if (D(start, i.sys) === Infinity){ ignored.unreachable++; continue; }
+    const s = stops.get(i.sys) || { sys:i.sys, stations:[] }; s.stations.push({ id:stId, name:i.name, items:cnt }); stops.set(i.sys, s); }
+  const groups = new Map();       // region -> systems
+  for (const sy of stops.keys()){ const g = mode === 'region' ? regionOf(sy) : 0; (groups.get(g) || groups.set(g, []).get(g)).push(sy); }
+  const legs = []; let cur = start, remaining = new Set(groups.keys());
+  while (remaining.size){                              // next region: the one whose nearest station is closest to where we stand
+    let bg = null, bd = Infinity; for (const g of remaining){ const d = Math.min(...groups.get(g).map(s => D(cur, s))); if (d < bd){ bd = d; bg = g; } }
+    remaining.delete(bg);
+    const order = tour(groups.get(bg), cur, false), seq = [];
+    for (const sy of order){ const p = pathBetween(cur, sy); seq.push({ stop:stops.get(sy), jumps:p.length - 1, path:p }); cur = sy; }
+    legs.push({ region:bg, seq, jumps:seq.reduce((m, x) => m + x.jumps, 0) });
+  }
+  let back = null; if (ret && cur !== start){ const p = pathBetween(cur, start); back = { jumps:p.length - 1, path:p }; }
+  const total = legs.reduce((m, l) => m + l.jumps, 0) + (back ? back.jumps : 0);
+  return { legs, back, total, stops:stops.size, stations:[...stops.values()].reduce((m, s) => m + s.stations.length, 0), ignored };
+}
+
+/* ---------- Screen ---------- */
+let LAST = null;
+function showPlan(P, names, start, data){
+  const out = $('#out');
+  const stationsTxt = s => s.stations.map(x => `${esc(x.name)} <span class="dim">· ${fmt(x.items)} item${x.items > 1 ? 's' : ''}</span>`).join('<br>');
+  const pathTxt = p => p.map(sy => `<span style="color:${secColor(secOf(sy))}" title="${secTxt(secOf(sy))}">${esc(nameOf(sy))}</span>`).join(' → ');
+  let n = 0;
+  const cards = P.legs.map(l => `<section class="card" style="margin-top:12px">
+      <h2>${l.region ? esc(names[l.region] || 'Region ' + l.region) : 'All regions'} <span class="dim" style="text-transform:none;letter-spacing:0">· ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${fmt(l.jumps)} jump${l.jumps > 1 ? 's' : ''}</span></h2>
+      <table><thead><tr><th style="width:34px">#</th><th>System</th><th>Station(s) to visit</th><th class="r">Jumps</th></tr></thead><tbody>
+      ${l.seq.map(x => `<tr><td class="num dim">${++n}</td><td><b style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</b> <b>${esc(nameOf(x.stop.sys))}</b>${P.legs.length > 0 && !l.region ? `<small class="dim" style="display:block">${esc(names[regionOf(x.stop.sys)] || '')}</small>` : ''}
+        <details style="margin-top:3px"><summary class="dim" style="cursor:pointer;font-size:12px">path</summary><div class="dim" style="font-size:12px;line-height:1.5">${pathTxt(x.path)}</div></details></td>
+        <td>${stationsTxt(x.stop)}</td><td class="r num">${x.jumps}</td></tr>`).join('')}
+      </tbody></table></section>`).join('');
+  const bad = P.ignored;
+  out.innerHTML = `<div class="tiles">
+      <div class="tile"><div class="k">Total jumps</div><div class="v num">${fmt(P.total)}</div></div>
+      <div class="tile"><div class="k">Stops</div><div class="v num">${fmt(P.stops)}</div></div>
+      <div class="tile"><div class="k">Stations</div><div class="v num">${fmt(P.stations)}</div></div>
+      <div class="tile"><div class="k">${CFG.mode === 'region' ? 'Regions' : 'Mode'}</div><div class="v num">${CFG.mode === 'region' ? P.legs.length : 'all'}</div></div>
+    </div>
+    <div class="meta" style="margin-top:10px"><span>Start: <b>${esc(nameOf(start))}</b> <span style="color:${secColor(secOf(start))}">${secTxt(secOf(start))}</span> · ${data.total.toLocaleString('en-US')} assets read · high-sec paths only${CFG.ret ? ' · back to the start included' : ''}</span><span class="grow"></span><button class="small" id="cpRoute">Copy the route</button></div>
+    ${cards}
+    ${P.back ? `<section class="card" style="margin-top:12px"><h2>Back to the start <span class="dim" style="text-transform:none;letter-spacing:0">· ${P.back.jumps} jump${P.back.jumps > 1 ? 's' : ''}</span></h2><div class="dim" style="font-size:12.5px;line-height:1.5">${pathTxt(P.back.path)}</div></section>` : ''}
+    ${(bad.notHS || bad.unreachable || bad.unknown || data.structures || data.inSpace || data.safety) ? `<div class="warnbox" style="margin-top:12px"><b>Left out:</b>
+      ${bad.notHS ? `<div>${bad.notHS} station${bad.notHS > 1 ? 's' : ''} outside high-sec (low-sec, null-sec, wormhole): ${esc(bad.notHSStations.slice(0, 12).join(', '))}${bad.notHSStations.length > 12 ? '…' : ''}</div>` : ''}
+      ${bad.unreachable ? `<div>${bad.unreachable} high-sec station${bad.unreachable > 1 ? 's' : ''} not reachable from the start without leaving high-sec</div>` : ''}
+      ${bad.unknown ? `<div>${bad.unknown} station${bad.unknown > 1 ? 's' : ''} whose system could not be read (EVE servers), try again</div>` : ''}
+      ${data.structures ? `<div>${data.structures} asset line${data.structures > 1 ? 's' : ''} in player structures (their system is not public)</div>` : ''}
+      ${data.inSpace ? `<div>${data.inSpace} asset line${data.inSpace > 1 ? 's' : ''} in space</div>` : ''}
+      ${data.safety ? `<div>${data.safety} asset line${data.safety > 1 ? 's' : ''} in asset safety</div>` : ''}</div>` : ''}`;
+  $('#cpRoute').onclick = async () => { const L = []; let k = 0;
+    for (const l of P.legs){ L.push(`== ${l.region ? names[l.region] || l.region : 'All regions'} (${l.jumps} jumps)`); for (const x of l.seq) L.push(`${++k}. ${nameOf(x.stop.sys)} ${secTxt(secOf(x.stop.sys))} (${x.jumps} j): ` + x.stop.stations.map(s => `${s.name} [${s.items}]`).join(' / ')); }
+    if (P.back) L.push(`== Back to ${nameOf(start)} (${P.back.jumps} jumps)`); L.push(`Total: ${P.total} jumps`);
+    try{ await navigator.clipboard.writeText(L.join('\n')); toast('Route copied'); }catch(e){ toast('Copy refused by the browser', true); } };
+}
+
+/* ---------- Controls ---------- */
+const say = m => { $('#st').textContent = m; };
+function fillChars(){
+  const cs = chars(), sel = $('#char');
+  sel.innerHTML = cs.map(t => `<option value="${t.charId}">${esc(t.charName)}</option>`).join('');
+  if (!cs.length){ $('#charSt').innerHTML = 'Log in on the <a href="../">map</a> first: your characters then show here.'; return; }
+  if (!cs.some(t => String(t.charId) === String(CFG.char))) CFG.char = String(cs[0].charId);
+  sel.value = CFG.char; scopeSt();
+}
+function scopeSt(){
+  const t = store.get('whmap.tok.' + CFG.char, null), ok = t && scopesOf(t).includes(SCOPE_ASSETS), box = $('#charSt');
+  if (!t){ box.textContent = ''; return; }
+  box.innerHTML = ok ? '<span style="color:var(--ok)">✓ Assets access granted</span>' : 'This character has not allowed access to its assets yet. <button type="button" class="small" id="allow">Allow assets (EVE login)</button>';
+  const b = $('#allow'); if (b) b.onclick = () => login(t);
+}
+async function startOf(t){
+  const typed = $('#startIn').value.trim();
+  if (typed){ await loadMap(); const k = Object.keys(SYS).find(id => SYS[id][0].toLowerCase() === typed.toLowerCase()); if (!k) throw new Error(`System "${typed}" not found`); return Number(k); }
+  if (!scopesOf(t).includes(SCOPE_LOC)) throw new Error('Type your starting system (this login has no location access)');
+  const r = await esiAuth(t, `/characters/${t.charId}/location/`); return (await r.json()).solar_system_id;
+}
+async function run(){
+  const t = await tokOf(CFG.char); if (!t){ toast('Choose a character logged in on the map', true); return; }
+  if (!scopesOf(t).includes(SCOPE_ASSETS)){ toast('Allow the access to the assets first', true); return; }
+  CFG.start = $('#startIn').value.trim(); CFG.mode = document.querySelector('[data-mode][aria-pressed=true]').dataset.mode; CFG.ret = $('#ret').checked; saveCfg();
+  $('#go').disabled = true;
+  try{
+    await loadMap(); say('Where are you…');
+    const start = await startOf(t);
+    if (!isHS(start)) throw new Error(`The start (${nameOf(start)}, ${secTxt(secOf(start))}) is not in high-sec: type a high-sec starting system`);
+    const data = await loadStations(t, say);
+    say('Computing the route…'); await new Promise(r => setTimeout(r, 30));
+    const P = plan(data, start, CFG.mode, CFG.ret);
+    const names = await regionNames(new Set(P.legs.flatMap(l => l.seq.map(x => regionOf(x.stop.sys)))).values());
+    LAST = { P, names, start, data }; showPlan(P, names, start, data); say('');
+  }catch(e){ say(''); toast(e.message || 'Something went wrong', true); }
+  $('#go').disabled = false;
+}
+function setup(){
+  fillChars();
+  $('#char').onchange = e => { CFG.char = e.target.value; saveCfg(); scopeSt(); };
+  $('#startIn').value = CFG.start || '';
+  document.querySelectorAll('[data-mode]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.mode === CFG.mode));
+    b.onclick = () => document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  $('#ret').checked = !!CFG.ret;
+  $('#go').onclick = run;
+  loadMap().then(() => { $('#sysList').innerHTML = Object.values(SYS).filter(v => v[1] >= 0.45).map(v => `<option value="${esc(v[0])}">`).join(''); });
+}
+setup();
+})();
