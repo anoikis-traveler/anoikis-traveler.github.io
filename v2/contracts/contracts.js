@@ -1,0 +1,127 @@
+(() => {
+'use strict';
+/* Public item-exchange contracts of a region, opened one by one (ESI), valued with Fuzzwork prices of a hub station. */
+const ESI = 'https://esi.evetech.net/latest';
+const HUBS = [
+  { name:'Jita IV - Moon 4', short:'Jita', region:10000002, station:60003760 },
+  { name:'Amarr VIII (Oris)', short:'Amarr', region:10000043, station:60008494 },
+  { name:'Dodixie IX - Moon 20', short:'Dodixie', region:10000032, station:60011866 },
+  { name:'Rens VI - Moon 8', short:'Rens', region:10000030, station:60004588 },
+  { name:'Hek VIII - Moon 12', short:'Hek', region:10000042, station:60005686 },
+];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const isk = n => { const a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 1e9 ? (a / 1e9).toFixed(2) + ' B' : a >= 1e6 ? (a / 1e6).toFixed(2) + ' M' : a >= 1e3 ? (a / 1e3).toFixed(1) + ' k' : a.toFixed(0)); };
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
+const S = Object.assign({ reg:10000002, where:'hub', mkt:60003760, pMin:10, pMax:2000, maxN:300, tax:3.6, minG:10, minI:5 }, store.get('contracts.s', {}));
+let NAMES = new Map();   // type id -> name
+const itemsCache = new Map();   // contract id -> items (they never change)
+
+async function esiGet(url){
+  let r = null;
+  for (let a = 0; a < 3; a++){ try{ r = await fetch(url); }catch(e){ r = null; } if (r && (r.ok || r.status === 404 || r.status === 403)) break; await new Promise(z => setTimeout(z, 700 * (a + 1))); }
+  return r;
+}
+async function allContracts(region, say){
+  const out = []; let page = 1, pages = 1;
+  do{ const r = await esiGet(`${ESI}/contracts/public/${region}/?page=${page}`); if (!r || !r.ok) { if (page === 1) throw new Error('ESI did not give the contracts (' + (r ? r.status : 'network') + ')'); break; }
+    pages = Number(r.headers.get('x-pages')) || 1; out.push(...await r.json()); say(`Reading the contract list… page ${page} / ${pages}`); } while (++page <= pages);
+  return out;
+}
+async function contractItems(id){
+  if (itemsCache.has(id)) return itemsCache.get(id);
+  const r = await esiGet(`${ESI}/contracts/public/items/${id}/`); if (!r || !r.ok) return null;
+  let items = await r.json(); const pages = Number(r.headers.get('x-pages')) || 1;
+  for (let p = 2; p <= pages; p++){ const q = await esiGet(`${ESI}/contracts/public/items/${id}/?page=${p}`); if (q && q.ok) items = items.concat(await q.json()); }
+  itemsCache.set(id, items); return items;
+}
+async function prices(station, ids, say){
+  const out = {}, list = [...ids]; let done = 0;
+  for (let i = 0; i < list.length; i += 200){
+    const r = await esiFuzz(station, list.slice(i, i + 200)); Object.assign(out, r); say(`Prices… ${Math.min(list.length, i + 200)} / ${list.length}`); }
+  return out;
+}
+async function esiFuzz(station, ids){
+  let r = null; for (let a = 0; a < 3; a++){ try{ r = await fetch(`https://market.fuzzwork.co.uk/aggregates/?station=${station}&types=${ids.join(',')}`); }catch(e){ r = null; } if (r && r.ok) break; await new Promise(z => setTimeout(z, 700 * (a + 1))); }
+  if (!r || !r.ok) throw new Error('Fuzzwork did not answer');
+  const j = await r.json(), o = {};
+  for (const k in j){ const x = j[k], bo = Number(x.buy.orderCount) || 0, so = Number(x.sell.orderCount) || 0;
+    o[k] = { buy: bo ? (Number(x.buy.percentile) || Number(x.buy.max) || 0) : 0, sell: so ? (Number(x.sell.percentile) || Number(x.sell.min) || 0) : 0 }; }
+  return o;
+}
+async function names(ids){
+  const need = [...new Set(ids)].filter(i => !NAMES.has(i)); for (let i = 0; i < need.length; i += 900){
+    try{ const r = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need.slice(i, i + 900)) }); if (r.ok) for (const x of await r.json()) NAMES.set(x.id, x.name); }catch(e){} }
+}
+const nm = id => NAMES.get(id) || ('#' + id);
+const shortSt = n => String(n || '').replace(/ - .*$/, '');
+
+let RES = [], PICK = -1, SHOW = 20, META = {};
+async function go(){
+  for (const k of ['reg', 'mkt']) S[k] = Number($('#' + k).value); S.where = $('#where').value;
+  for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) S[k] = Number($('#' + k).value) || 0; store.set('contracts.s', S);
+  const st = $('#st'), pb = $('#pb'), bar = pb.firstElementChild, say = m => st.textContent = m; $('#go').disabled = true; pb.hidden = false; bar.style.width = '0';
+  try{
+    const hubReg = HUBS.find(h => h.region === S.reg), hubSt = hubReg ? hubReg.station : 0;
+    say('Reading the contract list…');
+    const all = await allContracts(S.reg, say);
+    const cand = all.filter(c => c.type === 'item_exchange' && c.price >= S.pMin * 1e6 && (!S.pMax || c.price <= S.pMax * 1e6) && (S.where === 'all' || c.start_location_id === hubSt) && c.start_location_id < 1e9)
+      .sort((a, b) => new Date(b.date_issued) - new Date(a.date_issued)).slice(0, S.maxN);
+    META = { total:all.length, candidates:cand.length };
+    if (!cand.length){ RES = []; render(); st.textContent = ''; return; }
+    let done = 0; const opened = []; let next = 0;
+    const worker = async () => { while (next < cand.length){ const c = cand[next++]; const it = await contractItems(c.contract_id); if (it) opened.push({ c, it }); bar.style.width = Math.round(++done / cand.length * 100) + '%'; say(`Opening the contracts… ${done} / ${cand.length}`); } };
+    await Promise.all(Array.from({ length:6 }, worker));
+    const ids = new Set(); for (const o of opened) for (const x of o.it) if (x.is_included !== false) ids.add(x.type_id);
+    const px = await prices(S.mkt, ids, say);
+    await names([...ids]);
+    const tax = S.tax / 100; RES = [];
+    for (const { c, it } of opened){
+      let sellNow = 0, listed = 0, unpriced = 0, bp = 0, lines = [], n = 0;
+      for (const x of it){ if (x.is_included === false) continue; n += x.quantity;
+        if (x.is_blueprint_copy) bp++;
+        const p = px[x.type_id], b = p ? p.buy : 0, s = p ? p.sell : 0;
+        if (!b && !s){ unpriced += x.quantity; lines.push({ id:x.type_id, q:x.quantity, buy:0, sell:0, bpc:!!x.is_blueprint_copy }); continue; }
+        sellNow += x.quantity * b * (1 - tax); listed += x.quantity * (s || b) * (1 - tax); lines.push({ id:x.type_id, q:x.quantity, buy:b, sell:s, bpc:!!x.is_blueprint_copy }); }
+      const gain = sellNow - c.price, gainL = listed - c.price;
+      RES.push({ c, lines, sellNow, listed, gain, gainL, pct:c.price ? gain / c.price * 100 : 0, unpriced, bp, n });
+    }
+    await names(RES.map(r => r.c.start_location_id));
+    RES = RES.filter(r => r.gain >= S.minI * 1e6 && r.pct >= S.minG).sort((a, b) => b.gain - a.gain);
+    PICK = RES.length ? 0 : -1; SHOW = 20; render(); st.textContent = RES.length + ' contract' + (RES.length === 1 ? '' : 's');
+  }catch(e){ st.textContent = ''; toast(e.message, true); }
+  $('#go').disabled = false; pb.hidden = true;
+}
+
+function render(){
+  const out = $('#out');
+  if (!RES.length){ out.innerHTML = `<div class="empty"><h3>No contract cheaper than its content</h3><p>${META.candidates ? `${META.candidates} contract${META.candidates > 1 ? 's' : ''} opened (among ${fmt(META.total || 0)} in the region): none gains the minimum you set. Lower the minimum gain, or widen the price range and the number of contracts to open.` : `Nothing in the region matches this price range${S.where === 'hub' ? ' in the hub station' : ''}. Widen the range, or choose “Anywhere in the region”.`}</p></div>`; return; }
+  const best = RES[0];
+  out.innerHTML = `<div class="how"><b>How to read it.</b> <b>Price</b> is what the contract asks. <b>Worth</b> is what its items would bring <u>if you sell them at once</u> to the buy orders of ${esc((HUBS.find(h => h.station === S.mkt) || {}).short || 'the hub')}, after the tax. <b>Gain</b> = worth − price. Click a contract to see its items. Check them in game: damaged or abyssal items, and blueprints, are not priced here.</div>
+    <div class="kpis"><div><small>Best gain</small><b class="good">${isk(best.gain)} ISK</b></div><div><small>Contracts found</small><b>${RES.length}</b></div><div><small>Opened</small><b>${META.candidates} / ${fmt(META.total || 0)}</b></div></div>
+    <div class="tw"><table class="compact"><thead><tr><th>Contract</th><th>Where</th><th class="r" title="What the contract asks">Price (ISK)</th><th class="r" title="Value if sold at once to the buy orders, after tax">Worth (ISK)</th><th class="r">Gain (ISK)</th><th class="r">Gain %</th><th class="r" title="Items with no market price">Unpriced</th></tr></thead><tbody>
+    ${RES.slice(0, SHOW).map((r, i) => `<tr class="ct${i === PICK ? ' on' : ''}" data-i="${i}"><td class="nm" title="${esc(r.c.title || '')}"><b>${esc(r.c.title || (r.lines.length + ' item' + (r.lines.length > 1 ? 's' : '')))}</b></td><td class="dim">${esc(shortSt(nm(r.c.start_location_id)))}</td><td class="r num">${isk(r.c.price)}</td><td class="r num">${isk(r.sellNow)}</td><td class="r num good"><b>${isk(r.gain)}</b></td><td class="r num">${r.pct.toFixed(0)} %</td><td class="r num ${r.unpriced ? 'bad' : 'dim'}">${r.unpriced ? fmt(r.unpriced) : '—'}</td></tr>`).join('')}
+    </tbody></table></div>${RES.length > SHOW ? `<p><button type="button" class="small" id="more">Show ${Math.min(20, RES.length - SHOW)} more</button></p>` : ''}<div id="detail"></div>`;
+  out.querySelectorAll('[data-i]').forEach(tr => tr.onclick = () => { PICK = Number(tr.dataset.i); render(); document.getElementById('detail').scrollIntoView({ behavior:'smooth', block:'nearest' }); });
+  const m = $('#more'); if (m) m.onclick = () => { SHOW += 20; render(); };
+  if (PICK >= 0 && RES[PICK]) detail(RES[PICK]);
+}
+function detail(r){
+  const d = $('#detail'), lines = r.lines.slice().sort((a, b) => b.q * b.buy - a.q * a.buy);
+  d.innerHTML = `<h3 class="sub">Contract ${r.c.contract_id}${r.c.title ? ' · ' + esc(r.c.title) : ''}</h3>
+    <ol class="steps2" style="margin:6px 0 12px;padding-left:20px;line-height:1.6"><li>Go to <b>${esc(nm(r.c.start_location_id))}</b> and open the public contracts (Contracts → Public → search by the issuer or the price).</li><li>It asks <b>${fmt(r.c.price)} ISK</b>; its items are worth about <b>${fmt(r.sellNow)} ISK</b> sold at once, or <b>${fmt(r.listed)} ISK</b> if you list them (both after tax).</li><li>Expected gain: <b class="good">${isk(r.gain)} ISK</b> sold at once, <b>${isk(r.gainL)} ISK</b> listed.</li></ol>
+    <div class="tw"><table class="compact"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r" title="Price at the buy orders">Buy order</th><th class="r" title="Price at the sell orders">Sell order</th><th class="r">Worth (ISK)</th></tr></thead><tbody>
+    ${lines.slice(0, 40).map(x => `<tr><td class="nm"><b>${esc(NAMES.get(x.id) || '#' + x.id)}</b>${x.bpc ? ' <span class="dim">(blueprint copy)</span>' : ''}</td><td class="r num">${fmt(x.q)}</td><td class="r num">${x.buy ? isk(x.buy) : '<span class="bad">no price</span>'}</td><td class="r num">${x.sell ? isk(x.sell) : '—'}</td><td class="r num"><b>${isk(x.q * x.buy)}</b></td></tr>`).join('')}
+    </tbody></table></div>${lines.length > 40 ? `<p class="dim" style="font-size:12px">${lines.length - 40} more lines (small values).</p>` : ''}`;
+}
+
+(function setup(){
+  $('#reg').innerHTML = HUBS.map(h => `<option value="${h.region}">${h.short} region</option>`).join('');
+  $('#mkt').innerHTML = HUBS.map(h => `<option value="${h.station}">${h.name}</option>`).join('');
+  $('#reg').value = S.reg; $('#where').value = S.where; $('#mkt').value = S.mkt;
+  for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) $('#' + k).value = S[k];
+  $('#go').onclick = go;
+})();
+})();
