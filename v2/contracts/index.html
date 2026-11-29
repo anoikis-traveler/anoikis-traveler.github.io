@@ -26,15 +26,16 @@ h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;
     <section class="card">
       <h2>Contracts</h2>
       <div class="opts">
-        <label style="grid-column:1/-1">Contracts of the region
+        <label style="grid-column:1/-1">Region
           <select id="reg"></select></label>
         <label style="grid-column:1/-1">Where
-          <select id="where"><option value="hub">Only in the hub station of that region</option><option value="all">Anywhere in the region (NPC stations)</option></select></label>
+          <select id="where"><option value="all">Anywhere (every station)</option><option value="hub">Only in the hub station (needs a hub region)</option></select></label>
+        <label class="chk" style="grid-column:1/-1"><input id="struct" type="checkbox"> Include player structures (you need the right to dock)</label>
         <label style="grid-column:1/-1">Value the items at the prices of
           <select id="mkt"></select></label>
         <label>Price from (M ISK)<input id="pMin" type="number" step="10" min="0" value="10"></label>
         <label>Price to (M ISK)<input id="pMax" type="number" step="100" min="0" value="2000"></label>
-        <label title="Each contract needs one request: more contracts, longer wait">Contracts to open<input id="maxN" type="number" step="50" min="10" max="2000" value="300"></label>
+        <label title="Each contract needs one request: more contracts, longer wait">Contracts to open<input id="maxN" type="number" step="50" min="10" max="2000" value="500"></label>
         <label>Tax on the resale (%)<input id="tax" type="number" step="0.1" min="0" value="3.6"></label>
         <label>Min gain (%)<input id="minG" type="number" step="1" min="0" value="10"></label>
         <label>Min gain (M ISK)<input id="minI" type="number" step="1" min="0" value="5"></label>
@@ -45,7 +46,7 @@ h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;
     </section>
   </div>
   <div id="out" aria-live="polite">
-    <div class="empty"><h3>Which contracts are cheaper than their content?</h3><p>The site reads the public contracts of a region, opens the newest ones in your price range, adds up what is inside at the prices of a trade hub, and ranks them by what you would gain. Click a contract to see its items.</p></div>
+    <div class="empty"><h3>Which contracts are cheaper than their content?</h3><p>The site reads the public contracts of every region (or the one you pick), opens the newest ones in your price range, adds up what is inside at the prices of a trade hub, and ranks them by what you would gain. Click a contract to see its items.</p></div>
   </div>
 </main>
 <div id="toast" role="status"></div>
