@@ -123,28 +123,29 @@ async function tname(id){ if (tnames[id]) return tnames[id]; try{ const j = awai
 const PCOL = { temperate:'#3f7f4a', barren:'#7d6a55', oceanic:'#2f6f9f', ice:'#8fb8cf', gas:'#a27b4d', lava:'#9a3f2c', storm:'#5c5a99', plasma:'#a8508a' };
 function planetSvg(pins, links, type, now){
   if (!pins.length) return '';
-  const lat0 = pins.reduce((a, q) => a + q.latitude, 0) / pins.length, lon0 = pins.reduce((a, q) => a + q.longitude, 0) / pins.length, k = Math.cos(lat0);
-  const pt = q => [(q.longitude - lon0) * k, -(q.latitude - lat0)], P = {}; let m = 0.02;
-  for (const q of pins){ P[q.pin_id] = pt(q); m = Math.max(m, Math.abs(P[q.pin_id][0]), Math.abs(P[q.pin_id][1])); }
-  const R = 120, sc = R * 0.82 / m, Q = {}, ids = pins.map(q => q.pin_id);
-  for (const id of ids) Q[id] = [150 + P[id][0] * sc * 1.15, 110 + P[id][1] * sc];
-  // pins are often packed in a corner of the planet: spread them out (keep the layout, push overlapping pins apart, keep linked pins close)
-  for (let it = 0; it < 260; it++){
-    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++){ const a = Q[ids[i]], b = Q[ids[j]]; let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); if (d < 0.01){ dx = Math.random() - .5; dy = Math.random() - .5; d = Math.hypot(dx, dy); } if (d < 34){ const f = (34 - d) / 2 / d; a[0] -= dx * f; a[1] -= dy * f; b[0] += dx * f; b[1] += dy * f; } }
-    for (const l of links) if (Q[l.source_pin_id] && Q[l.destination_pin_id]){ const a = Q[l.source_pin_id], b = Q[l.destination_pin_id], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); if (d > 70){ const f = (d - 70) / d * 0.04; a[0] += dx * f; a[1] += dy * f; b[0] -= dx * f; b[1] -= dy * f; } }
-    for (const id of ids){ const q = Q[id], ex = (q[0] - 150) / 120, ey = (q[1] - 110) / 88, r = Math.hypot(ex, ey); if (r > 1){ q[0] = 150 + ex / r * 120; q[1] = 110 + ey / r * 88; } }
-  }
-  const xy = id => Q[id], col = PCOL[String(type).toLowerCase()] || '#556';
-  let g = `<defs><radialGradient id="pg-${type}" cx="38%" cy="32%"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="#0b1020"/></radialGradient></defs><ellipse cx="150" cy="110" rx="140" ry="100" fill="url(#pg-${type})" stroke="#2a3552"/>`;
-  for (const l of links) if (P[l.source_pin_id] && P[l.destination_pin_id]){ const a = xy(l.source_pin_id), b = xy(l.destination_pin_id); g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e6ecf8" stroke-opacity=".5" stroke-width="1.3"/>`; }
-  for (const q of pins){ const [x, y] = xy(q.pin_id), nmq = tnames[q.type_id] || '';
+  const heads = []; for (const q of pins) if (q.extractor_details) for (const h of q.extractor_details.heads || []) heads.push({ pin:q.pin_id, lat:h.latitude, lon:h.longitude });
+  const all = [...pins, ...heads.map(h => ({ latitude:h.lat, longitude:h.lon }))].filter(q => q.latitude != null);
+  const lat0 = all.reduce((a, q) => a + q.latitude, 0) / all.length, lon0 = all.reduce((a, q) => a + q.longitude, 0) / all.length, k = Math.cos(lat0), pt = q => [(q.longitude - lon0) * k, -(q.latitude - lat0)];
+  const xs = all.map(q => pt(q)[0]), ys = all.map(q => pt(q)[1]), W = 300, H = 220, M = 22;
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), sc = Math.min((W - 2 * M) / Math.max(maxX - minX, 1e-6), (H - 2 * M) / Math.max(maxY - minY, 1e-6));
+  const ox = W / 2 - (minX + maxX) / 2 * sc, oy = H / 2 - (minY + maxY) / 2 * sc, XY = q => { const r = pt(q); return [ox + r[0] * sc, oy + r[1] * sc]; };
+  const col = PCOL[String(type).toLowerCase()] || '#556', P = {}; for (const q of pins) P[q.pin_id] = XY(q);
+  // head disc size: about half the distance between neighbouring heads
+  const hp = heads.map(h => XY({ latitude:h.lat, longitude:h.lon })); let nn = [];
+  hp.forEach((a, i) => { let d = 1e9; hp.forEach((b, j) => { if (i !== j) d = Math.min(d, Math.hypot(a[0] - b[0], a[1] - b[1])); }); if (d < 1e9) nn.push(d); });
+  nn.sort((a, b) => a - b); const hr = Math.max(4, Math.min(11, (nn.length ? nn[Math.floor(nn.length / 2)] : 20) * 0.48));
+  let g = `<defs><radialGradient id="pg-${type}" cx="38%" cy="32%"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="#0b1020"/></radialGradient></defs><rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="12" fill="url(#pg-${type})" stroke="#2a3552"/>`;
+  for (const l of links) if (P[l.source_pin_id] && P[l.destination_pin_id]){ const a = P[l.source_pin_id], b = P[l.destination_pin_id]; g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e6ecf8" stroke-opacity=".55" stroke-width="1.4"/>`; }
+  const state = {}; for (const q of pins) if (q.extractor_details){ const left = Date.parse(q.expiry_time || 0) - now; state[q.pin_id] = left < 0 ? '#e0524d' : left < 86400000 ? '#e8a23b' : '#d9a820'; }
+  for (const h of heads){ const [x, y] = XY({ latitude:h.lat, longitude:h.lon }), c = state[h.pin], e = P[h.pin]; if (e) g += `<line x1="${e[0]}" y1="${e[1]}" x2="${x}" y2="${y}" stroke="${c}" stroke-opacity=".35"/>`; g += `<circle cx="${x}" cy="${y}" r="${hr}" fill="${c}" fill-opacity=".9" stroke="#3a2a05" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${(hr * 0.32).toFixed(1)}" fill="#1a1204"/>`; }
+  for (const q of pins){ const [x, y] = P[q.pin_id], nmq = tnames[q.type_id] || '';
     let shape, c, tip = nmq;
-    if (q.extractor_details){ const left = Date.parse(q.expiry_time || 0) - now; c = left < 0 ? '#e0524d' : left < 86400000 ? '#e8a23b' : '#5fd68a'; shape = `<circle cx="${x}" cy="${y}" r="7" fill="${c}" stroke="#06101f" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="2.5" fill="#06101f"/>`; tip += ' · ' + (left < 0 ? 'expired' : 'ends in ' + ago(left)); }
-    else if (q.schematic_id){ c = '#4fd2ff'; shape = `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; tip += ' · ' + (SCH[q.schematic_id] ? nm(SCH[q.schematic_id].out) : ''); }
-    else if (/Command Center/i.test(nmq)){ c = '#f2c14e'; shape = `<polygon points="${x},${y - 10} ${x + 9},${y + 6} ${x - 9},${y + 6}" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
-    else { c = '#c8d2e6'; shape = `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" rx="6" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
+    if (q.extractor_details){ const left = Date.parse(q.expiry_time || 0) - now; c = left < 0 ? '#e0524d' : left < 86400000 ? '#e8a23b' : '#4fd2ff'; shape = `<circle cx="${x}" cy="${y}" r="${hr + 3}" fill="#0b1020" stroke="${c}" stroke-width="2.2"/><circle cx="${x}" cy="${y}" r="${(hr * 0.4).toFixed(1)}" fill="${c}"/>`; tip += ' · ' + (left < 0 ? 'expired' : 'ends in ' + ago(left)); }
+    else if (q.schematic_id){ c = '#4fd2ff'; shape = `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; tip += ' · ' + (SCH[q.schematic_id] ? nm(SCH[q.schematic_id].out) : ''); }
+    else if (/Command Center/i.test(nmq)){ c = '#f2c14e'; shape = `<polygon points="${x},${y - 11} ${x + 10},${y + 7} ${x - 10},${y + 7}" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
+    else { c = '#c8d2e6'; shape = `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="7" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
     g += `<g><title>${esc(tip)}</title>${shape}</g>`; }
-  return `<svg viewBox="0 0 300 220" class="psvg">${g}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="psvg">${g}</svg>`;
 }
 async function loadCol(){
   const id = $('#who').value, st = $('#colSt'), out = $('#colOut'); store.set('pi.who', id); out.innerHTML = '';
