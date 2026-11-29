@@ -24,6 +24,21 @@ function covers(p0s){                               // smallest sets of planet t
   }
   return out;
 }
+
+function flowSvg(prod, res){
+  const ids = Object.keys(res).map(Number), maxT = tier(prod), cols = []; for (let t = 0; t <= maxT; t++) cols.push(ids.filter(i => tier(i) === t).sort((a, b) => nm(a).localeCompare(nm(b))));
+  const W = 168, H = 46, GX = 92, GY = 14, rows = Math.max(...cols.map(c => c.length)), width = cols.length * (W + GX) - GX + 20, height = rows * (H + GY) + 20, pos = {};
+  cols.forEach((c, ci) => { const off = (rows - c.length) * (H + GY) / 2; c.forEach((i, ri) => pos[i] = { x:10 + ci * (W + GX), y:10 + off + ri * (H + GY) }); });
+  const col = ['#c9913a', '#5fb4d6', '#7bd88f', '#c58be8', '#ef7d6b'];
+  let edges = '', nodes = ''; const maxQ = Math.max(...Object.values(res));
+  for (const i of ids){ const sc = byOut[i]; if (!sc) continue; const runs = res[i] / sc.oq;
+    for (const [a, aq] of sc.in){ const A = pos[a], B = pos[i], flow = runs * aq, w = 1 + 5 * Math.sqrt(flow / (maxQ * 1.2)), x1 = A.x + W, y1 = A.y + H / 2, x2 = B.x, y2 = B.y + H / 2, mx = (x1 + x2) / 2;
+      edges += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col[tier(a)]}" stroke-opacity=".45" stroke-width="${w.toFixed(1)}"><title>${esc(nm(a))} → ${esc(nm(i))}: ${fmt(flow)} / h</title></path>`; } }
+  for (const i of ids){ const P = pos[i], t = tier(i), sc = byOut[i], f = sc ? res[i] / (sc.oq * 3600 / sc.cy) : 0;
+    nodes += `<g><rect x="${P.x}" y="${P.y}" width="${W}" height="${H}" rx="6" fill="#0d1526" stroke="${col[t]}" stroke-width="1.5"/><text x="${P.x + 8}" y="${P.y + 18}" fill="#e6ecf8" font-size="13" font-weight="600">${esc(nm(i))}</text><text x="${P.x + 8}" y="${P.y + 35}" fill="#9aa6bd" font-size="11.5">${t ? 'P' + t + ' · ' : 'P0 · '}${fmt(res[i], res[i] < 10 ? 1 : 0)} / h${sc ? ' · ' + Math.ceil(f - 1e-9) + ' factor' + (Math.ceil(f - 1e-9) > 1 ? 'ies' : 'y') : ''}</text></g>`; }
+  const heads = cols.map((_, ci) => `<text x="${10 + ci * (W + GX)}" y="8" fill="${col[ci]}" font-size="11" font-weight="700">P${ci}</text>`).join('');
+  return `<div class="tw" style="border:1px solid var(--line);border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#0f1830,#070a12 80%);padding:8px 0"><svg viewBox="0 -4 ${width} ${height + 4}" width="${width}" height="${height + 4}" style="display:block;margin:auto;max-width:none">${heads}${edges}${nodes}</svg></div>`;
+}
 function renderChain(){
   const prod = Number($('#prod').value), q = Math.max(1, Number($('#qty').value) || 1); store.set('pi.prod', prod); store.set('pi.qty', q);
   const res = need(prod, q), ids = Object.keys(res).map(Number);
@@ -37,6 +52,7 @@ function renderChain(){
   let h = `<div class="kpis"><div><small>Factories needed (rounded up)</small><b>${fac}</b></div><div><small>Raw materials (P0)</small><b>${p0.length}</b></div><div><small>Raw materials per hour</small><b>${fmt(p0.reduce((a, i) => a + res[i], 0))}</b></div></div>`;
   if (tier(prod) === 0) h = '<p class="dim">A raw material is extracted directly; choose a P1 or higher product.</p>';
   else {
+    h += flowSvg(prod, res) + '<p class="dim" style="margin:6px 0 14px;font-size:12.5px">Line thickness follows the quantity moved. Hover a line for the exact flow.</p>';
     h += `<div class="tw"><table class="compact"><thead><tr><th>Tier</th><th>Product</th><th class="r">Needed / h</th><th class="r">One factory makes / h</th><th class="r">Factories</th><th>Recipe</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     h += `<h3 style="margin:16px 0 6px">Raw materials (P0) per hour, and where they come from</h3><div class="tw"><table class="compact"><thead><tr><th>Raw material</th><th class="r">Per hour</th><th>Found on</th></tr></thead><tbody>${p0.map(i => `<tr><td>${esc(nm(i))}</td><td class="r">${fmt(res[i])}</td><td>${p0Planets(i).map(p => `<span class="chip">${p}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>`;
     const cv = covers(p0);
@@ -100,6 +116,28 @@ const ago = ms => { const m = Math.round(Math.abs(ms) / 60000), d = Math.floor(m
 const sysName = id => (D.sys[id] || [])[0] || 'system ' + id;
 const planetNames = store.get('pi.pnames', {});
 async function pname(id){ if (planetNames[id]) return planetNames[id]; try{ const j = await (await fetch(`${ESI}/universe/planets/${id}/`)).json(); planetNames[id] = j.name; store.set('pi.pnames', planetNames); return j.name; }catch(e){ return 'planet ' + id; } }
+
+const cap = x => String(x || '').charAt(0).toUpperCase() + String(x || '').slice(1);
+const tnames = store.get('pi.tnames', {});
+async function tname(id){ if (tnames[id]) return tnames[id]; try{ const j = await (await fetch(`${ESI}/universe/types/${id}/`)).json(); tnames[id] = j.name; store.set('pi.tnames', tnames); }catch(e){ tnames[id] = ''; } return tnames[id]; }
+const PCOL = { temperate:'#3f7f4a', barren:'#7d6a55', oceanic:'#2f6f9f', ice:'#8fb8cf', gas:'#a27b4d', lava:'#9a3f2c', storm:'#5c5a99', plasma:'#a8508a' };
+function planetSvg(pins, links, type, now){
+  if (!pins.length) return '';
+  const lat0 = pins.reduce((a, q) => a + q.latitude, 0) / pins.length, lon0 = pins.reduce((a, q) => a + q.longitude, 0) / pins.length, k = Math.cos(lat0);
+  const pt = q => [(q.longitude - lon0) * k, -(q.latitude - lat0)], P = {}; let m = 0.02;
+  for (const q of pins){ P[q.pin_id] = pt(q); m = Math.max(m, Math.abs(P[q.pin_id][0]), Math.abs(P[q.pin_id][1])); }
+  const R = 120, sc = R * 0.82 / m, xy = id => [150 + P[id][0] * sc * 1.15, 110 + P[id][1] * sc], col = PCOL[String(type).toLowerCase()] || '#556';
+  let g = `<defs><radialGradient id="pg-${type}" cx="38%" cy="32%"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="#0b1020"/></radialGradient></defs><ellipse cx="150" cy="110" rx="140" ry="100" fill="url(#pg-${type})" stroke="#2a3552"/>`;
+  for (const l of links) if (P[l.source_pin_id] && P[l.destination_pin_id]){ const a = xy(l.source_pin_id), b = xy(l.destination_pin_id); g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e6ecf8" stroke-opacity=".5" stroke-width="1.3"/>`; }
+  for (const q of pins){ const [x, y] = xy(q.pin_id), nmq = tnames[q.type_id] || '';
+    let shape, c, tip = nmq;
+    if (q.extractor_details){ const left = Date.parse(q.expiry_time || 0) - now; c = left < 0 ? '#e0524d' : left < 86400000 ? '#e8a23b' : '#5fd68a'; shape = `<circle cx="${x}" cy="${y}" r="7" fill="${c}" stroke="#06101f" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="2.5" fill="#06101f"/>`; tip += ' · ' + (left < 0 ? 'expired' : 'ends in ' + ago(left)); }
+    else if (q.schematic_id){ c = '#4fd2ff'; shape = `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; tip += ' · ' + (SCH[q.schematic_id] ? nm(SCH[q.schematic_id].out) : ''); }
+    else if (/Command Center/i.test(nmq)){ c = '#f2c14e'; shape = `<polygon points="${x},${y - 10} ${x + 9},${y + 6} ${x - 9},${y + 6}" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
+    else { c = '#c8d2e6'; shape = `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" rx="6" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
+    g += `<g><title>${esc(tip)}</title>${shape}</g>`; }
+  return `<svg viewBox="0 0 300 220" class="psvg">${g}</svg>`;
+}
 async function loadCol(){
   const id = $('#who').value, st = $('#colSt'), out = $('#colOut'); store.set('pi.who', id); out.innerHTML = '';
   const t0 = chars().find(t => String(t.charId) === id); if (!t0){ st.textContent = 'Log a character in on the map first, then come back.'; return; }
@@ -111,18 +149,25 @@ async function loadCol(){
     const r = await fetch(`${ESI}/characters/${t.charId}/planets/`, H); if (!r.ok) throw new Error('ESI ' + r.status);
     const list = await r.json(); if (!list.length){ st.textContent = 'This character has no colony.'; return; }
     const det = await Promise.all(list.map(async p => { const x = await fetch(`${ESI}/characters/${t.charId}/planets/${p.planet_id}/`, H); return x.ok ? { p, d: await x.json(), n: await pname(p.planet_id) } : { p, d: null, n: await pname(p.planet_id) }; }));
-    const now = Date.now(); let rows = '', soon = 0;
+    const now = Date.now(); let cards = '', soon = 0;
+    const ids = [...new Set(det.flatMap(x => ((x.d && x.d.pins) || []).map(q => q.type_id)))]; await Promise.all(ids.map(tname));
     for (const { p, d, n } of det.sort((a, b) => a.n.localeCompare(b.n))){
-      const pins = (d && d.pins) || [], ex = pins.filter(x => x.extractor_details), fa = pins.filter(x => x.schematic_id), stor = pins.filter(x => !x.extractor_details && !x.schematic_id && (x.contents || []).length);
-      const exp = ex.map(x => x.expiry_time ? Date.parse(x.expiry_time) : 0).filter(Boolean).sort((a, b) => a - b);
-      const first = exp[0], cls = !ex.length ? '' : first < now ? 'bad' : first - now < 86400000 ? 'warn' : 'good'; if (cls === 'bad' || cls === 'warn') soon++;
-      const prods = [...new Set(ex.map(x => x.extractor_details.product_type_id).filter(Boolean))].map(i => D.types[i] ? D.types[i][0] : '#' + i);
+      const pins = (d && d.pins) || [], ex = pins.filter(x => x.extractor_details), fa = pins.filter(x => x.schematic_id);
+      const exp = ex.map(x => x.expiry_time ? Date.parse(x.expiry_time) : 0).filter(Boolean).sort((a, b) => a - b), first = exp[0];
+      const cls = !ex.length ? '' : first < now ? 'bad' : first - now < 86400000 ? 'warn' : 'good'; if (cls === 'bad' || cls === 'warn') soon++;
       const made = [...new Set(fa.map(x => SCH[x.schematic_id] ? nm(SCH[x.schematic_id].out) : '').filter(Boolean))];
-      const held = stor.flatMap(x => x.contents).reduce((m, c) => (m[c.type_id] = (m[c.type_id] || 0) + c.amount, m), {});
-      rows += `<tr><td><b>${esc(n)}</b></td><td>${esc(sysName(p.solar_system_id))}</td><td>${esc(p.planet_type)}</td><td>${ex.length}</td><td class="${cls}">${ex.length ? (first < now ? 'expired ' + ago(now - first) + ' ago' : 'in ' + ago(first - now)) : '—'}</td><td>${prods.map(esc).join(', ') || '—'}</td><td>${made.map(esc).join(', ') || '—'}</td><td>${Object.entries(held).map(([i, a]) => `${fmt(a)} ${esc(D.types[i] ? D.types[i][0] : '#' + i)}`).join(', ') || '—'}</td><td class="dim">${ago(now - Date.parse(p.last_update))} ago</td></tr>`;
+      const held = pins.filter(x => !x.extractor_details && !x.schematic_id).flatMap(x => x.contents || []).reduce((m, c) => (m[c.type_id] = (m[c.type_id] || 0) + c.amount, m), {});
+      const exRows = ex.map(x => { const e = Date.parse(x.expiry_time || 0), left = e - now, pct = Math.max(0, Math.min(100, left / (7 * 86400000) * 100)), c = left < 0 ? 'bad' : left < 86400000 ? 'warn' : 'good', pr = D.types[x.extractor_details.product_type_id];
+        return `<div class="ex"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(pr ? pr[0] : '?')} <span class="dim">· ${x.extractor_details.heads ? x.extractor_details.heads.length : '?'} heads</span></span><span class="${c}">${left < 0 ? 'expired ' + ago(-left) + ' ago' : 'ends in ' + ago(left)}</span></div><div class="bar"><i class="${c}" style="width:${left < 0 ? 100 : Math.max(3, pct)}%"></i></div></div>`; }).join('');
+      cards += `<div class="pcard ${cls}"><div class="ptop"><div><b>${esc(n)}</b><div class="dim">${esc(sysName(p.solar_system_id))} · ${esc(cap(p.planet_type))}</div></div><span class="pill ${cls}">${!ex.length ? 'no extractor' : cls === 'bad' ? 'stopped' : cls === 'warn' ? 'ends < 24 h' : 'running'}</span></div>
+        ${planetSvg(pins, d.links || [], p.planet_type, now)}
+        <div class="exl">${exRows || '<span class="dim">No extractor.</span>'}</div>
+        <div class="kv"><span class="dim">Factories</span> ${made.map(x => `<span class="chip">${esc(x)}</span>`).join('') || '—'}</div>
+        <div class="kv"><span class="dim">Storage</span> ${Object.entries(held).map(([i, a]) => `<span class="chip ok">${fmt(a)} ${esc(D.types[i] ? D.types[i][0] : '#' + i)}</span>`).join('') || '—'}</div>
+        <div class="dim" style="font-size:11.5px;margin-top:4px">Last update ${ago(now - Date.parse(p.last_update))} ago</div></div>`;
     }
-    st.innerHTML = `${det.length} colonies of ${esc(t.charName)}.${soon ? ` <span class="warn">${soon} need attention (extractors expired or ending within 24 h).</span>` : ' Extractors are running.'}`;
-    out.innerHTML = `<div class="tw"><table class="compact"><thead><tr><th>Planet</th><th>System</th><th>Type</th><th class="r">Extractors</th><th>First extractor ends</th><th>Extracting</th><th>Factories make</th><th>In storage</th><th>Last seen</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    st.innerHTML = `${det.length} ${det.length > 1 ? 'colonies' : 'colony'} of ${esc(t.charName)}.${soon ? ` <span class="warn">${soon} need attention (extractors expired or ending within 24 h).</span>` : ' Extractors are running.'}`;
+    out.innerHTML = `<div class="pgrid">${cards}</div>`;
   }catch(e){ st.innerHTML = `<span class="bad">Could not read the colonies (${esc(e.message)}).</span> If EVE refused the permission, the site's EVE application may not allow <code>${SCOPE}</code> yet.`; }
 }
 
