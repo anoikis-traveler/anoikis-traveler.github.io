@@ -26,7 +26,7 @@ body.wide2 main{max-width:1500px;grid-template-columns:340px minmax(0,1fr)}
       <h2>Who lives there?</h2>
       <form id="f" style="display:flex;flex-direction:column;gap:8px">
         <label style="font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px">A wormhole, or a corporation
-          <input id="q" placeholder="J123456, a system id, or a corporation name" autocomplete="off" spellcheck="false"></label>
+          <input id="q" placeholder="J123456, a system id, a corporation or an alliance name" autocomplete="off" spellcheck="false"></label>
         <button type="submit" class="primary">Search</button>
       </form>
       <p class="hint" id="asof">Loading the data…</p>
@@ -34,7 +34,7 @@ body.wide2 main{max-width:1500px;grid-template-columns:340px minmax(0,1fr)}
     </section>
   </div>
   <div id="out" aria-live="polite">
-    <div class="empty"><h3>Is this wormhole inhabited?</h3><p>Type the J-code of a wormhole to see the corporations that look like its residents, their alliance, and when they were last seen. Or type a corporation name to see where it lives.</p></div>
+    <div class="empty"><h3>Is this wormhole inhabited?</h3><p>Type the J-code of a wormhole to see the corporations that look like its residents, their alliance, and when they were last seen. Or type a corporation or alliance name to see where it lives.</p></div>
   </div>
 </main>
 <div id="toast" role="status"></div>

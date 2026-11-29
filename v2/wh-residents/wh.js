@@ -75,6 +75,22 @@ function showCorp(id){
   resolveAlliances([id], draw);
   nameMany(list.map(x => x.sy).concat(CORPS.get(id).name ? [] : [id])).then(draw).catch(() => {});
 }
+async function showAlliance(aid, aname){
+  const out = $('#out'); out.innerHTML = '<p class="dim">Reading the alliance’s corporations…</p>';
+  let ids = []; try{ const r = await fetch(`${ESI}/alliances/${aid}/corporations/`); if (r.ok) ids = await r.json(); }catch(e){}
+  const set = new Set(ids), list = [];
+  for (const [sy, rows] of Object.entries(DATA.systems)) for (const r of rows) if (set.has(r[0])) list.push({ sy:Number(sy), r });
+  list.sort((a, b) => b.r[10] - a.r[10] || b.r[8] - a.r[8]);
+  const draw = () => {
+    out.innerHTML = `<h2 style="margin:0 0 4px;font-family:var(--display);font-size:1.6rem;letter-spacing:.04em">${esc(aname)} <small class="dim" style="font-size:.9rem">alliance</small></h2>
+      <div class="dim" style="font-size:12.5px;margin-bottom:10px"><a href="https://zkillboard.com/alliance/${aid}/" target="_blank" rel="noopener">zKillboard</a> · ${ids.length} corporation${ids.length === 1 ? '' : 's'} · ${list.length} wormhole${list.length === 1 ? '' : 's'} with evidence for its corporations</div>
+      ${list.length ? `<table><thead><tr><th>System</th><th>Corporation</th><th>Verdict</th><th class="r">Index</th><th class="r">Evidence</th><th class="r">Killmails</th><th>Last seen</th></tr></thead><tbody>
+      ${list.map(({ sy, r }) => `<tr><td><b><a href="#" data-sys="${sy}">${esc(names.get(sy) || 'system ' + sy)}</a></b></td><td>${esc(corpName(r[0]))}</td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td>${esc(r[7])}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty"><h3>No wormhole found</h3><p>None of its corporations has enough killmails in a classic wormhole in the last year.</p></div>'}`;
+    out.querySelectorAll('[data-sys]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.sys); });
+  };
+  draw(); nameMany(list.map(x => x.sy)).then(draw).catch(() => {});
+}
 function showCorpChoices(q, hits){
   $('#out').innerHTML = `<div class="meta" style="margin:0 0 8px"><span>${hits.length} corporation${hits.length > 1 ? 's' : ''} match “${esc(q)}”</span></div><table><thead><tr><th>Corporation</th><th class="r">Wormholes</th></tr></thead><tbody>${hits.slice(0, 40).map(c => `<tr><td><a href="#" data-corp="${c.id}">${esc(c.name)}</a></td><td class="r num">${c.n}</td></tr>`).join('')}</tbody></table>`;
   $('#out').querySelectorAll('[data-corp]').forEach(a => a.onclick = e => { e.preventDefault(); showCorp(Number(a.dataset.corp)); });
@@ -92,7 +108,16 @@ async function go(q){
       if (!s){ $('#out').innerHTML = `<div class="empty"><h3>Unknown system</h3><p>EVE knows no system called ${esc(q.toUpperCase())}.</p></div>`; return; }
       names.set(s.id, s.name); return showSystem(s.id, s.name); }
     const low = q.toLowerCase(), hits = [...CORPS.values()].filter(c => c.name && c.name.toLowerCase().includes(low)).sort((a, b) => (b.name.toLowerCase() === low) - (a.name.toLowerCase() === low) || b.n - a.n);
-    if (!hits.length){ $('#out').innerHTML = `<div class="empty"><h3>Nothing found</h3><p>No wormhole system with that name, and no corporation of the data contains “${esc(q)}”. Type a J-code (J123456), a system id, or part of a corporation name.</p></div>`; return; }
+    // exact name of an alliance (or of a corporation the data does not know): ask EVE
+    if (!(hits.length && hits[0].name.toLowerCase() === low)){
+      try{ const r = await post('/universe/ids/', [q]);
+        if ((r.alliances || [])[0]) return showAlliance(r.alliances[0].id, r.alliances[0].name);
+        const c = (r.corporations || [])[0];
+        if (c && !hits.length){ if (CORPS.has(c.id)) return showCorp(c.id);
+          $('#out').innerHTML = `<div class="empty"><h3>${esc(c.name)}: no wormhole found</h3><p>This corporation has no clear presence in a classic wormhole in the last year of killmails. It may live in a hole without ever fighting there, or not in wormhole space.</p></div>`; return; }
+      }catch(e){ /* offline or unknown name: the local search below answers */ }
+    }
+    if (!hits.length){ $('#out').innerHTML = `<div class="empty"><h3>Nothing found</h3><p>No wormhole system with that name, and no corporation of the data contains “${esc(q)}”. Type a J-code (J123456), a system id, part of a corporation name, or the exact name of an alliance.</p></div>`; return; }
     if (hits.length === 1 || hits[0].name.toLowerCase() === low) return showCorp(hits[0].id);
     showCorpChoices(q, hits);
   }catch(e){ $('#out').innerHTML = `<div class="empty"><h3>Something went wrong</h3><p>${esc(e.message)}</p></div>`; }
