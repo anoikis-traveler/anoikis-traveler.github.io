@@ -41,7 +41,7 @@
     'body.sb-stage #stage{top:var(--sbh)!important}' +
     'body.sb-stage .widget{margin-top:var(--sbh)}' +
     'body.sb-stage #bgsky{top:var(--sbh)!important}' +
-    '@media (max-width:760px){#sitebar{padding:6px 8px}#sitebar nav a{padding:5px 8px}}';
+    '@media (max-width:760px){#sitebar{padding:4px 8px;gap:4px}#sitebar .sb-brand{font-size:1.15rem}#sitebar nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;order:3;flex:1 0 100%;scrollbar-width:none}#sitebar nav a{padding:4px 8px;font-size:.9rem}#sitebar .sb-grow{display:none}#sitebar .sb-right{margin-left:auto}}';
 
   var st = document.createElement('style');
   st.id = 'sitebar-css';
@@ -66,7 +66,13 @@
   }
   if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
 
+  function fit() { document.documentElement.style.setProperty('--sbh', bar.offsetHeight + 'px'); }
+  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(bar);
+
   function adopt() {
+    fit();
+    if (document.getElementById('stage')) document.body.classList.add('sb-stage');
     var r = document.getElementById('sbRight');
     var els = document.querySelectorAll('[data-sitebar-right]');
     for (var i = 0; i < els.length; i++) { els[i].removeAttribute('data-sitebar-right'); r.appendChild(els[i]); }
