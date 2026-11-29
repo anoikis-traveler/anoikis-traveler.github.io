@@ -33,6 +33,8 @@ table.compact thead th{position:sticky;top:0;z-index:2;background:#f2a93b;color:
 table.compact thead th.srt:hover{color:#fff;background:#d98f22}
 /* wide screens: the table never scrolls by itself, so the header sticks under the banner while the page scrolls */
 @media (min-width:1100px){.tw{overflow:clip;max-height:none}table.compact thead th{top:var(--sbh,50px)}}
+/* the whole information zone (notices, figures) stays pinned under the banner with the column headers below it; only where the screen is big enough */
+@media (min-width:1100px) and (min-height:800px){#zone{position:sticky;top:var(--sbh,50px);z-index:4;background:#0b1220;padding:6px 0 2px;box-shadow:0 6px 12px #000a}table.compact thead th{top:calc(var(--sbh,50px) + var(--zh,0px))}}
 </style>
 </head>
 <body><script src="/site-nav.js?v=5"></script>
@@ -71,6 +73,6 @@ table.compact thead th.srt:hover{color:#fff;background:#d98f22}
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="contracts.js?v=11"></script>
+<script src="contracts.js?v=12"></script>
 </body>
 </html>
