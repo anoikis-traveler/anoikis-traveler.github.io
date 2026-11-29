@@ -10,16 +10,16 @@
   var inV2 = /^\/v2\//.test(P);
   var LINKS = [
     { k: 'map',     t: 'Map',              h: inV2 ? '/v2/' : '/regions/', on: /^\/(v2\/|regions\/|map\/)$/ },
-    { k: 'fit',     t: 'Fitting',          h: '/fitting/',            on: /^\/fitting\// },
+    { k: 'wh',      t: 'WH residents',     h: '/v2/wh-residents/',    on: /^\/v2\/wh-residents\// },
     { k: 'appr',    t: 'Appraisal',        h: '/v2/appraisal/',       on: /^\/(v2\/)?appraisal\/$/ },
+    { k: 'trade',   t: 'Trade routes',     h: '/v2/trade-routes/',    on: /^\/v2\/trade-routes\// },
     { k: 'buyrep',  t: 'Buy to reprocess', h: '/v2/buy-to-reprocess/', on: /^\/v2\/buy-to-reprocess\// },
     { k: 'maxbuy',  t: 'Max buy price',    h: '/v2/max-buy/',         on: /^\/v2\/max-buy\// },
-    { k: 'trade',   t: 'Trade routes',     h: '/v2/trade-routes/',    on: /^\/v2\/trade-routes\// },
     { k: 'contracts', t: 'Contracts',      h: '/v2/contracts/',       on: /^\/v2\/contracts\// },
     { k: 'route',   t: 'Asset route',      h: '/v2/asset-route/',     on: /^\/v2\/asset-route\// },
-    { k: 'wh',      t: 'WH residents',     h: '/v2/wh-residents/',    on: /^\/v2\/wh-residents\// },
-    { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// },
-    { k: 'mail',    t: 'Mail',             h: '/mail/',               on: /^\/mail\// }
+    { k: 'fit',     t: 'Fitting',          h: '/fitting/',            on: /^\/fitting\// },
+    { k: 'mail',    t: 'Mail',             h: '/mail/',               on: /^\/mail\// },
+    { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// }
   ];
 
   var css = '' +
