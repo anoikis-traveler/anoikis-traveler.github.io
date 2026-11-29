@@ -1,0 +1,102 @@
+(() => {
+'use strict';
+/* Who lives in a wormhole? From the WH Residency Intelligence export (killmails of one year, corporation by corporation).
+   The data tells who fights and loses ships in a system again and again; it is evidence, not proof. Alliances are read live from ESI. */
+const ESI = 'https://esi.evetech.net/latest';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
+const LABEL = ['Recurring', 'Possible resident', 'Likely resident'], CLS = ['rec', 'pos', 'lik'];
+
+let DATA = null, CORPS = null;            // CORPS: id -> { id, name }
+const names = new Map();                   // id -> name (systems, corporations, alliances), from ESI
+const corpInfo = new Map();                // corp id -> { name, aid, ticker } | { gone:true }
+const ally = new Map();                    // alliance id -> { name }
+const post = async (path, body) => { const r = await fetch(ESI + path, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }); if (!r.ok) throw new Error('ESI ' + r.status); return r.json(); };
+async function nameMany(ids){ const need = [...new Set(ids)].filter(i => i && !names.has(i)); for (let i = 0; i < need.length; i += 900){ const part = need.slice(i, i + 900);
+  try{ for (const x of await post('/universe/names/', part)) names.set(x.id, x.name); }catch(e){ /* a closed corporation or an unknown id makes the whole batch fail: one by one then */ for (const id of part){ try{ for (const x of await post('/universe/names/', [id])) names.set(x.id, x.name); }catch(_){} } } } }
+async function loadData(){ if (DATA) return; const r = await fetch('data/residents.json'); if (!r.ok) throw new Error('Data file missing'); DATA = await r.json();
+  CORPS = new Map(); for (const [sy, rows] of Object.entries(DATA.systems)) for (const x of rows){ const c = CORPS.get(x[0]) || CORPS.set(x[0], { id:x[0], name:x[1], n:0 }).get(x[0]); c.n++; if (x[1] && !c.name) c.name = x[1]; } }
+const corpName = id => (CORPS.get(id) && CORPS.get(id).name) || names.get(id) || 'corporation ' + id;
+const dayDiff = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+
+async function resolveAlliances(corpIds, redraw){
+  const todo = [...new Set(corpIds)].filter(id => !corpInfo.has(id)); let i = 0;
+  await Promise.all(Array.from({ length:8 }, async () => { while (i < todo.length){ const id = todo[i++];
+    try{ const r = await fetch(`${ESI}/corporations/${id}/`); if (r.ok){ const j = await r.json(); corpInfo.set(id, { name:j.name, aid:j.alliance_id || 0, ticker:j.ticker, members:j.member_count }); } else corpInfo.set(id, { gone:true }); }catch(e){ corpInfo.set(id, { gone:true }); } } }));
+  const aids = [...new Set([...corpInfo.values()].map(c => c.aid).filter(a => a && !ally.has(a)))];
+  if (aids.length){ try{ await nameMany(aids); }catch(e){} for (const a of aids) ally.set(a, { name:names.get(a) || 'alliance ' + a }); }
+  redraw();
+}
+const allianceCell = id => { const c = corpInfo.get(id); if (!c) return '<span class="dim">…</span>'; if (c.gone) return '<span class="dim" title="No answer from EVE: closed corporation?">—</span>';
+  if (!c.aid) return '<span class="dim">no alliance</span>'; const a = ally.get(c.aid); return `<a href="https://zkillboard.com/alliance/${c.aid}/" target="_blank" rel="noopener">${esc(a ? a.name : 'alliance ' + c.aid)}</a>`; };
+
+/* ---------- Views ---------- */
+function ago(last){ const d = dayDiff(last, DATA.span[1]); return d <= 0 ? 'the last day of the data' : `${d} day${d > 1 ? 's' : ''} before the data ends`; }
+function showSystem(id, sysName){
+  const out = $('#out'), rows = DATA.systems[String(id)] || [], tot = DATA.sysKills[String(id)];
+  const head = `<h2 style="margin:0 0 4px;font-family:var(--display);font-size:1.6rem;letter-spacing:.04em">${esc(sysName || 'System ' + id)} <small class="dim" style="font-size:.9rem">#${id}</small></h2>
+    <div class="dim" style="font-size:12.5px;margin-bottom:10px"><a href="https://zkillboard.com/system/${id}/" target="_blank" rel="noopener">zKillboard</a> · <a href="https://anoik.is/systems/${esc(sysName || '')}" target="_blank" rel="noopener">Anoik.is</a>${tot ? ` · ${fmt(tot)} killmails seen here over the year` : ''}</div>`;
+  if (!rows.length){
+    out.innerHTML = head + `<div class="verdict ${tot ? 'fair' : 'bad'}"><div><b>${tot ? 'No resident identified' : 'No data on this system'}</b><div class="dim" style="font-size:12.5px">${tot ? 'Some killmails exist here, but no corporation shows activity sustained enough over the year to look like a resident: the system is probably empty, or very quiet (a quiet resident leaves no killmails).' : 'It is not in the analysis: not a classic wormhole (Drifter, Thera, k-space), or no killmail at all in a year.'}</div></div></div>`;
+    return; }
+  const best = Math.max(...rows.map(r => r[10])), base = rows.filter(r => r[10] >= 1), last = (base.length ? base : rows).map(r => r[7]).sort().pop();
+  const quiet = dayDiff(last, DATA.span[1]), stale = best >= 1 && quiet > 60;   // residents not seen for two months: gone, or just quiet
+  const verdict = stale ? ['fair', `${best === 2 ? 'Was inhabited' : 'Possibly was inhabited'}, silent for ${quiet} days`] : best === 2 ? ['good', 'Very probably inhabited'] : best === 1 ? ['fair', 'Possibly inhabited'] : ['fair', 'Visitors, no clear resident'];
+  const draw = () => {
+    const res = rows.filter(r => r[10] >= 1), byAl = new Map();
+    for (const r of res){ const c = corpInfo.get(r[0]); const key = c && c.aid ? 'a' + c.aid : c && !c.gone ? 'n' : 'u'; if (key === 'u') continue;
+      const o = byAl.get(key) || byAl.set(key, { aid:c.aid, corps:[], ri:0 }).get(key); o.corps.push(r); o.ri = Math.max(o.ri, r[8]); }
+    const al = [...byAl.values()].filter(o => o.aid).sort((a, b) => b.ri - a.ri);
+    out.innerHTML = head + `<div class="verdict ${verdict[0]}"><div><b>${verdict[1]}</b><div class="dim" style="font-size:12.5px">Last activity of a resident candidate: <b>${esc(last)}</b> (${ago(last)}; data ends ${esc(DATA.span[1])}). ${best === 0 ? 'Only recurring activity: someone comes back, but not enough to call it a home.' : ''}</div></div></div>
+      ${al.length ? `<div class="cats" style="margin:10px 0">${al.map(o => `<span>${esc((ally.get(o.aid) || {}).name || 'alliance')}<b>${o.corps.length} corp${o.corps.length > 1 ? 's' : ''}</b></span>`).join('')}</div>` : ''}
+      <table><thead><tr><th>Corporation</th><th>Alliance</th><th>Verdict</th><th class="r" title="Residency index, 0 to 100">Index</th><th class="r" title="How much evidence the rating rests on, 0 to 100">Evidence</th><th class="r">Killmails</th><th class="r">Pilots</th><th class="r" title="Days with at least one killmail / months with activity">Days · months</th><th>Last seen</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><b>${esc(r[1] || corpName(r[0]))}</b><small class="dim" style="display:block"><a href="https://zkillboard.com/corporation/${r[0]}/" target="_blank" rel="noopener">zKillboard</a>${r[11] ? ` · with ${esc(r[11])}` : ''}</small></td>
+        <td>${allianceCell(r[0])}</td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td class="r num">${fmt(r[3])}</td><td class="r num">${r[4]} · ${r[5]}</td><td class="num">${esc(r[7])}<small class="dim" style="display:block">${dayDiff(r[7], DATA.span[1])} d before end</small></td></tr>`).join('')}
+      </tbody></table>`;
+  };
+  draw(); resolveAlliances(rows.map(r => r[0]), draw);
+  nameMany(rows.filter(r => !r[1]).map(r => r[0])).then(draw).catch(() => {});
+}
+function showCorp(id){
+  const out = $('#out'), list = [];
+  for (const [sy, rows] of Object.entries(DATA.systems)) for (const r of rows) if (r[0] === id) list.push({ sy:Number(sy), r });
+  list.sort((a, b) => b.r[10] - a.r[10] || b.r[8] - a.r[8]);
+  const draw = () => {
+    const c = corpInfo.get(id);
+    out.innerHTML = `<h2 style="margin:0 0 4px;font-family:var(--display);font-size:1.6rem;letter-spacing:.04em">${esc(corpName(id))}</h2>
+      <div class="dim" style="font-size:12.5px;margin-bottom:10px">${c && c.aid ? `Alliance: ${allianceCell(id)} · ` : ''}<a href="https://zkillboard.com/corporation/${id}/" target="_blank" rel="noopener">zKillboard</a> · ${list.length} wormhole${list.length > 1 ? 's' : ''} with evidence</div>
+      <table><thead><tr><th>System</th><th>Verdict</th><th class="r">Index</th><th class="r">Evidence</th><th class="r">Killmails</th><th class="r">Pilots</th><th class="r">Days · months</th><th>Last seen</th></tr></thead><tbody>
+      ${list.map(({ sy, r }) => `<tr><td><b><a href="#" data-sys="${sy}">${esc(names.get(sy) || 'system ' + sy)}</a></b></td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td class="r num">${fmt(r[3])}</td><td class="r num">${r[4]} · ${r[5]}</td><td class="num">${esc(r[7])}</td></tr>`).join('')}</tbody></table>`;
+    out.querySelectorAll('[data-sys]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.sys); });
+  };
+  draw();
+  resolveAlliances([id], draw);
+  nameMany(list.map(x => x.sy).concat(CORPS.get(id).name ? [] : [id])).then(draw).catch(() => {});
+}
+function showCorpChoices(q, hits){
+  $('#out').innerHTML = `<div class="meta" style="margin:0 0 8px"><span>${hits.length} corporation${hits.length > 1 ? 's' : ''} match “${esc(q)}”</span></div><table><thead><tr><th>Corporation</th><th class="r">Wormholes</th></tr></thead><tbody>${hits.slice(0, 40).map(c => `<tr><td><a href="#" data-corp="${c.id}">${esc(c.name)}</a></td><td class="r num">${c.n}</td></tr>`).join('')}</tbody></table>`;
+  $('#out').querySelectorAll('[data-corp]').forEach(a => a.onclick = e => { e.preventDefault(); showCorp(Number(a.dataset.corp)); });
+}
+
+/* ---------- Search ---------- */
+async function go(q){
+  q = String(q || '').trim(); if (!q) return; $('#q').value = q; location.hash = encodeURIComponent(q);
+  $('#out').innerHTML = '<p class="dim">Searching…</p>';
+  try{
+    await loadData();
+    if (/^3100\d{4}$/.test(q)){ const id = Number(q); await nameMany([id]).catch(() => {}); return showSystem(id, names.get(id)); }
+    if (/^j\d{6}$/i.test(q)){
+      const r = await post('/universe/ids/', [q.toUpperCase()]), s = (r.systems || [])[0];
+      if (!s){ $('#out').innerHTML = `<div class="empty"><h3>Unknown system</h3><p>EVE knows no system called ${esc(q.toUpperCase())}.</p></div>`; return; }
+      names.set(s.id, s.name); return showSystem(s.id, s.name); }
+    const low = q.toLowerCase(), hits = [...CORPS.values()].filter(c => c.name && c.name.toLowerCase().includes(low)).sort((a, b) => (b.name.toLowerCase() === low) - (a.name.toLowerCase() === low) || b.n - a.n);
+    if (!hits.length){ $('#out').innerHTML = `<div class="empty"><h3>Nothing found</h3><p>No wormhole system with that name, and no corporation of the data contains “${esc(q)}”. Type a J-code (J123456), a system id, or part of a corporation name.</p></div>`; return; }
+    if (hits.length === 1 || hits[0].name.toLowerCase() === low) return showCorp(hits[0].id);
+    showCorpChoices(q, hits);
+  }catch(e){ $('#out').innerHTML = `<div class="empty"><h3>Something went wrong</h3><p>${esc(e.message)}</p></div>`; }
+}
+$('#f').onsubmit = e => { e.preventDefault(); go($('#q').value); };
+loadData().then(() => { $('#asof').textContent = `Data: killmails from ${DATA.span[0]} to ${DATA.span[1]} (analysis v2.0 of ${DATA.generated}) · ${fmt(Object.keys(DATA.systems).length)} wormholes with a rated corporation`; if (location.hash.length > 1) go(decodeURIComponent(location.hash.slice(1))); }).catch(e => toast(e.message, true));
+})();

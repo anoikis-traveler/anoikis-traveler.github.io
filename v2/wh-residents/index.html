@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WH residents · Anoikis Traveler</title>
+<meta name="description" content="EVE Online: is a wormhole inhabited, and by which corporation or alliance? Evidence from a year of killmails.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../appraisal/app.css">
+<style>
+.bd{display:inline-block;padding:1px 7px;border-radius:3px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
+.bd.lik{color:var(--ok);border-color:#24533a;background:rgba(95,214,138,.1)}
+.bd.pos{color:var(--warn);border-color:#5a4d1f;background:rgba(242,201,75,.08)}
+.bd.rec{color:var(--dim)}
+body.wide2 main{max-width:1500px;grid-template-columns:340px minmax(0,1fr)}
+</style>
+</head>
+<body class="wide2">
+<header>
+  <h1><a href="../../">Anoikis <b>Traveler</b></a></h1>
+  <nav class="tools" aria-label="Tools">
+    <a href="../">Map</a><a href="../../fitting/">Fitting</a><a href="../appraisal/">Appraisal</a><a href="../buy-to-reprocess/">Buy to reprocess</a><a href="../max-buy/">Max buy price</a><a href="../asset-route/">Asset route</a><a href="./" aria-current="page">WH residents</a><span class="v2tag" title="New version, being rebuilt">v2</span>
+  </nav>
+  <span class="grow"></span>
+</header>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Who lives there?</h2>
+      <form id="f" style="display:flex;flex-direction:column;gap:8px">
+        <label style="font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px">A wormhole, or a corporation
+          <input id="q" placeholder="J123456, a system id, or a corporation name" autocomplete="off" spellcheck="false"></label>
+        <button type="submit" class="primary">Search</button>
+      </form>
+      <p class="hint" id="asof">Loading the data…</p>
+      <p class="hint"><b>How to read it.</b> The ratings come from the killmails of a year: a corporation that fights and loses ships in the same wormhole, on many different days and months, with several pilots, is most probably living there. <b>Likely</b> and <b>possible</b> are screening rules, not proof: a quiet resident leaves no killmail, and a corporation that farms a hole for months can look like its owner.</p>
+    </section>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="empty"><h3>Is this wormhole inhabited?</h3><p>Type the J-code of a wormhole to see the corporations that look like its residents, their alliance, and when they were last seen. Or type a corporation name to see where it lives.</p></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="wh.js"></script>
+</body>
+</html>
