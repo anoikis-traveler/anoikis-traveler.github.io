@@ -1,0 +1,188 @@
+/* Wallet: balance and history, income by source, market orders, transactions and profit — one character at a time */
+(() => {
+'use strict';
+const $ = s => document.querySelector(s), esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } } };
+const fmt = (n, d = 0) => Number(n).toLocaleString('en', { minimumFractionDigits:d, maximumFractionDigits:d });
+const isk = n => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e9 ? fmt(a / 1e9, 2) + ' B' : a >= 1e6 ? fmt(a / 1e6, 2) + ' M' : a >= 1e3 ? fmt(a / 1e3, 1) + ' k' : fmt(a, 0)); };
+const iskF = n => fmt(n, 2);
+const toast = (t, bad) => { const e = $('#toast'); e.textContent = t; e.className = bad ? 'bad' : ''; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', bad ? 6000 : 2500); };
+const SSO = 'https://login.eveonline.com/v2/oauth', ESI = 'https://esi.evetech.net/latest', S_W = 'esi-wallet.read_character_wallet.v1', S_O = 'esi-markets.read_character_orders.v1';
+const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }catch(e){ return {}; } };
+const scopesOf = t => { const s = jwt((t && t.access_token) || '').scp || []; return Array.isArray(s) ? s : [s]; };
+async function clientIdOf(){ try{ const r = await fetch('../../site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); if (j.clientId) return j.clientId; } }catch(e){} const c = store.get('whmap.cfg', {}); return c && c.clientId; }
+const chars = () => { const o = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId) o.push(t); } } }catch(e){} return o.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); };
+async function fresh(t){
+  if (Date.now() < (t.exp || 0) - 60000) return t;
+  const cid = await clientIdOf(); if (!cid || !t.refresh_token) return null;
+  try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'refresh_token', refresh_token:t.refresh_token, client_id:cid }) });
+    if (!r.ok) return null; const j = await r.json(), c = jwt(j.access_token), n = { ...t, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000 }; store.set('whmap.tok.' + t.charId, n); return n; }catch(e){ return null; }
+}
+async function login(t, extra){
+  const cid = await clientIdOf(); if (!cid){ toast('No EVE application set for the site', true); return; }
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = 'ap' + b64(crypto.getRandomValues(new Uint8Array(12)));
+  sessionStorage.setItem('appr.pkce', JSON.stringify({ verifier, state })); sessionStorage.setItem('appr.back', 'wallet');
+  const scope = [...new Set([...(t ? scopesOf(t) : ['esi-location.read_location.v1']), S_W, ...(extra || [])])].join(' ');
+  const root = location.origin + location.pathname.replace(/v2\/wallet\/(index\.html)?$/, '');
+  location.href = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:root, client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
+}
+
+/* ---------- reference types: grouped by what they mean ---------- */
+const GROUPS = [
+  ['Bounties & ESS', /^(bounty|ess_|corporate_reward|kill_right)/], ['Missions', /^(agent_|mission|project_discovery|daily_goal)/], ['Market fees', /^(transaction_tax|brokers_fee)/], ['Market sales & purchases', /^(market_|transaction)/],
+  ['Contracts', /^contract_/], ['Industry', /^(industry|manufacturing|researching|copying|reprocessing|reaction|blueprint|jump_clone|clone|structure_gate|office_rental|upkeep)/], ['Planetary industry', /^planetary_/],
+  ['Player transfers', /^(player_|corporation_account|corporation_dividend|alliance_|bank)/], ['Insurance', /^insurance/], ['Loyalty & rewards', /^(lp_|loyalty|release_of|daily_reward|season|prize)/],
+];
+const groupOf = ref => { for (const [n, re] of GROUPS) if (re.test(ref)) return n; return 'Other'; };
+const refName = r => r.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+
+/* ---------- data ---------- */
+let CH = null, BAL = null, ORD = null, J = [], TR = [], ORDMSG = '';
+const names = store.get('wl.names', {});
+async function nameOf(ids){
+  const todo = [...new Set(ids)].filter(i => i && !names[i]); if (!todo.length) return;
+  for (let k = 0; k < todo.length; k += 900){ try{ const r = await fetch(`${ESI}/universe/names/`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(todo.slice(k, k + 900)) }); if (r.ok) for (const x of await r.json()) names[x.id] = x.name; }catch(e){} }
+  store.set('wl.names', names);
+}
+const nm = id => names[id] || ('#' + id);
+async function paged(path, H){
+  const out = []; const r = await fetch(`${ESI}${path}${path.includes('?') ? '&' : '?'}page=1`, H); if (!r.ok) throw new Error('ESI ' + r.status);
+  const pages = Number(r.headers.get('x-pages')) || 1; out.push(...await r.json());
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => fetch(`${ESI}${path}${path.includes('?') ? '&' : '?'}page=${i + 2}`, H).then(x => x.ok ? x.json() : [])));
+  for (const x of rest) out.push(...x); return out;
+}
+const days = () => Number($('#per').value) || 0;
+const since = () => days() ? Date.now() / 1000 - days() * 86400 : 0;
+const jIn = () => J.filter(x => x[1] >= since());
+const tIn = () => TR.filter(x => x[1] >= since());
+
+async function load(){
+  const id = $('#who').value, st = $('#st'); store.set('wl.who', id);
+  const t0 = chars().find(t => String(t.charId) === String(id)); CH = null;
+  if (!t0){ st.textContent = 'Log a character in on the map first, then come back.'; return; }
+  if (!scopesOf(t0).includes(S_W)){ st.innerHTML = `<span class="warn">${esc(t0.charName)} has not given access to its wallet yet.</span> Use “Give access to my wallet”.`; show(null); return; }
+  st.textContent = 'Reading from EVE…';
+  const t = await fresh(t0); if (!t){ st.innerHTML = '<span class="bad">The EVE session expired: log in again on the map.</span>'; return; }
+  const H = { headers:{ Authorization:'Bearer ' + t.access_token }, cache:'no-store' }; CH = t;
+  try{
+    const bal = await fetch(`${ESI}/characters/${t.charId}/wallet/`, H); if (!bal.ok) throw new Error('ESI ' + bal.status); BAL = await bal.json();
+    const [jr, tr] = await Promise.all([paged(`/characters/${t.charId}/wallet/journal/`, H), paged(`/characters/${t.charId}/wallet/transactions/`, H).catch(() => [])]);
+    const jm = new Map(store.get('wl.j.' + t.charId, []).map(x => [x[0], x]));
+    for (const e of jr) jm.set(e.id, [e.id, Math.floor(Date.parse(e.date) / 1000), e.ref_type, e.amount || 0, e.balance == null ? null : e.balance]);
+    J = [...jm.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(-40000);
+    const tm = new Map(store.get('wl.t.' + t.charId, []).map(x => [x[0], x]));
+    for (const e of tr) tm.set(e.transaction_id, [e.transaction_id, Math.floor(Date.parse(e.date) / 1000), e.type_id, e.quantity, e.unit_price, e.is_buy ? 1 : 0, e.location_id]);
+    TR = [...tm.values()].sort((a, b) => a[1] - b[1]).slice(-40000);
+    if (!store.set('wl.j.' + t.charId, J) || !store.set('wl.t.' + t.charId, TR)) toast('The browser storage is full: the history could not be kept.', true);
+    ORD = null; ORDMSG = '';
+    if (scopesOf(t).includes(S_O)){ try{ const o = await fetch(`${ESI}/characters/${t.charId}/orders/`, H); if (!o.ok) throw new Error('ESI ' + o.status); ORD = await o.json(); await nameOf([...ORD.map(x => x.type_id), ...ORD.map(x => x.location_id).filter(x => x < 1e8)]); }catch(e){ ORDMSG = 'Could not read the orders (' + e.message + ').'; } }
+    else ORDMSG = 'noscope';
+    await nameOf([...TR.map(x => x[2])]);
+    const exph = bal.headers.get('expires');
+    st.innerHTML = `Read at ${new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })}${exph ? ' · EVE keeps this answer until ' + new Date(exph).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) : ''}. ${fmt(J.length)} journal entries kept (${J.length ? new Date(J[0][1] * 1000).toLocaleDateString('en-GB') : '—'} → today).`;
+    render();
+  }catch(e){ st.innerHTML = `<span class="bad">Could not read the wallet (${esc(e.message)}).</span> If EVE refused the permission, the site's EVE application may not allow <code>${S_W}</code> yet.`; }
+}
+function loadKept(){
+  const id = $('#who').value; if (!id) return; const t = chars().find(x => String(x.charId) === String(id));
+  J = store.get('wl.j.' + id, []); TR = store.get('wl.t.' + id, []); CH = t || null; BAL = store.get('wl.b.' + id, null); ORD = null;
+  if (J.length){ $('#st').innerHTML = `Showing the ${fmt(J.length)} entries kept in this browser. Click “Read my wallet” to update.`; render(); } else show(null);
+}
+function show(x){ for (const p of ['bal', 'inc', 'ord', 'trn']) $('#p-' + p).innerHTML = x == null ? '' : x; }
+
+/* ---------- charts ---------- */
+function lineChart(pts, w = 1000, h = 260){
+  if (pts.length < 2) return '<p class="dim">Not enough entries in this period.</p>';
+  const x0 = pts[0].t, x1 = pts[pts.length - 1].t, ys = pts.map(p => p.v), lo = Math.min(...ys), hi = Math.max(...ys), pad = (hi - lo) * 0.08 || 1, a = lo - pad, b = hi + pad, L = 62, R = 12, T = 12, B = 26;
+  const X = t => L + (t - x0) / Math.max(1, x1 - x0) * (w - L - R), Y = v => T + (1 - (v - a) / (b - a)) * (h - T - B);
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.v).toFixed(1)).join(' ');
+  const grid = [0, .25, .5, .75, 1].map(k => { const v = a + (b - a) * k; return `<line x1="${L}" x2="${w - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1b2745"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#9aa6bd" font-size="11">${isk(v)}</text>`; }).join('');
+  const dl = t => new Date(t * 1000).toLocaleDateString('en-GB', { day:'2-digit', month:'short' });
+  const xl = [0, .25, .5, .75, 1].map(k => { const t = x0 + (x1 - x0) * k; return `<text x="${X(t)}" y="${h - 8}" text-anchor="${k === 0 ? 'start' : k === 1 ? 'end' : 'middle'}" fill="#9aa6bd" font-size="11">${dl(t)}</text>`; }).join('');
+  return `<div class="chart" data-pts='${JSON.stringify(pts.filter((_, i) => i % Math.ceil(pts.length / 700) === 0 || i === pts.length - 1).map(p => [Math.round((X(p.t)) * 10) / 10, p.t, Math.round(p.v)]))}'><svg viewBox="0 0 ${w} ${h}">${grid}${xl}<path d="${path} L${X(x1)},${h - B} L${X(x0)},${h - B} Z" fill="#f2a43a" fill-opacity=".10"/><path d="${path}" fill="none" stroke="#f2a43a" stroke-width="1.8"/><line class="cur" x1="0" x2="0" y1="${T}" y2="${h - B}" stroke="#e6ecf8" stroke-opacity=".5" style="display:none"/></svg><div class="tip"></div></div>`;
+}
+function dayBars(map, w = 1000, h = 170){
+  const keys = Object.keys(map).sort(); if (!keys.length) return '';
+  const vals = keys.map(k => map[k]), m = Math.max(...vals.map(Math.abs), 1), L = 62, R = 12, T = 10, B = 22, bw = (w - L - R) / keys.length, mid = T + (h - T - B) / 2, sc = (h - T - B) / 2 / m;
+  const bars = keys.map((k, i) => { const v = vals[i], hh = Math.abs(v) * sc; return `<rect x="${L + i * bw + 0.5}" y="${v >= 0 ? mid - hh : mid}" width="${Math.max(1, bw - 1.5)}" height="${Math.max(0.5, hh)}" fill="${v >= 0 ? '#5fd68a' : '#e0524d'}" fill-opacity=".85"><title>${k}: ${isk(v)}</title></rect>`; }).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${w} ${h}"><line x1="${L}" x2="${w - R}" y1="${mid}" y2="${mid}" stroke="#2a3552"/><text x="${L - 6}" y="${T + 8}" text-anchor="end" fill="#9aa6bd" font-size="11">+${isk(m)}</text><text x="${L - 6}" y="${h - B}" text-anchor="end" fill="#9aa6bd" font-size="11">−${isk(m)}</text>${bars}<text x="${L}" y="${h - 6}" fill="#9aa6bd" font-size="11">${keys[0]}</text><text x="${w - R}" y="${h - 6}" text-anchor="end" fill="#9aa6bd" font-size="11">${keys[keys.length - 1]}</text></svg></div>`;
+}
+function hbars(rows, col){
+  const m = Math.max(...rows.map(r => Math.abs(r[1])), 1);
+  return rows.map(r => `<div class="hb"><span>${esc(r[0])}</span><div class="bar"><i style="width:${Math.max(1, Math.abs(r[1]) / m * 100)}%;background:${col}"></i></div><span class="r">${isk(r[1])}</span></div>`).join('') || '<p class="dim">Nothing in this period.</p>';
+}
+function hoverCharts(){
+  document.querySelectorAll('.chart[data-pts]').forEach(c => { if (c._h) return; c._h = 1; const pts = JSON.parse(c.dataset.pts), svg = c.querySelector('svg'), cur = c.querySelector('.cur'), tip = c.querySelector('.tip');
+    svg.addEventListener('mousemove', e => { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, x = (e.clientX - r.left) / r.width * vb.width; let best = pts[0]; for (const p of pts) if (Math.abs(p[0] - x) < Math.abs(best[0] - x)) best = p; cur.setAttribute('x1', best[0]); cur.setAttribute('x2', best[0]); cur.style.display = ''; tip.style.display = 'block'; tip.textContent = new Date(best[1] * 1000).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) + ' · ' + fmt(best[2]) + ' ISK'; });
+    svg.addEventListener('mouseleave', () => { cur.style.display = 'none'; tip.style.display = 'none'; }); });
+}
+
+/* ---------- tabs ---------- */
+const dayKey = t => new Date(t * 1000).toISOString().slice(0, 10);
+function renderBal(){
+  const j = jIn(), inc = j.filter(x => x[3] > 0).reduce((a, x) => a + x[3], 0), exp = j.filter(x => x[3] < 0).reduce((a, x) => a + x[3], 0), net = inc + exp;
+  const pts = j.filter(x => x[4] != null).map(x => ({ t:x[1], v:x[4] }));
+  const per = {}; for (const x of j) per[dayKey(x[1])] = (per[dayKey(x[1])] || 0) + x[3];
+  const bal = BAL != null ? BAL : (J.length ? J[J.length - 1][4] : null);
+  $('#p-bal').innerHTML = `<div class="kpis"><div><small>Balance now</small><b>${bal == null ? '—' : isk(bal) + ' ISK'}</b></div><div><small>Income (period)</small><b class="good">${isk(inc)}</b></div><div><small>Expenses (period)</small><b class="bad">${isk(exp)}</b></div><div><small>Net (period)</small><b class="${net >= 0 ? 'good' : 'bad'}">${isk(net)}</b></div><div><small>Average per day</small><b>${isk(net / Math.max(1, days() || ((J.length ? (Date.now() / 1000 - J[0][1]) / 86400 : 1))))}</b></div></div>
+  <h3 style="margin:6px 0">Balance</h3>${lineChart(pts)}<h3 style="margin:6px 0">Net per day</h3>${dayBars(per)}
+  <h3 style="margin:10px 0 6px">Latest entries</h3><div class="tw"><table class="compact"><thead><tr><th>Date</th><th>Type</th><th>Group</th><th class="r">Amount</th><th class="r">Balance after</th></tr></thead><tbody>${j.slice(-120).reverse().map(x => `<tr><td>${new Date(x[1] * 1000).toLocaleString('en-GB', { dateStyle:'short', timeStyle:'short' })}</td><td>${esc(refName(x[2]))}</td><td><span class="chip">${esc(groupOf(x[2]))}</span></td><td class="r ${x[3] >= 0 ? 'good' : 'bad'}">${iskF(x[3])}</td><td class="r">${x[4] == null ? '' : iskF(x[4])}</td></tr>`).join('')}</tbody></table></div>`;
+  hoverCharts();
+}
+function renderInc(){
+  const j = jIn(), g = {}, r = {};
+  for (const x of j){ const k = groupOf(x[2]); (g[k] = g[k] || [0, 0])[x[3] > 0 ? 0 : 1] += x[3]; const q = (r[x[2]] = r[x[2]] || [0, 0, 0]); q[x[3] > 0 ? 0 : 1] += x[3]; q[2]++; }
+  const inc = Object.entries(g).map(([k, v]) => [k, v[0]]).filter(a => a[1] > 0).sort((a, b) => b[1] - a[1]), exp = Object.entries(g).map(([k, v]) => [k, v[1]]).filter(a => a[1] < 0).sort((a, b) => a[1] - b[1]);
+  $('#p-inc').innerHTML = `<div class="two"><div><h3 style="margin:0 0 8px">Income by source</h3>${hbars(inc, '#5fd68a')}</div><div><h3 style="margin:0 0 8px">Expenses by source</h3>${hbars(exp, '#e0524d')}</div></div>
+  <h3 style="margin:16px 0 6px">Every entry type</h3><div class="tw"><table class="compact"><thead><tr><th>Type</th><th>Group</th><th class="r">Entries</th><th class="r">Income</th><th class="r">Expenses</th><th class="r">Net</th></tr></thead><tbody>${Object.entries(r).sort((a, b) => Math.abs(b[1][0] + b[1][1]) - Math.abs(a[1][0] + a[1][1])).map(([k, v]) => `<tr><td>${esc(refName(k))}</td><td><span class="chip">${esc(groupOf(k))}</span></td><td class="r">${fmt(v[2])}</td><td class="r good">${v[0] ? iskF(v[0]) : ''}</td><td class="r bad">${v[1] ? iskF(v[1]) : ''}</td><td class="r">${iskF(v[0] + v[1])}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const place = id => id < 1e8 ? nm(id) : 'a structure';
+function renderOrd(){
+  const p = $('#p-ord');
+  if (ORDMSG === 'noscope'){ p.innerHTML = '<p class="warn">Your market orders need one more permission. Use “Give access to my market orders” above.</p>'; $('#loginOrd').style.display = ''; return; }
+  $('#loginOrd').style.display = 'none';
+  if (!ORD){ p.innerHTML = `<p class="dim">${esc(ORDMSG || 'Click “Read my wallet” to read the orders.')}</p>`; return; }
+  const sell = ORD.filter(o => !o.is_buy_order), buy = ORD.filter(o => o.is_buy_order), sv = sell.reduce((a, o) => a + o.price * o.volume_remain, 0), bv = buy.reduce((a, o) => a + (o.escrow || 0), 0);
+  const exp = o => { const e = Date.parse(o.issued) + o.duration * 86400000, left = e - Date.now(); return left <= 0 ? 'expired' : left < 86400000 ? `<span class="warn">${Math.round(left / 3600000)} h</span>` : `${Math.floor(left / 86400000)} d`; };
+  p.innerHTML = `<div class="kpis"><div><small>Sell orders</small><b>${sell.length}</b></div><div><small>Value for sale</small><b>${isk(sv)}</b></div><div><small>Buy orders</small><b>${buy.length}</b></div><div><small>ISK in buy escrow</small><b>${isk(bv)}</b></div></div>
+  <div class="row"><button type="button" id="chk">Compare my prices with the market</button><span class="dim" id="chkSt" style="font-size:12.5px;align-self:center"></span></div>
+  <div class="tw"><table class="compact"><thead><tr><th>Side</th><th>Item</th><th>Where</th><th class="r">My price</th><th class="r">Remaining</th><th class="r">Value</th><th>Ends in</th><th>Market</th></tr></thead><tbody>${ORD.slice().sort((a, b) => a.is_buy_order - b.is_buy_order || b.price * b.volume_remain - a.price * a.volume_remain).map(o => `<tr data-oid="${o.order_id}"><td><span class="chip">${o.is_buy_order ? 'Buy' : 'Sell'}</span></td><td>${esc(nm(o.type_id))}</td><td>${esc(place(o.location_id))}</td><td class="r">${iskF(o.price)}</td><td class="r">${fmt(o.volume_remain)} / ${fmt(o.volume_total)}</td><td class="r">${isk(o.price * o.volume_remain)}</td><td>${exp(o)}</td><td class="mk dim">—</td></tr>`).join('')}</tbody></table></div>`;
+  $('#chk').onclick = checkMarket;
+}
+async function checkMarket(){
+  const st = $('#chkSt'); st.textContent = 'Reading the market…'; const keys = [...new Set(ORD.map(o => o.region_id + ':' + o.type_id + ':' + (o.is_buy_order ? 'buy' : 'sell')))].slice(0, 60), best = {};
+  await Promise.all(keys.map(async k => { const [rg, ty, sd] = k.split(':'); try{ let all = []; for (let pg = 1; pg <= 4; pg++){ const r = await fetch(`${ESI}/markets/${rg}/orders/?type_id=${ty}&order_type=${sd}&page=${pg}`); if (!r.ok) break; const j = await r.json(); all.push(...j); if (j.length < 1000) break; } best[k] = all; }catch(e){} }));
+  for (const o of ORD){ const row = document.querySelector(`tr[data-oid="${o.order_id}"] .mk`); if (!row) continue; const all = (best[o.region_id + ':' + o.type_id + ':' + (o.is_buy_order ? 'buy' : 'sell')] || []).filter(x => x.location_id === o.location_id && x.order_id !== o.order_id); if (!all.length){ row.innerHTML = '<span class="good">alone at this place</span>'; continue; }
+    if (o.is_buy_order){ const top = Math.max(...all.map(x => x.price)); row.innerHTML = o.price >= top ? '<span class="good">best bid</span>' : `<span class="warn">outbid: best ${iskF(top)}</span>`; }
+    else { const low = Math.min(...all.map(x => x.price)); row.innerHTML = o.price <= low ? '<span class="good">cheapest</span>' : `<span class="warn">undercut: lowest ${iskF(low)} (−${fmt((o.price - low) / o.price * 100, 1)} %)</span>`; } }
+  st.textContent = 'Compared at the same place, in the same region.';
+}
+function renderTrn(){
+  const t = tIn(), it = {};
+  for (const x of t){ const k = x[2], q = (it[k] = it[k] || { bq:0, bi:0, sq:0, si:0 }); if (x[5]){ q.bq += x[3]; q.bi += x[3] * x[4]; } else { q.sq += x[3]; q.si += x[3] * x[4]; } }
+  const j = jIn(), tax = -j.filter(x => x[2] === 'transaction_tax').reduce((a, x) => a + x[3], 0), brk = -j.filter(x => x[2] === 'brokers_fee').reduce((a, x) => a + x[3], 0);
+  const rows = Object.entries(it).map(([k, q]) => { const ab = q.bq ? q.bi / q.bq : null, as = q.sq ? q.si / q.sq : null, prof = ab != null && q.sq ? q.si - q.sq * ab : null; return { k, q, ab, as, prof }; }).sort((a, b) => (b.prof ?? -Infinity) - (a.prof ?? -Infinity) || (b.q.si + b.q.bi) - (a.q.si + a.q.bi));
+  const sold = rows.reduce((a, r) => a + r.q.si, 0), bought = rows.reduce((a, r) => a + r.q.bi, 0), profit = rows.reduce((a, r) => a + (r.prof || 0), 0);
+  $('#p-trn').innerHTML = !t.length ? '<p class="dim">No transaction in this period (or the transactions could not be read).</p>' : `<div class="kpis"><div><small>Sold</small><b class="good">${isk(sold)}</b></div><div><small>Bought</small><b class="bad">${isk(bought)}</b></div><div><small>Margin on what was sold*</small><b class="${profit >= 0 ? 'good' : 'bad'}">${isk(profit)}</b></div><div><small>Sales tax paid</small><b>${isk(tax)}</b></div><div><small>Broker fees paid</small><b>${isk(brk)}</b></div><div><small>Margin after tax and fees*</small><b class="${profit - tax - brk >= 0 ? 'good' : 'bad'}">${isk(profit - tax - brk)}</b></div></div>
+  <p class="dim" style="font-size:12.5px">* Estimate: for each item, units sold × (average sale price − average purchase price in the same period). Items sold without a purchase in the period (mined, built, looted) are not counted in the margin.</p>
+  <div class="tw"><table class="compact"><thead><tr><th>Item</th><th class="r">Bought</th><th class="r">Avg buy</th><th class="r">Sold</th><th class="r">Avg sell</th><th class="r">Margin</th><th class="r">Margin %</th></tr></thead><tbody>${rows.slice(0, 300).map(r => `<tr><td>${esc(nm(r.k))}</td><td class="r">${r.q.bq ? fmt(r.q.bq) : ''}</td><td class="r">${r.ab != null ? iskF(r.ab) : ''}</td><td class="r">${r.q.sq ? fmt(r.q.sq) : ''}</td><td class="r">${r.as != null ? iskF(r.as) : ''}</td><td class="r ${r.prof == null ? 'dim' : r.prof >= 0 ? 'good' : 'bad'}">${r.prof == null ? '—' : iskF(r.prof)}</td><td class="r">${r.prof != null && r.ab ? fmt(r.prof / (r.q.sq * r.ab) * 100, 1) + ' %' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function render(){ if (CH && BAL != null) store.set('wl.b.' + CH.charId, BAL); renderBal(); renderInc(); renderOrd(); renderTrn(); }
+
+/* ---------- init ---------- */
+function init(){
+  const cs = chars(); $('#who').innerHTML = cs.length ? cs.map(t => `<option value="${t.charId}">${esc(t.charName)}${scopesOf(t).includes(S_W) ? '' : ' (no access yet)'}</option>`).join('') : '<option value="">(log a character in on the map)</option>';
+  const w = store.get('wl.who', ''); if (w && cs.some(t => String(t.charId) === String(w))) $('#who').value = w;
+  $('#per').value = String(store.get('wl.per', 30));
+  $('#per').onchange = () => { store.set('wl.per', Number($('#per').value)); if (J.length) render(); };
+  $('#who').onchange = () => { J = []; TR = []; BAL = null; ORD = null; show(null); $('#st').textContent = ''; loadKept(); };
+  $('#load').onclick = load; $('#login').onclick = () => login(chars().find(t => String(t.charId) === String($('#who').value)) || null);
+  $('#loginOrd').onclick = () => login(chars().find(t => String(t.charId) === String($('#who').value)) || null, [S_O]);
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'p-' + b.dataset.tab)); store.set('wl.tab', b.dataset.tab); });
+  const tab = store.get('wl.tab', 'bal'); const tb = document.querySelector(`.tabs button[data-tab="${tab}"]`); if (tb) tb.click();
+  loadKept(); const t = chars().find(x => String(x.charId) === String($('#who').value)); if (t && scopesOf(t).includes(S_W)) load();
+}
+init();
+})();

@@ -9,7 +9,7 @@ const HUBS = [
   { k:'hek', name:'Hek VIII - Moon 12', short:'Hek', region:10000042, station:60005686 },
 ];
 const PAGE = document.body.dataset.page || 'appraise';   // 'appraise' | 'buyrep' | 'maxbuy': one script, three pages
-const PAGE_URL = { appraise:'../appraisal/', buyrep:'../buy-to-reprocess/', maxbuy:'../max-buy/', route:'../asset-route/', pi:'../pi-planner/' };
+const PAGE_URL = { appraise:'../appraisal/', buyrep:'../buy-to-reprocess/', maxbuy:'../max-buy/', route:'../asset-route/', pi:'../pi-planner/', wallet:'../wallet/' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
