@@ -214,10 +214,11 @@ footer{border-top:1px solid var(--line);padding:34px 0 48px;margin-top:90px;colo
   <a href="#fitting"><em>05</em><span data-i18n="nav_fit"></span></a>
   <a href="#mail"><em>06</em><span data-i18n="nav_mail"></span></a>
   <a href="#appraisal"><em>07</em><span data-i18n="nav_appr"></span></a>
-  <a href="#settings"><em>08</em><span data-i18n="nav_set"></span></a>
-  <a href="#faq"><em>09</em><span data-i18n="nav_faq"></span></a>
-  <a href="#pricing"><em>10</em><span data-i18n="nav_pricing"></span></a>
-  <a href="#support"><em>11</em><span data-i18n="nav_support"></span></a>
+  <a href="#market"><em>08</em><span data-i18n="nav_mk"></span></a>
+  <a href="#settings"><em>09</em><span data-i18n="nav_set"></span></a>
+  <a href="#faq"><em>10</em><span data-i18n="nav_faq"></span></a>
+  <a href="#pricing"><em>11</em><span data-i18n="nav_pricing"></span></a>
+  <a href="#support"><em>12</em><span data-i18n="nav_support"></span></a>
 </aside>
 <main>
 
@@ -404,8 +405,22 @@ footer{border-top:1px solid var(--line);padding:34px 0 48px;margin-top:90px;colo
 <div class="wrap layout">
 <div></div>
 <main>
+<section id="market">
+  <div class="sh rv"><span class="no">08</span><h2 data-i18n="mk_title"></h2></div>
+  <p class="lead rv" data-i18n="mk_lead"></p>
+  <div class="grid">
+    <div class="card new rv"><span class="nb">new</span><div class="ic">🚚</div><h3 data-i18n="mk1_t"></h3><p data-i18n="mk1_p"></p></div>
+    <div class="card new rv"><span class="nb">new</span><div class="ic">📜</div><h3 data-i18n="mk2_t"></h3><p data-i18n="mk2_p"></p></div>
+    <div class="card new rv"><span class="nb">new</span><div class="ic">🔔</div><h3 data-i18n="mk3_t"></h3><p data-i18n="mk3_p"></p></div>
+    <div class="card new rv"><span class="nb">new</span><div class="ic">🏠</div><h3 data-i18n="mk4_t"></h3><p data-i18n="mk4_p"></p></div>
+    <div class="card new rv"><span class="nb">new</span><div class="ic">✔</div><h3 data-i18n="mk5_t"></h3><p data-i18n="mk5_p"></p></div>
+    <div class="card new rv"><span class="nb">new</span><div class="ic">🌐</div><h3 data-i18n="mk6_t"></h3><p data-i18n="mk6_p"></p></div>
+  </div>
+  <p class="cta"><a class="btn primary" href="../v2/trade-routes/" data-i18n="mk_b1"></a> <a class="btn" href="../v2/contracts/" data-i18n="mk_b2"></a> <a class="btn" href="../v2/wh-residents/" data-i18n="mk_b3"></a></p>
+</section>
+
 <section id="settings">
-  <div class="sh rv"><span class="no">08</span><h2 data-i18n="st_title"></h2></div>
+  <div class="sh rv"><span class="no">09</span><h2 data-i18n="st_title"></h2></div>
   <p class="lead rv" data-i18n="st_lead"></p>
   <div class="tbl rv"><table class="sett"><thead><tr><th data-i18n="st_h1"></th><th data-i18n="st_h2"></th><th data-i18n="st_h3"></th><th data-i18n="st_h4"></th></tr></thead><tbody>
         <tr><td data-i18n="sg_map"></td><td><code>System names</code> (🏷)</td><td data-i18n="sd_sysNames"></td><td>—</td></tr>
@@ -441,7 +456,7 @@ footer{border-top:1px solid var(--line);padding:34px 0 48px;margin-top:90px;colo
 </section>
 
 <section id="faq">
-  <div class="sh rv"><span class="no">09</span><h2 data-i18n="faq_title"></h2></div>
+  <div class="sh rv"><span class="no">10</span><h2 data-i18n="faq_title"></h2></div>
   <div class="rv">
 
   <details><summary data-i18n="q1"></summary><p data-i18n="a1"></p></details>
@@ -458,7 +473,7 @@ footer{border-top:1px solid var(--line);padding:34px 0 48px;margin-top:90px;colo
 </section>
 
 <section id="pricing">
-  <div class="sh rv"><span class="no">10</span><h2 data-i18n="pr_title"></h2></div>
+  <div class="sh rv"><span class="no">11</span><h2 data-i18n="pr_title"></h2></div>
   <p class="lead rv" data-i18n="pr_lead"></p>
   <div class="two">
 
@@ -479,7 +494,7 @@ footer{border-top:1px solid var(--line);padding:34px 0 48px;margin-top:90px;colo
 </section>
 
 <section id="support">
-  <div class="sh rv"><span class="no">11</span><h2 data-i18n="sup_title"></h2></div>
+  <div class="sh rv"><span class="no">12</span><h2 data-i18n="sup_title"></h2></div>
   <p class="lead rv" data-i18n="sup_lead"></p>
   <div class="two">
 
@@ -997,6 +1012,10 @@ function pick(){
   return 'en';
 }
 let lang = pick();
+Object.assign(T.en, {"nav_mk": "Trade & contracts", "mk_title": "Trade, contracts and WH residents", "mk_lead": "Three tools added to the v2 site, all reachable from the banner at the top of every page.", "mk_b1": "Trade routes", "mk_b2": "Contracts", "mk_b3": "WH residents", "mk1_t": "Trade routes", "mk1_p": "Compares the markets of the five hubs or of whole high-sec regions and ranks the direct sales (buy at the sell orders, sell into the buy orders: no waiting, no broker fee). Set the cargo, the budget and the margins; click a route to get the exact stations, the real prices from the order books and a shopping list to copy.", "mk2_t": "Contracts", "mk2_p": "Reads the public item-exchange contracts of every region, adds up what is inside at the buy orders of a hub (blueprints left out) and ranks them by what you would gain. Shows issuer, system, station, volume and the jumps from your position; filter high-sec only; sort any column; player structures are named when one of your pilots can dock there. The results stay when you change page.", "mk3_t": "Contract watch", "mk3_p": "On the map, the Contract watch button reads the contracts in the background while the page is open and pops up a good one: either within a few jumps of your pilot, or a very good one wherever it is. Every threshold (jumps, gain in ISK and in %, price range, age, refresh time) is yours to set.", "mk4_t": "Who lives in this wormhole?", "mk4_p": "When you jump into a wormhole, the map shows its holders like a sovereignty splash: “verified” if you registered it in WH holders, “probable” if the killmails of the last year point at a corporation (a fight in the same hole on many days, with several pilots), or a note when nobody is known. The WH residents page lets you look up a J-code, or reverse the question: where does this corporation or alliance live?", "mk5_t": "Certify a resident", "mk5_p": "You know who lives in a hole? Certify it on the WH residents page: it goes into the WH holders list of the map and is shown there as verified. A search box finds a certification in the list, and a ✕ undoes it.", "mk6_t": "One banner, four languages", "mk6_p": "The same banner is on every page, with the language choice (EN, FR, DE, ES) kept for the whole site. The interface is translated; the names of items, systems, stations and regions always stay as in the game."});
+Object.assign(T.fr, {"nav_mk": "Commerce et contrats", "mk_title": "Commerce, contrats et habitants de WH", "mk_lead": "Trois outils ajoutés au site v2, tous accessibles depuis le bandeau en haut de chaque page.", "mk_b1": "Routes commerciales", "mk_b2": "Contrats", "mk_b3": "Habitants des WH", "mk1_t": "Routes commerciales", "mk1_p": "Compare les marchés des cinq hubs ou de régions high-sec entières et classe les ventes directes (acheter aux ordres de vente, revendre aux ordres d'achat : sans attente, sans frais de courtage). Règle la soute, le budget et les marges ; clique sur une route pour obtenir les stations exactes, les vrais prix des carnets d'ordres et une liste de courses à copier.", "mk2_t": "Contrats", "mk2_p": "Lit les contrats publics d'échange d'objets de toutes les régions, additionne leur contenu aux ordres d'achat d'un hub (blueprints écartés) et les classe selon ton gain. Affiche créateur, système, station, volume et sauts depuis ta position ; filtre high-sec seulement ; tri sur chaque colonne ; les structures de joueurs sont nommées quand un de tes pilotes peut s'y amarrer. Les résultats restent quand tu changes de page.", "mk3_t": "Surveillance des contrats", "mk3_p": "Sur la carte, le bouton Contract watch lit les contrats en tâche de fond tant que la page est ouverte et affiche un popup pour un bon contrat : soit à quelques sauts de ton pilote, soit très bon où qu'il soit. Tous les seuils (sauts, gain en ISK et en %, fourchette de prix, ancienneté, délai de rafraîchissement) se règlent.", "mk4_t": "Qui habite ce wormhole ?", "mk4_p": "Quand tu sautes dans un wormhole, la carte affiche ses occupants comme une souveraineté : « vérifié » si tu l'as enregistré dans WH holders, « probable » si les killmails de l'année désignent une corporation (combats dans le même trou sur de nombreux jours, avec plusieurs pilotes), ou une mention quand personne n'est connu. La page Habitants des WH permet de chercher un J-code, ou d'inverser la question : où habite cette corporation ou cette alliance ?", "mk5_t": "Certifier un habitant", "mk5_p": "Tu sais qui habite un trou ? Certifie-le sur la page Habitants des WH : il entre dans la liste WH holders de la carte et s'y affiche comme vérifié. Un champ de recherche retrouve une certification dans la liste, et la croix ✕ l'annule.", "mk6_t": "Un bandeau, quatre langues", "mk6_p": "Le même bandeau est sur toutes les pages, avec le choix de langue (EN, FR, DE, ES) gardé pour tout le site. L'interface est traduite ; les noms des objets, systèmes, stations et régions restent toujours ceux du jeu."});
+Object.assign(T.de, {"nav_mk": "Handel & Verträge", "mk_title": "Handel, Verträge und WH-Bewohner", "mk_lead": "Drei Werkzeuge der v2-Seite, alle über das Banner oben auf jeder Seite erreichbar.", "mk_b1": "Handelsrouten", "mk_b2": "Verträge", "mk_b3": "WH-Bewohner", "mk1_t": "Handelsrouten", "mk1_p": "Vergleicht die Märkte der fünf Hubs oder ganzer High-Sec-Regionen und ordnet die Direktverkäufe (bei Verkaufsaufträgen kaufen, an Kaufaufträge verkaufen: kein Warten, keine Maklergebühr). Stelle Fracht, Budget und Margen ein; ein Klick auf eine Route zeigt die genauen Stationen, die echten Preise aus den Orderbüchern und eine Einkaufsliste zum Kopieren.", "mk2_t": "Verträge", "mk2_p": "Liest die öffentlichen Gegenstandstausch-Verträge aller Regionen, addiert den Inhalt zu den Kaufaufträgen eines Hubs (Blueprints ausgenommen) und ordnet sie nach deinem Gewinn. Zeigt Ersteller, System, Station, Volumen und die Sprünge von deiner Position; Filter nur High-Sec; jede Spalte sortierbar; Spielerstrukturen werden benannt, wenn einer deiner Piloten dort andocken darf. Die Ergebnisse bleiben beim Seitenwechsel erhalten.", "mk3_t": "Vertragsüberwachung", "mk3_p": "Auf der Karte liest der Button Contract watch im Hintergrund die Verträge, solange die Seite offen ist, und zeigt ein Popup für einen guten Vertrag: entweder wenige Sprünge von deinem Piloten entfernt oder ein sehr guter, egal wo. Alle Schwellen (Sprünge, Gewinn in ISK und %, Preisspanne, Alter, Aktualisierung) kannst du selbst einstellen.", "mk4_t": "Wer wohnt in diesem Wurmloch?", "mk4_p": "Wenn du in ein Wurmloch springst, zeigt die Karte seine Bewohner wie eine Souveränität: „bestätigt“, wenn du es in WH holders eingetragen hast, „wahrscheinlich“, wenn die Killmails des letzten Jahres auf eine Corporation deuten (Kämpfe im selben Loch an vielen Tagen, mit mehreren Piloten), oder ein Hinweis, wenn niemand bekannt ist. Auf der Seite WH-Bewohner kannst du einen J-Code nachschlagen oder die Frage umdrehen: Wo wohnt diese Corporation oder Allianz?", "mk5_t": "Bewohner bestätigen", "mk5_p": "Du weißt, wer in einem Loch wohnt? Bestätige es auf der Seite WH-Bewohner: Es kommt in die WH-holders-Liste der Karte und erscheint dort als bestätigt. Ein Suchfeld findet eine Bestätigung in der Liste, mit ✕ nimmst du sie zurück.", "mk6_t": "Ein Banner, vier Sprachen", "mk6_p": "Dasselbe Banner steht auf jeder Seite, mit der Sprachwahl (EN, FR, DE, ES) für die ganze Seite. Die Oberfläche ist übersetzt; die Namen von Gegenständen, Systemen, Stationen und Regionen bleiben immer wie im Spiel."});
+Object.assign(T.es, {"nav_mk": "Comercio y contratos", "mk_title": "Comercio, contratos y residentes de WH", "mk_lead": "Tres herramientas añadidas al sitio v2, todas accesibles desde el banner superior de cada página.", "mk_b1": "Rutas comerciales", "mk_b2": "Contratos", "mk_b3": "Residentes de WH", "mk1_t": "Rutas comerciales", "mk1_p": "Compara los mercados de los cinco hubs o de regiones high-sec enteras y ordena las ventas directas (comprar en las órdenes de venta, vender a las órdenes de compra: sin esperas ni comisión de corredor). Ajusta la carga, el presupuesto y los márgenes; haz clic en una ruta para obtener las estaciones exactas, los precios reales de los libros de órdenes y una lista de la compra para copiar.", "mk2_t": "Contratos", "mk2_p": "Lee los contratos públicos de intercambio de objetos de todas las regiones, suma su contenido a las órdenes de compra de un hub (planos excluidos) y los ordena por tu ganancia. Muestra emisor, sistema, estación, volumen y los saltos desde tu posición; filtro solo high-sec; cualquier columna se puede ordenar; las estructuras de jugadores se nombran cuando uno de tus pilotos puede atracar allí. Los resultados se conservan al cambiar de página.", "mk3_t": "Vigilancia de contratos", "mk3_p": "En el mapa, el botón Contract watch lee los contratos en segundo plano mientras la página está abierta y muestra un aviso con un buen contrato: o bien a pocos saltos de tu piloto, o uno muy bueno esté donde esté. Todos los umbrales (saltos, ganancia en ISK y en %, rango de precio, antigüedad, refresco) los ajustas tú.", "mk4_t": "¿Quién vive en este agujero?", "mk4_p": "Al saltar a un agujero de gusano, el mapa muestra sus ocupantes como una soberanía: «verificado» si lo registraste en WH holders, «probable» si los killmails del último año señalan a una corporación (combates en el mismo agujero en muchos días, con varios pilotos), o una nota cuando no se conoce a nadie. La página Residentes de WH permite buscar un J-code, o invertir la pregunta: ¿dónde vive esta corporación o alianza?", "mk5_t": "Certificar un residente", "mk5_p": "¿Sabes quién vive en un agujero? Certifícalo en la página Residentes de WH: pasa a la lista WH holders del mapa y aparece como verificado. Un buscador encuentra una certificación en la lista y la ✕ la deshace.", "mk6_t": "Un banner, cuatro idiomas", "mk6_p": "El mismo banner está en todas las páginas, con la elección de idioma (EN, FR, DE, ES) guardada para todo el sitio. La interfaz está traducida; los nombres de objetos, sistemas, estaciones y regiones siempre quedan como en el juego."});
 function apply(l){
   lang = l; const d = T[l];
   document.documentElement.lang = l;
