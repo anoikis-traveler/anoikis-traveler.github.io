@@ -4827,7 +4827,7 @@ function placeWidget(el){
   if (st.folded){ el.style.maxHeight = ''; dockFolded(); return; }
   const x = st.x != null ? st.x : d.x, y = st.y != null ? st.y : d.y;
   el.style.left = Math.max(4, Math.min(innerWidth - Math.min(el.offsetWidth, innerWidth - 8) - 4, x)) + 'px';
-  el.style.top = Math.max(4, Math.min(innerHeight - 36, y)) + 'px';
+  el.style.top = Math.max(0, Math.min(innerHeight - 36, y)) + 'px';
   fitH(el);
 }
 // a window never runs off the bottom of the screen: its own scroll bar instead, and its resize corner stays in reach
@@ -4843,7 +4843,7 @@ function initWidget(el){
   head.addEventListener('pointermove', e => {
     if (!st) return;
     el.style.left = Math.max(4 - el.offsetWidth + 60, Math.min(innerWidth - 60, st.l + e.clientX - st.x)) + 'px';
-    el.style.top = Math.max(4, Math.min(innerHeight - 36, st.t + e.clientY - st.y)) + 'px';
+    el.style.top = Math.max(0, Math.min(innerHeight - 36, st.t + e.clientY - st.y)) + 'px';
   });
   const end = () => { if (!st) return; st = null; el.classList.remove('dragging'); fitH(el); wstate[el.id] = { ...(wstate[el.id] || {}), x:el.offsetLeft, y:el.offsetTop }; store.set('whmap.reg.widgets', wstate); };
   head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
