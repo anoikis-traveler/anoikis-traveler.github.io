@@ -44,12 +44,13 @@ function find(txt){ const k = String(txt || '').trim().toLowerCase(); return k ?
 // jump drive between two systems you can light a cynosural field in (never high-sec, never Pochven); ships that may enter high-sec
 // (jump freighters, black ops) can also take stargates through high-sec, up to the number of gate jumps you accept there
 let HS = null, POCH = null, JC = null, NB = null, NBD = null;
-function prepare(pr, avoid){
-  HS = new Uint8Array(N); POCH = new Uint8Array(N); JC = new Uint8Array(N);
-  for (let i = 0; i < N; i++){ HS[i] = secR(SEC[i]) >= 0.5 ? 1 : 0; POCH[i] = REGN[REG[i]] === 'Pochven' ? 1 : 0; JC[i] = (!HS[i] && !POCH[i] && !avoid.has(i)) ? 1 : 0; OK[i] = JC[i]; }
+function prepare(pr, avoid, a){
+  HS = new Uint8Array(N); POCH = new Uint8Array(N); JC = new Uint8Array(N); const SRC = new Uint8Array(N);
+  for (let i = 0; i < N; i++){ HS[i] = secR(SEC[i]) >= 0.5 ? 1 : 0; POCH[i] = REGN[REG[i]] === 'Pochven' ? 1 : 0; JC[i] = (!HS[i] && !POCH[i] && !avoid.has(i)) ? 1 : 0; OK[i] = JC[i]; SRC[i] = JC[i]; }
+  if (pr.sh.hs && HS[a] && !POCH[a]) SRC[a] = 1;   // a jump drive may leave high-sec (it just cannot land there)
   const R = pr.range; NB = new Array(N); NBD = new Array(N);
   for (let u = 0; u < N; u++){
-    if (!JC[u]){ NB[u] = []; NBD[u] = []; continue; }
+    if (!SRC[u]){ NB[u] = []; NBD[u] = []; continue; }
     const l = [], dl = [], ux = X[u], uy = Y[u], uz = Z[u];
     for (let v = 0; v < N; v++){ if (v === u || !JC[v]) continue; const dx = X[v] - ux; if (dx > R || dx < -R) continue; const dy = Y[v] - uy; if (dy > R || dy < -R) continue; const dz = Z[v] - uz; if (dz > R || dz < -R) continue; const d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d <= R){ l.push(v); dl.push(d); } }
     NB[u] = l; NBD[u] = dl;
@@ -64,7 +65,7 @@ function plan(a, b, pr, mode, avoid){
   while (heap.length){
     const [c, st] = pop(); if (done[st]) continue; done[st] = 1;
     const u = (st / L) | 0, h = st % L; if (u === b){ goal = st; break; }
-    if (JC[u]){ const nb = NB[u], nd = NBD[u]; for (let k = 0; k < nb.length; k++){ const v = nb[k], t = v * L + h; if (done[t]) continue; const nc = c + jcost(nd[k]); if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
+    { const nb = NB[u], nd = NBD[u]; for (let k = 0; k < nb.length; k++){ const v = nb[k], t = v * L + h; if (done[t]) continue; const nc = c + jcost(nd[k]); if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
     if (pr.sh.hs && h < H){ for (const v of GN[u]){ if (POCH[v] || avoid.has(v) || !(HS[u] || HS[v])) continue; const t = v * L + h + 1; if (done[t]) continue; const nc = c + gcost; if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
   }
   const rebuild = st => { const nodes = []; for (let x = st; x !== -1; x = prev[x]) nodes.push((x / L) | 0); nodes.reverse();
@@ -74,13 +75,15 @@ function plan(a, b, pr, mode, avoid){
   let best = -1, bd = Infinity; for (let st = 0; st < M; st++){ if (!done[st]) continue; const u = (st / L) | 0, d = dist(u, b); if (d < bd){ bd = d; best = st; } }
   const r = best >= 0 ? rebuild(best) : { path:[a], types:[] }; r.partial = true; r.gap = bd; return r;
 }
+// stargate jumps between two systems, shortest way (shown beside each jump, like DOTLAN does)
+function gateDist(a, b){ if (a === b) return 0; const dd = new Int16Array(N).fill(-1); dd[a] = 0; const q = [a]; for (let h = 0; h < q.length; h++){ const u = q[h]; for (const v of GN[u]){ if (dd[v] < 0){ dd[v] = dd[u] + 1; if (v === b) return dd[v]; q.push(v); } } } return null; }
 // fatigue & cooldown, CCP's Phoebe rules (stargates never give fatigue)
 function legs(route, pr){
   let F = pr.fat0, t = 0, ready = 0; const rows = [], p = route.path;
   for (let i = 0; i + 1 < p.length; i++){
     if (route.types[i] === 'g'){ const last = rows[rows.length - 1]; if (last && last.gate){ last.to = p[i + 1]; last.names.push(p[i + 1]); last.n++; } else rows.push({ gate:true, from:p[i], to:p[i + 1], names:[p[i], p[i + 1]], n:1 }); continue; }
     const d = dist(p[i], p[i + 1]), e = d * pr.fm, cd = Math.max(1 + e, F / 10), Fa = Math.min(43200, Math.max(F * (1 + e), 10 * (1 + e)));
-    rows.push({ a:p[i], b:p[i + 1], d, fuel:d * pr.fuel, before:F, after:Fa, cd }); ready = cd; t += cd; F = Math.max(0, Fa - cd);
+    rows.push({ a:p[i], b:p[i + 1], d, fuel:d * pr.fuel, before:F, after:Fa, cd, gj:gateDist(p[i], p[i + 1]) }); ready = cd; t += cd; F = Math.max(0, Fa - cd);
   }
   const jr = rows.filter(r => !r.gate);
   return { rows, jumps:jr.length, gates:rows.filter(r => r.gate).reduce((s, r) => s + r.n, 0), dist:jr.reduce((s, r) => s + r.d, 0), fuel:jr.reduce((s, r) => s + r.fuel, 0), wait:t - ready, ready, fatEnd:jr.length ? jr[jr.length - 1].after : pr.fat0, jr };
@@ -101,7 +104,7 @@ function render(){
     html += `<div class="tw"><table class="compact"><thead><tr><th>#</th><th>From</th><th>To</th><th>Region</th><th class="r">Sec</th><th class="r">Distance</th><th class="r">Isotopes</th><th class="r">Fatigue before</th><th class="r">Fatigue after</th><th class="r">Wait after</th></tr></thead><tbody>`
       + L.rows.map((l, i) => l.gate
         ? `<tr data-f="${l.from}" class="gt"><td>⇢</td><td>${esc(NAME[l.from])}</td><td><b>${esc(NAME[l.to])}</b></td><td>${esc(REGN[REG[l.to]])}</td><td class="r" style="color:${secCol(SEC[l.to])}">${secR(SEC[l.to]).toFixed(1)}</td><td class="r" colspan="5"><span class="dim">${l.n} stargate jump${l.n > 1 ? 's' : ''} (${l.names.map(x => esc(NAME[x])).join(' → ')}): no fatigue</span></td></tr>`
-        : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b></td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
+        : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b></td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly${l.gj != null ? ` <span class="dim">(${l.gj} by gate)</span>` : ''}</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
       + `</tbody></table></div><p class="hint">Click a row to see the range around the system you leave from. The wait after the last jump is the time before you can jump again. Gate jumps count no fatigue and are taken as instant.</p>`;
   } else if (focus >= 0){
     html += `<div class="kpis"><div><small>Range</small><b>${fmt(pr.range, 2)} ly</b></div><div><small>Systems in range</small><b id="nIn">…</b></div><div><small>Isotopes at full range</small><b>${fmt(pr.range * pr.fuel)}</b></div></div>`;
@@ -201,11 +204,11 @@ function go(){
   if (b === -1){ toast('Unknown destination system.', true); return; }
   const avoid = new Set(); for (const nm of $('#avoid').value.split(',')) { const k = find(nm); if (k >= 0) avoid.add(k); }
   avoid.delete(a); avoid.delete(b);
-  prepare(params, avoid);
+  prepare(params, avoid, a);
   route = null; focus = a; hover = -1; destIdx = b;
   const hsOk = params.sh.hs;
   if (REGN[REG[a]] === 'Pochven' || (b >= 0 && REGN[REG[b]] === 'Pochven')){ toast('Pochven cannot be reached by a jump drive or a stargate from known space.', true); }
-  else if (HS[a] && !hsOk){ toast(`${NAME[a]} is high-sec: a cynosural field cannot be lit there and this ship cannot take the stargates. Start from a low-sec or null-sec system.`, true); }
+  else if (HS[a] && !hsOk){ toast(`${NAME[a]} is high-sec: this ship cannot enter high-sec. Start from a low-sec or null-sec system.`, true); }
   else if (b >= 0){
     if (HS[b] && !hsOk){ toast(`${NAME[b]} is high-sec: this ship cannot go there. Choose a low-sec or null-sec destination.`, true); }
     else if (a === b){ toast('Start and destination are the same system.', true); }
