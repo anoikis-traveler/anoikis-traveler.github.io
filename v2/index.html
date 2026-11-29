@@ -2492,13 +2492,37 @@ function renderHold(){
 }
 const onChain = id => !!(mapper.nodes && mapper.nodes[String(id)]) || whLinks().some(l => String(l.a) === String(id) || String(l.b) === String(id));
 function holderSplash(id, preview){
-  const r = holdAll()[String(id)], hs = holdersOf(r), h = hs[0]; if (!r || (!h && !holdLvl(r).lvl)) return;
-  if (!preview && (!SET.holder || !onChain(id))) return;
+  const r = holdAll()[String(id)], hs = holdersOf(r), h = hs[0]; if (!r || (!h && !holdLvl(r).lvl)) return false;
+  if (!preview && (!SET.holder || !onChain(id))) return false;
   const L = holdLvl(r), t = THREAT[L.lvl];
-  if (!h){ if (!L.lvl) return; splash(`<div class="sn" style="color:${t.c}">${esc(t.n)} threat</div><div class="ss"><b>${esc(sysName(id))}</b> ${esc(classOf(id) || '')}</div>`, L.lvl); return; }
+  if (!h){ if (!L.lvl) return false; splash(`<div class="sn" style="color:${t.c}">${esc(t.n)} threat</div><div class="ss"><b>${esc(sysName(id))}</b> ${esc(classOf(id) || '')}</div>`, L.lvl); return true; }
   const big = hs.length > 1 ? 150 : 256, badge = x => x.id ? `<img src="${holdLogo(x)}256" alt="" width="${big}" height="${big}">` : `<div class="regbadge">${esc(x.name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase())}</div>`;
   splash(`<div style="display:flex;gap:18px;justify-content:center">${hs.slice(0, 4).map(badge).join('')}</div>
-    <div class="sn">${hs.map(x => esc(x.name)).join(' · ')}</div><div class="ss">${hs.length > 1 ? 'live' : 'lives'} in <b>${esc(sysName(id))}</b> ${esc(classOf(id) || '')}${hs.length === 1 && h.kind ? ` · ${h.kind}` : ''}${L.lvl ? ` · <b style="color:${t.c}">${esc(t.n)} threat</b>${L.auto ? ' <span class="dim">(standings)</span>' : ''}` : ''}</div>`, L.lvl);
+    <div class="sn">${hs.map(x => esc(x.name)).join(' · ')}</div><div class="ss">${hs.length > 1 ? 'live' : 'lives'} in <b>${esc(sysName(id))}</b> ${esc(classOf(id) || '')}${hs.length === 1 && h.kind ? ` · ${h.kind}` : ''} · <b style="color:#5fd68a">✓ verified</b>${L.lvl ? ` · <b style="color:${t.c}">${esc(t.n)} threat</b>${L.auto ? ' <span class="dim">(standings)</span>' : ''}` : ''}</div>`, L.lvl);
+  return true;
+}
+/* Not on your WH holders list: the corporations the killmails of the last year show living there (data of the WH residents page, refreshed every week) */
+let resData = null;
+async function resLoad(){ if (resData) return resData; try{ const r = await fetch('wh-residents/data/residents.json'); resData = r.ok ? await r.json() : { systems:{}, span:['', ''] }; }catch(e){ resData = { systems:{}, span:['', ''] }; } return resData; }
+const resCorp = {};   // corp id -> { aid, an }
+async function resInfo(c){ if (resCorp[c]) return resCorp[c]; let o = { aid:0, an:'' };
+  try{ const r = await fetch(`${ESI}/corporations/${c}/`); if (r.ok){ const j = await r.json(); o.aid = j.alliance_id || 0;
+    if (o.aid){ const a = await fetch(`${ESI}/alliances/${o.aid}/`); if (a.ok) o.an = (await a.json()).name || ''; } } }catch(e){}
+  return resCorp[c] = o; }
+async function residentSplash(id){
+  if (!SET.holder || !onChain(id)) return;
+  const D = await resLoad(), rows = (D.systems[String(id)] || []).filter(x => x[10] === 2);   // 2 = "likely resident"
+  if (!rows.length) return;
+  rows.sort((a, b) => b[8] - a[8]); const top = rows.slice(0, 4);
+  const last = rows.map(x => x[7]).sort().pop(), quiet = D.span[1] ? Math.round((new Date(D.span[1]) - new Date(last)) / 864e5) : 0;
+  const infos = await Promise.all(top.map(x => resInfo(x[0])));
+  if (holdAll()[String(id)] && holdersOf(holdAll()[String(id)]).length) return;                 // filled in meanwhile
+  const sts = []; if (standReady()) top.forEach((x, i) => { sts.push(standOf(x[0], 'corporation')); if (infos[i].aid) sts.push(standOf(infos[i].aid, 'alliance')); });
+  const real = sts.filter(v => v != null), L = real.length ? lvlOfStanding(Math.min(...real)) : 0, t = THREAT[L];
+  const big = top.length > 1 ? 150 : 256, als = [...new Set(infos.map(i => i.an).filter(Boolean))];
+  splash(`<div style="display:flex;gap:18px;justify-content:center">${top.map(x => `<img src="https://images.evetech.net/corporations/${x[0]}/logo?size=256" alt="" width="${big}" height="${big}">`).join('')}</div>
+    <div class="sn">${top.map(x => esc(x[1])).join(' · ')}</div>
+    <div class="ss">${top.length > 1 ? 'probably live' : 'probably lives'} in <b>${esc(sysName(id))}</b> ${esc(classOf(id) || '')}${als.length ? ` · ${esc(als.join(' · '))}` : ''} · <b style="color:#f2c94b">probable, not verified</b> <span class="dim">(index ${Math.round(top[0][8])}${quiet > 60 ? `, silent for ${quiet} days` : ''})</span>${L ? ` · <b style="color:${t.c}">${esc(t.n)} threat</b> <span class="dim">(standings)</span>` : ''}</div>`, L);
 }
 let holdLast = null;   // the system your pilot was in: only a jump into the hole shows its holder (not opening the page inside)
 function holderOnMove(){
@@ -2508,7 +2532,8 @@ function holderOnMove(){
 }
 function travelShow(prev, now){
   if (!prev || prev === now) return;                                   // opening the page inside a system shows nothing
-  if (holdAll()[String(now)]) { holderSplash(now); return; }
+  if (holdAll()[String(now)] && holderSplash(now)) return;                                   // on your WH holders list: verified
+  if (isJ(now) && !HUB_LIST.includes(String(now))) { residentSplash(now); return; }           // not on the list: who probably lives here (killmails of the year)
   // known space: a new region, or the way out of a wormhole, shows who holds it (sovereignty with your standings) or the region
   const rn = regionOf(now); if (!rn || isJ(now) || !SET.travel) return;
   const fromWh = isJ(prev) || HUB_LIST.includes(String(prev)), rp = regionOf(prev);
