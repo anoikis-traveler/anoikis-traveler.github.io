@@ -148,9 +148,10 @@ function colEvents(){
   document.addEventListener('paste', e => { if (!$('#p-col').classList.contains('on') || !HOT || !document.querySelector(`.pcard[data-k="${HOT}"]`)) return; const it = [...(e.clipboardData || {}).items || []].find(x => x.type.startsWith('image/')); if (it){ e.preventDefault(); givePhoto(HOT, it.getAsFile()); } });
 }
 
+function applyCols(){ const n = Number($('#perRow').value) || 0; store.set('pi.perRow', n); const g = document.querySelector('#colOut .pgrid'); if (!g) return; g.classList.toggle('auto', !n); g.style.setProperty('--n', n || 'auto-fill'); }
 function showCache(id){
   const c = store.get('pi.col.' + id, null); if (!c || !c.html) return null;
-  $('#colSt').innerHTML = c.st + ` <span class="dim">(kept from ${ago(Date.now() - c.at)} ago)</span>`; $('#colOut').innerHTML = c.html; $('#colOut').querySelectorAll('.pcard').forEach(x => paintCard(x.dataset.k)); return Date.now() - c.at;
+  $('#colSt').innerHTML = c.st + ` <span class="dim">(kept from ${ago(Date.now() - c.at)} ago)</span>`; $('#colOut').innerHTML = c.html; $('#colOut').querySelectorAll('.pcard').forEach(x => paintCard(x.dataset.k)); applyCols(); return Date.now() - c.at;
 }
 function openCol(){ const id = $('#who').value; if (!id) return; const age = showCache(id); if (age == null || age > 10 * 60000) loadCol(); }
 async function loadCol(){
@@ -185,7 +186,7 @@ async function loadCol(){
     }
     const exph = r.headers.get('expires'), nextOk = exph ? new Date(exph).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) : '';
     st.innerHTML = `Read at ${new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })}${nextOk ? ' · EVE keeps this answer until ' + nextOk + ', a re-read before that shows the same data' : ''}. ${det.length} ${det.length > 1 ? 'colonies' : 'colony'} of ${esc(t.charName)}.${soon ? ` <span class="warn">${soon} need attention (extractors expired or ending within 24 h).</span>` : ' Extractors are running.'}`;
-    out.innerHTML = `<div class="pgrid">${cards}</div>`; out.querySelectorAll('.pcard').forEach(c => paintCard(c.dataset.k));
+    out.innerHTML = `<div class="pgrid">${cards}</div>`; out.querySelectorAll('.pcard').forEach(c => paintCard(c.dataset.k)); applyCols();
     store.set('pi.col.' + t.charId, { at:Date.now(), st:st.innerHTML, html:out.innerHTML });
   }catch(e){ st.innerHTML = `<span class="bad">Could not read the colonies (${esc(e.message)}).</span> If EVE refused the permission, the site's EVE application may not allow <code>${SCOPE}</code> yet.`; }
 }
@@ -262,6 +263,7 @@ async function init(){
   const w = store.get('pi.who', ''); if (w && cs.some(t => String(t.charId) === String(w))) $('#who').value = w;
   for (const id of ['prod', 'qty']) $('#' + id).addEventListener('input', renderChain);
   for (const id of ['prod2', 'reg', 'space', 'rad', 'near', 'nearN']) $('#' + id).addEventListener('change', renderSys);
+  $('#perRow').value = String(store.get('pi.perRow', 0)); $('#perRow').onchange = applyCols;
   $('#load').onclick = loadCol; $('#who').onchange = () => { store.set('pi.who', $('#who').value); $('#colOut').innerHTML = ''; $('#colSt').textContent = ''; openCol(); };
   $('#login').onclick = () => login(chars().find(t => String($('#who').value) === String(t.charId)) || null);
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'p-' + b.dataset.tab)); store.set('pi.tab', b.dataset.tab); if (b.dataset.tab === 'sys') renderSys(); if (b.dataset.tab === 'col' && !$('#colOut').innerHTML) openCol(); });
