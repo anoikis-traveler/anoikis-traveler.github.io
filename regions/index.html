@@ -650,7 +650,7 @@ body.nf #hint{transform:translateY(-16px)}
 @media (max-width:820px){ #wInfo,#wChars{width:min(330px,calc(100vw - 24px))} }
 </style>
 </head>
-<body>
+<body><script src="/site-nav.js"></script>
 <div id="stage">
   <canvas id="bgsky" aria-hidden="true"></canvas>
   <svg id="map" aria-label="3D region map"></svg>
@@ -670,7 +670,7 @@ body.nf #hint{transform:translateY(-16px)}
   <div id="zoomBtns"><button id="zIn" type="button" aria-label="Zoom in">+</button><button id="zOut" type="button" aria-label="Zoom out">−</button></div>
 
   <section class="widget" id="wTool" data-title="Anoikis Traveler">
-    <header class="wh"><span class="wt"><a href="../" class="brand">Anoikis <b>Traveler</b></a></span><nav class="wnav"><a href="../appraisal/">Appraisal</a><a href="../fitting/">Fitting</a><a href="../guide/">Guide</a><a href="../mail/">Mail</a><a id="navAdmin" class="navadm" href="../admin/" hidden title="Every map, characters allowed, subscriptions and payment history (site owner only)">Admin</a><a id="navPay" class="navadm" href="../pay/" hidden title="Wallet link and payments waiting for a map">Payments</a></nav><button class="wcol" type="button" aria-label="Fold">–</button></header>
+    <header class="wh"><span class="wt">Tools</span><nav class="wnav" hidden><a id="navAdmin" class="navadm" href="../admin/" hidden>Admin</a><a id="navPay" class="navadm" href="../pay/" hidden>Payments</a></nav><button class="wcol" type="button" aria-label="Fold">–</button></header>
     <div class="wb tool">
       <select id="regSel" aria-label="Region"></select>
       <select id="whSel" aria-label="Regions with an active wormhole connection" title="Regions with an active wormhole connection"></select>
