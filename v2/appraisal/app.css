@@ -176,3 +176,5 @@ tr.detail td{background:var(--bg);padding:10px 14px}
 .v2tag{font:600 11px var(--mono,monospace);color:#f2a74b;border:1px solid #f2a74b;border-radius:3px;padding:0 5px;margin-left:8px}
 .warn{color:#f2c94c}
 #repOnly[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+
+.ico{width:20px;height:20px;vertical-align:-5px;margin-right:6px;border-radius:3px;background:#0b1020}.chip .ico{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
