@@ -74,7 +74,7 @@ function showSystem(id, sysName){
         <td>${allianceCell(r[0])}</td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td class="r num">${fmt(r[3])}</td><td class="r num">${r[4]} · ${r[5]}</td><td class="num">${esc(r[7])}<small class="dim" style="display:block">${dayDiff(r[7], DATA.span[1])} d before end</small></td><td>${certBtn(id, 'corporation', r[0], r[1] || corpName(r[0]))}${(() => { const c = corpInfo.get(r[0]); return c && c.aid ? `<div style="margin-top:4px">${certBtn(id, 'alliance', c.aid, (ally.get(c.aid) || {}).name || 'alliance ' + c.aid)}</div>` : ''; })()}</td></tr>`).join('')}
       </tbody></table>
       <p class="dim" style="font-size:12px">Certify = you know they live here. It goes to the WH holders list of the map (shown there as <b>verified</b>); the map takes it over when it is open on this browser.</p>`;
-    out.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.cert.split('|'); setCert(id, sysName || names.get(id), k, Number(i), b.dataset.cname, !isCert(id, k, Number(i))); draw(); });
+    out.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.cert.split('|'); setCert(id, sysName || names.get(id), k, Number(i), b.dataset.cname, !isCert(id, k, Number(i))); draw(); drawCertList(); });
   };
   draw(); resolveAlliances(rows.map(r => r[0]), draw);
   nameMany(rows.filter(r => !r[1]).map(r => r[0])).then(draw).catch(() => {});
@@ -89,7 +89,7 @@ function showCorp(id){
       <div class="dim" style="font-size:12.5px;margin-bottom:10px">${c && c.aid ? `Alliance: ${allianceCell(id)} · ` : ''}<a href="https://zkillboard.com/corporation/${id}/" target="_blank" rel="noopener">zKillboard</a> · ${list.length} wormhole${list.length > 1 ? 's' : ''} with evidence</div>
       <table><thead><tr><th>System</th><th>Verdict</th><th class="r">Index</th><th class="r">Evidence</th><th class="r">Killmails</th><th class="r">Pilots</th><th class="r">Days · months</th><th>Last seen</th><th>Certify</th></tr></thead><tbody>
       ${list.map(({ sy, r }) => `<tr><td><b><a href="#" data-sys="${sy}">${esc(names.get(sy) || 'system ' + sy)}</a></b></td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td class="r num">${fmt(r[3])}</td><td class="r num">${r[4]} · ${r[5]}</td><td class="num">${esc(r[7])}</td><td>${certBtn(sy, 'corporation', id, corpName(id))}</td></tr>`).join('')}</tbody></table>`;
-    out.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.cert.split('|'), sy = Number(b.closest('tr').querySelector('[data-sys]').dataset.sys); setCert(sy, names.get(sy), k, Number(i), b.dataset.cname, !isCert(sy, k, Number(i))); draw(); });
+    out.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.cert.split('|'), sy = Number(b.closest('tr').querySelector('[data-sys]').dataset.sys); setCert(sy, names.get(sy), k, Number(i), b.dataset.cname, !isCert(sy, k, Number(i))); draw(); drawCertList(); });
 
     out.querySelectorAll('[data-sys]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.sys); });
   };
@@ -109,7 +109,7 @@ async function showAlliance(aid, aname){
       ${list.length ? `<table><thead><tr><th>System</th><th>Corporation</th><th>Verdict</th><th class="r">Index</th><th class="r">Evidence</th><th class="r">Killmails</th><th>Last seen</th><th>Certify</th></tr></thead><tbody>
       ${list.map(({ sy, r }) => `<tr><td><b><a href="#" data-sys="${sy}">${esc(names.get(sy) || 'system ' + sy)}</a></b></td><td>${esc(corpName(r[0]))}</td><td><span class="bd ${CLS[r[10]]}">${LABEL[r[10]]}</span></td><td class="r num"><b>${r[8].toFixed(0)}</b></td><td class="r num">${r[9].toFixed(0)}</td><td class="r num">${fmt(r[2])}</td><td>${esc(r[7])}</td><td>${certBtn(sy, 'alliance', aid, aname)}</td></tr>`).join('')}</tbody></table>`
       : '<div class="empty"><h3>No wormhole found</h3><p>None of its corporations has enough killmails in a classic wormhole in the last year.</p></div>'}`;
-    out.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.cert.split('|'), sy = Number(b.closest('tr').querySelector('[data-sys]').dataset.sys); setCert(sy, names.get(sy), k, Number(i), b.dataset.cname, !isCert(sy, k, Number(i))); draw(); });
+    out.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.cert.split('|'), sy = Number(b.closest('tr').querySelector('[data-sys]').dataset.sys); setCert(sy, names.get(sy), k, Number(i), b.dataset.cname, !isCert(sy, k, Number(i))); draw(); drawCertList(); });
     out.querySelectorAll('[data-sys]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.sys); });
   };
   draw(); nameMany(list.map(x => x.sy)).then(draw).catch(() => {});
@@ -145,6 +145,33 @@ async function go(q){
     showCorpChoices(q, hits);
   }catch(e){ $('#out').innerHTML = `<div class="empty"><h3>Something went wrong</h3><p>${esc(e.message)}</p></div>`; }
 }
+
+/* ---------- Certify by hand: a wormhole and who lives there ---------- */
+function drawCertList(){
+  const q = lj(KCERT, []).filter(o => o.op === 'add'), h = lj(KHOLD, {}), rows = [];
+  for (const o of q) rows.push({ sys:o.sys, sn:o.sn, ...o.h, pending:true });
+  for (const [sy, r] of Object.entries(h)){ const hs = Array.isArray(r.holders) && r.holders.length ? r.holders : r.holder ? [r.holder] : [];
+    for (const x of hs) if (!rows.some(y => y.sys === sy && y.id === x.id && y.kind === x.kind)) rows.push({ sys:sy, sn:r.n, ...x }); }
+  const live = rows.filter(r => isCert(r.sys, r.kind, r.id));
+  $('#certList').innerHTML = live.length ? `<div class="dim" style="font-size:12px;margin:6px 0 4px">Certified here:</div>` + live.map(r => `<div style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin:3px 0"><span style="flex:1"><b>${esc(r.name)}</b> <span class="dim">${esc(r.kind)} · ${esc(names.get(Number(r.sys)) || r.sn || r.sys)}</span></span><button type="button" class="small" data-undo="${r.kind}|${r.id}|${r.sys}" title="Remove">✕</button></div>`).join('') : '';
+  $('#certList').querySelectorAll('[data-undo]').forEach(b => b.onclick = () => { const [k, i, sy] = b.dataset.undo.split('|'); const r = live.find(x => x.sys === sy && String(x.id) === i && x.kind === k); setCert(sy, names.get(Number(sy)) || (r && r.sn), k, Number(i), r ? r.name : '', false); drawCertList(); });
+}
+$('#cf').onsubmit = async e => {
+  e.preventDefault();
+  const sysQ = $('#cSys').value.trim().toUpperCase(), who = $('#cWho').value.trim(); if (!sysQ || !who) return toast('Give the wormhole and the name', true);
+  try{
+    let sid = /^3100\d{4}$/.test(sysQ) ? Number(sysQ) : 0, sname = sid ? '' : sysQ;
+    const r = await post('/universe/ids/', [who].concat(sid ? [] : [sysQ]));
+    if (!sid){ const s = (r.systems || [])[0]; if (!s) return toast('EVE knows no system called ' + sysQ, true); sid = s.id; sname = s.name; } else { await nameMany([sid]).catch(() => {}); sname = names.get(sid) || sysQ; }
+    if (!(sid >= 31000000 && sid < 32000000)) return toast(sname + ' is not a wormhole', true);
+    names.set(sid, sname);
+    const a = (r.alliances || [])[0], c = (r.corporations || [])[0], x = a ? { kind:'alliance', ...a } : c ? { kind:'corporation', ...c } : null;
+    if (!x) return toast('EVE knows no corporation or alliance called “' + who + '” (exact name)', true);
+    setCert(sid, sname, x.kind, x.id, x.name, true); $('#cWho').value = ''; drawCertList();
+  }catch(err){ toast(err.message, true); }
+};
+addEventListener('storage', drawCertList);
 $('#f').onsubmit = e => { e.preventDefault(); go($('#q').value); };
-loadData().then(() => { $('#asof').textContent = `Data: killmails from ${DATA.span[0]} to ${DATA.span[1]} (updated ${DATA.generated}) · ${fmt(Object.keys(DATA.systems).length)} wormholes with a rated corporation`; if (location.hash.length > 1) go(decodeURIComponent(location.hash.slice(1))); }).catch(e => toast(e.message, true));
+drawCertList();
+loadData().then(() => { drawCertList(); $('#asof').textContent = `Data: killmails from ${DATA.span[0]} to ${DATA.span[1]} (updated ${DATA.generated}) · ${fmt(Object.keys(DATA.systems).length)} wormholes with a rated corporation`; if (location.hash.length > 1) go(decodeURIComponent(location.hash.slice(1))); }).catch(e => toast(e.message, true));
 })();

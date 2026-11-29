@@ -32,12 +32,24 @@ body.wide2 main{max-width:1500px;grid-template-columns:340px minmax(0,1fr)}
       <p class="hint" id="asof">Loading the data…</p>
       <p class="hint"><b>How to read it.</b> The ratings come from the killmails of a year: a corporation that fights and loses ships in the same wormhole, on many different days and months, with several pilots, is most probably living there. <b>Likely</b> and <b>possible</b> are screening rules, not proof: a quiet resident leaves no killmail, and a corporation that farms a hole for months can look like its owner.</p>
     </section>
+    <section class="card" id="certCard">
+      <h2>Certify a resident</h2>
+      <form id="cf" style="display:flex;flex-direction:column;gap:8px">
+        <label style="font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px">Wormhole
+          <input id="cSys" placeholder="J123456" autocomplete="off" spellcheck="false"></label>
+        <label style="font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px">Corporation or alliance (exact name)
+          <input id="cWho" placeholder="Name as in EVE" autocomplete="off" spellcheck="false"></label>
+        <button type="submit" class="primary">✓ Certify as resident</button>
+      </form>
+      <p class="hint">You know who lives there: it goes to the WH holders list of the map and shows there as <b>verified</b>.</p>
+      <div id="certList"></div>
+    </section>
   </div>
   <div id="out" aria-live="polite">
     <div class="empty"><h3>Is this wormhole inhabited?</h3><p>Type the J-code of a wormhole to see the corporations that look like its residents, their alliance, and when they were last seen. Or type a corporation or alliance name to see where it lives.</p></div>
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="wh.js?v=2"></script>
+<script src="wh.js?v=3"></script>
 </body>
 </html>
