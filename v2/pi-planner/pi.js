@@ -180,6 +180,62 @@ async function loadCol(){
   }catch(e){ st.innerHTML = `<span class="bad">Could not read the colonies (${esc(e.message)}).</span> If EVE refused the permission, the site's EVE application may not allow <code>${SCOPE}</code> yet.`; }
 }
 
+
+/* ---------- library: setups kept in this browser, with a screenshot ---------- */
+const LIB_KEY = 'pi.lib'; let LIB = store.get(LIB_KEY, []), EDIT = null, IMG = '';
+const saveLib = () => { try{ localStorage.setItem(LIB_KEY, JSON.stringify(LIB)); return true; }catch(e){ toast('The browser storage is full: remove a setup or export the library first.', true); return false; } };
+function shrink(file){ return new Promise((ok, ko) => { const r = new FileReader(); r.onerror = ko; r.onload = () => { const im = new Image(); im.onerror = ko; im.onload = () => { const k = Math.min(1, 900 / im.width), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.8)); }; im.src = r.result; }; r.readAsDataURL(file); }); }
+async function setImg(file){ if (!file || !/^image\//.test(file.type)) return; try{ IMG = await shrink(file); const p = $('#lPrev'); p.src = IMG; p.style.display = 'block'; }catch(e){ toast('That image could not be read', true); } }
+function tplInfo(txt){
+  if (!txt) return null; try{ const j = JSON.parse(txt); if (!j || typeof j !== 'object') return null;
+    const n = k => Array.isArray(j[k]) ? j[k].length : 0; return { lv:j.CmdCtrLv, diam:j.Diam, cmt:j.Cmt, pins:n('P'), links:n('L'), routes:n('R') }; }catch(e){ return false; }
+}
+function resetForm(){ EDIT = null; IMG = ''; for (const id of ['lName', 'lNotes', 'lJson']) $('#' + id).value = ''; $('#lType').value = ''; $('#lProd').value = ''; $('#lPrev').style.display = 'none'; $('#lSt').textContent = ''; $('#libFormT').textContent = 'Add a setup'; $('#lSave').textContent = 'Save to the library'; $('#lCancel').style.display = 'none'; }
+function saveSetup(){
+  const name = $('#lName').value.trim(), json = $('#lJson').value.trim(), info = tplInfo(json);
+  if (!name){ toast('Give the setup a name', true); return; }
+  if (json && info === false){ toast('The template is not valid JSON', true); return; }
+  const o = { id: EDIT || 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, type:$('#lType').value, prod:$('#lProd').value, notes:$('#lNotes').value.trim(), json, img:IMG, at:Date.now() };
+  const prev = LIB.slice(); if (EDIT){ const i = LIB.findIndex(x => x.id === EDIT); if (i >= 0){ o.at = LIB[i].at; LIB[i] = o; } else LIB.unshift(o); } else LIB.unshift(o);
+  if (!saveLib()){ LIB = prev; return; } toast('Saved'); resetForm(); renderLib();
+}
+function renderLib(){
+  const q = $('#lQ').value.trim().toLowerCase(), f = $('#lF').value;
+  const list = LIB.filter(x => (!f || x.type === f) && (!q || (x.name + ' ' + x.notes + ' ' + (x.prod ? nm(x.prod) : '')).toLowerCase().includes(q)));
+  if (!LIB.length){ $('#libOut').innerHTML = '<p class="dim">Nothing yet. Add a setup above: its name, the template exported from the game, and a screenshot of the installation.</p>'; return; }
+  $('#libOut').innerHTML = `<div class="lgrid">${list.map(x => { const i = tplInfo(x.json);
+    return `<div class="lcard" data-id="${x.id}">${x.img ? `<img src="${x.img}" alt="${esc(x.name)}" data-zoom="1">` : '<div class="noimg">No screenshot</div>'}<div class="lb"><b>${esc(x.name)}</b>
+      <div>${x.type ? `<span class="chip">${esc(x.type)}</span>` : ''}${x.prod ? `<span class="chip ok">${esc(nm(x.prod))}</span>` : ''}${i ? `<span class="chip">${i.pins ? i.pins + ' pins · ' : ''}${i.links} links${i.routes ? ' · ' + i.routes + ' routes' : ''}${i.lv != null ? ' · CC ' + i.lv : ''}</span>` : ''}</div>
+      ${x.notes ? `<div class="dim" style="font-size:12.5px;white-space:pre-wrap">${esc(x.notes)}</div>` : ''}
+      <div class="la">${x.json ? '<button type="button" data-a="copy">Copy JSON</button><button type="button" data-a="dl">Download .json</button>' : ''}<button type="button" data-a="edit">Edit</button><button type="button" data-a="del">Delete</button></div></div></div>`; }).join('')}</div>${list.length ? '' : '<p class="dim">No setup matches.</p>'}`;
+}
+function libInit(){
+  $('#lType').innerHTML += D.order.map(p => `<option>${p}</option>`).join(''); $('#lF').innerHTML += D.order.map(p => `<option>${p}</option>`).join('');
+  $('#lProd').innerHTML = $('#prod').innerHTML.replace(/^/, '<option value="">—</option>');
+  const dz = $('#lDrop'); dz.onclick = () => $('#lFile').click(); $('#lFile').onchange = e => setImg(e.target.files[0]);
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); setImg(e.dataTransfer.files[0]); };
+  document.addEventListener('paste', e => { if (!$('#p-lib').classList.contains('on')) return; const it = [...(e.clipboardData || {}).items || []].find(x => x.type.startsWith('image/')); if (it){ e.preventDefault(); setImg(it.getAsFile()); } });
+  $('#lJsonFile').onclick = () => $('#lJsonIn').click();
+  $('#lJsonIn').onchange = async e => { const f = e.target.files[0]; if (!f) return; const t = await f.text(); $('#lJson').value = t; if (!$('#lName').value) $('#lName').value = f.name.replace(/\.json$/i, ''); e.target.value = ''; showInfo(); };
+  const showInfo = () => { const t = $('#lJson').value.trim(), i = tplInfo(t); $('#lSt').innerHTML = !t ? '' : i === false ? '<span class="bad">Not valid JSON.</span>' : i ? `Template read: ${i.cmt ? '“' + esc(i.cmt) + '” · ' : ''}command center level ${i.lv ?? '?'} · ${i.pins ? i.pins + ' pins · ' : ''}${i.links} links${i.routes ? ' · ' + i.routes + ' routes' : ''}${i.diam ? ' · planet diameter ' + fmt(i.diam) + ' km' : ''}` : ''; if (i && i.cmt && !$('#lName').value) $('#lName').value = i.cmt; };
+  $('#lJson').addEventListener('input', showInfo);
+  $('#lSave').onclick = saveSetup; $('#lCancel').onclick = resetForm; $('#lQ').addEventListener('input', renderLib); $('#lF').onchange = renderLib;
+  $('#lExp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app:'anoikis-pi-library', v:1, setups:LIB })], { type:'application/json' })); a.download = 'pi-library.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  $('#lImp').onclick = () => $('#lImpIn').click();
+  $('#lImpIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try{ const j = JSON.parse(await f.text()), arr = Array.isArray(j) ? j : j.setups; if (!Array.isArray(arr)) throw 0; const have = new Set(LIB.map(x => x.id)), add = arr.filter(x => x && x.name && !have.has(x.id)).map(x => ({ id:x.id || 'l' + Math.random().toString(36).slice(2, 8), name:String(x.name), type:x.type || '', prod:x.prod || '', notes:x.notes || '', json:x.json || '', img:x.img || '', at:x.at || Date.now() })); const prev = LIB.slice(); LIB = [...add, ...LIB]; if (!saveLib()) LIB = prev; else toast(add.length + ' setup' + (add.length === 1 ? '' : 's') + ' added'); renderLib(); }catch(err){ toast('That file is not a library', true); } };
+  $('#libOut').addEventListener('click', async e => {
+    const card = e.target.closest('.lcard'); if (!card) return; const x = LIB.find(y => y.id === card.dataset.id); if (!x) return;
+    if (e.target.dataset.zoom){ $('#lbox img').src = x.img; $('#lbox').style.display = 'flex'; return; }
+    const a = e.target.dataset.a;
+    if (a === 'copy'){ try{ await navigator.clipboard.writeText(x.json); toast('Copied: in the game, Import & Export → Load from clipboard'); }catch(err){ toast('Copy refused by the browser', true); } }
+    else if (a === 'dl'){ const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([x.json], { type:'application/json' })); l.download = x.name.replace(/[^\w\- ]+/g, '').trim().replace(/ +/g, '_') + '.json'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000); }
+    else if (a === 'del'){ if (confirm('Delete “' + x.name + '”?')){ LIB = LIB.filter(y => y !== x); saveLib(); renderLib(); } }
+    else if (a === 'edit'){ EDIT = x.id; IMG = x.img || ''; $('#lName').value = x.name; $('#lType').value = x.type; $('#lProd').value = x.prod; $('#lNotes').value = x.notes; $('#lJson').value = x.json; const p = $('#lPrev'); if (IMG){ p.src = IMG; p.style.display = 'block'; } else p.style.display = 'none'; $('#libFormT').textContent = 'Edit the setup'; $('#lSave').textContent = 'Save the changes'; $('#lCancel').style.display = ''; showInfo(); window.scrollTo({ top:0, behavior:'smooth' }); }
+  });
+  $('#lbox').onclick = () => $('#lbox').style.display = 'none';
+  renderLib();
+}
+
 /* ---------- init ---------- */
 async function init(){
   D = await (await fetch('pi.json')).json();
@@ -199,7 +255,7 @@ async function init(){
   $('#load').onclick = loadCol; $('#who').onchange = () => { store.set('pi.who', $('#who').value); };
   $('#login').onclick = () => login(chars().find(t => String($('#who').value) === String(t.charId)) || null);
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'p-' + b.dataset.tab)); store.set('pi.tab', b.dataset.tab); if (b.dataset.tab === 'sys') renderSys(); });
-  renderChain();
+  libInit(); renderChain();
   const tab = store.get('pi.tab', 'chain'); if (tab !== 'chain') document.querySelector(`.tabs button[data-tab="${tab}"]`).click();
   if (tab === 'col' && $('#who').value) loadCol();
 }

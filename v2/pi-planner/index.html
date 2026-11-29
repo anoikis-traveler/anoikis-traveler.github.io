@@ -38,13 +38,24 @@ table.compact td,table.compact th{padding:5px 9px;white-space:nowrap}
 .ex{font-size:12.5px;margin:6px 0}.bar{height:6px;background:#0b1020;border:1px solid var(--line);border-radius:4px;margin-top:3px;overflow:hidden}
 .bar i{display:block;height:100%}.bar i.good{background:var(--ok)}.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
 .kv{margin-top:6px;font-size:12.5px}
+.libform{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.libform textarea,.row textarea{width:100%;background:var(--panel-2,#0b1020);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:12.5px 'IBM Plex Mono',monospace;resize:vertical}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:18px 16px;color:var(--dim);cursor:pointer;font-size:13px;flex:1 1 260px;text-align:center}
+.drop.over,.drop:focus{border-color:var(--accent);color:var(--text);outline:none}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:6px}
+.lcard{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.lcard img{width:100%;height:190px;object-fit:cover;cursor:zoom-in;background:#070a12;display:block}
+.lcard .noimg{height:90px;display:flex;align-items:center;justify-content:center;color:var(--dim);background:#070a12;font-size:12.5px}
+.lcard .lb{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.lcard .la{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}.lcard .la button{padding:3px 9px;font-size:12px}
+.lbox{position:fixed;inset:0;background:rgba(3,5,11,.92);z-index:50;display:none;align-items:center;justify-content:center;cursor:zoom-out}.lbox img{max-width:94vw;max-height:92vh;border-radius:6px}
 </style>
 </head>
 <body><script src="/site-nav.js?v=14"></script>
 <main>
   <section class="card">
     <h2>PI planner</h2>
-    <div class="tabs"><button type="button" data-tab="chain" class="on">Production chain</button><button type="button" data-tab="sys">Where to build it</button><button type="button" data-tab="col">My colonies</button></div>
+    <div class="tabs"><button type="button" data-tab="chain" class="on">Production chain</button><button type="button" data-tab="sys">Where to build it</button><button type="button" data-tab="col">My colonies</button><button type="button" data-tab="lib">Library</button></div>
 
     <div class="pane on" id="p-chain">
       <div class="row">
@@ -73,10 +84,37 @@ table.compact td,table.compact th{padding:5px 9px;white-space:nowrap}
       <div id="colOut"></div>
     </div>
 
+    <div class="pane" id="p-lib">
+      <div class="libform">
+        <h3 style="margin:0 0 8px" id="libFormT">Add a setup</h3>
+        <div class="row">
+          <label>Name<input id="lName" placeholder="e.g. Barren – Noble Metals extractor" style="width:260px"></label>
+          <label>Planet type<select id="lType"><option value="">Any</option></select></label>
+          <label>Product<select id="lProd"><option value="">—</option></select></label>
+        </div>
+        <div class="row">
+          <label style="flex:1 1 320px">Notes<textarea id="lNotes" rows="3" placeholder="What it does, how many extractors, who it is for…"></textarea></label>
+          <label style="flex:1 1 320px">Template (the game's .json: paste it, or load the file)<textarea id="lJson" rows="3" placeholder='{"CmdCtrLv": 5, …}'></textarea></label>
+        </div>
+        <div class="row">
+          <div id="lDrop" class="drop" tabindex="0">Screenshot: paste it (Ctrl+V), drop an image here, or click to choose<input id="lFile" type="file" accept="image/*" hidden></div>
+          <img id="lPrev" alt="" style="display:none;max-height:110px;border-radius:6px;border:1px solid var(--line)">
+          <button type="button" id="lJsonFile">Load a .json file</button><input id="lJsonIn" type="file" accept=".json,application/json" hidden>
+          <button type="button" class="primary" id="lSave">Save to the library</button><button type="button" id="lCancel" style="display:none">Cancel edit</button>
+        </div>
+        <div id="lSt" class="dim" style="font-size:12.5px"></div>
+      </div>
+      <div class="row" style="margin-top:14px"><label>Search<input id="lQ" placeholder="name, notes, product" style="width:220px"></label><label>Planet type<select id="lF"><option value="">All</option></select></label>
+        <button type="button" id="lExp">Export the library (.json)</button><button type="button" id="lImp">Import a library</button><input id="lImpIn" type="file" accept=".json,application/json" hidden></div>
+      <div id="libOut"></div>
+      <p class="dim" style="font-size:12.5px">The library is kept in this browser only (screenshots are shrunk to save space). Use “Export the library” to back it up or to move it to another computer.</p>
+    </div>
+
     <p class="rules"><b>Data</b>: the schematics, cycle times and quantities are those of CCP's static data; planet types give the raw materials listed in the game. Extraction yields depend on the planet's resource richness and on your skills, so the raw-material quantities below are what the factories need, not what an extractor delivers.</p>
   </section>
 </main>
+<div class="lbox" id="lbox"><img alt=""></div>
 <div id="toast" role="status"></div>
-<script src="pi.js?v=6"></script>
+<script src="pi.js?v=7"></script>
 </body>
 </html>
