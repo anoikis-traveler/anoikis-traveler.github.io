@@ -75,16 +75,19 @@ async function go(){
     const worker = async () => { while (next < cand.length){ const c = cand[next++]; const it = await contractItems(c.contract_id); if (it) opened.push({ c, it }); bar.style.width = Math.round(++done / cand.length * 100) + '%'; say(`Opening the contracts… ${done} / ${cand.length}`); } };
     await Promise.all(Array.from({ length:6 }, worker));
     const ids = new Set(); for (const o of opened) for (const x of o.it) if (x.is_included !== false) ids.add(x.type_id);
-    const px = await prices(S.mkt, ids, say);
     await names([...ids]);
+    for (const o of opened) for (const x of o.it) if (x.is_blueprint_copy) ids.delete(x.type_id);
+    for (const id of [...ids]) if (/\bBlueprint$/i.test(NAMES.get(id) || '')) ids.delete(id);
+    const px = await prices(S.mkt, ids, say);
     const tax = S.tax / 100; RES = [];
     for (const { c, it } of opened){
       let sellNow = 0, listed = 0, unpriced = 0, bp = 0, lines = [], n = 0;
       for (const x of it){ if (x.is_included === false) continue; n += x.quantity;
-        if (x.is_blueprint_copy) bp++;
+        const isBp = x.is_blueprint_copy || /\bBlueprint$/i.test(NAMES.get(x.type_id) || '');   // blueprints are left out of the value (a copy is not worth the market price of the original)
+        if (isBp){ bp += x.quantity; lines.push({ id:x.type_id, q:x.quantity, buy:0, sell:0, bpc:!!x.is_blueprint_copy, bp:true }); continue; }
         const p = px[x.type_id], b = p ? p.buy : 0, s = p ? p.sell : 0;
-        if (!b && !s){ unpriced += x.quantity; lines.push({ id:x.type_id, q:x.quantity, buy:0, sell:0, bpc:!!x.is_blueprint_copy }); continue; }
-        sellNow += x.quantity * b * (1 - tax); listed += x.quantity * (s || b) * (1 - tax); lines.push({ id:x.type_id, q:x.quantity, buy:b, sell:s, bpc:!!x.is_blueprint_copy }); }
+        if (!b && !s){ unpriced += x.quantity; lines.push({ id:x.type_id, q:x.quantity, buy:0, sell:0 }); continue; }
+        sellNow += x.quantity * b * (1 - tax); listed += x.quantity * (s || b) * (1 - tax); lines.push({ id:x.type_id, q:x.quantity, buy:b, sell:s }); }
       const gain = sellNow - c.price, gainL = listed - c.price;
       RES.push({ c, lines, sellNow, listed, gain, gainL, pct:c.price ? gain / c.price * 100 : 0, unpriced, bp, n });
     }
@@ -99,10 +102,10 @@ function render(){
   const out = $('#out');
   if (!RES.length){ out.innerHTML = `<div class="empty"><h3>No contract cheaper than its content</h3><p>${META.candidates ? `${META.candidates} contract${META.candidates > 1 ? 's' : ''} opened (among ${fmt(META.total || 0)} in the region): none gains the minimum you set. Lower the minimum gain, or widen the price range and the number of contracts to open.` : `Nothing in the region matches this price range${S.where === 'hub' ? ' in the hub station' : ''}. Widen the range, or choose “Anywhere in the region”.`}</p></div>`; return; }
   const best = RES[0];
-  out.innerHTML = `<div class="how"><b>How to read it.</b> <b>Price</b> is what the contract asks. <b>Worth</b> is what its items would bring <u>if you sell them at once</u> to the buy orders of ${esc((HUBS.find(h => h.station === S.mkt) || {}).short || 'the hub')}, after the tax. <b>Gain</b> = worth − price. Click a contract to see its items. Check them in game: damaged or abyssal items, and blueprints, are not priced here.</div>
+  out.innerHTML = `<div class="how"><b>How to read it.</b> <b>Price</b> is what the contract asks. <b>Worth</b> is what its items would bring <u>if you sell them at once</u> to the buy orders of ${esc((HUBS.find(h => h.station === S.mkt) || {}).short || 'the hub')}, after the tax. <b>Gain</b> = worth − price. Click a contract to see its items. Blueprints are left out of the value; check the items in game.</div>
     <div class="kpis"><div><small>Best gain</small><b class="good">${isk(best.gain)} ISK</b></div><div><small>Contracts found</small><b>${RES.length}</b></div><div><small>Opened</small><b>${META.candidates} / ${fmt(META.total || 0)}</b></div></div>
-    <div class="tw"><table class="compact"><thead><tr><th>Contract</th><th>Where</th><th class="r" title="What the contract asks">Price (ISK)</th><th class="r" title="Value if sold at once to the buy orders, after tax">Worth (ISK)</th><th class="r">Gain (ISK)</th><th class="r">Gain %</th><th class="r" title="Items with no market price">Unpriced</th></tr></thead><tbody>
-    ${RES.slice(0, SHOW).map((r, i) => `<tr class="ct${i === PICK ? ' on' : ''}" data-i="${i}"><td class="nm" title="${esc(r.c.title || '')}"><b>${esc(r.c.title || (r.lines.length + ' item' + (r.lines.length > 1 ? 's' : '')))}</b></td><td class="dim">${esc(shortSt(nm(r.c.start_location_id)))}</td><td class="r num">${isk(r.c.price)}</td><td class="r num">${isk(r.sellNow)}</td><td class="r num good"><b>${isk(r.gain)}</b></td><td class="r num">${r.pct.toFixed(0)} %</td><td class="r num ${r.unpriced ? 'bad' : 'dim'}">${r.unpriced ? fmt(r.unpriced) : '—'}</td></tr>`).join('')}
+    <div class="tw"><table class="compact"><thead><tr><th>Contract</th><th>Where</th><th class="r" title="What the contract asks">Price (ISK)</th><th class="r" title="Value if sold at once to the buy orders, after tax">Worth (ISK)</th><th class="r">Gain (ISK)</th><th class="r">Gain %</th><th class="r" title="Items with no market price (blueprints are always left out)">Unpriced</th><th class="r" title="Blueprints in the contract: left out of the value">Blueprints</th></tr></thead><tbody>
+    ${RES.slice(0, SHOW).map((r, i) => `<tr class="ct${i === PICK ? ' on' : ''}" data-i="${i}"><td class="nm" title="${esc(r.c.title || '')}"><b>${esc(r.c.title || (r.lines.length + ' item' + (r.lines.length > 1 ? 's' : '')))}</b></td><td class="dim">${esc(shortSt(nm(r.c.start_location_id)))}</td><td class="r num">${isk(r.c.price)}</td><td class="r num">${isk(r.sellNow)}</td><td class="r num good"><b>${isk(r.gain)}</b></td><td class="r num">${r.pct.toFixed(0)} %</td><td class="r num ${r.unpriced ? 'bad' : 'dim'}">${r.unpriced ? fmt(r.unpriced) : '—'}</td><td class="r num dim">${r.bp ? fmt(r.bp) : '—'}</td></tr>`).join('')}
     </tbody></table></div>${RES.length > SHOW ? `<p><button type="button" class="small" id="more">Show ${Math.min(20, RES.length - SHOW)} more</button></p>` : ''}<div id="detail"></div>`;
   out.querySelectorAll('[data-i]').forEach(tr => tr.onclick = () => { PICK = Number(tr.dataset.i); render(); document.getElementById('detail').scrollIntoView({ behavior:'smooth', block:'nearest' }); });
   const m = $('#more'); if (m) m.onclick = () => { SHOW += 20; render(); };
@@ -113,7 +116,7 @@ function detail(r){
   d.innerHTML = `<h3 class="sub">Contract ${r.c.contract_id}${r.c.title ? ' · ' + esc(r.c.title) : ''}</h3>
     <ol class="steps2" style="margin:6px 0 12px;padding-left:20px;line-height:1.6"><li>Go to <b>${esc(nm(r.c.start_location_id))}</b> and open the public contracts (Contracts → Public → search by the issuer or the price).</li><li>It asks <b>${fmt(r.c.price)} ISK</b>; its items are worth about <b>${fmt(r.sellNow)} ISK</b> sold at once, or <b>${fmt(r.listed)} ISK</b> if you list them (both after tax).</li><li>Expected gain: <b class="good">${isk(r.gain)} ISK</b> sold at once, <b>${isk(r.gainL)} ISK</b> listed.</li></ol>
     <div class="tw"><table class="compact"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r" title="Price at the buy orders">Buy order</th><th class="r" title="Price at the sell orders">Sell order</th><th class="r">Worth (ISK)</th></tr></thead><tbody>
-    ${lines.slice(0, 40).map(x => `<tr><td class="nm"><b>${esc(NAMES.get(x.id) || '#' + x.id)}</b>${x.bpc ? ' <span class="dim">(blueprint copy)</span>' : ''}</td><td class="r num">${fmt(x.q)}</td><td class="r num">${x.buy ? isk(x.buy) : '<span class="bad">no price</span>'}</td><td class="r num">${x.sell ? isk(x.sell) : '—'}</td><td class="r num"><b>${isk(x.q * x.buy)}</b></td></tr>`).join('')}
+    ${lines.slice(0, 40).map(x => `<tr><td class="nm"><b>${esc(NAMES.get(x.id) || '#' + x.id)}</b>${x.bpc ? ' <span class="dim">(blueprint copy)</span>' : ''}</td><td class="r num">${fmt(x.q)}</td><td class="r num">${x.bp ? '<span class="dim">left out</span>' : x.buy ? isk(x.buy) : '<span class="bad">no price</span>'}</td><td class="r num">${x.sell ? isk(x.sell) : '—'}</td><td class="r num"><b>${isk(x.q * x.buy)}</b></td></tr>`).join('')}
     </tbody></table></div>${lines.length > 40 ? `<p class="dim" style="font-size:12px">${lines.length - 40} more lines (small values).</p>` : ''}`;
 }
 
