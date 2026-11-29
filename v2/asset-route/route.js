@@ -3,13 +3,13 @@
 /* Asset route: every NPC station where the character has assets, a shortest tour through them,
    high-sec only (paths and stations), region by region or all at once. */
 const ESI = 'https://esi.evetech.net/latest', SSO = 'https://login.eveonline.com/v2/oauth';
-const SCOPE_ASSETS = 'esi-assets.read_assets.v1', SCOPE_LOC = 'esi-location.read_location.v1';
+const SCOPE_ASSETS = 'esi-assets.read_assets.v1', SCOPE_LOC = 'esi-location.read_location.v1', SCOPE_WP = 'esi-ui.write_waypoint.v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const fmt = n => Math.round(n).toLocaleString('en-US');
 function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
-const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[] }, store.get('route.cfg', {}));   // skip: the regions the user unticked
+const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[], full:true }, store.get('route.cfg', {}));   // skip: the regions the user unticked
 const saveCfg = () => store.set('route.cfg', CFG);
 
 /* ---------- Login (same EVE application as the rest of the site; the Appraisal page receives the answer and sends us back) ---------- */
@@ -30,7 +30,7 @@ async function login(t){
   const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = 'ap' + b64(crypto.getRandomValues(new Uint8Array(12)));
   sessionStorage.setItem('appr.pkce', JSON.stringify({ verifier, state })); sessionStorage.setItem('appr.back', 'route');
-  const scope = [...new Set([...scopesOf(t), 'esi-skills.read_skills.v1', 'esi-clones.read_implants.v1', SCOPE_LOC, SCOPE_ASSETS])].join(' ');
+  const scope = [...new Set([...scopesOf(t), 'esi-skills.read_skills.v1', 'esi-clones.read_implants.v1', SCOPE_LOC, SCOPE_ASSETS, SCOPE_WP])].join(' ');
   const root = location.origin + location.pathname.replace(/v2\/asset-route\/(index\.html)?$/, '');
   location.href = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:root, client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
 }
@@ -117,13 +117,37 @@ function plan(data, start, mode, ret, skip){
   while (remaining.size){                              // next region: the one whose nearest station is closest to where we stand
     let bg = null, bd = Infinity; for (const g of remaining){ const d = Math.min(...groups.get(g).map(s => D(cur, s))); if (d < bd){ bd = d; bg = g; } }
     remaining.delete(bg);
-    const order = tour(groups.get(bg), cur, false), seq = [];
+    const origin = cur, order = tour(groups.get(bg), cur, false), seq = [];
     for (const sy of order){ const p = pathBetween(cur, sy); seq.push({ stop:stops.get(sy), jumps:p.length - 1, path:p }); cur = sy; }
-    legs.push({ region:bg, seq, jumps:seq.reduce((m, x) => m + x.jumps, 0) });
+    legs.push({ region:bg, origin, seq, jumps:seq.reduce((m, x) => m + x.jumps, 0) });
   }
   let back = null; if (ret && cur !== start){ const p = pathBetween(cur, start); back = { jumps:p.length - 1, path:p }; }
   const total = legs.reduce((m, l) => m + l.jumps, 0) + (back ? back.jumps : 0);
   return { legs, back, total, stops:stops.size, stations:[...stops.values()].reduce((m, s) => m + s.stations.length, 0), ignored };
+}
+
+/* ---------- Waypoints in the EVE client (esi-ui.write_waypoint.v1) ---------- */
+// EVE plans each leg with the player's own autopilot setting, which may cross low-sec: so, by default, every system of our high-sec path is sent as a waypoint
+function wpList(seqs, back){
+  const L = [];
+  for (const x of seqs){
+    if (CFG.full) for (const sy of x.path.slice(1, -1)) L.push({ id:sy, label:nameOf(sy) });     // the systems between the previous stop and this one
+    for (const st of x.stop.stations) L.push({ id:st.id, label:st.name }); }
+  if (back){ if (CFG.full) for (const sy of back.path.slice(1)) L.push({ id:sy, label:nameOf(sy) }); else { const e = back.path[back.path.length - 1]; L.push({ id:e, label:nameOf(e) }); } }
+  return L;
+}
+async function sendWaypoints(list, clearFirst){
+  const t = await tokOf(CFG.char); if (!t){ toast('Choose a character logged in on the map', true); return; }
+  if (!scopesOf(t).includes(SCOPE_WP)){ toast('Allow "Set destination" first: EVE login', true); login(t); return; }
+  if (!list.length) return;
+  try{
+    for (let i = 0; i < list.length; i++){
+      if (list.length > 3) toast(`Sending to EVE… ${i + 1} / ${list.length}`);
+      const q = new URLSearchParams({ destination_id:list[i].id, add_to_beginning:'false', clear_other_waypoints:String(clearFirst && i === 0) });
+      const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + t.access_token } });
+      if (!r.ok) throw new Error('EVE refused the waypoint (' + r.status + ')'); }
+    toast(list.length > 1 ? `${list.length} waypoints sent to EVE` : `Destination set: ${list[0].label}`);
+  }catch(e){ toast(e.message, true); }
 }
 
 /* ---------- Screen ---------- */
@@ -133,11 +157,11 @@ function showPlan(P, names, start, data){
   const pathTxt = p => p.map(sy => `<span style="color:${secColor(secOf(sy))}" title="${secTxt(secOf(sy))}">${esc(nameOf(sy))}</span>`).join(' → ');
   let n = 0;
   const cards = P.legs.map(l => `<section class="card" style="margin-top:12px">
-      <h2>${l.region ? esc(names[l.region] || 'Region ' + l.region) : 'All regions'} <span class="dim" style="text-transform:none;letter-spacing:0">· ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${fmt(l.jumps)} jump${l.jumps > 1 ? 's' : ''}</span></h2>
+      <h2>${l.region ? esc(names[l.region] || 'Region ' + l.region) : 'All regions'} <span class="dim" style="text-transform:none;letter-spacing:0">· ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${fmt(l.jumps)} jump${l.jumps > 1 ? 's' : ''}</span>${P.legs.length > 1 ? ` <button type="button" class="small" data-wpleg="${P.legs.indexOf(l)}" title="Clears your waypoints and sends this region, from ${esc(nameOf(l.origin))}" style="float:right">⤳ Send this region</button>` : ''}</h2>
       <table><thead><tr><th style="width:34px">#</th><th>System</th><th>Station(s) to visit</th><th class="r">Jumps</th></tr></thead><tbody>
       ${l.seq.map(x => `<tr><td class="num dim">${++n}</td><td><b style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</b> <b>${esc(nameOf(x.stop.sys))}</b>${P.legs.length > 0 && !l.region ? `<small class="dim" style="display:block">${esc(names[regionOf(x.stop.sys)] || '')}</small>` : ''}
         <details style="margin-top:3px"><summary class="dim" style="cursor:pointer;font-size:12px">path</summary><div class="dim" style="font-size:12px;line-height:1.5">${pathTxt(x.path)}</div></details></td>
-        <td>${stationsTxt(x.stop)}</td><td class="r num">${x.jumps}</td></tr>`).join('')}
+        <td>${stationsTxt(x.stop)}</td><td class="r num">${x.jumps}<div><button type="button" class="small" data-wpstop="${x.stop.stations[0].id}" data-wpl="${esc(x.stop.stations[0].name)}" title="Set only this station as your destination in EVE">⤳ Set dest.</button></div></td></tr>`).join('')}
       </tbody></table></section>`).join('');
   const bad = P.ignored;
   out.innerHTML = `<div class="tiles">
@@ -146,7 +170,7 @@ function showPlan(P, names, start, data){
       <div class="tile"><div class="k">Stations</div><div class="v num">${fmt(P.stations)}</div></div>
       <div class="tile"><div class="k">${CFG.mode === 'region' ? 'Regions' : 'Mode'}</div><div class="v num">${CFG.mode === 'region' ? P.legs.length : 'all'}</div></div>
     </div>
-    <div class="meta" style="margin-top:10px"><span>Start: <b>${esc(nameOf(start))}</b> <span style="color:${secColor(secOf(start))}">${secTxt(secOf(start))}</span> · ${data.total.toLocaleString('en-US')} assets read · high-sec paths only${CFG.ret ? ' · back to the start included' : ''}</span><span class="grow"></span><button class="small" id="cpRoute">Copy the route</button></div>
+    <div class="meta" style="margin-top:10px"><span>Start: <b>${esc(nameOf(start))}</b> <span style="color:${secColor(secOf(start))}">${secTxt(secOf(start))}</span> · ${data.total.toLocaleString('en-US')} assets read · high-sec paths only${CFG.ret ? ' · back to the start included' : ''}</span><span class="grow"></span><label class="dim" style="display:inline-flex;gap:5px;align-items:center;font-size:12px;cursor:pointer" title="EVE plans each leg with your own autopilot setting, which can cross low-sec. Sending every system of the high-sec path as a waypoint keeps you in high-sec."><input type="checkbox" id="wpFull"${CFG.full ? ' checked' : ''}> every system as a waypoint (stay in high-sec)</label><button class="small" id="cpRoute">Copy the route</button><button class="small primary" id="wpAll" title="Clears your waypoints in EVE and sends the whole route">⤳ Send the route to EVE</button></div>
     ${cards}
     ${P.back ? `<section class="card" style="margin-top:12px"><h2>Back to the start <span class="dim" style="text-transform:none;letter-spacing:0">· ${P.back.jumps} jump${P.back.jumps > 1 ? 's' : ''}</span></h2><div class="dim" style="font-size:12.5px;line-height:1.5">${pathTxt(P.back.path)}</div></section>` : ''}
     ${(bad.notHS || bad.unreachable || bad.unknown || data.structures || data.inSpace || data.safety) ? `<div class="warnbox" style="margin-top:12px"><b>Left out:</b>
@@ -156,6 +180,10 @@ function showPlan(P, names, start, data){
       ${data.structures ? `<div>${data.structures} asset line${data.structures > 1 ? 's' : ''} in player structures (their system is not public)</div>` : ''}
       ${data.inSpace ? `<div>${data.inSpace} asset line${data.inSpace > 1 ? 's' : ''} in space</div>` : ''}
       ${data.safety ? `<div>${data.safety} asset line${data.safety > 1 ? 's' : ''} in asset safety</div>` : ''}</div>` : ''}`;
+  $('#wpFull').onchange = e => { CFG.full = e.target.checked; saveCfg(); };
+  $('#wpAll').onclick = () => sendWaypoints(wpList(P.legs.flatMap(l => l.seq), P.back), true);
+  out.querySelectorAll('[data-wpleg]').forEach(b => b.onclick = () => sendWaypoints(wpList(P.legs[Number(b.dataset.wpleg)].seq, null), true));
+  out.querySelectorAll('[data-wpstop]').forEach(b => b.onclick = () => sendWaypoints([{ id:Number(b.dataset.wpstop), label:b.dataset.wpl }], true));
   $('#cpRoute').onclick = async () => { const L = []; let k = 0;
     for (const l of P.legs){ L.push(`== ${l.region ? names[l.region] || l.region : 'All regions'} (${l.jumps} jumps)`); for (const x of l.seq) L.push(`${++k}. ${nameOf(x.stop.sys)} ${secTxt(secOf(x.stop.sys))} (${x.jumps} j): ` + x.stop.stations.map(s => `${s.name} [${s.items}]`).join(' / ')); }
     if (P.back) L.push(`== Back to ${nameOf(start)} (${P.back.jumps} jumps)`); L.push(`Total: ${P.total} jumps`);
