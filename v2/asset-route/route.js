@@ -30,7 +30,8 @@ async function login(t){
   const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = 'ap' + b64(crypto.getRandomValues(new Uint8Array(12)));
   sessionStorage.setItem('appr.pkce', JSON.stringify({ verifier, state })); sessionStorage.setItem('appr.back', 'route');
-  const scope = [...new Set([...scopesOf(t), 'esi-skills.read_skills.v1', 'esi-clones.read_implants.v1', SCOPE_LOC, SCOPE_ASSETS, SCOPE_WP])].join(' ');
+  // only scopes the map's EVE application has (skills and clones belong to the Fitting application, which would be refused here)
+  const scope = [...new Set([...scopesOf(t), SCOPE_LOC, SCOPE_ASSETS, SCOPE_WP])].join(' ');
   const root = location.origin + location.pathname.replace(/v2\/asset-route\/(index\.html)?$/, '');
   location.href = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:root, client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
 }
