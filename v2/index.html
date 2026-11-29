@@ -3206,11 +3206,37 @@ function freeCentre(){
   return best;
 }
 let camAnim = 0;
+/* 2D jump: a spark of light runs from the system you left to the one you reach, leaving a trail; a ring opens on arrival */
+function flatJump(a, b, done){
+  const st = $('#stage'), A = proj(norm[a]), B = proj(norm[b]), wh = !(adj[a] || []).includes(b), col = wh ? '#c58bff' : '#7fd4ff', my = ++camAnim;
+  const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'jumpfx'); sv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible';
+  const ns = (t, at) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in at) e.setAttribute(k, at[k]); sv.appendChild(e); return e; };
+  const cx = (A.x + B.x) / 2 + (B.y - A.y) * 0.18, cy = (A.y + B.y) / 2 - (B.x - A.x) * 0.18;
+  const at = t => ({ x:(1 - t) * (1 - t) * A.x + 2 * (1 - t) * t * cx + t * t * B.x, y:(1 - t) * (1 - t) * A.y + 2 * (1 - t) * t * cy + t * t * B.y });
+  const trail = ns('path', { d:`M${A.x},${A.y}`, fill:'none', stroke:col, 'stroke-width':3, 'stroke-linecap':'round', opacity:.75, style:`filter:drop-shadow(0 0 6px ${col})` });
+  const ring0 = ns('circle', { cx:A.x, cy:A.y, r:6, fill:'none', stroke:col, 'stroke-width':2, opacity:.9 });
+  const spark = ns('circle', { cx:A.x, cy:A.y, r:7, fill:'#fff', style:`filter:drop-shadow(0 0 10px ${col}) drop-shadow(0 0 18px ${col})` });
+  const ring1 = ns('circle', { cx:B.x, cy:B.y, r:6, fill:'none', stroke:col, 'stroke-width':3, opacity:0 });
+  st.appendChild(sv);
+  const T = 900, t0 = performance.now(); let ended = false;
+  const end = () => { if (ended) return; ended = true; sv.remove(); if (done) done(); else followTo(b, true); };
+  const step = now => {
+    if (my !== camAnim){ sv.remove(); ended = true; return; }
+    const k = Math.min(1, (now - t0) / T), e = k * k * (3 - 2 * k), pts = [];
+    for (let i = 0; i <= 24; i++) pts.push(at(e * i / 24));
+    trail.setAttribute('d', 'M' + pts.map(q => q.x + ',' + q.y).join(' L')); const q = at(e); spark.setAttribute('cx', q.x); spark.setAttribute('cy', q.y);
+    ring0.setAttribute('r', 6 + 26 * k); ring0.setAttribute('opacity', (0.9 * (1 - k)).toFixed(2));
+    if (k > 0.8){ const j = (k - 0.8) / 0.2; ring1.setAttribute('r', 6 + 34 * j); ring1.setAttribute('opacity', (0.9 * (1 - j)).toFixed(2)); }
+    if (k < 1) requestAnimationFrame(step); else setTimeout(end, 120);
+  };
+  requestAnimationFrame(step); return true;
+}
 /* A jump from one system to the next: the view swings into the axis of the connection and moves slowly along it,
    in perspective, the systems around passing by, rings of light making the tunnel; it lands on the arrival system */
 function tunnelFly(a, b, done){
   a = String(a); b = String(b);
   const pa = norm[a], pb = norm[b], ov = $('#tunnel');
+  if (SET.tunnel && isFlat() && pa && pb && isFinite(pa.x) && isFinite(pb.x)) return flatJump(a, b, done);   // 2D: a spark runs along the link instead of the tunnel
   if (!SET.tunnel || isFlat() || !pa || !pb || !ov || !isFinite(pa.x) || !isFinite(pb.x)){ done && done(); return false; }
   const wh = !(adj[a] || []).includes(b), col = wh ? '#c58bff' : '#7fd4ff', glow = wh ? 'rgba(197,139,255,' : 'rgba(127,212,255,';
   const hx = cam.hx, A = { x:pa.x, y:pa.y * hx, z:pa.z }, B = { x:pb.x, y:pb.y * hx, z:pb.z };
@@ -4441,7 +4467,7 @@ function setupInput(){
       return; }
     if (flatCell && start.target && !start.pan && !start.right && (norm[start.target.dataset.id] || hubNodes.some(x => x.h === start.target.dataset.id))){   // 2D: the card follows the mouse
       const id = start.target.dataset.id, r0 = svg.getBoundingClientRect(), w = unproj(e.clientX - r0.left, e.clientY - r0.top, 0);
-      if (isFinite(w.x) && isFinite(w.z)){ const sx = flatCell.cw / 2, sz = flatCell.ch / 2, np = { x:Math.round(w.x / sx) * sx, y:0, z:Math.round(w.z / sz) * sz };
+      if (isFinite(w.x) && isFinite(w.z)){ const hubDrag = !norm[id], sx = flatCell.cw / 2, sz = flatCell.ch / 2, np = hubDrag ? { x:w.x, y:0, z:w.z } : { x:Math.round(w.x / sx) * sx, y:0, z:Math.round(w.z / sz) * sz };
         if (norm[id]) norm[id] = np; else (R._flat.hubAt = R._flat.hubAt || {})[id] = np; start.movedFlat = id; demoIdle = Date.now(); render(); }
       return; }
     if (R && R.chain && !isFlat() && start.target && !start.pan && !start.right && norm[start.target.dataset.id]){   // a chain map: its systems can be moved by hand
