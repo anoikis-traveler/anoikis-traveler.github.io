@@ -30,6 +30,7 @@ h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;
           <select id="reg"></select></label>
         <label style="grid-column:1/-1">Where
           <select id="where"><option value="all">Anywhere (every station)</option><option value="hub">Only in the hub station (needs a hub region)</option></select></label>
+        <label style="grid-column:1/-1">Security of the station<select id="sec"><option value="all">All (high-sec, low-sec, null-sec)</option><option value="hs">High-sec only</option></select></label>
         <label class="chk" style="grid-column:1/-1"><input id="struct" type="checkbox"> Include player structures (you need the right to dock)</label>
         <label style="grid-column:1/-1">Value the items at the prices of
           <select id="mkt"></select></label>
@@ -51,6 +52,6 @@ h3.sub{font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="contracts.js?v=3"></script>
+<script src="contracts.js?v=4"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 const isk = n => { const a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 1e9 ? (a / 1e9).toFixed(2) + ' B' : a >= 1e6 ? (a / 1e6).toFixed(2) + ' M' : a >= 1e3 ? (a / 1e3).toFixed(1) + ' k' : a.toFixed(0)); };
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
-const S = Object.assign({ reg:0, order:'new', struct:false, where:'all', mkt:60003760, pMin:1, pMax:2000, maxN:1500, tax:3.6, minG:10, minI:5 }, store.get('contracts.s2', {}));
+const S = Object.assign({ reg:0, order:'new', sec:'all', struct:false, where:'all', mkt:60003760, pMin:1, pMax:2000, maxN:1500, tax:3.6, minG:10, minI:5 }, store.get('contracts.s2', {}));
 let REGS = [];   // every region that has contracts: k-space and Pochven
 let NAMES = new Map();   // type id -> name
 const itemsCache = new Map();   // contract id -> items (they never change)
@@ -74,23 +74,29 @@ const shortSt = n => String(n || '').replace(/ - .*$/, '');
 
 const STN = new Map();   // station id -> system id
 let SECS = null;         // system id -> [name, security]
+async function ensureSecs(){ if (!SECS){ try{ SECS = await (await fetch('../../appraisal/data/sys.json')).json(); }catch(e){ SECS = {}; } } }
+async function stationSystems(ids, say){
+  const need = [...new Set(ids)].filter(i => i < 1e9 && !STN.has(i)); let n = 0, d = 0;
+  const w = async () => { while (n < need.length){ const id = need[n++]; try{ const r = await fetch(`${ESI}/universe/stations/${id}/`); STN.set(id, r.ok ? ((await jr(r, {})).system_id || 0) : 0); }catch(e){ STN.set(id, 0); } if (say && ++d % 20 === 0) say(`Where are the stations… ${d} / ${need.length}`); } };
+  await Promise.all(Array.from({ length:10 }, w)); idb.set('stn', [...STN.entries()]);
+}
 async function locate(ids){
   const need = [...new Set(ids)].filter(i => i < 1e9 && !STN.has(i)); let n = 0;
   const w = async () => { while (n < need.length){ const id = need[n++]; try{ const r = await fetch(`${ESI}/universe/stations/${id}/`); STN.set(id, r.ok ? ((await jr(r, {})).system_id || 0) : 0); }catch(e){ STN.set(id, 0); } } };
   await Promise.all(Array.from({ length:6 }, w));
   await names([...STN.values()].filter(Boolean));
-  if (!SECS){ try{ SECS = await (await fetch('../../appraisal/data/sys.json')).json(); }catch(e){ SECS = {}; } }
+  await ensureSecs();
 }
 const sysOf = c => STN.get(c.start_location_id) || 0;
 const secTxt = sy => { const x = SECS && SECS[sy]; return x ? ` <span style="color:${x[1] >= 0.45 ? '#5fd68a' : x[1] > 0 ? '#f2c94b' : '#ef5a5a'}">${x[1].toFixed(1)}</span>` : ''; };
 function exWhy(){ const e = META.ex; if (!e) return '';
-  const p = []; if (e.other) p.push(`${fmt(e.other)} are not item exchanges (auctions, couriers)`); if (e.price) p.push(`${fmt(e.price)} are outside the price range`); if (e.where) p.push(`${fmt(e.where)} are not in the hub station`); if (e.struct) p.push(`${fmt(e.struct)} are in player structures (tick the box to include them)`);
+  const p = []; if (e.other) p.push(`${fmt(e.other)} are not item exchanges (auctions, couriers)`); if (e.price) p.push(`${fmt(e.price)} are outside the price range`); if (e.where) p.push(`${fmt(e.where)} are not in the hub station`); if (e.sec) p.push(`${fmt(e.sec)} are not in a high-sec station`); if (e.struct) p.push(`${fmt(e.struct)} are in player structures (tick the box to include them)`);
   const cut = e.pool - META.candidates;
   return `<p class="dim" style="font-size:12.5px;margin:0 0 10px">Of the ${fmt(e.total)} contracts read: ${p.join(', ')}. ${fmt(e.pool)} match${cut > 0 ? `, and ${fmt(cut)} were not opened because of the limit “Contracts to open” (raise it, or change the order)` : ': all of them were opened'}.</p>`; }
 let RES = [], PICK = -1, SHOW = 20, META = {}, saved = null;
 async function go(){
   await loadRegions();
-  for (const k of ['reg', 'mkt']) S[k] = Number($('#' + k).value); S.where = $('#where').value; S.struct = $('#struct').checked; S.order = $('#order').value;
+  for (const k of ['reg', 'mkt']) S[k] = Number($('#' + k).value); S.where = $('#where').value; S.struct = $('#struct').checked; S.order = $('#order').value; S.sec = $('#sec').value;
   for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) S[k] = Number($('#' + k).value) || 0; store.set('contracts.s2', S);
   const st = $('#st'), pb = $('#pb'), bar = pb.firstElementChild, say = m => st.textContent = m; $('#go').disabled = true; pb.hidden = false; bar.style.width = '0';
   try{
@@ -101,13 +107,15 @@ async function go(){
     else { const rs = REGS.slice(); let k = 0, nxt = 0, fail = 0;   // everywhere: every region, four at a time
       const w = async () => { while (nxt < rs.length){ const g = rs[nxt++]; try{ const l = await allContracts(g.id, () => {}); for (const c of l) c.region = g.id; all.push(...l); }catch(e){ fail++; } bar.style.width = Math.round(++k / rs.length * 30) + '%'; say(`Reading the contract lists… region ${k} / ${rs.length}`); } };
       await Promise.all(Array.from({ length:4 }, w)); if (!all.length) throw new Error('ESI did not give any contract list'); }
-    const ex = { total:all.length, other:0, price:0, where:0, struct:0 };
+    const ex = { total:all.length, other:0, price:0, where:0, struct:0, sec:0 };
     const pool = all.filter(c => {
       if (c.type !== 'item_exchange'){ ex.other++; return false; }
       if (c.price < S.pMin * 1e6 || (S.pMax && c.price > S.pMax * 1e6)){ ex.price++; return false; }
       if (S.where !== 'all' && c.start_location_id !== hubSt){ ex.where++; return false; }
       if (!S.struct && c.start_location_id >= 1e9){ ex.struct++; return false; }
       return true; });
+    if (S.sec === 'hs'){ await ensureSecs(); say('Keeping the high-sec stations…'); await stationSystems(pool.map(c => c.start_location_id), say);
+      for (let i = pool.length - 1; i >= 0; i--){ const sy = STN.get(pool[i].start_location_id), x = sy && SECS[sy]; if (!(x && x[1] >= 0.45)){ pool.splice(i, 1); ex.sec++; } } }
     const order = { new:(a, b) => new Date(b.date_issued) - new Date(a.date_issued), high:(a, b) => b.price - a.price, low:(a, b) => a.price - b.price }[S.order] || (() => 0);
     const cand = pool.sort(order).slice(0, S.maxN); ex.pool = pool.length;
     META = { total:all.length, candidates:cand.length, ex };
@@ -173,12 +181,12 @@ function detail(r){
 (function setup(){
   $('#reg').innerHTML = '<option value="0">Everywhere (all regions)</option>' + HUBS.map(h => `<option value="${h.region}">${h.short} region</option>`).join('');
   loadRegions().then(() => { $('#reg').innerHTML = '<option value="0">Everywhere (all regions)</option>' + REGS.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join(''); $('#reg').value = S.reg; });
-  $('#struct').checked = !!S.struct; $('#order').value = S.order || 'new';
+  $('#struct').checked = !!S.struct; $('#order').value = S.order || 'new'; $('#sec').value = S.sec || 'all';
   $('#mkt').innerHTML = HUBS.map(h => `<option value="${h.station}">${h.name}</option>`).join('');
   $('#reg').value = S.reg; $('#where').value = S.where; $('#mkt').value = S.mkt;
   for (const k of ['pMin', 'pMax', 'maxN', 'tax', 'minG', 'minI']) $('#' + k).value = S[k];
   $('#go').onclick = go;
-  (async () => { const [it, res] = await Promise.all([idb.get('items'), idb.get('result')]);
+  (async () => { const [it, res, stn] = await Promise.all([idb.get('items'), idb.get('result'), idb.get('stn')]); if (Array.isArray(stn)) for (const [k, v] of stn) STN.set(k, v);
     if (Array.isArray(it)) for (const [k, v] of it) if (!itemsCache.has(k)) itemsCache.set(k, v);
     if (res && Array.isArray(res.RES)){ for (const [k, v] of res.names || []) NAMES.set(k, v); for (const [k, v] of res.stn || []) STN.set(k, v);
       if (!SECS){ try{ SECS = await (await fetch('../../appraisal/data/sys.json')).json(); }catch(e){ SECS = {}; } }
