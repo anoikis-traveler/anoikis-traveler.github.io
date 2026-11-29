@@ -154,7 +154,7 @@ async function loadCol(){
   st.textContent = 'Reading from EVE…';
   const t = await fresh(t0); if (!t){ st.innerHTML = '<span class="bad">The EVE session expired: log in again on the map.</span>'; return; }
   try{
-    const H = { headers:{ Authorization:'Bearer ' + t.access_token } };
+    const H = { headers:{ Authorization:'Bearer ' + t.access_token }, cache:'no-store' };
     const r = await fetch(`${ESI}/characters/${t.charId}/planets/`, H); if (!r.ok) throw new Error('ESI ' + r.status);
     const list = await r.json(); if (!list.length){ st.textContent = 'This character has no colony.'; return; }
     const det = await Promise.all(list.map(async p => { const x = await fetch(`${ESI}/characters/${t.charId}/planets/${p.planet_id}/`, H); return x.ok ? { p, d: await x.json(), n: await pname(p.planet_id) } : { p, d: null, n: await pname(p.planet_id) }; }));
@@ -177,7 +177,8 @@ async function loadCol(){
         <div class="kv"><span class="dim">Storage</span> ${Object.entries(held).map(([i, a]) => `<span class="chip ok">${fmt(a)} ${esc(D.types[i] ? D.types[i][0] : '#' + i)}</span>`).join('') || '—'}</div>
         <div class="dim" style="font-size:11.5px;margin-top:4px">Last update ${ago(now - Date.parse(p.last_update))} ago</div></div>`;
     }
-    st.innerHTML = `${det.length} ${det.length > 1 ? 'colonies' : 'colony'} of ${esc(t.charName)}.${soon ? ` <span class="warn">${soon} need attention (extractors expired or ending within 24 h).</span>` : ' Extractors are running.'}`;
+    const exph = r.headers.get('expires'), nextOk = exph ? new Date(exph).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }) : '';
+    st.innerHTML = `Read at ${new Date().toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' })}${nextOk ? ' · EVE keeps this answer until ' + nextOk + ', a re-read before that shows the same data' : ''}. ${det.length} ${det.length > 1 ? 'colonies' : 'colony'} of ${esc(t.charName)}.${soon ? ` <span class="warn">${soon} need attention (extractors expired or ending within 24 h).</span>` : ' Extractors are running.'}`;
     out.innerHTML = `<div class="pgrid">${cards}</div>`; out.querySelectorAll('.pcard').forEach(c => paintCard(c.dataset.k));
   }catch(e){ st.innerHTML = `<span class="bad">Could not read the colonies (${esc(e.message)}).</span> If EVE refused the permission, the site's EVE application may not allow <code>${SCOPE}</code> yet.`; }
 }
