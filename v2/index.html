@@ -3452,7 +3452,7 @@ function flatGrid(){
   else for (const id of ids) B[id] = { x:norm3[id].x, z:norm3[id].z };
   const bi = own.length ? own : ids, xs = bi.map(id => B[id].x), zs = bi.map(id => B[id].z);
   const bw = Math.max(0.3, Math.max(...xs) - Math.min(...xs)), bh = Math.max(0.3, Math.max(...zs) - Math.min(...zs)), A = 2.6;   // a card is 2.6 times wider than tall
-  const ch = Math.sqrt(bw * bh / ((has ? 4.5 : 4.5) * A * n)), cw = ch * A, mx = (Math.max(...xs) + Math.min(...xs)) / 2, mz = (Math.max(...zs) + Math.min(...zs)) / 2;
+  const ch = Math.sqrt(bw * bh / ((has ? 3.2 : 4.5) * A * n)), cw = ch * A, mx = (Math.max(...xs) + Math.min(...xs)) / 2, mz = (Math.max(...zs) + Math.min(...zs)) / 2;
   // DOTLAN way: every system keeps its true place seen from above; boxes that touch are pushed apart, the least possible
   const out = {}, P = {}, O = {}, bw2 = cw * 1.0, bh2 = ch * 1.15;
   for (const id of ids){ P[id] = { x:mx + (B[id].x - mx) * 1.0, z:mz + (B[id].z - mz) * 1.0 }; O[id] = { x:P[id].x, z:P[id].z }; }
@@ -3483,7 +3483,7 @@ function flatFree(id, more){
 }
 // the size of a card on screen: it follows the zoom, up to a readable maximum
 function flatSize(){ const S = Math.min(W, H) * 0.44 * cam.zoom, tree = R && R._flat && R._flat.tree;
-  return tree ? { w:Math.min(flatCell.cw * S * 0.92, 190), h:Math.min(flatCell.ch * S * 0.8, 64) } : { w:Math.min(flatCell.cw * S * 0.86, 130), h:Math.min(flatCell.ch * S * 0.66, 30) }; }
+  return tree ? { w:Math.min(flatCell.cw * S * 0.92, 190), h:Math.min(flatCell.ch * S * 0.8, 64) } : { w:Math.min(flatCell.cw * S * 0.86, 170), h:Math.min(flatCell.ch * S * 0.66, 40) }; }
 // the zoom a 2D map opens at: halfway in, the cards at their full readable size, not the whole chain shrunk to fit
 function flatZoom(){ if (!flatCell) return 1; const full = 190 / (flatCell.cw * 0.92 * Math.min(W, H) * 0.44);
   return Math.max(1.2, Math.min(ZOOM_MAX * 0.5, full)); }
@@ -4004,7 +4004,7 @@ function draw(){
         el('rect', { x:x0, y:y0, width:w, height:h, rx:Math.min(4, h / 4), class:'fc' + st + (s.ext ? ' ext' : ''), style:st.includes('sel') || st.includes('me') || st.includes('kill') || st.includes('gold') ? '' : `stroke:${fill}` }, g);
         el('rect', { x:x0, y:y0 + h - Math.max(2, h * 0.12), width:w, height:Math.max(2, h * 0.12), fill, opacity:.85, 'pointer-events':'none' }, g);
         if (ally && sovLogos){ const tl = sovLvl(ally).lvl; if (tl) el('circle', { cx:x0 + w - 1, cy:y0 + 1, r:Math.max(2.5, Math.min(4.5, h / 6)), fill:THREAT[tl].c, stroke:'#05070d', 'stroke-width':1, class:'thr' + tl }, g); }
-        const fs = Math.max(6.5, Math.min(12, h * 0.46));
+        const fs = Math.max(6.5, Math.min(15, h * 0.46));
         if (w > 30 && h > 9){ const t1 = el('text', { x:p.x, y:p.y + fs * 0.36, 'text-anchor':'middle', class:'fct' + (s.ext ? ' ext' : ''), style:`font-size:${fs}px` }, g); t1.textContent = s.n; }
         const mark = [pil.length ? pil.length : '', kk.length ? '☠' : '', golds.length ? '⌂' : '', inc ? '☣' : ''].filter(Boolean).join('');
         if (mark){ const tm = el('text', { x:x0 + w + 2, y:y0 + fs * 0.8, class:'fcm', style:`font-size:${Math.max(6.5, fs * 0.8)}px` }, g); tm.textContent = mark; }
