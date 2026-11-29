@@ -2511,8 +2511,16 @@ async function resInfo(c){ if (resCorp[c]) return resCorp[c]; let o = { aid:0, a
   return resCorp[c] = o; }
 async function residentSplash(id){
   if (!SET.holder || !onChain(id)) return;
-  const D = await resLoad(), rows = (D.systems[String(id)] || []).filter(x => x[10] === 2);   // 2 = "likely resident"
-  if (!rows.length) return;
+  const D = await resLoad(), all = D.systems[String(id)] || [], rows = all.filter(x => x[10] === 2);   // 2 = "likely resident"
+  if (!rows.length){   // nobody probable: say what the year of killmails shows anyway
+    if (holdAll()[String(id)] && holdersOf(holdAll()[String(id)]).length) return;
+    const pos = all.filter(x => x[10] === 1).sort((a, b) => b[8] - a[8]).slice(0, 3), tot = (D.sysKills || {})[String(id)] || 0;
+    const msg = pos.length ? `possibly inhabited by ${pos.map(x => esc(x[1])).join(' · ')} <span class="dim">(index ${Math.round(pos[0][8])}, not enough evidence)</span>`
+      : tot ? `no resident identified <span class="dim">(${tot} killmails in a year, only visitors)</span>`
+      : `no killmail in a year <span class="dim">(empty, or a quiet resident)</span>`;
+    splash(`<div class="sn">${pos.length ? 'Possible resident' : 'No resident known'}</div><div class="ss"><b>${esc(sysName(id))}</b> ${esc(classOf(id) || '')} · ${msg} · <b style="color:#8b98b0">not verified</b></div>`, 0);
+    return;
+  }
   rows.sort((a, b) => b[8] - a[8]); const top = rows.slice(0, 4);
   const last = rows.map(x => x[7]).sort().pop(), quiet = D.span[1] ? Math.round((new Date(D.span[1]) - new Date(last)) / 864e5) : 0;
   const infos = await Promise.all(top.map(x => resInfo(x[0])));
