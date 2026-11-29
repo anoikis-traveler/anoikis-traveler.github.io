@@ -1,6 +1,8 @@
-/* v2 is being rebuilt: only the site owner's characters (logged in on this browser) can open it.
+/* v2 gate (currently OPEN to everyone, see OPEN below). When closed: only the site owner's characters (logged in on this browser) can open it.
    Everyone else gets an "under construction" page. */
 (function(){
+  const OPEN = true;   // v2 is open to everyone; set to false to bring back the owner-only gate
+  if (OPEN) return;
   const OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
   let ok = false;
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWNERS.includes(t.charName)) ok = true; } } }catch(e){}
