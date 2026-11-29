@@ -120,44 +120,16 @@ async function pname(id){ if (planetNames[id]) return planetNames[id]; try{ cons
 const cap = x => String(x || '').charAt(0).toUpperCase() + String(x || '').slice(1);
 const tnames = store.get('pi.tnames', {});
 async function tname(id){ if (tnames[id]) return tnames[id]; try{ const j = await (await fetch(`${ESI}/universe/types/${id}/`)).json(); tnames[id] = j.name; store.set('pi.tnames', tnames); }catch(e){ tnames[id] = ''; } return tnames[id]; }
-const PCOL = { temperate:'#3f7f4a', barren:'#7d6a55', oceanic:'#2f6f9f', ice:'#8fb8cf', gas:'#a27b4d', lava:'#9a3f2c', storm:'#5c5a99', plasma:'#a8508a' };
-function planetSvg(pins, links, type, now){
-  if (!pins.length) return '';
-  const heads = []; for (const q of pins) if (q.extractor_details) for (const h of q.extractor_details.heads || []) heads.push({ pin:q.pin_id, lat:h.latitude, lon:h.longitude });
-  const all = [...pins, ...heads.map(h => ({ latitude:h.lat, longitude:h.lon }))].filter(q => q.latitude != null);
-  const lat0 = all.reduce((a, q) => a + q.latitude, 0) / all.length, lon0 = all.reduce((a, q) => a + q.longitude, 0) / all.length, k = Math.cos(lat0), pt = q => [(q.longitude - lon0) * k, -(q.latitude - lat0)];
-  const xs = all.map(q => pt(q)[0]), ys = all.map(q => pt(q)[1]), W = 300, H = 220, M = 22;
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys), sc = Math.min((W - 2 * M) / Math.max(maxX - minX, 1e-6), (H - 2 * M) / Math.max(maxY - minY, 1e-6));
-  const ox = W / 2 - (minX + maxX) / 2 * sc, oy = H / 2 - (minY + maxY) / 2 * sc, XY = q => { const r = pt(q); return [ox + r[0] * sc, oy + r[1] * sc]; };
-  const col = PCOL[String(type).toLowerCase()] || '#556', P = {}; for (const q of pins) P[q.pin_id] = XY(q);
-  // head disc size: about half the distance between neighbouring heads
-  const hp = heads.map(h => XY({ latitude:h.lat, longitude:h.lon })); let nn = [];
-  hp.forEach((a, i) => { let d = 1e9; hp.forEach((b, j) => { if (i !== j) d = Math.min(d, Math.hypot(a[0] - b[0], a[1] - b[1])); }); if (d < 1e9) nn.push(d); });
-  nn.sort((a, b) => a - b); const hr = Math.max(4, Math.min(11, (nn.length ? nn[Math.floor(nn.length / 2)] : 20) * 0.48));
-  let g = `<defs><radialGradient id="pg-${type}" cx="38%" cy="32%"><stop offset="0" stop-color="${col}" stop-opacity=".95"/><stop offset="1" stop-color="#0b1020"/></radialGradient></defs><rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="12" fill="url(#pg-${type})" stroke="#2a3552"/>`;
-  for (const l of links) if (P[l.source_pin_id] && P[l.destination_pin_id]){ const a = P[l.source_pin_id], b = P[l.destination_pin_id]; g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e6ecf8" stroke-opacity=".55" stroke-width="1.4"/>`; }
-  const state = {}; for (const q of pins) if (q.extractor_details){ const left = Date.parse(q.expiry_time || 0) - now; state[q.pin_id] = left < 0 ? '#e0524d' : left < 86400000 ? '#e8a23b' : '#d9a820'; }
-  for (const h of heads){ const [x, y] = XY({ latitude:h.lat, longitude:h.lon }), c = state[h.pin], e = P[h.pin]; if (e) g += `<line x1="${e[0]}" y1="${e[1]}" x2="${x}" y2="${y}" stroke="${c}" stroke-opacity=".35"/>`; g += `<circle cx="${x}" cy="${y}" r="${hr}" fill="${c}" fill-opacity=".9" stroke="#3a2a05" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${(hr * 0.32).toFixed(1)}" fill="#1a1204"/>`; }
-  for (const q of pins){ const [x, y] = P[q.pin_id], nmq = tnames[q.type_id] || '';
-    let shape, c, tip = nmq;
-    if (q.extractor_details){ const left = Date.parse(q.expiry_time || 0) - now; c = left < 0 ? '#e0524d' : left < 86400000 ? '#e8a23b' : '#4fd2ff'; shape = `<circle cx="${x}" cy="${y}" r="${hr + 3}" fill="#0b1020" stroke="${c}" stroke-width="2.2"/><circle cx="${x}" cy="${y}" r="${(hr * 0.4).toFixed(1)}" fill="${c}"/>`; tip += ' · ' + (left < 0 ? 'expired' : 'ends in ' + ago(left)); }
-    else if (q.schematic_id){ c = '#4fd2ff'; shape = `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; tip += ' · ' + (SCH[q.schematic_id] ? nm(SCH[q.schematic_id].out) : ''); }
-    else if (/Command Center/i.test(nmq)){ c = '#f2c14e'; shape = `<polygon points="${x},${y - 11} ${x + 10},${y + 7} ${x - 10},${y + 7}" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
-    else { c = '#c8d2e6'; shape = `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" rx="7" fill="${c}" stroke="#06101f" stroke-width="1.5"/>`; }
-    g += `<g><title>${esc(tip)}</title>${shape}</g>`; }
-  return `<svg viewBox="0 0 ${W} ${H}" class="psvg">${g}</svg>`;
-}
-
 /* a photo of the setup, kept per planet in this browser, shown in place of the generated map */
-const SVGS = {}, PH = store.get('pi.pphoto', {}), PHMODE = {};
+const PH = store.get('pi.pphoto', {});
 function paintCard(k){
   const v = document.querySelector(`.pview[data-k="${k}"]`), b = document.querySelector(`.pbtn[data-k="${k}"]`); if (!v) return;
-  const has = !!PH[k], showPhoto = has && PHMODE[k] !== 'map';
-  v.innerHTML = showPhoto ? `<img src="${PH[k]}" alt="Setup" data-zoom="${k}">` : SVGS[k];
-  b.innerHTML = has ? `<button type="button" data-a="tog">${showPhoto ? 'Show the map' : 'Show the photo'}</button><button type="button" data-a="ph">Change the photo</button><button type="button" data-a="rm">Remove the photo</button>` : `<button type="button" data-a="ph">📷 Add a photo of my setup</button><span class="dim" style="font-size:12px;align-self:center">or drop / paste an image on this card</span>`;
+  const has = !!PH[k];
+  v.innerHTML = has ? `<img src="${PH[k]}" alt="Setup" data-zoom="${k}">` : `<div class="drop" data-a="ph" style="margin:8px 0;padding:34px 16px">📷 Add a screenshot of your setup<br><span style="font-size:12px">drop an image here, paste it (Ctrl+V) or click</span></div>`;
+  b.innerHTML = has ? `<button type="button" data-a="ph">Change the screenshot</button><button type="button" data-a="rm">Remove the screenshot</button>` : '';
 }
 async function givePhoto(k, file){
-  if (!file || !/^image\//.test(file.type)) return; try{ const d = await shrink(file); PH[k] = d; PHMODE[k] = 'photo'; try{ localStorage.setItem('pi.pphoto', JSON.stringify(PH)); }catch(e){ delete PH[k]; toast('The browser storage is full: remove a photo or a library setup first.', true); return; } paintCard(k); toast('Photo saved'); }catch(e){ toast('That image could not be read', true); }
+  if (!file || !/^image\//.test(file.type)) return; try{ const d = await shrink(file); PH[k] = d; try{ localStorage.setItem('pi.pphoto', JSON.stringify(PH)); }catch(e){ delete PH[k]; toast('The browser storage is full: remove a photo or a library setup first.', true); return; } paintCard(k); toast('Photo saved'); }catch(e){ toast('That image could not be read', true); }
 }
 let HOT = null;
 function colEvents(){
@@ -167,7 +139,6 @@ function colEvents(){
     if (z){ $('#lbox img').src = PH[z]; $('#lbox').style.display = 'flex'; return; }
     const card = e.target.closest('.pcard'); if (!card || !a) return; const k = card.dataset.k;
     if (a === 'ph'){ const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => givePhoto(k, f.files[0]); f.click(); }
-    else if (a === 'tog'){ PHMODE[k] = PHMODE[k] === 'map' ? 'photo' : 'map'; paintCard(k); }
     else if (a === 'rm'){ delete PH[k]; try{ localStorage.setItem('pi.pphoto', JSON.stringify(PH)); }catch(err){} paintCard(k); }
   });
   out.addEventListener('mouseover', e => { const c = e.target.closest('.pcard'); if (c) HOT = c.dataset.k; });
@@ -197,7 +168,7 @@ async function loadCol(){
       const held = pins.filter(x => !x.extractor_details && !x.schematic_id).flatMap(x => x.contents || []).reduce((m, c) => (m[c.type_id] = (m[c.type_id] || 0) + c.amount, m), {});
       const exRows = ex.map(x => { const e = Date.parse(x.expiry_time || 0), left = e - now, pct = Math.max(0, Math.min(100, left / (7 * 86400000) * 100)), c = left < 0 ? 'bad' : left < 86400000 ? 'warn' : 'good', pr = D.types[x.extractor_details.product_type_id];
         return `<div class="ex"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(pr ? pr[0] : '?')} <span class="dim">· ${x.extractor_details.heads ? x.extractor_details.heads.length : '?'} heads</span></span><span class="${c}">${left < 0 ? 'expired ' + ago(-left) + ' ago' : 'ends in ' + ago(left)}</span></div><div class="bar"><i class="${c}" style="width:${left < 0 ? 100 : Math.max(3, pct)}%"></i></div></div>`; }).join('');
-      const k = t.charId + ':' + p.planet_id; SVGS[k] = planetSvg(pins, d.links || [], p.planet_type, now);
+      const k = t.charId + ':' + p.planet_id;
       cards += `<div class="pcard ${cls}" data-k="${k}"><div class="ptop"><div><b>${esc(n)}</b><div class="dim">${esc(sysName(p.solar_system_id))} · ${esc(cap(p.planet_type))}</div></div><span class="pill ${cls}">${!ex.length ? 'no extractor' : cls === 'bad' ? 'stopped' : cls === 'warn' ? 'ends < 24 h' : 'running'}</span></div>
         <div class="pview" data-k="${k}"></div>
         <div class="pbtn" data-k="${k}"></div>
