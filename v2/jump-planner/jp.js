@@ -96,6 +96,18 @@ function altPath(A){
   A.rows.forEach(r => { if (r.gate){ r.names.slice(1).forEach(n => { h += ` <span class="dim" title="stargate">⇢</span> ${HS[n] ? '<span style="color:#f2a74b">' : '<span>'}${esc(NAME[n])}</span>`; }); } else h += ` <span style="color:#f2a74b" title="jump">➜</span> <b>${esc(NAME[r.b])}</b>`; });
   return `<div style="margin-top:8px;line-height:1.7"><span class="dim">Route:</span> ${h}<div class="dim" style="font-size:12px">➜ jump drive · ⇢ stargate (high-sec in orange)</div></div>`;
 }
+/* set the destination in the EVE client (ESI, scope esi-ui.write_waypoint.v1, given by the map login with "Set destination" ticked) */
+async function sendDest(idx){
+  const all = pilots().filter(p => p.map && scopesOf(p.map).includes('esi-ui.write_waypoint.v1'));
+  const p = all.find(x => x.id === $('#pilot').value) || all[0];
+  if (!p){ toast('No character can receive destinations: on the map, log in with the "Set destination" option ticked', true); return; }
+  const cid = await clientIdOf(), t = await refresh(p.map, cid, 'map'); if (!t){ toast(p.name + ': login expired, log in again on the map', true); return; }
+  try{ const q = new URLSearchParams({ add_to_beginning:'false', clear_other_waypoints:'true', destination_id:String(ID[idx]) });
+    const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + t.access_token } });
+    if (!r.ok) throw new Error(r.status);
+    toast(`${p.name}: destination set: ${NAME[idx]}`); }
+  catch(e){ toast(`EVE refused the destination (${e.message}). Is ${p.name} online?`, true); }
+}
 /* ---------- output ---------- */
 function render(){
   const out = $('#out'), pr = params;
@@ -111,7 +123,7 @@ function render(){
     html += `<div class="tw"><table class="compact"><thead><tr><th>#</th><th>From</th><th>To</th><th>Region</th><th class="r">Sec</th><th class="r">Distance</th><th class="r">Isotopes</th><th class="r">Fatigue before</th><th class="r">Fatigue after</th><th class="r">Wait after</th></tr></thead><tbody>`
       + X.rows.map((l, i) => l.gate
         ? `<tr data-f="${l.from}" class="gt"><td>⇢</td><td>${esc(NAME[l.from])}</td><td><b>${esc(NAME[l.to])}</b></td><td>${esc(REGN[REG[l.to]])}</td><td class="r" style="color:${secCol(SEC[l.to])}">${secR(SEC[l.to]).toFixed(1)}</td><td class="r" colspan="5"><span class="dim">${l.n} stargate jump${l.n > 1 ? 's' : ''} (${l.names.map(x => esc(NAME[x])).join(' → ')}): no fatigue</span></td></tr>`
-        : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b>${l.b !== destIdx ? ` <button type="button" class="small" data-av="${esc(NAME[l.b])}" title="Plan again without this system" style="padding:0 5px;font-size:11px">avoid</button>` : ''}</td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly${l.gj != null ? ` <span class="dim">(${l.gj} by gate)</span>` : ''}</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
+        : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b>${l.b !== destIdx ? ` <button type="button" class="small" data-av="${esc(NAME[l.b])}" title="Plan again without this system" style="padding:0 5px;font-size:11px">avoid</button>` : ''} <button type="button" class="small" data-sd="${l.b}" title="Set this system as the destination in your EVE client" style="padding:0 5px;font-size:11px">set dest</button></td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly${l.gj != null ? ` <span class="dim">(${l.gj} by gate)</span>` : ''}</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
       + `</tbody></table></div>`;
       return html; };
     html += `<div class="rbox rmain"><div class="rtitle">Your route</div>` + block(L) + `</div>`;
@@ -137,6 +149,7 @@ function render(){
   $('#vTop').onclick = () => { view.pitch = Math.PI / 2; view.yaw = 0; draw(); };
   $('#vReset').onclick = () => { view = { yaw:0.6, pitch:0.55, zoom:1 }; draw(); };
   out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; viewMode = 'focus'; if ($('#vMode')) $('#vMode').value = 'focus'; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
+  out.querySelectorAll('[data-sd]').forEach(b => b.onclick = e => { e.stopPropagation(); sendDest(+b.dataset.sd); });
   out.querySelectorAll('[data-av]').forEach(b => b.onclick = e => { e.stopPropagation(); avAdd(b.dataset.av); go(); });
   const ua = $('#useAlt'); if (ua) ua.onclick = () => { const alt = route.alt; delete route.alt; const back = route; alt.alt = null; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast('Showing the route with fewer jumps. Press “Plan the jumps” to go back to your settings.'); };
   bindCanvas(); buildPts(); draw();

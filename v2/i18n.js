@@ -261,6 +261,7 @@ const RX = [
 // ---- the tool pages (Contracts, Trade routes) and the shared banner: only the interface is translated; items, systems, stations, regions keep their game names
 { const X = (en, fr, de, es) => { D[en] = [fr, de, es]; }, R = (re, fr, de, es) => { RX.push([re, fr, de, es]); };
   X('Home', 'Accueil', 'Startseite', 'Inicio'); X('Site', 'Site', 'Seite', 'Sitio');
+  X('set dest', 'destination', 'Ziel setzen', 'fijar destino');
   X('Your route', 'Ta route', 'Deine Route', 'Tu ruta'); X('Show this route on the 3D map', 'Voir cette route sur la carte 3D', 'Diese Route auf der 3D-Karte zeigen', 'Ver esta ruta en el mapa 3D');
   X('Buy to reprocess', 'Acheter pour recycler', 'Zum Wiederaufbereiten kaufen', 'Comprar para reprocesar'); X('Max buy price', 'Prix d\'achat max', 'Max. Kaufpreis', 'Precio máximo de compra');
   X('Trade routes', 'Routes commerciales', 'Handelsrouten', 'Rutas comerciales'); X('Contracts', 'Contrats', 'Verträge', 'Contratos'); X('Asset route', 'Route des assets', 'Besitzroute', 'Ruta de activos');
