@@ -34,6 +34,9 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   (`am_michael`, modèle sur les releases GitHub de kokoro-onnx), musique synthétisée en Python, montage ffmpeg.
   Démo de la carte : bloquer les `setTimeout` de 9000/32000/45000/53000/68000 ms (événements scriptés), couper « Follow me »,
   et ralentir le temps de la page (performance.now/Date.now ×0,075) pendant la capture, sinon la caméra va 15 fois trop vite.
+  Scènes (62 s) : accueil · carte 3D · écrans d'arrivée · planificateur de sauts · estimation · PI (chaîne Broadcast Node,
+  « My colonies » d'après une capture fournie par le propriétaire, bibliothèque remplie avec ses 3 vues de planètes) · écran de fin.
+  Les icônes d'objets (images.evetech.net) ne chargent pas depuis l'espace de travail : les masquer avant de filmer.
 
 ## Arborescence
 - `index.html` accueil · `guide/` guide (captures dans `guide/img/`) · `regions/`, `map/` carte v1 · `v2/` carte et outils v2
