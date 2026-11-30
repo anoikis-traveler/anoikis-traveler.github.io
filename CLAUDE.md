@@ -13,6 +13,9 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 ## Règles du site
 - Lancer en local : `python3 -m http.server` à la racine (les pages chargent leurs JSON avec `fetch`).
 - Bannière commune : `site-nav.js` (`<script src="/site-nav.js">` juste après `<body>`).
+  Écran > 760 px : si le menu ne tient pas sur une ligne (`fit()` le mesure), classe `sb-two` = logo + boutons sur une rangée fine,
+  menu en dessous sur toute la largeur, lignes serrées. Écran ≤ 760 px : menu sur une ligne qui défile horizontalement.
+  `--sbh` = hauteur du bandeau, utilisée par les pages plein écran (`#stage`). Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es. Les textes sont dans `T.en/T.fr/T.de/T.es` (`Object.assign(T.xx, {...})`),
   repérés par `data-i18n="clé"` / `data-i18n-alt`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   Dans `guide/index.html`, si une clé est redéfinie plusieurs fois, c'est la **dernière** qui gagne : on corrige la dernière.
@@ -70,7 +73,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=23` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
+- Versions : `site-nav.js?v=24` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),

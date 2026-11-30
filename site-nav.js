@@ -48,6 +48,8 @@
     '#sitebar nav a.navadm{color:#e8c25a}' +
     '#sitebar .sb-v2{font:600 11px "IBM Plex Mono",ui-monospace,monospace;color:#f2a74b;border:1px solid #f2a74b;border-radius:3px;padding:0 5px;margin-left:4px}' +
     '#sitebar .sb-grow{flex:1}' +
+    /* wide screens, menu too long for one row (French, German…): logo and buttons on a thin first row, the whole menu below, tight rows */
+    '@media (min-width:761px){#sitebar.sb-two{row-gap:4px;padding-top:4px;padding-bottom:4px}#sitebar.sb-two nav{order:3;flex:1 0 100%;row-gap:0}#sitebar.sb-two nav a{padding:3px 9px}}' +
     '#sitebar .sb-right{display:flex;align-items:center;gap:8px}' +
     '#sitebar .sb-lang{display:flex;gap:2px;border:1px solid #24314c;border-radius:4px;padding:2px;background:#070a12}' +
     '#sitebar .sb-lang button{font:600 12px "IBM Plex Mono",ui-monospace,monospace;background:none;border:0;color:#8b98b0;padding:4px 7px;border-radius:3px;cursor:pointer}' +
@@ -209,7 +211,12 @@
   }
   if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
 
-  function fit() { document.documentElement.style.setProperty('--sbh', bar.offsetHeight + 'px'); }
+  function fit() {
+    // two rows only when the menu does not fit beside the logo and the buttons
+    if (window.innerWidth > 760) { bar.classList.remove('sb-two'); var nv = bar.querySelector('nav'), br = bar.querySelector('.sb-brand');
+      if (nv && br && (nv.offsetTop > br.offsetTop + 8 || nv.offsetHeight > 40)) bar.classList.add('sb-two'); } else bar.classList.remove('sb-two');
+    document.documentElement.style.setProperty('--sbh', bar.offsetHeight + 'px');
+  }
   window.addEventListener('resize', fit);
   if (window.ResizeObserver) new ResizeObserver(fit).observe(bar);
 
