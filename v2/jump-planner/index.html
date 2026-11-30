@@ -49,7 +49,7 @@ main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0
         <label id="jfL">Jump Freighters skill<select id="jfs"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
         <label>Current jump fatigue (min)<input id="fat0" type="number" min="0" step="1" value="0"></label>
         <label id="hsL" style="grid-column:1/-1" title="Jump freighters and black ops can take stargates through high-sec between two jumps: a regional gate can save many light-years">High-sec stargate jumps you accept (max)<input id="hsg" type="number" min="0" max="30" step="1" value="8"></label>
-        <label id="altL" style="grid-column:1/-1" title="Each time, the planner also checks whether a route with fewer jumps exists that needs only a few high-sec stargate jumps, and suggests it">Suggest a route with fewer jumps if it needs at most (high-sec gate jumps)<input id="alt" type="number" min="0" max="30" step="1" value="6"></label>
+        <label id="altL" style="grid-column:1/-1" title="Each time, the planner also checks whether a route with fewer jumps, or with the same number of jumps and at least 10 % fewer isotopes, exists through a few high-sec stargate jumps (stargates never leave high-sec), and suggests it">Suggest a route with fewer jumps or fewer isotopes if it needs at most (high-sec gate jumps)<input id="alt" type="number" min="0" max="30" step="1" value="6"></label>
         <label style="grid-column:1/-1">From<input id="from" list="sysl" placeholder="system name" autocomplete="off"></label>
         <label style="grid-column:1/-1">To (optional: leave empty to see only the range)<input id="to" list="sysl" placeholder="system name" autocomplete="off"></label>
         <label style="grid-column:1/-1">Optimise for
@@ -68,6 +68,6 @@ main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0
   </div>
 </main>
 <div id="toast" role="status"></div>
-<script src="jp.js?v=13"></script>
+<script src="jp.js?v=14"></script>
 </body>
 </html>

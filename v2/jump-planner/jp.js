@@ -47,7 +47,8 @@ let HS = null, POCH = null, JC = null, NB = null, NBD = null;
 function prepare(pr, avoid, a){
   HS = new Uint8Array(N); POCH = new Uint8Array(N); JC = new Uint8Array(N); const SRC = new Uint8Array(N);
   for (let i = 0; i < N; i++){ HS[i] = secR(SEC[i]) >= 0.5 ? 1 : 0; POCH[i] = REGN[REG[i]] === 'Pochven' ? 1 : 0; JC[i] = (!HS[i] && !POCH[i] && !avoid.has(i)) ? 1 : 0; OK[i] = JC[i]; SRC[i] = JC[i]; }
-  if (pr.sh.hs && HS[a] && !POCH[a]) SRC[a] = 1;   // a jump drive may leave high-sec (it just cannot land there)
+  // a jump drive may leave high-sec (it just cannot land there): the start, and any high-sec system reached by stargate
+  if (pr.sh.hs) for (let i = 0; i < N; i++) if (HS[i] && !POCH[i] && (i === a || !avoid.has(i))) SRC[i] = 1;
   const R = pr.range; NB = new Array(N); NBD = new Array(N);
   for (let u = 0; u < N; u++){
     if (!SRC[u]){ NB[u] = []; NBD[u] = []; continue; }
@@ -58,7 +59,8 @@ function prepare(pr, avoid, a){
 }
 function plan(a, b, pr, mode, avoid){
   const fm = pr.fm, H = pr.H, L = H + 1, M = N * L, dd = new Float64Array(M).fill(Infinity), prev = new Int32Array(M).fill(-1), done = new Uint8Array(M);
-  const jcost = d => mode === 'jumps' ? 1000 + d : mode === 'dist' ? d + 0.001 : Math.log(1 + d * fm) + 0.02, gcost = mode === 'jumps' ? 1 : 0.0005;
+  // 'fuel': fewest jumps first, then the fewest light-years (isotopes), stargates almost free
+  const jcost = d => mode === 'jumps' || mode === 'fuel' ? 1000 + d : mode === 'dist' ? d + 0.001 : Math.log(1 + d * fm) + 0.02, gcost = mode === 'jumps' ? 1 : 0.0005;
   const heap = []; const push = it => { heap.push(it); let i = heap.length - 1; while (i > 0){ const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length){ heap[0] = last; let i = 0; for (;;){ let l = 2 * i + 1, r = l + 1, m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
   const s0 = a * L; dd[s0] = 0; push([0, s0]); let goal = -1;
@@ -128,7 +130,7 @@ function render(){
       return html; };
     html += `<div class="rbox rmain"><div class="rtitle">Your route</div>` + block(L) + `</div>`;
     if (route.alt){ const A = legs(route.alt, pr), cur = route.partial;
-      html += `<div class="rbox ralt"><div class="rtitle">${cur ? 'Alternative: a complete route with a few high-sec gate jumps' : 'Alternative route: ' + (L.jumps - A.jumps) + ' jump' + (L.jumps - A.jumps > 1 ? 's' : '') + ' fewer with ' + A.gates + ' high-sec gate jump' + (A.gates > 1 ? 's' : '')} <button type="button" class="small" id="useAlt">Show this route on the 3D map</button></div>`
+      html += `<div class="rbox ralt"><div class="rtitle">${cur ? 'Alternative: a complete route with a few high-sec gate jumps' : route.alt.why === 'fuel' ? `Alternative route: ${fmt(L.fuel - A.fuel)} isotopes saved with ${A.gates} high-sec gate jump${A.gates > 1 ? 's' : ''}${A.jumps < L.jumps ? '' : `, still ${A.jumps} jump${A.jumps > 1 ? 's' : ''}`}` : 'Alternative route: ' + (L.jumps - A.jumps) + ' jump' + (L.jumps - A.jumps > 1 ? 's' : '') + ' fewer with ' + A.gates + ' high-sec gate jump' + (A.gates > 1 ? 's' : '')} <button type="button" class="small" id="useAlt">Show this route on the 3D map</button></div>`
         + `<div class="save">${L.fuel > A.fuel ? `<b>Fuel saved: ${fmt(L.fuel - A.fuel)} isotopes</b> (−${Math.round((1 - A.fuel / L.fuel) * 100)} %)` : `<b>Isotopes: ${fmt(A.fuel)}</b> instead of ${fmt(L.fuel)}`} <span class="dim">· ${A.jumps} jump${A.jumps > 1 ? 's' : ''} instead of ${L.jumps} · ${fmt(A.fuel)} isotopes instead of ${fmt(L.fuel)} · fatigue at the end ${mins(A.fatEnd)} instead of ${mins(L.fatEnd)}</span></div>` + block(A) + `</div>`; }
     html += `<p class="hint">Click a row to see the range around the system you leave from. The wait after the last jump is the time before you can jump again. Gate jumps count no fatigue and are taken as instant.</p>`;
   } else if (focus >= 0){
@@ -151,7 +153,7 @@ function render(){
   out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; viewMode = 'focus'; if ($('#vMode')) $('#vMode').value = 'focus'; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
   out.querySelectorAll('[data-sd]').forEach(b => b.onclick = e => { e.stopPropagation(); sendDest(+b.dataset.sd); });
   out.querySelectorAll('[data-av]').forEach(b => b.onclick = e => { e.stopPropagation(); avAdd(b.dataset.av); go(); });
-  const ua = $('#useAlt'); if (ua) ua.onclick = () => { const alt = route.alt; delete route.alt; const back = route; alt.alt = null; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast('Showing the route with fewer jumps. Press “Plan the jumps” to go back to your settings.'); };
+  const ua = $('#useAlt'); if (ua) ua.onclick = () => { const alt = route.alt; delete route.alt; const back = route; alt.alt = null; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast(`Showing the alternative route (${alt.why === 'fuel' ? 'fewer isotopes' : 'fewer jumps'}). Press “Plan the jumps” to go back to your settings.`); };
   bindCanvas(); buildPts(); draw();
 }
 
@@ -249,14 +251,29 @@ function avRender(){
 function avAdd(name){ const k = find(name); if (k < 0){ toast('Unknown system.', true); return false; } const n = NAME[k]; if (!AVOID.includes(n)){ AVOID.push(n); store.set('at.jp.avoid', AVOID); } avRender(); return true; }
 let destIdx = -1;
 const jc = r => r.types.filter(t => t === 'j').length, gc = r => r.types.filter(t => t === 'g').length;
-// is there a shorter way (fewer jumps) that needs only a few high-sec stargate jumps? Look for the smallest number of gates that gets it
+// is there a better way that needs only a few high-sec stargate jumps (gates never leave high-sec)?
+// 1) fewer jumps; 2) otherwise no more jumps but clearly fewer isotopes (FUEL_MIN of the fuel at least). The smallest number of gates that gets it
+const FUEL_MIN = 0.10, GATE_MIN = 0.05;
+const lyOf = r => { let s = 0; for (let k = 0; k < r.types.length; k++) if (r.types[k] === 'j') s += dist(r.path[k], r.path[k + 1]); return s; };
+function smallest(run, ok, altMax){
+  const hi = run(altMax); if (!ok(hi)) return null;
+  let lo = 0, best = hi, bh = altMax;
+  while (lo < bh){ const m = (lo + bh) >> 1, r = run(m); if (ok(r)){ best = r; bh = m; } else lo = m + 1; }
+  return best;
+}
 function alternative(a, b, pr, avoid, cur, altMax){
   if (!pr.sh.hs || altMax <= 0) return null;
-  const run = h => plan(a, b, { ...pr, H:h }, 'jumps', avoid), better = r => !r.partial && (cur.partial || jc(r) < jc(cur));
-  let hi = run(altMax); if (!better(hi)) return null;
-  let lo = 0, best = hi, bh = altMax;                       // the smallest budget that already does it
-  while (lo < bh){ const m = (lo + bh) >> 1, r = run(m); if (better(r)){ best = r; bh = m; } else lo = m + 1; }
-  return best;
+  const fewer = smallest(h => plan(a, b, { ...pr, H:h }, 'jumps', avoid), r => !r.partial && (cur.partial || jc(r) < jc(cur)), altMax);
+  if (fewer){ fewer.why = 'jumps'; return fewer; }
+  if (cur.partial) return null;
+  // each extra gate must save at least GATE_MIN of the fuel of your route, or it is not worth it
+  const ly0 = lyOf(cur); let best = null, bs = Infinity;
+  for (let h = 1; h <= altMax; h++){
+    const r = plan(a, b, { ...pr, H:h }, 'fuel', avoid); if (r.partial || jc(r) > jc(cur) || !gc(r)) continue;
+    const ly = lyOf(r); if (ly > ly0 * (1 - FUEL_MIN)) continue;
+    const s = ly + gc(r) * ly0 * GATE_MIN; if (s < bs - 1e-9){ bs = s; best = r; }
+  }
+  if (best) best.why = 'fuel'; return best;
 }
 function go(){
   params = readParams();
