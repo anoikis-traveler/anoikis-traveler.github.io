@@ -23,6 +23,10 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Le site ne garde rien côté serveur : connexions EVE (SSO) et données restent dans le `localStorage` du navigateur.
 - `site.json` : `clientId` SSO, worker Cloudflare, Firebase. Clés publiques côté client, à ne pas changer sans raison.
 
+## Google Search Console
+- Fichiers de vérification `googledc1d30a36613b139.html` à la racine et dans `guide/` (30/11/2026). **Ne jamais les supprimer** :
+  Google retire la propriété du site s'ils disparaissent. La propriété à utiliser est le site entier : `https://anoikis-traveler.github.io/`.
+
 ## Arborescence
 - `index.html` accueil · `guide/` guide (captures dans `guide/img/`) · `regions/`, `map/` carte v1 · `v2/` carte et outils v2
 - `v2/jump-planner/` planificateur de sauts : `jp.js`, `systems.json`, `gates.json`
