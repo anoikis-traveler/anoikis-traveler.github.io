@@ -66,7 +66,7 @@ function plan(a, b, pr, mode, avoid){
     const [c, st] = pop(); if (done[st]) continue; done[st] = 1;
     const u = (st / L) | 0, h = st % L; if (u === b){ goal = st; break; }
     { const nb = NB[u], nd = NBD[u]; for (let k = 0; k < nb.length; k++){ const v = nb[k], t = v * L + h; if (done[t]) continue; const nc = c + jcost(nd[k]); if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
-    if (pr.sh.hs && h < H){ for (const v of GN[u]){ if (POCH[v] || avoid.has(v) || !(HS[u] || HS[v])) continue; const t = v * L + h + 1; if (done[t]) continue; const nc = c + gcost; if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
+    if (pr.sh.hs && h < H){ for (const v of GN[u]){ if (POCH[v] || avoid.has(v) || !HS[v]) continue; const t = v * L + h + 1; if (done[t]) continue; const nc = c + gcost; if (nc < dd[t]){ dd[t] = nc; prev[t] = st; push([nc, t]); } } }
   }
   const rebuild = st => { const nodes = []; for (let x = st; x !== -1; x = prev[x]) nodes.push((x / L) | 0); nodes.reverse();
     const types = []; for (let k = 0; k + 1 < nodes.length; k++) types.push(GN[nodes[k]].includes(nodes[k + 1]) && !(NB[nodes[k]].includes(nodes[k + 1])) ? 'g' : (NB[nodes[k]].includes(nodes[k + 1]) ? 'j' : 'g')); return { path:nodes, types }; };
