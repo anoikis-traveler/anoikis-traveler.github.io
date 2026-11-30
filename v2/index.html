@@ -685,7 +685,7 @@ body.nf #hint{transform:translateY(-16px)}
 #btnMode:hover:not(:disabled){background:#ffc06a}
 </style>
 </head>
-<body><script src="/site-nav.js?v=21"></script>
+<body><script src="/site-nav.js?v=22"></script>
 <div id="stage">
   <canvas id="bgsky" aria-hidden="true"></canvas>
   <svg id="map" aria-label="3D region map"></svg>
@@ -2542,8 +2542,25 @@ function holderOnMove(){
   const prev = holdLast, now = me.sys; holdLast = now;
   travelShow(prev, now);
 }
+/* voice (only when turned on, see site-nav.js): a wormhole on your WH holders list, a new region, a new sovereignty holder */
+async function voiceTravel(prev, now){
+  try{
+    if (!window.atVoice || localStorage.getItem('at.voice') !== '1') return;
+    const id = String(now), r = holdAll()[id], hs = !r ? [] : Array.isArray(r.holders) && r.holders.length ? r.holders : r.holder ? [r.holder] : [];
+    if (isJ(now) && !HUB_LIST.includes(id)){ const who = hs.map(x => x && x.name).filter(Boolean).slice(0, 3); if (who.length) atVoice('home', '', { who }); return; }
+    const rn = regionOf(now), fromWh = isJ(prev) || HUB_LIST.includes(String(prev)), p = {};
+    if (rn && (fromWh || regionOf(prev) !== rn)) p.region = regionName(rn);
+    if (!Object.keys(sovMap).length) await loadSov();
+    const a = sovOf(now);
+    if (a && (fromWh || a !== sovOf(prev))){
+      if (!sovNames[a]){ try{ const n = await fetch(`${ESI}/universe/names/`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify([a]) }); if (n.ok) sovNames[a] = (await n.json())[0].name; }catch(e){} }
+      if (sovNames[a]) p.sov = sovNames[a]; }
+    if (p.region || p.sov) atVoice('travel', '', p);
+  }catch(e){}
+}
 function travelShow(prev, now){
   if (!prev || prev === now) return;                                   // opening the page inside a system shows nothing
+  voiceTravel(prev, now);
   if (holdAll()[String(now)] && holderSplash(now)) return;                                   // on your WH holders list: verified
   if (isJ(now) && !HUB_LIST.includes(String(now))) { residentSplash(now); return; }           // not on the list: who probably lives here (killmails of the year)
   // known space: a new region, or the way out of a wormhole, shows who holds it (sovereignty with your standings) or the region

@@ -135,6 +135,16 @@
       return t + ' Alternativa: pasando por ' + gg + ', ningún salto menos, pero ' + a.f + ' isótopos ahorrados, un ' + a.pct + ' por ciento.'; }
   };
   for (var jl in JP) VTXT[jl].jp = JP[jl];
+  // the map, when your pilot changes system: p = { who: [names] } for a wormhole on your WH holders list, or { region, sov }
+  var AND = { en: ' and ', fr: ' et ', de: ' und ', es: ' y ' }, list = function (a, l) { return a.length > 1 ? a.slice(0, -1).join(', ') + AND[l] + a[a.length - 1] : a[0]; };
+  VTXT.en.home = function (p) { return 'You are probably entering the home of ' + list(p.who, 'en') + '.'; };
+  VTXT.fr.home = function (p) { return 'Vous entrez a priori chez ' + list(p.who, 'fr') + '.'; };
+  VTXT.de.home = function (p) { return 'Sie betreten vermutlich das Zuhause von ' + list(p.who, 'de') + '.'; };
+  VTXT.es.home = function (p) { return 'En principio, entra en casa de ' + list(p.who, 'es') + '.'; };
+  VTXT.en.travel = function (p) { return (p.region ? 'You are entering the region ' + p.region + '. ' : '') + (p.sov ? 'You are in ' + p.sov + ' sovereignty.' : ''); };
+  VTXT.fr.travel = function (p) { return (p.region ? 'Vous entrez dans la région ' + p.region + '. ' : '') + (p.sov ? 'Vous êtes en souveraineté ' + p.sov + '.' : ''); };
+  VTXT.de.travel = function (p) { return (p.region ? 'Sie betreten die Region ' + p.region + '. ' : '') + (p.sov ? 'Sie sind in der Souveränität von ' + p.sov + '.' : ''); };
+  VTXT.es.travel = function (p) { return (p.region ? 'Entra en la región ' + p.region + '. ' : '') + (p.sov ? 'Está en la soberanía de ' + p.sov + '.' : ''); };
   var VLOC = { en: 'en-US', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
   // the voices of this language, best first: Edge "Natural" voices, then online voices (Google…), then the computer's own
   function voicesHere() {
@@ -150,7 +160,7 @@
     try {
       if (localStorage.getItem(VK) !== '1' || !window.speechSynthesis) return;
       var t = (VTXT[cur] || VTXT.en)[kind]; if (!t) return;
-      var u = new SpeechSynthesisUtterance(typeof t === 'function' ? t(p || {}) : t.replace('{n}', who || '').replace(/\s+$/, ''));
+      var u = new SpeechSynthesisUtterance((typeof t === 'function' ? t(p || {}) : t.replace('{n}', who || '')).replace(/\.{2,}/g, '.').replace(/\s+$/, ''));
       u.lang = VLOC[cur] || 'en-US';
       var v = pickVoice(); if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);

@@ -60,7 +60,15 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Planificateur de sauts : après « Plan the jumps », Entrée ou « avoid » (`go(true)`, jamais au chargement de la page),
   `sayRoute()` appelle `atVoice('jp', '', p)`. Les phrases (`JP` dans `site-nav.js`, 4 langues) disent « Route prête : N sauts » (ou « Pas de route complète »),
   puis l'alternative : X gates en high-sec et N sauts de moins (+ isotopes économisés), ou pas de saut en moins mais Y isotopes économisés (+ %).
-- Versions : `site-nav.js?v=21` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
+- Carte (`v2/index.html` et `regions/index.html`) : `voiceTravel(prev, now)`, appelé au début de `travelShow()` à chaque changement
+  de système du pilote suivi (jamais à l'ouverture de la page). Ne dépend pas des réglages d'affichage des fenêtres d'arrivée.
+  - WH (hors Thera/Turnur) présent dans la liste WH holders : « Vous entrez a priori chez X » (`atVoice('home', '', { who })`, 3 noms max).
+    Les résidents seulement probables (killmails, page WH residents) ne sont pas annoncés.
+  - Known space : « Vous entrez dans la région X » si la région change (ou en sortant d'un WH), et « Vous êtes en souveraineté X »
+    si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
+  - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
+    Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
+- Versions : `site-nav.js?v=22` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Navigateur : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox).
