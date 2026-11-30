@@ -13,7 +13,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 ## Règles du site
 - Lancer en local : `python3 -m http.server` à la racine (les pages chargent leurs JSON avec `fetch`).
 - Bannière commune : `site-nav.js` (`<script src="/site-nav.js">` juste après `<body>`).
-  Écran > 760 px : si le menu ne tient pas sur une ligne (`fit()` le mesure), classe `sb-two` = logo + boutons sur une rangée fine,
+  Écran > 760 px : si le menu ou les boutons de langue passent à la ligne (`fit()` le mesure), classe `sb-two` = logo + boutons sur une rangée fine,
   menu en dessous sur toute la largeur, lignes serrées. Écran ≤ 760 px : menu sur une ligne qui défile horizontalement.
   `--sbh` = hauteur du bandeau, utilisée par les pages plein écran (`#stage`) et par la barre fixe du guide (`header.top`).
   Tout élément fixé en haut de page doit se placer à `var(--sbh)`, jamais à une hauteur écrite en dur. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
@@ -28,6 +28,12 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Google retire la propriété du site s'ils disparaissent. Propriété validée le 30/11/2026 : le site entier, `https://anoikis-traveler.github.io/`.
 - `sitemap.xml` (pages publiques, à déclarer dans Search Console > Sitemaps) et `robots.txt` (exclut admin, pay, wallet, home).
   Un nouvel outil = une ligne dans `sitemap.xml` (et mettre à jour `lastmod` des pages modifiées).
+
+## Promotion
+- Vidéo Reddit (30/11/2026, 51 s, 1920×1080, anglais) : vraies pages filmées avec Playwright en 1280×720 ×1,5, voix off Kokoro
+  (`am_michael`, modèle sur les releases GitHub de kokoro-onnx), musique synthétisée en Python, montage ffmpeg.
+  Démo de la carte : bloquer les `setTimeout` de 9000/32000/45000/53000/68000 ms (événements scriptés), couper « Follow me »,
+  et ralentir le temps de la page (performance.now/Date.now ×0,075) pendant la capture, sinon la caméra va 15 fois trop vite.
 
 ## Arborescence
 - `index.html` accueil · `guide/` guide (captures dans `guide/img/`) · `regions/`, `map/` carte v1 · `v2/` carte et outils v2
@@ -88,7 +94,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=24` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
+- Versions : `site-nav.js?v=25` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),

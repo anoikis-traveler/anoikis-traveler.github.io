@@ -214,7 +214,8 @@
   function fit() {
     // two rows only when the menu does not fit beside the logo and the buttons
     if (window.innerWidth > 760) { bar.classList.remove('sb-two'); var nv = bar.querySelector('nav'), br = bar.querySelector('.sb-brand');
-      if (nv && br && (nv.offsetTop > br.offsetTop + 8 || nv.offsetHeight > 40)) bar.classList.add('sb-two'); } else bar.classList.remove('sb-two');
+      var lg = bar.querySelector('.sb-lang'), low = function (e) { return e && e.offsetTop > br.offsetTop + 8; };   // anything pushed to a second row
+      if (nv && br && (low(nv) || low(lg) || nv.offsetHeight > 40)) bar.classList.add('sb-two'); } else bar.classList.remove('sb-two');
     document.documentElement.style.setProperty('--sbh', bar.offsetHeight + 'px');
   }
   window.addEventListener('resize', fit);
