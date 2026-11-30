@@ -82,6 +82,9 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Objets vérifiés : ceux des agrégats (percentile), puis ceux dont les meilleurs ordres seuls passent les limites (`cands`), 200 au plus.
 - Après la lecture des marchés, `checkTop()` vérifie les meilleures routes jusqu'à en avoir 5 avec une vraie affaire (12 essais max).
   Ordre d'affichage (`byRank`) : vérifiées ✓, puis estimations ?, et les vérifiées vides sont masquées.
+- Textes ajoutés le 30/11/2026 (4 langues, dans `v2/i18n.js`, section « Trade routes ») : « Checking the real orders: route N… », « N routes hidden… »,
+  la ligne « Prices read at … Lines with ✓ … ? … » et la bulle « Region-wide guess… ».
+- Tester sans abonnement : ajouter `?code=test` à l'URL (la barrière `v2/gate.js` laisse passer).
 - Avec les réglages par défaut (100 000 ISK/unité, 15 %), la vente directe entre régions rapporte peu (quelques M ISK par voyage) : c'est le marché, pas un bug.
 
 ## Son et voix (30/11/2026, activés par défaut pour tout le monde)
@@ -108,7 +111,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=26` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
+- Versions : `site-nav.js?v=26` dans toutes les pages (charge `/v2/i18n.js?v=18`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`, `trade.js?v=7`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
