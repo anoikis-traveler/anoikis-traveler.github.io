@@ -73,6 +73,17 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Alternative : 6 gates jusqu'à Galeh, puis 1 saut, 6 439 isotopes (−46 %). Autres exemples au-dessus de 40 % : Shintaht, D61A-G, Y-MPWL.
   Si le calcul change, refaire la capture et les chiffres de ces 3 clés dans les 4 langues.
 
+## Routes commerciales (`v2/trade-routes/trade.js`) : à savoir
+- Mode « régions » : les agrégats Fuzzwork par région mélangent low-sec, null-sec et structures. Ils ne servent qu'à deviner.
+  La vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`, mis en cache par région/objet/côté).
+- `match()` associe les ordres de vente les moins chers d'une station aux ordres d'achat les plus hauts d'une autre, unité par unité,
+  et s'arrête dès que l'unité suivante passe sous les limites (gain min, marge min ; au-dessus de la marge max, l'ordre d'achat est sauté).
+  Avant le 30/11/2026, on achetait d'un bloc 25 % du volume régional et on faisait la moyenne : presque toutes les routes sortaient vides.
+- Objets vérifiés : ceux des agrégats (percentile), puis ceux dont les meilleurs ordres seuls passent les limites (`cands`), 200 au plus.
+- Après la lecture des marchés, `checkTop()` vérifie les meilleures routes jusqu'à en avoir 5 avec une vraie affaire (12 essais max).
+  Ordre d'affichage (`byRank`) : vérifiées ✓, puis estimations ?, et les vérifiées vides sont masquées.
+- Avec les réglages par défaut (100 000 ISK/unité, 15 %), la vente directe entre régions rapporte peu (quelques M ISK par voyage) : c'est le marché, pas un bug.
+
 ## Son et voix (30/11/2026, activés par défaut pour tout le monde)
 - Tout est dans `site-nav.js` (Web Speech API `speechSynthesis`, gratuit, rien côté serveur). Phrases en en/fr/de/es selon `at.lang`.
 - Bouton 🔊 dans la bannière de **toutes** les pages : panneau marche/arrêt, volume, choix de la voix, bouton de test.
@@ -97,7 +108,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=25` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
+- Versions : `site-nav.js?v=26` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
