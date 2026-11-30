@@ -25,7 +25,9 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 
 ## Google Search Console
 - Fichiers de vérification `googledc1d30a36613b139.html` à la racine et dans `guide/` (30/11/2026). **Ne jamais les supprimer** :
-  Google retire la propriété du site s'ils disparaissent. La propriété à utiliser est le site entier : `https://anoikis-traveler.github.io/`.
+  Google retire la propriété du site s'ils disparaissent. Propriété validée le 30/11/2026 : le site entier, `https://anoikis-traveler.github.io/`.
+- `sitemap.xml` (pages publiques, à déclarer dans Search Console > Sitemaps) et `robots.txt` (exclut admin, pay, wallet, home).
+  Un nouvel outil = une ligne dans `sitemap.xml` (et mettre à jour `lastmod` des pages modifiées).
 
 ## Arborescence
 - `index.html` accueil · `guide/` guide (captures dans `guide/img/`) · `regions/`, `map/` carte v1 · `v2/` carte et outils v2

@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /pay/
+Disallow: /v2/wallet/
+Disallow: /home/
+
+Sitemap: https://anoikis-traveler.github.io/sitemap.xml

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://anoikis-traveler.github.io/</loc><lastmod>2026-11-30</lastmod><priority>1.0</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/guide/</loc><lastmod>2026-11-30</lastmod><priority>0.9</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/regions/</loc><lastmod>2026-11-30</lastmod><priority>0.9</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/</loc><lastmod>2026-11-30</lastmod><priority>0.8</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/jump-planner/</loc><lastmod>2026-11-30</lastmod><priority>0.8</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/appraisal/</loc><lastmod>2026-11-30</lastmod><priority>0.8</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/trade-routes/</loc><lastmod>2026-11-30</lastmod><priority>0.8</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/contracts/</loc><lastmod>2026-11-30</lastmod><priority>0.7</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/wh-residents/</loc><lastmod>2026-11-30</lastmod><priority>0.7</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/pi-planner/</loc><lastmod>2026-11-30</lastmod><priority>0.7</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/asset-route/</loc><lastmod>2026-11-30</lastmod><priority>0.6</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/max-buy/</loc><lastmod>2026-11-30</lastmod><priority>0.6</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/v2/buy-to-reprocess/</loc><lastmod>2026-11-30</lastmod><priority>0.6</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/fitting/</loc><lastmod>2026-11-30</lastmod><priority>0.7</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/mail/</loc><lastmod>2026-11-30</lastmod><priority>0.6</priority></url>
+  <url><loc>https://anoikis-traveler.github.io/dons/</loc><lastmod>2026-11-30</lastmod><priority>0.3</priority></url>
+</urlset>
