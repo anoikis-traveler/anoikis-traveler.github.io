@@ -46,11 +46,13 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Alternative : 6 gates jusqu'à Galeh, puis 1 saut, 6 439 isotopes (−46 %). Autres exemples au-dessus de 40 % : Shintaht, D61A-G, Y-MPWL.
   Si le calcul change, refaire la capture et les chiffres de ces 3 clés dans les 4 langues.
 
-## Voix (essai, 30/11/2026, en ligne sur `main` mais éteinte par défaut)
-- Retour audio quand une destination part dans EVE : `window.atVoice('sent' | 'waypoint' | 'fail', nomDuPerso)`, défini dans
-  `site-nav.js` (Web Speech API `speechSynthesis`, gratuit, rien côté serveur). Phrases en en/fr/de/es selon `at.lang`, sans le nom du système.
-- Inactif par défaut : s'active dans un navigateur avec `?voice=1` sur n'importe quelle page, et se retire avec `?voice=0`.
-  `localStorage` `at.voice` : `"1"` = parle, `"mute"` = bouton 🔇 affiché mais muet, absent = ni bouton ni voix.
+## Son et voix (30/11/2026, activés par défaut pour tout le monde)
+- Tout est dans `site-nav.js` (Web Speech API `speechSynthesis`, gratuit, rien côté serveur). Phrases en en/fr/de/es selon `at.lang`.
+- Bouton 🔊 dans la bannière de **toutes** les pages : panneau marche/arrêt, volume, choix de la voix, bouton de test.
+  `localStorage` `at.voice` : `"mute"` = coupé, sinon actif (défaut). `at.voice.vol` = volume 0..1 (défaut 0.8). `?voice=0` / `?voice=1` coupent / activent.
+- Tout nouveau son doit respecter `window.atSoundOn()` et `window.atVolume()`.
+- Le navigateur ne joue un son qu'après un premier clic sur la page (règle de Chrome et d'Edge).
+- Retour audio quand une destination part dans EVE : `window.atVoice('sent' | 'waypoint' | 'fail', nomDuPerso)`, sans le nom du système.
 - Choix de la voix : les voix de la langue, les meilleures d'abord (« Natural » d'Edge, puis Online/Google, puis la voix locale
   de l'ordinateur). Un menu dans la bannière (`.sb-voicesel`) permet d'en choisir une, gardée par langue dans `at.voice.name.<lang>`.
   La meilleure qualité est dans Edge (voix Natural, gratuites). Pour encore mieux : voix cloud (Azure, Google, ElevenLabs) via le worker, pas fait.
@@ -68,12 +70,16 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=22` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
+- Versions : `site-nav.js?v=23` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
 
 ## Idée : commandes vocales (pas commencé)
-- Exemple : « envoie à Cloporte une route pour Jita ». Navigateur : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox).
-  Gratuit, mais Chrome envoie l'audio aux serveurs de Google pour le transcrire. Le texte serait ensuite analysé dans la page
-  (perso + système), puis on appellerait la fonction d'envoi déjà en place. Bouton « appuyer pour parler » ; HTTPS déjà en place.
+- Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
+  gratuite, mais Chrome envoie l'audio aux serveurs de Google. Le texte est ensuite analysé (perso + action + système),
+  puis on appelle la fonction d'envoi déjà en place. Bouton « appuyer pour parler » ; HTTPS déjà en place.
+- Compréhension, par étapes : 1) règles + correspondance approchée avec les ~5 400 noms de systèmes et les noms des persos (gratuit, sans IA) ;
+  2) si besoin, IA gratuite : Gemini Nano dans Chrome (Prompt API, en ligne depuis Chrome 148, sur l'ordinateur ; demande un bon PC
+  et ne gère pas toutes les langues), ou Cloudflare Workers AI via le worker existant (10 000 « neurons » gratuits par jour ;
+  Whisper possible pour la transcription à la place de Google).
 
 ## En cours
 - Rien.

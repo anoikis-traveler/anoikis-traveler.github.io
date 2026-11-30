@@ -95,15 +95,16 @@
     var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=17'; document.head.appendChild(sc);
   }
 
-  /* voice feedback (trial, off for everyone): ?voice=1 turns it on in this browser, ?voice=0 removes it.
-     localStorage "at.voice": "1" = speaks, "mute" = button shown but silent, absent = no button, no voice.
-     Pages call window.atVoice('sent' | 'waypoint' | 'fail', characterName) once EVE has answered; the jump planner calls atVoice('jp', '', p). */
-  var VK = 'at.voice', vs = null;
+  /* sound & voice, on by default on every page. localStorage "at.voice": "mute" = off, anything else = on; "at.voice.vol" = volume 0..1.
+     ?voice=0 / ?voice=1 turn it off / on. Pages call window.atVoice('sent' | 'waypoint' | 'fail', characterName) once EVE has answered;
+     the jump planner calls atVoice('jp', '', p), the maps atVoice('home' | 'travel', '', p). Any future sound: check atSoundOn(), use atVolume(). */
+  var VK = 'at.voice';
   try {
     var vq = new URLSearchParams(location.search).get('voice');
-    if (vq === '1') localStorage.setItem(VK, '1'); else if (vq === '0') localStorage.removeItem(VK);
-    vs = localStorage.getItem(VK);
+    if (vq === '1') localStorage.setItem(VK, '1'); else if (vq === '0') localStorage.setItem(VK, 'mute');
   } catch (e) {}
+  window.atSoundOn = function () { try { return localStorage.getItem(VK) !== 'mute'; } catch (e) { return true; } };
+  window.atVolume = function () { var v = 0.8; try { var x = parseFloat(localStorage.getItem(VK + '.vol')); if (x >= 0 && x <= 1) v = x; } catch (e) {} return v; };
   var VTXT = {
     en: { sent: 'Route sent to {n}', waypoint: 'Waypoint added for {n}', fail: 'Could not send the route to {n}' },
     fr: { sent: 'Route envoyée à {n}', waypoint: 'Waypoint ajouté pour {n}', fail: "Échec de l'envoi de la route à {n}" },
@@ -158,34 +159,48 @@
   }
   window.atVoice = function (kind, who, p) {
     try {
-      if (localStorage.getItem(VK) !== '1' || !window.speechSynthesis) return;
+      if (!window.atSoundOn() || !window.speechSynthesis) return;
       var t = (VTXT[cur] || VTXT.en)[kind]; if (!t) return;
       var u = new SpeechSynthesisUtterance((typeof t === 'function' ? t(p || {}) : t.replace('{n}', who || '')).replace(/\.{2,}/g, '.').replace(/\s+$/, ''));
-      u.lang = VLOC[cur] || 'en-US';
+      u.lang = VLOC[cur] || 'en-US'; u.volume = window.atVolume();
       var v = pickVoice(); if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch (e) {}
   };
-  if (vs) {
-    var vb = document.createElement('button'); vb.type = 'button'; vb.className = 'sb-voice'; vb.setAttribute('data-noi18n', '');
-    vb.style.cssText = 'background:none;border:1px solid #24314c;border-radius:4px;color:#e2e8f3;padding:2px 7px;margin-right:6px;cursor:pointer;font-size:14px';
-    var vset = function () { var on = localStorage.getItem(VK) === '1'; vb.textContent = on ? '🔊' : '🔇'; vb.title = on ? 'Voice feedback on (click to mute)' : 'Voice feedback muted (click to turn on)'; };
-    vset();
-    vb.onclick = function () { try { localStorage.setItem(VK, localStorage.getItem(VK) === '1' ? 'mute' : '1'); } catch (e) {} vset(); window.atVoice('sent', 'test'); };
-    lb.parentNode.insertBefore(vb, lb);
-    // voice menu: "best available" or one voice of this language, kept per language in localStorage "at.voice.name.<lang>"
-    var vm = document.createElement('select'); vm.className = 'sb-voicesel'; vm.setAttribute('data-noi18n', ''); vm.title = 'Voice';
-    vm.style.cssText = 'background:#070a12;border:1px solid #24314c;border-radius:4px;color:#e2e8f3;font-size:12px;padding:2px 4px;margin-right:6px;max-width:190px';
-    var vfill = function () {
-      if (!window.speechSynthesis) return; var vv = voicesHere(), want = ''; try { want = localStorage.getItem(VK + '.name.' + cur) || ''; } catch (e) {}
-      vm.innerHTML = '<option value="">Best voice' + (vv[0] ? ' (' + vv[0].name.replace(/^Microsoft /, '').replace(/ - .*$/, '') + ')' : '') + '</option>' +
-        vv.map(function (v) { return '<option value="' + v.name.replace(/"/g, '&quot;') + '">' + v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '') + '</option>'; }).join('');
-      vm.value = vv.some(function (v) { return v.name === want; }) ? want : '';
-    };
-    vm.onchange = function () { try { if (vm.value) localStorage.setItem(VK + '.name.' + cur, vm.value); else localStorage.removeItem(VK + '.name.' + cur); localStorage.setItem(VK, '1'); } catch (e) {} vset(); window.atVoice('sent', 'test'); };
-    lb.parentNode.insertBefore(vm, lb);
-    if (window.speechSynthesis) { vfill(); speechSynthesis.addEventListener('voiceschanged', vfill); }   // Chrome and Edge load the voices a little later
-  }
+  // the 🔊 button of the banner: a small panel with on / off, volume, voice and a test
+  var UI = { en: ['Sound', 'Volume', 'Voice', 'Best voice', 'Test'], fr: ['Son', 'Volume', 'Voix', 'Meilleure voix', 'Tester'],
+    de: ['Ton', 'Lautstärke', 'Stimme', 'Beste Stimme', 'Testen'], es: ['Sonido', 'Volumen', 'Voz', 'Mejor voz', 'Probar'] }[cur] || ['Sound', 'Volume', 'Voice', 'Best voice', 'Test'];
+  var vb = document.createElement('button'); vb.type = 'button'; vb.className = 'sb-voice'; vb.setAttribute('data-noi18n', '');
+  vb.style.cssText = 'background:none;border:1px solid #24314c;border-radius:4px;color:#e2e8f3;padding:2px 7px;margin-right:6px;cursor:pointer;font-size:14px';
+  var vp = document.createElement('div'); vp.className = 'sb-voicepanel'; vp.setAttribute('data-noi18n', ''); vp.hidden = true;
+  vp.style.cssText = 'position:fixed;z-index:100000;background:#0d1322;border:1px solid #24314c;border-radius:6px;padding:10px 12px;width:250px;box-shadow:0 8px 24px rgba(0,0,0,.5);font:13px "IBM Plex Sans",system-ui,sans-serif;color:#e2e8f3';
+  var lab = 'display:flex;align-items:center;gap:8px;margin:0 0 8px';
+  vp.innerHTML = '<label style="' + lab + ';cursor:pointer"><input type="checkbox" class="vOn"> <b>' + UI[0] + '</b></label>' +
+    '<label style="' + lab + '">' + UI[1] + ' <input type="range" class="vVol" min="0" max="100" step="5" style="flex:1"> <span class="vPct" style="width:36px;text-align:right;color:#8b98b0"></span></label>' +
+    '<label style="' + lab + '">' + UI[2] + ' <select class="vSel" style="flex:1;min-width:0;background:#070a12;border:1px solid #24314c;border-radius:4px;color:#e2e8f3;font-size:12px;padding:2px 4px"></select></label>' +
+    '<button type="button" class="vTest" style="background:#f2a74b;border:0;border-radius:4px;color:#1b1206;font-weight:600;padding:4px 10px;cursor:pointer">▶ ' + UI[4] + '</button>';
+  var q = function (c) { return vp.querySelector(c); };
+  var vset = function () { var on = window.atSoundOn(), vol = Math.round(window.atVolume() * 100); vb.textContent = !on || !vol ? '🔇' : '🔊'; vb.title = UI[0] + ': ' + (on ? vol + ' %' : 'off');
+    q('.vOn').checked = on; q('.vVol').value = vol; q('.vPct').textContent = vol + ' %'; q('.vVol').disabled = q('.vSel').disabled = !on; };
+  var vfill = function () {
+    if (!window.speechSynthesis) return; var vv = voicesHere(), want = '', sel = q('.vSel'); try { want = localStorage.getItem(VK + '.name.' + cur) || ''; } catch (e) {}
+    var nm = function (v) { return v.name.replace(/^Microsoft /, '').replace(/ - .*$/, ''); };
+    sel.innerHTML = '<option value="">' + UI[3] + (vv[0] ? ' (' + nm(vv[0]) + ')' : '') + '</option>' + vv.map(function (v) { return '<option value="' + v.name.replace(/"/g, '&quot;') + '">' + nm(v) + '</option>'; }).join('');
+    sel.value = vv.some(function (v) { return v.name === want; }) ? want : '';
+  };
+  var test = function () { window.atVoice('sent', 'test'); };
+  q('.vOn').onchange = function () { try { localStorage.setItem(VK, this.checked ? '1' : 'mute'); } catch (e) {} vset(); if (this.checked) test(); else if (window.speechSynthesis) speechSynthesis.cancel(); };
+  q('.vVol').oninput = function () { try { localStorage.setItem(VK + '.vol', String(this.value / 100)); } catch (e) {} vset(); };
+  q('.vVol').onchange = test;
+  q('.vSel').onchange = function () { try { if (this.value) localStorage.setItem(VK + '.name.' + cur, this.value); else localStorage.removeItem(VK + '.name.' + cur); } catch (e) {} test(); };
+  q('.vTest').onclick = test;
+  vb.onclick = function (e) { e.stopPropagation(); if (!vp.hidden){ vp.hidden = true; return; } vfill(); vset(); var r = vb.getBoundingClientRect(); vp.style.top = (r.bottom + 6) + 'px'; vp.style.left = Math.max(8, Math.min(innerWidth - 270, r.right - 250)) + 'px'; vp.hidden = false; };
+  vp.onclick = function (e) { e.stopPropagation(); };
+  document.addEventListener('click', function () { vp.hidden = true; });
+  lb.parentNode.insertBefore(vb, lb);
+  var addVp = function () { document.body.appendChild(vp); }; if (document.body) addVp(); else document.addEventListener('DOMContentLoaded', addVp);
+  vset();
+  if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.addEventListener('voiceschanged', function () { if (!vp.hidden) vfill(); }); }   // Chrome and Edge load the voices a little later
 
   function put() {
     var body = document.body;

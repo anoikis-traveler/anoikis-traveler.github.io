@@ -650,7 +650,7 @@ body.nf #hint{transform:translateY(-16px)}
 @media (max-width:820px){ #wInfo,#wChars{width:min(330px,calc(100vw - 24px))} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=22"></script>
+<body><script src="/site-nav.js?v=23"></script>
 <div id="stage">
   <canvas id="bgsky" aria-hidden="true"></canvas>
   <svg id="map" aria-label="3D region map"></svg>
@@ -2353,7 +2353,7 @@ function holderOnMove(){
 /* voice (only when turned on, see site-nav.js): a wormhole on your WH holders list, a new region, a new sovereignty holder */
 async function voiceTravel(prev, now){
   try{
-    if (!window.atVoice || localStorage.getItem('at.voice') !== '1') return;
+    if (!window.atVoice || !window.atSoundOn()) return;
     const id = String(now), r = holdAll()[id], hs = !r ? [] : Array.isArray(r.holders) && r.holders.length ? r.holders : r.holder ? [r.holder] : [];
     if (isJ(now) && !HUB_LIST.includes(id)){ const who = hs.map(x => x && x.name).filter(Boolean).slice(0, 3); if (who.length) atVoice('home', '', { who }); return; }
     const rn = regionOf(now), fromWh = isJ(prev) || HUB_LIST.includes(String(prev)), p = {};
