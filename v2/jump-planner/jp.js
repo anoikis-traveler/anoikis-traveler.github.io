@@ -30,7 +30,7 @@ const secCol = s => { const r = secR(s); return r <= 0 ? '#e0524d' : r < 0.5 ? '
 
 /* ---------- state ---------- */
 const P = store.get('at.jp', {});
-let viewMode = 'auto', AVOID = store.get('at.jp.avoid', []), route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
+let viewMode = 'auto', AVOID = store.get('at.jp.avoid', ['Ahbazon']), route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
 let params = null;
 
 function ship(){ return SHIPS.find(s => s.id === $('#ship').value) || SHIPS[0]; }
