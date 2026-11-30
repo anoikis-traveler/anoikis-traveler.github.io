@@ -57,7 +57,10 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Appelé aux 6 endroits qui envoient une destination : `v2/index.html` et `regions/index.html` (`sendWaypoint`), `map/index.html`,
   `v2/jump-planner/jp.js` (`sendDest`), `v2/appraisal/app.js` (`sendWp`), `v2/asset-route/route.js` (`sendWaypoints`).
   Un nouvel envoi vers EVE doit aussi appeler `atVoice`.
-- Versions : `site-nav.js?v=20` dans toutes les pages, `jp.js?v=16`, `app.js?v=2`, `route.js?v=2`.
+- Planificateur de sauts : après « Plan the jumps », Entrée ou « avoid » (`go(true)`, jamais au chargement de la page),
+  `sayRoute()` appelle `atVoice('jp', '', p)`. Les phrases (`JP` dans `site-nav.js`, 4 langues) disent « Route prête : N sauts » (ou « Pas de route complète »),
+  puis l'alternative : X gates en high-sec et N sauts de moins (+ isotopes économisés), ou pas de saut en moins mais Y isotopes économisés (+ %).
+- Versions : `site-nav.js?v=21` dans toutes les pages, `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Navigateur : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox).

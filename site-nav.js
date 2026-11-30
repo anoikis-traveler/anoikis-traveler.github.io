@@ -97,7 +97,7 @@
 
   /* voice feedback (trial, off for everyone): ?voice=1 turns it on in this browser, ?voice=0 removes it.
      localStorage "at.voice": "1" = speaks, "mute" = button shown but silent, absent = no button, no voice.
-     Pages call window.atVoice('sent' | 'waypoint' | 'fail', characterName) once EVE has answered. */
+     Pages call window.atVoice('sent' | 'waypoint' | 'fail', characterName) once EVE has answered; the jump planner calls atVoice('jp', '', p). */
   var VK = 'at.voice', vs = null;
   try {
     var vq = new URLSearchParams(location.search).get('voice');
@@ -110,6 +110,31 @@
     de: { sent: 'Route an {n} gesendet', waypoint: 'Wegpunkt für {n} hinzugefügt', fail: 'Route an {n} konnte nicht gesendet werden' },
     es: { sent: 'Ruta enviada a {n}', waypoint: 'Punto de ruta añadido para {n}', fail: 'No se pudo enviar la ruta a {n}' }
   };
+  // jump planner: p = { j: jumps, partial, alt: { why: 'jumps' | 'fuel', g: gate jumps, d: jumps fewer, f: isotopes saved, pct } }
+  var S = function (n, one, many) { return n + ' ' + (n > 1 ? many : one); };
+  var JP = {
+    en: function (p) { var a = p.alt, t = p.partial ? 'No complete route with these settings.' : 'Route ready: ' + S(p.j, 'jump', 'jumps') + '.';
+      if (!a) return t; var gg = S(a.g, 'high-sec gate', 'high-sec gates');
+      if (p.partial) return t + ' Alternative: a complete route through ' + gg + '.';
+      if (a.why === 'jumps') return t + ' Alternative: through ' + gg + ', ' + S(a.d, 'jump', 'jumps') + ' fewer' + (a.f > 0 ? ', and ' + a.f + ' isotopes saved.' : '.');
+      return t + ' Alternative: through ' + gg + ', no jump fewer, but ' + a.f + ' isotopes saved, ' + a.pct + ' percent.'; },
+    fr: function (p) { var a = p.alt, t = p.partial ? 'Pas de route complète avec ces réglages.' : 'Route prête : ' + S(p.j, 'saut', 'sauts') + '.';
+      if (!a) return t; var gg = S(a.g, 'gate', 'gates') + ' en high-sec';
+      if (p.partial) return t + ' Alternative : une route complète en passant par ' + gg + '.';
+      if (a.why === 'jumps') return t + ' Alternative : en passant par ' + gg + ', ' + S(a.d, 'saut', 'sauts') + ' de moins' + (a.f > 0 ? ', et ' + a.f + ' isotopes économisés.' : '.');
+      return t + ' Alternative : en passant par ' + gg + ', pas de saut en moins, mais ' + a.f + ' isotopes économisés, soit ' + a.pct + ' pour cent.'; },
+    de: function (p) { var a = p.alt, t = p.partial ? 'Keine vollständige Route mit diesen Einstellungen.' : 'Route bereit: ' + S(p.j, 'Sprung', 'Sprünge') + '.';
+      if (!a) return t; var gg = S(a.g, 'High-Sec-Gate', 'High-Sec-Gates');
+      if (p.partial) return t + ' Alternative: eine vollständige Route über ' + gg + '.';
+      if (a.why === 'jumps') return t + ' Alternative: über ' + gg + ' ' + S(a.d, 'Sprung', 'Sprünge') + ' weniger' + (a.f > 0 ? ', und ' + a.f + ' Isotope gespart.' : '.');
+      return t + ' Alternative: über ' + gg + ' kein Sprung weniger, aber ' + a.f + ' Isotope gespart, ' + a.pct + ' Prozent.'; },
+    es: function (p) { var a = p.alt, t = p.partial ? 'No hay ruta completa con estos ajustes.' : 'Ruta lista: ' + S(p.j, 'salto', 'saltos') + '.';
+      if (!a) return t; var gg = S(a.g, 'gate', 'gates') + ' en high-sec';
+      if (p.partial) return t + ' Alternativa: una ruta completa pasando por ' + gg + '.';
+      if (a.why === 'jumps') return t + ' Alternativa: pasando por ' + gg + ', ' + S(a.d, 'salto', 'saltos') + ' menos' + (a.f > 0 ? ', y ' + a.f + ' isótopos ahorrados.' : '.');
+      return t + ' Alternativa: pasando por ' + gg + ', ningún salto menos, pero ' + a.f + ' isótopos ahorrados, un ' + a.pct + ' por ciento.'; }
+  };
+  for (var jl in JP) VTXT[jl].jp = JP[jl];
   var VLOC = { en: 'en-US', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
   // the voices of this language, best first: Edge "Natural" voices, then online voices (Google…), then the computer's own
   function voicesHere() {
@@ -121,11 +146,11 @@
     var vv = voicesHere(), want = null; try { want = localStorage.getItem(VK + '.name.' + cur); } catch (e) {}
     return vv.filter(function (v) { return v.name === want; })[0] || vv[0] || null;
   }
-  window.atVoice = function (kind, who) {
+  window.atVoice = function (kind, who, p) {
     try {
       if (localStorage.getItem(VK) !== '1' || !window.speechSynthesis) return;
       var t = (VTXT[cur] || VTXT.en)[kind]; if (!t) return;
-      var u = new SpeechSynthesisUtterance(t.replace('{n}', who || '').replace(/\s+$/, ''));
+      var u = new SpeechSynthesisUtterance(typeof t === 'function' ? t(p || {}) : t.replace('{n}', who || '').replace(/\s+$/, ''));
       u.lang = VLOC[cur] || 'en-US';
       var v = pickVoice(); if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);

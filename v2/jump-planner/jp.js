@@ -152,7 +152,7 @@ function render(){
   $('#vReset').onclick = () => { view = { yaw:0.6, pitch:0.55, zoom:1 }; draw(); };
   out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; viewMode = 'focus'; if ($('#vMode')) $('#vMode').value = 'focus'; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
   out.querySelectorAll('[data-sd]').forEach(b => b.onclick = e => { e.stopPropagation(); sendDest(+b.dataset.sd); });
-  out.querySelectorAll('[data-av]').forEach(b => b.onclick = e => { e.stopPropagation(); avAdd(b.dataset.av); go(); });
+  out.querySelectorAll('[data-av]').forEach(b => b.onclick = e => { e.stopPropagation(); avAdd(b.dataset.av); go(true); });
   const ua = $('#useAlt'); if (ua) ua.onclick = () => { const alt = route.alt; delete route.alt; const back = route; alt.alt = null; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast(`Showing the alternative route (${alt.why === 'fuel' ? 'fewer isotopes' : 'fewer jumps'}). Press “Plan the jumps” to go back to your settings.`); };
   bindCanvas(); buildPts(); draw();
 }
@@ -275,7 +275,7 @@ function alternative(a, b, pr, avoid, cur, altMax){
   }
   if (best) best.why = 'fuel'; return best;
 }
-function go(){
+function go(say){
   params = readParams();
   const a = find($('#from').value), b = find($('#to').value);
   store.set('at.jp', { ship:$('#ship').value, jdc:$('#jdc').value, jfc:$('#jfc').value, jfs:$('#jfs').value, fat0:$('#fat0').value, hsg:$('#hsg').value, alt:$('#alt').value, from:$('#from').value, to:$('#to').value, mode:$('#mode').value });
@@ -301,6 +301,14 @@ function go(){
   }
   if (route){ const fj = route.path.find((u, k) => route.types[k] === 'j'); if (fj != null) focus = fj; }
   render();
+  if (say === true && route) sayRoute();
+}
+/* voice (only when the voice is turned on, see site-nav.js): the route is ready, and what the alternative gains */
+function sayRoute(){
+  if (!window.atVoice) return;
+  const L = legs(route, params), p = { j:L.jumps, partial:!!route.partial };
+  if (route.alt){ const A = legs(route.alt, params); p.alt = { why:route.alt.why, g:A.gates, d:L.jumps - A.jumps, f:Math.max(0, Math.round(L.fuel - A.fuel)), pct:L.fuel > 0 ? Math.round((1 - A.fuel / L.fuel) * 100) : 0 }; }
+  atVoice('jp', '', p);
 }
 
 
@@ -376,8 +384,8 @@ async function init(){
   const jf = () => { $('#jfL').style.display = ship().jf ? '' : 'none'; $('#hsL').style.display = $('#altL').style.display = ship().hs ? '' : 'none'; }; jf(); $('#ship').onchange = jf;
   fillPilots(); $('#clr').onclick = clearRoute; if ($('#pilot').value) loadPilot(); else $('#pilotSt').textContent = 'Without a character, set the skills below by hand.';
   avRender(); $('#avAdd').onclick = () => { if (avAdd($('#avIn').value)) $('#avIn').value = ''; }; $('#avIn').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); if (avAdd($('#avIn').value)) $('#avIn').value = ''; } });
-  $('#go').onclick = go;
-  for (const k of ['from', 'to']) $('#' + k).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('#go').onclick = () => go(true);
+  for (const k of ['from', 'to']) $('#' + k).addEventListener('keydown', e => { if (e.key === 'Enter') go(true); });
   if (P.from && find(P.from) >= 0) go();
 }
 init();
