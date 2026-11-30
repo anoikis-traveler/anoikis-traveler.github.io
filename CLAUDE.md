@@ -15,7 +15,8 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Bannière commune : `site-nav.js` (`<script src="/site-nav.js">` juste après `<body>`).
   Écran > 760 px : si le menu ne tient pas sur une ligne (`fit()` le mesure), classe `sb-two` = logo + boutons sur une rangée fine,
   menu en dessous sur toute la largeur, lignes serrées. Écran ≤ 760 px : menu sur une ligne qui défile horizontalement.
-  `--sbh` = hauteur du bandeau, utilisée par les pages plein écran (`#stage`). Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
+  `--sbh` = hauteur du bandeau, utilisée par les pages plein écran (`#stage`) et par la barre fixe du guide (`header.top`).
+  Tout élément fixé en haut de page doit se placer à `var(--sbh)`, jamais à une hauteur écrite en dur. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es. Les textes sont dans `T.en/T.fr/T.de/T.es` (`Object.assign(T.xx, {...})`),
   repérés par `data-i18n="clé"` / `data-i18n-alt`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   Dans `guide/index.html`, si une clé est redéfinie plusieurs fois, c'est la **dernière** qui gagne : on corrige la dernière.
@@ -28,6 +29,14 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - `appraisal/`, `fitting/`, `pay/`, `dons/`, `mail/`, `admin/`
 - `tools/wh-residency/update.py` + `.github/workflows/wh-residents.yml` : le bot met à jour les données WH residents
   chaque lundi à 04:23 UTC (commits « WH residents: data update »). On ne modifie pas ces fichiers de données à la main.
+
+## Présentation du site (accueil et guide)
+- Le site ne doit pas passer pour un simple mapper de WH : l'accroche couvre tous les outils.
+- Accueil (`index.html`, textes `T` + `Object.assign` « four themes », clés `data-t`) : 4 cartes par thème, avec liens directs :
+  Carte & wormholes (Carte, Habitants des WH) · Transport & sauts (Planificateur de sauts, Route des assets) ·
+  Commerce (Estimation, Routes commerciales, Contrats, Prix d'achat max, Acheter pour recycler) · Industrie & pilotes (Planificateur de PI, Fitting, Mail).
+  Un nouvel outil = un lien dans le bon thème (4 langues) + l'accroche `lead` si c'est un outil majeur.
+- Guide : `hero_tag` / `hero_sub` (dernières définitions) présentent aussi l'ensemble des outils.
 
 ## Planificateur de sauts (`v2/jump-planner/jp.js`) : à savoir
 - **Règle absolue** : un trajet de gate à gate reste en high-sec (`!HS[v]` dans `plan()`). Ne jamais l'assouplir.
