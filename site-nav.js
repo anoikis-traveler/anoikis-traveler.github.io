@@ -95,6 +95,43 @@
     var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=17'; document.head.appendChild(sc);
   }
 
+  /* voice feedback (trial, off for everyone): ?voice=1 turns it on in this browser, ?voice=0 removes it.
+     localStorage "at.voice": "1" = speaks, "mute" = button shown but silent, absent = no button, no voice.
+     Pages call window.atVoice('sent' | 'waypoint' | 'fail', characterName) once EVE has answered. */
+  var VK = 'at.voice', vs = null;
+  try {
+    var vq = new URLSearchParams(location.search).get('voice');
+    if (vq === '1') localStorage.setItem(VK, '1'); else if (vq === '0') localStorage.removeItem(VK);
+    vs = localStorage.getItem(VK);
+  } catch (e) {}
+  var VTXT = {
+    en: { sent: 'Route sent to {n}', waypoint: 'Waypoint added for {n}', fail: 'Could not send the route to {n}' },
+    fr: { sent: 'Route envoyée à {n}', waypoint: 'Waypoint ajouté pour {n}', fail: "Échec de l'envoi de la route à {n}" },
+    de: { sent: 'Route an {n} gesendet', waypoint: 'Wegpunkt für {n} hinzugefügt', fail: 'Route an {n} konnte nicht gesendet werden' },
+    es: { sent: 'Ruta enviada a {n}', waypoint: 'Punto de ruta añadido para {n}', fail: 'No se pudo enviar la ruta a {n}' }
+  };
+  var VLOC = { en: 'en-US', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
+  window.atVoice = function (kind, who) {
+    try {
+      if (localStorage.getItem(VK) !== '1' || !window.speechSynthesis) return;
+      var t = (VTXT[cur] || VTXT.en)[kind]; if (!t) return;
+      var u = new SpeechSynthesisUtterance(t.replace('{n}', who || '').replace(/\s+$/, ''));
+      u.lang = VLOC[cur] || 'en-US';
+      var vv = speechSynthesis.getVoices().filter(function (v) { return String(v.lang).replace('_', '-').toLowerCase().indexOf(cur) === 0; });
+      if (vv.length) u.voice = vv.filter(function (v) { return v.localService; })[0] || vv[0];
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  };
+  if (vs) {
+    var vb = document.createElement('button'); vb.type = 'button'; vb.className = 'sb-voice'; vb.setAttribute('data-noi18n', '');
+    vb.style.cssText = 'background:none;border:1px solid #24314c;border-radius:4px;color:#e2e8f3;padding:2px 7px;margin-right:6px;cursor:pointer;font-size:14px';
+    var vset = function () { var on = localStorage.getItem(VK) === '1'; vb.textContent = on ? '🔊' : '🔇'; vb.title = on ? 'Voice feedback on (click to mute)' : 'Voice feedback muted (click to turn on)'; };
+    vset();
+    vb.onclick = function () { try { localStorage.setItem(VK, localStorage.getItem(VK) === '1' ? 'mute' : '1'); } catch (e) {} vset(); window.atVoice('sent', 'test'); };
+    lb.parentNode.insertBefore(vb, lb);
+    if (window.speechSynthesis) speechSynthesis.getVoices();   // Chrome loads the voices on first call
+  }
+
   function put() {
     var body = document.body;
     body.insertBefore(bar, body.firstChild);

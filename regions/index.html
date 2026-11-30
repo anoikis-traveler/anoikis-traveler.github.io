@@ -650,7 +650,7 @@ body.nf #hint{transform:translateY(-16px)}
 @media (max-width:820px){ #wInfo,#wChars{width:min(330px,calc(100vw - 24px))} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=18"></script>
+<body><script src="/site-nav.js?v=19"></script>
 <div id="stage">
   <canvas id="bgsky" aria-hidden="true"></canvas>
   <svg id="map" aria-label="3D region map"></svg>
@@ -3972,9 +3972,9 @@ async function sendWaypoint(id, add, charId){   // charId: send it to another of
   if (!t){ toast('Log in with EVE first (Characters window)', true); return; }
   if (!scopesOf(t).includes(WP_SCOPE)){ toast(`${t.charName} was logged in without "Set destination": log in again with that option ticked`, true); return; }
   try{ const q = new URLSearchParams({ add_to_beginning:'false', clear_other_waypoints:String(!add), destination_id:id });
-    await esiFor(t, `/ui/autopilot/waypoint/?${q}`, { method:'POST' }); toast(`${t.charName}: ${add ? `waypoint added: ${sysName(id)}` : `destination set: ${sysName(id)}`}`);
+    await esiFor(t, `/ui/autopilot/waypoint/?${q}`, { method:'POST' }); toast(`${t.charName}: ${add ? `waypoint added: ${sysName(id)}` : `destination set: ${sysName(id)}`}`); window.atVoice && atVoice(add ? 'waypoint' : 'sent', t.charName);
     if (!other) apSetFrom(id, add); }
-  catch(e){ toast('EVE refused the waypoint (' + e.message + '). Is the character online?', true); }
+  catch(e){ toast('EVE refused the waypoint (' + e.message + '). Is the character online?', true); window.atVoice && atVoice('fail', t.charName); }
 }
 function select(id){ pivotPilot = false; sel = id == null ? null : String(id); computeRoute(); render(); renderPanel(); }
 async function goTo(id){

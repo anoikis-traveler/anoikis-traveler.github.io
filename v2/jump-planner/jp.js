@@ -107,8 +107,8 @@ async function sendDest(idx){
   try{ const q = new URLSearchParams({ add_to_beginning:'false', clear_other_waypoints:'true', destination_id:String(ID[idx]) });
     const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + t.access_token } });
     if (!r.ok) throw new Error(r.status);
-    toast(`${p.name}: destination set: ${NAME[idx]}`); }
-  catch(e){ toast(`EVE refused the destination (${e.message}). Is ${p.name} online?`, true); }
+    toast(`${p.name}: destination set: ${NAME[idx]}`); window.atVoice && atVoice('sent', p.name); }
+  catch(e){ toast(`EVE refused the destination (${e.message}). Is ${p.name} online?`, true); window.atVoice && atVoice('fail', p.name); }
 }
 /* ---------- output ---------- */
 function render(){

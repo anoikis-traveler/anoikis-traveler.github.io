@@ -340,7 +340,7 @@ label.f{display:grid;gap:4px;font-size:12px;color:var(--dim)}
 @media (max-width:860px){.layout{grid-template-columns:1fr;grid-template-rows:60vh auto}aside{border-left:0;border-top:1px solid var(--line)}body{overflow:auto}}
 </style>
 </head>
-<body><script src="/site-nav.js?v=18"></script>
+<body><script src="/site-nav.js?v=19"></script>
 <header>
     <span class="ver" id="appVersion" title="Map version">v6.4</span>
   <form id="addForm" autocomplete="off">
@@ -2068,8 +2068,8 @@ async function setDestination(id, add, label){
     const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + tok.access_token } });
     if (r.status === 401 || r.status === 403){ cfg.wpOk = false; saveCfg(); toast('CCP refused: log in again to allow "Set destination".', true); return; }
     if (!r.ok) throw new Error('ESI ' + r.status);
-    toast(add ? `Waypoint added in game: ${name} (${tok.charName}).` : `Destination set in game: ${name} (${tok.charName}).`);
-  }catch(e){ toast('Could not set the destination: ' + e.message + '. Is the character in game?', true); }
+    toast(add ? `Waypoint added in game: ${name} (${tok.charName}).` : `Destination set in game: ${name} (${tok.charName}).`); window.atVoice && atVoice(add ? 'waypoint' : 'sent', tok.charName);
+  }catch(e){ toast('Could not set the destination: ' + e.message + '. Is the character in game?', true); window.atVoice && atVoice('fail', tok && tok.charName); }
 }
 async function tokenRequest(params){
   const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams(params) });

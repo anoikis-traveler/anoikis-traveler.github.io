@@ -46,6 +46,21 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Alternative : 6 gates jusqu'à Galeh, puis 1 saut, 6 439 isotopes (−46 %). Autres exemples au-dessus de 40 % : Shintaht, D61A-G, Y-MPWL.
   Si le calcul change, refaire la capture et les chiffres de ces 3 clés dans les 4 langues.
 
+## Voix (essai, 30/11/2026, branche `voice-trial`, pas sur `main`)
+- Retour audio quand une destination part dans EVE : `window.atVoice('sent' | 'waypoint' | 'fail', nomDuPerso)`, défini dans
+  `site-nav.js` (Web Speech API `speechSynthesis`, gratuit, rien côté serveur). Phrases en en/fr/de/es selon `at.lang`, sans le nom du système.
+- Inactif par défaut : s'active dans un navigateur avec `?voice=1` sur n'importe quelle page, et se retire avec `?voice=0`.
+  `localStorage` `at.voice` : `"1"` = parle, `"mute"` = bouton 🔇 affiché mais muet, absent = ni bouton ni voix.
+- Appelé aux 6 endroits qui envoient une destination : `v2/index.html` et `regions/index.html` (`sendWaypoint`), `map/index.html`,
+  `v2/jump-planner/jp.js` (`sendDest`), `v2/appraisal/app.js` (`sendWp`), `v2/asset-route/route.js` (`sendWaypoints`).
+  Un nouvel envoi vers EVE doit aussi appeler `atVoice`.
+- Versions dans la branche : `site-nav.js?v=19` dans toutes les pages, `jp.js?v=16`, `app.js?v=2`, `route.js?v=2`.
+
+## Idée : commandes vocales (pas commencé)
+- Exemple : « envoie à Cloporte une route pour Jita ». Navigateur : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox).
+  Gratuit, mais Chrome envoie l'audio aux serveurs de Google pour le transcrire. Le texte serait ensuite analysé dans la page
+  (perso + système), puis on appellerait la fonction d'envoi déjà en place. Bouton « appuyer pour parler » ; HTTPS déjà en place.
+
 ## En cours
 - Rien.
 

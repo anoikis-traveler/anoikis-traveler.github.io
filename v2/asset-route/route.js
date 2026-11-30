@@ -147,8 +147,8 @@ async function sendWaypoints(list, clearFirst){
       const q = new URLSearchParams({ destination_id:list[i].id, add_to_beginning:'false', clear_other_waypoints:String(clearFirst && i === 0) });
       const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + t.access_token } });
       if (!r.ok) throw new Error('EVE refused the waypoint (' + r.status + ')'); }
-    toast(list.length > 1 ? `${list.length} waypoints sent to EVE` : `Destination set: ${list[0].label}`);
-  }catch(e){ toast(e.message, true); }
+    toast(list.length > 1 ? `${list.length} waypoints sent to EVE` : `Destination set: ${list[0].label}`); window.atVoice && atVoice('sent', t.charName);
+  }catch(e){ toast(e.message, true); window.atVoice && atVoice('fail', t.charName); }
 }
 
 /* ---------- Screen ---------- */

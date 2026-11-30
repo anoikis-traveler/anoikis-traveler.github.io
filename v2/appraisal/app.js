@@ -63,8 +63,8 @@ async function sendWp(dest, add, label){
   try{ const q = new URLSearchParams({ add_to_beginning:'false', clear_other_waypoints:String(!add), destination_id:String(dest) });
     const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + t.access_token } });
     if (!r.ok) throw new Error(r.status);
-    toast(`${t.charName}: ${add ? 'waypoint added' : 'destination set'}: ${label}`); routeAdd(t, dest, add, label); }
-  catch(e){ toast(`EVE refused the waypoint (${e.message}). Is ${t.charName} online?`, true); }
+    toast(`${t.charName}: ${add ? 'waypoint added' : 'destination set'}: ${label}`); window.atVoice && atVoice(add ? 'waypoint' : 'sent', t.charName); routeAdd(t, dest, add, label); }
+  catch(e){ toast(`EVE refused the waypoint (${e.message}). Is ${t.charName} online?`, true); window.atVoice && atVoice('fail', t.charName); }
 }
 const wpBtns = (dest, label) => dest ? `<span class="wp" style="white-space:nowrap"><button type="button" class="small" data-wpfl title="Route: shorter or safer (click to switch)">${prefTxt()}</button> <button type="button" class="small" data-wpset="${dest}" data-wpl="${esc(label)}" title="Set destination in EVE">⤳ Set dest.</button> <button type="button" class="small" data-wpadd="${dest}" data-wpl="${esc(label)}" title="Add a waypoint in EVE">+ Waypoint</button></span>` : '';
 function wireWp(root){
