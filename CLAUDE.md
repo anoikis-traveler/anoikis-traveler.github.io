@@ -33,17 +33,20 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   et aucune alternative vers le 0.0 n'était possible.
 - `alternative()` propose l'encadré orange dans deux cas, avec au plus `alt` gates (6 par défaut) :
   1. moins de sauts (`why = 'jumps'`), avec le plus petit nombre de gates possible ;
-  2. sinon, autant de sauts ou moins, mais au moins `FUEL_MIN` (10 %) d'isotopes en moins (`why = 'fuel'`, mode `'fuel'` de `plan()`).
+  2. sinon, autant de sauts ou moins, mais au moins `FUEL_MIN` (40 %, choisi le 30/11/2026 : en dessous, le détour ne vaut pas la peine) d'isotopes en moins (`why = 'fuel'`, mode `'fuel'` de `plan()`).
      Chaque gate en plus doit faire gagner au moins `GATE_MIN` (5 %) d'isotopes en plus.
 - La route principale prend déjà jusqu'à `hsg` gates (8 par défaut). L'alternative « moins de sauts » n'apparaît donc
   que si `hsg` < `alt`. L'alternative « isotopes » apparaît aussi avec les réglages par défaut.
 - Test hors navigateur : extraire `prepare/plan/legs/alternative` de `jp.js` et les lancer avec Node sur `systems.json` et `gates.json`.
-  Depuis Amarr (Anshar, compétences à 5, réglages par défaut), 162 destinations en 0.0 sur 301 à moins de 22 ly
-  ont une alternative « isotopes » (22 à 49 % d'économie).
-- Section du guide : 05, après le tutoriel de la carte. Image `guide/img/jump-planner.jpg` (1085×1100), clés `jp_hl_p`, `mk7_cap`, `mk7_alt`.
+- Capture d'écran : `python3 -m http.server` à la racine, puis Playwright avec `/usr/bin/google-chrome`. On remplit le
+  `localStorage` (`at.jp` = réglages, `at.jp.avoid` = `["Ahbazon"]`), on recharge la page, on attend `.ralt`, et on capture `#out`
+  sur 1100 px de haut, avec une fenêtre de 1515 px de large pour que `#out` fasse environ 1087 px et que les tableaux ne soient pas coupés.
+- Exemple du guide (section 05, `guide/img/jump-planner.jpg`, 1099×1100, `?v=2`, clés `jp_hl_p`, `mk7_cap`, `mk7_alt`) :
+  **Amarr → D-6WS1**, Anshar, compétences à 5, réglages par défaut. Ta route : 2 gates jusqu'à Hama, puis 1 saut, 11 903 isotopes.
+  Alternative : 6 gates jusqu'à Galeh, puis 1 saut, 6 439 isotopes (−46 %). Autres exemples au-dessus de 40 % : Shintaht, D61A-G, Y-MPWL.
+  Si le calcul change, refaire la capture et les chiffres de ces 3 clés dans les 4 langues.
 
 ## En cours
-- Exemple du planificateur dans le guide (Jita → Arasare, faux) : à refaire (capture avec la carte 3D, `mk7_cap`/`mk7_alt`
-  dans les 4 langues, `jp_hl_p`). `jp_hl_p` ne parle encore que de « moins de sauts » : y ajouter le cas « moins d'isotopes ».
+- Rien.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

@@ -253,7 +253,7 @@ let destIdx = -1;
 const jc = r => r.types.filter(t => t === 'j').length, gc = r => r.types.filter(t => t === 'g').length;
 // is there a better way that needs only a few high-sec stargate jumps (gates never leave high-sec)?
 // 1) fewer jumps; 2) otherwise no more jumps but clearly fewer isotopes (FUEL_MIN of the fuel at least). The smallest number of gates that gets it
-const FUEL_MIN = 0.10, GATE_MIN = 0.05;
+const FUEL_MIN = 0.40, GATE_MIN = 0.05;
 const lyOf = r => { let s = 0; for (let k = 0; k < r.types.length; k++) if (r.types[k] === 'j') s += dist(r.path[k], r.path[k + 1]); return s; };
 function smallest(run, ok, altMax){
   const hi = run(altMax); if (!ok(hi)) return null;
