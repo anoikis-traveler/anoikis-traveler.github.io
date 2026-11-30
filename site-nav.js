@@ -111,14 +111,23 @@
     es: { sent: 'Ruta enviada a {n}', waypoint: 'Punto de ruta añadido para {n}', fail: 'No se pudo enviar la ruta a {n}' }
   };
   var VLOC = { en: 'en-US', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
+  // the voices of this language, best first: Edge "Natural" voices, then online voices (Google…), then the computer's own
+  function voicesHere() {
+    var rank = function (v) { var n = String(v.name); return /natural/i.test(n) ? 0 : /online|google|neural|premium|enhanced/i.test(n) ? 1 : v.localService ? 3 : 2; };
+    return speechSynthesis.getVoices().filter(function (v) { return String(v.lang).replace('_', '-').toLowerCase().indexOf(cur) === 0; })
+      .sort(function (a, b) { return rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)); });
+  }
+  function pickVoice() {
+    var vv = voicesHere(), want = null; try { want = localStorage.getItem(VK + '.name.' + cur); } catch (e) {}
+    return vv.filter(function (v) { return v.name === want; })[0] || vv[0] || null;
+  }
   window.atVoice = function (kind, who) {
     try {
       if (localStorage.getItem(VK) !== '1' || !window.speechSynthesis) return;
       var t = (VTXT[cur] || VTXT.en)[kind]; if (!t) return;
       var u = new SpeechSynthesisUtterance(t.replace('{n}', who || '').replace(/\s+$/, ''));
       u.lang = VLOC[cur] || 'en-US';
-      var vv = speechSynthesis.getVoices().filter(function (v) { return String(v.lang).replace('_', '-').toLowerCase().indexOf(cur) === 0; });
-      if (vv.length) u.voice = vv.filter(function (v) { return v.localService; })[0] || vv[0];
+      var v = pickVoice(); if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } catch (e) {}
   };
@@ -129,7 +138,18 @@
     vset();
     vb.onclick = function () { try { localStorage.setItem(VK, localStorage.getItem(VK) === '1' ? 'mute' : '1'); } catch (e) {} vset(); window.atVoice('sent', 'test'); };
     lb.parentNode.insertBefore(vb, lb);
-    if (window.speechSynthesis) speechSynthesis.getVoices();   // Chrome loads the voices on first call
+    // voice menu: "best available" or one voice of this language, kept per language in localStorage "at.voice.name.<lang>"
+    var vm = document.createElement('select'); vm.className = 'sb-voicesel'; vm.setAttribute('data-noi18n', ''); vm.title = 'Voice';
+    vm.style.cssText = 'background:#070a12;border:1px solid #24314c;border-radius:4px;color:#e2e8f3;font-size:12px;padding:2px 4px;margin-right:6px;max-width:190px';
+    var vfill = function () {
+      if (!window.speechSynthesis) return; var vv = voicesHere(), want = ''; try { want = localStorage.getItem(VK + '.name.' + cur) || ''; } catch (e) {}
+      vm.innerHTML = '<option value="">Best voice' + (vv[0] ? ' (' + vv[0].name.replace(/^Microsoft /, '').replace(/ - .*$/, '') + ')' : '') + '</option>' +
+        vv.map(function (v) { return '<option value="' + v.name.replace(/"/g, '&quot;') + '">' + v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '') + '</option>'; }).join('');
+      vm.value = vv.some(function (v) { return v.name === want; }) ? want : '';
+    };
+    vm.onchange = function () { try { if (vm.value) localStorage.setItem(VK + '.name.' + cur, vm.value); else localStorage.removeItem(VK + '.name.' + cur); localStorage.setItem(VK, '1'); } catch (e) {} vset(); window.atVoice('sent', 'test'); };
+    lb.parentNode.insertBefore(vm, lb);
+    if (window.speechSynthesis) { vfill(); speechSynthesis.addEventListener('voiceschanged', vfill); }   // Chrome and Edge load the voices a little later
   }
 
   function put() {

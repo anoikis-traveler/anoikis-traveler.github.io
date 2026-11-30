@@ -51,10 +51,13 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   `site-nav.js` (Web Speech API `speechSynthesis`, gratuit, rien côté serveur). Phrases en en/fr/de/es selon `at.lang`, sans le nom du système.
 - Inactif par défaut : s'active dans un navigateur avec `?voice=1` sur n'importe quelle page, et se retire avec `?voice=0`.
   `localStorage` `at.voice` : `"1"` = parle, `"mute"` = bouton 🔇 affiché mais muet, absent = ni bouton ni voix.
+- Choix de la voix : les voix de la langue, les meilleures d'abord (« Natural » d'Edge, puis Online/Google, puis la voix locale
+  de l'ordinateur). Un menu dans la bannière (`.sb-voicesel`) permet d'en choisir une, gardée par langue dans `at.voice.name.<lang>`.
+  La meilleure qualité est dans Edge (voix Natural, gratuites). Pour encore mieux : voix cloud (Azure, Google, ElevenLabs) via le worker, pas fait.
 - Appelé aux 6 endroits qui envoient une destination : `v2/index.html` et `regions/index.html` (`sendWaypoint`), `map/index.html`,
   `v2/jump-planner/jp.js` (`sendDest`), `v2/appraisal/app.js` (`sendWp`), `v2/asset-route/route.js` (`sendWaypoints`).
   Un nouvel envoi vers EVE doit aussi appeler `atVoice`.
-- Versions : `site-nav.js?v=19` dans toutes les pages, `jp.js?v=16`, `app.js?v=2`, `route.js?v=2`.
+- Versions : `site-nav.js?v=20` dans toutes les pages, `jp.js?v=16`, `app.js?v=2`, `route.js?v=2`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Navigateur : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox).
