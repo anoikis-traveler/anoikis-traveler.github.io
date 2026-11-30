@@ -89,6 +89,13 @@ function legs(route, pr){
   return { rows, jumps:jr.length, gates:rows.filter(r => r.gate).reduce((s, r) => s + r.n, 0), dist:jr.reduce((s, r) => s + r.d, 0), fuel:jr.reduce((s, r) => s + r.fuel, 0), wait:t - ready, ready, fatEnd:jr.length ? jr[jr.length - 1].after : pr.fat0, jr };
 }
 
+/* the stops of a route, jumps (➜) and gate hops (⇢) in order */
+function altPath(A){
+  if (!A.rows.length) return '';
+  const first = A.rows[0].gate ? A.rows[0].from : A.rows[0].a; let h = `<b>${esc(NAME[first])}</b>`;
+  A.rows.forEach(r => { if (r.gate){ r.names.slice(1).forEach(n => { h += ` <span class="dim" title="stargate">⇢</span> ${HS[n] ? '<span style="color:#f2a74b">' : '<span>'}${esc(NAME[n])}</span>`; }); } else h += ` <span style="color:#f2a74b" title="jump">➜</span> <b>${esc(NAME[r.b])}</b>`; });
+  return `<div style="margin-top:8px;line-height:1.7"><span class="dim">Route:</span> ${h}<div class="dim" style="font-size:12px">➜ jump drive · ⇢ stargate (high-sec in orange)</div></div>`;
+}
 /* ---------- output ---------- */
 function render(){
   const out = $('#out'), pr = params;
@@ -100,7 +107,7 @@ function render(){
         ? `<div class="how warn">A jump drive cannot land in high-sec, and you accept no high-sec stargate jumps. The jumps below take you to <b>${nm}</b>, <b>${fmt(route.gap, 2)} ly</b> from <b>${dn}</b>: allow some high-sec stargate jumps to finish the trip by gate.</div>`
         : `<div class="how warn">No complete route with these settings. The closest you can get is <b>${nm}</b>, still <b>${fmt(route.gap, 2)} ly</b> from <b>${dn}</b>: ${HS[destIdx] ? 'a jump drive cannot land in high-sec.' : 'the gap is wider than your jump range, with no stop in between that works.'} ${pr.sh.hs ? 'Allow more high-sec stargate jumps, raise Jump Drive Calibration or remove avoided systems.' : 'Raise Jump Drive Calibration or remove avoided systems (only jump freighters and black ops can use high-sec stargates as a shortcut).'} The route below leads to that closest stop.</div>`; }
     if (route.alt){ const A = legs(route.alt, pr), cur = route.partial;
-      html += `<div class="how alt"><b>${cur ? 'A complete route exists with a few high-sec gate jumps' : (L.jumps - A.jumps) + ' jump' + (L.jumps - A.jumps > 1 ? 's' : '') + ' fewer is possible with ' + A.gates + ' high-sec gate jump' + (A.gates > 1 ? 's' : '')}</b>: ${A.jumps} jumps, ${A.gates} gate jumps, ${fmt(A.dist, 2)} ly, ${fmt(A.fuel)} isotopes, fatigue at the end ${mins(A.fatEnd)} (now ${mins(L.fatEnd)}). <button type="button" class="small" id="useAlt">Show this route</button></div>`; }
+      html += `<div class="how alt"><b>${cur ? 'A complete route exists with a few high-sec gate jumps' : (L.jumps - A.jumps) + ' jump' + (L.jumps - A.jumps > 1 ? 's' : '') + ' fewer is possible with ' + A.gates + ' high-sec gate jump' + (A.gates > 1 ? 's' : '')}</b>: ${A.jumps} jumps, ${A.gates} gate jumps, ${fmt(A.dist, 2)} ly, ${fmt(A.fuel)} isotopes, fatigue at the end ${mins(A.fatEnd)} (now ${mins(L.fatEnd)}). <button type="button" class="small" id="useAlt">Show this route</button>${altPath(A)}</div>`; }
     html += `<div class="kpis"><div><small>Jumps</small><b>${L.jumps}</b></div>${pr.sh.hs ? `<div><small>High-sec gate jumps</small><b>${L.gates}</b></div>` : ''}<div><small>Distance</small><b>${fmt(L.dist, 2)} ly</b></div><div><small>Isotopes</small><b>${fmt(L.fuel)}</b></div><div><small>Time between first and last jump</small><b>${mins(L.wait)}</b></div><div><small>Fatigue at the end</small><b>${mins(L.fatEnd)}</b></div><div><small>Ready to jump again in</small><b>${mins(L.ready)}</b></div></div>`;
     let ji = 0;
     html += `<div class="tw"><table class="compact"><thead><tr><th>#</th><th>From</th><th>To</th><th>Region</th><th class="r">Sec</th><th class="r">Distance</th><th class="r">Isotopes</th><th class="r">Fatigue before</th><th class="r">Fatigue after</th><th class="r">Wait after</th></tr></thead><tbody>`
