@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Anoikis Traveler · Statistiques</title>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+
+:root{--bg:#070a12;--panel:#0e1424;--line:#24314c;--text:#e2e8f3;--dim:#8b98b0;--accent:#f2a74b;--ok:#5fd68a;--bad:#ef5a5a;--gold:#e8c25a;
+  --display:"Saira Condensed",sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",monospace;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--body)}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font:700 28px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 4px}
+h1 a{color:inherit;text-decoration:none} h1 b{color:var(--accent)}
+h2{font:700 18px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:24px 0 8px;color:var(--dim)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0}
+.dim{color:var(--dim)} .ok{color:var(--ok)} .bad{color:var(--bad)}
+button{font:600 14px var(--body);background:#141c30;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--accent);color:#1a1004;border-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13.5px} td,th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:500} code{font-family:var(--mono);color:var(--gold)}
+select{background:#141c30;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px}
+#msg{min-height:1.5em}
+
+main{max-width:1180px}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.metrics div{background:#141c30;border:1px solid var(--line);border-radius:5px;padding:10px}
+.metrics dt{color:var(--dim);font-size:13px}.metrics dd{margin:3px 0 0;font:600 16px var(--mono);color:var(--accent)}
+.scroll{overflow:auto}.number{text-align:right;font-family:var(--mono);white-space:nowrap}
+.chart{display:grid;gap:12px;margin:15px 0}.week{display:grid;grid-template-columns:5em 1fr;gap:10px}
+.series{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:4px 8px;align-items:center}
+.track{background:#1b263b;height:9px}.track span{display:block;height:100%;background:var(--accent)}.track .paid{background:#8fb0d8}
+.legend{display:flex;flex-wrap:wrap;gap:12px}.legend b{color:var(--accent)}.legend .paid{color:#8fb0d8}
+@media(max-width:450px){.series{grid-template-columns:minmax(0,1fr) 6.4em}.series .number{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<h1><a href="../">Anoikis <b>Traveler</b></a> · Statistiques</h1>
+<p id="message" class="dim" role="status">Connecte-toi avec EVE Online pour accéder aux statistiques privées.</p>
+<button type="button" class="primary" id="login">Se connecter avec EVE</button>
+<section id="dashboard" hidden>
+<button type="button" id="reload">Actualiser</button>
+<button type="button" id="logout">Se déconnecter</button>
+<section class="card">
+<h2>Wallet de Sava Yesh</h2>
+<p id="coverage" class="dim"></p>
+<dl id="wallet-metrics" class="metrics"></dl>
+<h3>Encaissements sur quatre semaines glissantes</h3>
+<p class="dim">Paiements crédités, regroupés à la date du transfert. Une semaine incomplète pour les dons reste sans barre.</p>
+<div class="legend"><b>Dons</b><b class="paid">Paiements crédités</b></div>
+<div class="chart" id="cash-chart"></div>
+<details><summary>Dons récents · 100 maximum</summary>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Donateur (ID EVE)</th><th class="number">Montant</th><th>Motif</th></tr></thead><tbody id="donations"></tbody></table></div></details>
+<details><summary>Paiements des cartes · 100 maximum</summary>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Émetteur</th><th class="number">Montant</th><th>Carte</th><th>État</th><th>Motif</th></tr></thead><tbody id="payments"></tbody></table></div></details>
+</section>
+<section class="card">
+<h2>Ouverture et fréquentation des cartes</h2>
+<p class="dim">Les visites sont comptées à partir de l’installation. EVE identifie les personnages. Plusieurs personnages peuvent appartenir à un même compte.</p>
+<dl id="map-metrics" class="metrics"></dl>
+<div class="scroll"><table><thead><tr><th>Carte</th><th class="number">Visiteurs distincts</th><th class="number">Sur 30 j</th><th class="number">Personnages en ligne</th><th class="number">Connexions</th><th>Échéance</th></tr></thead><tbody id="maps"></tbody></table></div>
+</section>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const SSO = 'https://login.eveonline.com/v2/oauth';
+const ROOT = new URL('../', location.href).href;
+const KEY = 'at.privateStats.pkce';
+let site, socket, pending = null, sequence = 0;
+const amount = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:2});
+const isk = n => n == null ? '—' : amount.format(n / 1e6) + ' M ISK';
+const when = t => t ? new Date(t).toLocaleString('fr-FR', {dateStyle:'short', timeStyle:'short'}) : '—';
+const day = t => new Date(t).toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', timeZone:'UTC'});
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/[+]/g,'-').replace(/[/]/g,'_').replace(/=+$/,'');
+const message = (text, error = false) => { $('message').textContent = text; $('message').className = error ? 'bad' : 'dim'; };
+
+function request(op, fields = {}){
+  if (!socket || socket.readyState !== WebSocket.OPEN || pending) return Promise.reject(new Error('Connexion indisponible.'));
+  return new Promise((resolve,reject) => {
+    const id = ++sequence;
+    const timer = setTimeout(() => { pending = null; reject(new Error('Délai de réponse dépassé.')); }, 20000);
+    pending = { id, resolve, reject, timer };
+    socket.send(JSON.stringify({id, op, ...fields}));
+  });
+}
+
+function connect(){
+  return new Promise((resolve,reject) => {
+    const url = new URL(site.live);
+    url.protocol = 'wss:'; url.pathname = '/ws';
+    socket = new WebSocket(url);
+    const timer = setTimeout(() => {socket.close(); reject(new Error('Serveur indisponible.'));}, 15000);
+    socket.onopen = () => {clearTimeout(timer); resolve();};
+    socket.onerror = () => {clearTimeout(timer); reject(new Error('Serveur indisponible.'));};
+    socket.onclose = () => {
+      clearTimeout(timer);
+      if (pending){clearTimeout(pending.timer); pending.reject(new Error('Connexion terminée.')); pending = null;}
+      clearDashboard();
+    };
+    socket.onmessage = ({data}) => {
+      if (data === 'pong') return;
+      const reply = JSON.parse(data);
+      if (!pending || pending.id !== reply.id) return;
+      const current = pending; pending = null; clearTimeout(current.timer);
+      if (reply.ok) current.resolve(reply); else current.reject(new Error(reply.error || 'Accès refusé.'));
+    };
+  });
+}
+function clearDashboard(){
+  $('dashboard').hidden = true; $('login').hidden = false;
+  for (const id of ['wallet-metrics','map-metrics','cash-chart','donations','payments','maps','coverage']) $(id).replaceChildren();
+}
+function element(tag, value){
+  const node = document.createElement(tag); node.textContent = value; return node;
+}
+function metrics(id, values){
+  $(id).replaceChildren(...values.map(([label,value]) => {
+    const card = document.createElement('div');
+    card.append(element('dt',label),element('dd',value)); return card;
+  }));
+}
+function table(id, rows, numeric, columns){
+  const target = $(id); target.replaceChildren();
+  if (!rows.length){
+    const row = target.insertRow(); const cell = row.insertCell();
+    cell.colSpan = columns; cell.textContent = 'Aucune ligne disponible.'; return;
+  }
+  for (const fields of rows){
+    const row = target.insertRow();
+    fields.forEach((value,i) => {
+      const cell = row.insertCell(); cell.textContent = value ?? '—'; if (numeric.includes(i)) cell.className = 'number';
+    });
+  }
+}
+function chart(weeks){
+  const limit = Math.max(1,...weeks.flatMap(w => [w.donations || 0,w.credited]));
+  const rows = weeks.map(week => {
+    const row = document.createElement('div'); row.className = 'week';
+    const series = document.createElement('div'); series.className = 'series';
+    [[week.donations,'Dons',''],[week.credited,'Paiements crédités','paid']].forEach(([value,label,cls]) => {
+      const track = document.createElement('div'); track.className = 'track'; track.setAttribute('aria-hidden','true');
+      if (value !== null){
+        const bar = document.createElement('span'); bar.className = cls; bar.style.width = (100 * value / limit) + '%'; track.append(bar);
+      }
+      const text = element('span',isk(value)); text.className = 'number'; text.setAttribute('aria-label',label + ' ' + (value === null ? 'couverture partielle' : isk(value)));
+      series.append(track,text);
+    });
+    row.append(element('span',day(week.start)),series); return row;
+  });
+  $('cash-chart').replaceChildren(...rows);
+}
+function render(data){
+  const {maps,users,summary} = data;
+  $('coverage').textContent = data.sampledAt ? 'Wallet synchronisé le ' + when(data.sampledAt) + '. Journal consulté depuis le ' + when(data.oldest) + '.' : 'Aucun relevé du wallet disponible. Sava Yesh peut le lier sur la page Payments.';
+  metrics('wallet-metrics', [['Dons dans le journal consulté',isk(summary.donations)],['Paiements crédités sur 30 j',isk(summary.credited30)],['En attente · '+summary.pendingCount+' paiements',isk(summary.pending)]]);
+  const active = maps.filter(m => m.paidUntil > data.now);
+  metrics('map-metrics', [['Propriétaires de carte',maps.length],['Propriétaires ayant ouvert leur carte',data.ownersOpened],['Personnages distincts sur 30 j',users.recent],['Personnages distincts enregistrés',users.all_pilots],['Cartes payantes actives',active.length],['Échéances dans les 7 jours',active.filter(m => m.paidUntil <= data.now + 7 * 864e5).length]]);
+  chart(data.weeks);
+  table('donations',data.donations.map(d => [when(d.date),d.sender,isk(d.amount),d.reason || '—']),[2],4);
+  table('payments',data.payments.map(d => [when(d.date),d.sender,isk(d.amount),d.map,d.status,d.reason || '—']),[2],6);
+  table('maps',[...maps].sort((a,b) => b.recent - a.recent || a.name.localeCompare(b.name)).map(m => [m.name,m.visitors,m.recent,m.online,m.sockets,when(m.paidUntil)]),[1,2,3,4],6);
+}
+async function refresh(){
+  $('reload').disabled = true;
+  try { const reply = await request('privateStats'); render(reply.data); }
+  catch (error) { clearDashboard(); socket?.close(); throw error; }
+  finally { $('reload').disabled = false; }
+}
+$('reload').onclick = () => refresh().catch(error => message(error.message,true));
+$('logout').onclick = () => { clearDashboard(); socket?.close(); message('Déconnecté.'); };
+$('login').onclick = async () => {
+  try {
+    const verifier = b64(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+    const state = 'ps' + b64(crypto.getRandomValues(new Uint8Array(16)));
+    sessionStorage.setItem(KEY,JSON.stringify({verifier,state}));
+    location.href = SSO + '/authorize/?' + new URLSearchParams({response_type:'code',redirect_uri:ROOT,client_id:site.clientId,code_challenge:challenge,code_challenge_method:'S256',state});
+  } catch(error) {message(error.message,true);}
+};
+(async () => {
+  $('login').disabled = true;
+  try {
+    const config = await fetch('../site.json',{cache:'no-store'});
+    if (!config.ok) throw new Error('Configuration Anoikis indisponible.');
+    site = await config.json(); $('login').disabled = false;
+    const query = new URLSearchParams(location.search);
+    if (!query.has('code')) return;
+    history.replaceState(null,'',location.pathname);
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    sessionStorage.removeItem(KEY);
+    if (!saved || saved.state !== query.get('state')) throw new Error('Connexion interrompue. Réessaie depuis cette page.');
+    const response = await fetch(SSO+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',code:query.get('code'),client_id:site.clientId,code_verifier:saved.verifier,redirect_uri:ROOT})});
+    if (!response.ok) throw new Error('Connexion refusée par EVE Online.');
+    const token = await response.json();
+    await connect();
+    const identity = await request('auth',{token:token.access_token});
+    await refresh();
+    $('dashboard').hidden = false; $('login').hidden = true; message('Connecté · ' + identity.name);
+  } catch(error) { socket?.close(); clearDashboard(); message(error.message,true); }
+})();
+</script>
+</body>
+</html>
