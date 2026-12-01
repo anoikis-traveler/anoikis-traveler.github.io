@@ -230,3 +230,10 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', adopt); else adopt();
 })();
+
+// Shared audience counter, kept separate from navigation.
+{
+  const audienceScript = document.createElement('script');
+  audienceScript.src = '/site-audience.js';
+  document.head.append(audienceScript);
+}

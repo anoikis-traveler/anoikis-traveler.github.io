@@ -52,6 +52,11 @@ main{max-width:1180px}
 <button type="button" id="reload">Actualiser</button>
 <button type="button" id="logout">Se déconnecter</button>
 <section class="card">
+<h2>Fréquentation du site et du guide</h2>
+<p id="audience-coverage" class="dim"></p>
+<div class="scroll"><table><thead><tr><th>Rubrique</th><th class="number">24 heures</th><th class="number">7 jours</th><th class="number">30 jours</th></tr></thead><tbody id="audience"></tbody></table></div>
+</section>
+<section class="card">
 <h2>Wallet de Sava Yesh</h2>
 <p id="coverage" class="dim"></p>
 <dl id="wallet-metrics" class="metrics"></dl>
@@ -127,7 +132,7 @@ function connect(){
 }
 function clearDashboard(){
   $('dashboard').hidden = true; $('login').hidden = false; mapData = null;
-  for (const id of ['wallet-metrics','map-metrics','cash-chart','donations','payments','maps','coverage','free-mode','map-coverage','weekly-coverage','opening-chart']) $(id).replaceChildren();
+  for (const id of ['audience','audience-coverage','wallet-metrics','map-metrics','cash-chart','donations','payments','maps','coverage','free-mode','map-coverage','weekly-coverage','opening-chart']) $(id).replaceChildren();
 }
 function element(tag, value){
   const node = document.createElement(tag); node.textContent = value; return node;
@@ -223,6 +228,13 @@ function visitorDetails(map){
 }
 function render(data){
   const {maps,users,summary} = data;
+  $('audience-coverage').textContent = data.audienceSince
+    ? 'Navigateurs distincts depuis le ' + when(data.audienceSince) + '. Un navigateur qui visite les deux rubriques compte une fois dans chacune.'
+    : 'Aucune visite enregistrée depuis l’activation du suivi.';
+  table('audience',[['site','Site principal'],['guide','Guide']].map(([key,label]) => {
+    const counts = data.audience?.[key];
+    return [label,counts?.day || 0,counts?.week || 0,counts?.month || 0];
+  }),[1,2,3],4);
   $('coverage').textContent = data.sampledAt ? 'Wallet synchronisé le ' + when(data.sampledAt) + '. Journal consulté depuis le ' + when(data.oldest) + '.' : 'Aucun relevé du wallet disponible. Sava Yesh peut le lier sur la page Payments.';
   metrics('wallet-metrics', [['Dons dans le journal consulté',isk(summary.donations)],['Paiements crédités sur 30 j',isk(summary.credited30)],['En attente · '+summary.pendingCount+' paiements',isk(summary.pending)]]);
   const active = maps.filter(m => m.paidUntil > data.now);
