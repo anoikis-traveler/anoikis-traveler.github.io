@@ -295,6 +295,8 @@ body.splashing > :not(.sovsplash),body.splashing .widget,body.splashing .hubcard
 .winlist h5{margin:8px 0 3px;font:700 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .winlist .wg{display:flex;flex-wrap:wrap;gap:4px}
 .winlist button{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px}
+.winlist a.owner-link{display:inline-flex;align-items:center;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:4px;text-decoration:none}
+.winlist a.owner-link:hover,.winlist a.owner-link:focus-visible{border-color:var(--accent)}
 .winlist button i{font-style:normal;color:var(--accent)}
 .winlist button i:empty{display:none}
 #wView{width:max-content;max-width:300px}
@@ -5303,6 +5305,9 @@ const WINS = [ ['Your group', [['wChars', 'Characters'], ['wWatch', 'Pilots'], [
   ['Maps', [['wChain', 'Chain', '#btnChain'], ['wStats', 'Statistics', '#btnStats'], ['wAct', 'Active systems', '#btnAct'], ['wMine', 'My pilots', '#btnMine'], ['wSigs', 'Signatures', '#btnSigs'], ['wHold', 'WH holders', '#btnHold'], ['wHubs', 'Hub routes', '#btnHubr'], ['wJb', 'Jump bridges', '#btnJb'], ['wAssets', 'Assets', '#btnAssets']]],
   ['Settings', [['wCols', 'Colours', '#btnCols'], ['wSet', 'Settings', '#btnSet']]],
   ['Site owner', [['wWhc', 'Holes by pilot', '#btnWhc'], ['wCnt', 'Counters', '#btnCnt'], ['wBan', 'Forum banner', '#btnBan'], ['wAdmin', 'Admin', '#navAdmin'], ['wPay', 'Payments', '#navPay']]] ];
+// The dashboard separately enforces these character IDs on the Worker.
+const PRIVATE_STATS_CHARS = new Set([1199302756, 205216311, 95517185, 1578396053]);
+const canSeePrivateStatsLink = character => !DEMO && PRIVATE_STATS_CHARS.has(Number(character?.charId));
 const winOf = id => WINS.flatMap(g => g[1]).find(w => w[0] === id);
 function openWin(id, on){
   const el = $('#' + id), w = winOf(id); if (!el) return;
@@ -5313,8 +5318,9 @@ function openWin(id, on){
 }
 function renderViewMenu(){   // the View window lists every window: lit when open, dashed when folded
   const m = $('#winList'); if (!m) return; const own = !$('#navAdmin').hidden;
-  m.innerHTML = WINS.filter(g => g[0] !== 'Site owner' || own).map(([g, ws]) => `<h5>${g}</h5><div class="wg">` + ws.map(([id, label]) => { const el = $('#' + id), open = !el.hidden, fold = open && el.classList.contains('folded');
-    return `<button type="button" aria-pressed="${open}" class="${fold ? 'fd' : ''}" data-win="${id}" title="${fold ? 'Folded at the bottom left: click to open it' : open ? 'Click to close it' : 'Click to open it where it was'}"><i>${open ? (fold ? '▁' : '✓') : ''}</i>${esc(label)}</button>`; }).join('') + '</div>').join('');
+  const stats = canSeePrivateStatsLink(tok);
+  m.innerHTML = WINS.filter(g => g[0] !== 'Site owner' || own || stats).map(([g, ws]) => `<h5>${g}</h5><div class="wg">` + (g === 'Site owner' && !own ? [] : ws).map(([id, label]) => { const el = $('#' + id), open = !el.hidden, fold = open && el.classList.contains('folded');
+    return `<button type="button" aria-pressed="${open}" class="${fold ? 'fd' : ''}" data-win="${id}" title="${fold ? 'Folded at the bottom left: click to open it' : open ? 'Click to close it' : 'Click to open it where it was'}"><i>${open ? (fold ? '▁' : '✓') : ''}</i>${esc(label)}</button>`; }).join('') + (g === 'Site owner' && stats ? '<a class="owner-link" href="../private-stats/">Private dashboard</a>' : '') + '</div>').join('');
   m.querySelectorAll('[data-win]').forEach(b => b.onclick = () => { const el = $('#' + b.dataset.win); openWin(b.dataset.win, el.hidden || el.classList.contains('folded')); renderViewMenu(); });
 }
 function setupViewMenu(){
