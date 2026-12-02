@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="gate.js?v=3"></script>
+<script src="gate.js?v=7"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anoikis Traveler · Region map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="i18n.js?v=19"></script>
+<script src="i18n.js?v=20"></script>
 <style>
 /* Region map: real EVE coordinates in 3D, live position from the mapper's EVE login, wormholes from the mapper. */
 :root{
@@ -704,7 +704,7 @@ body.nf #hint{transform:translateY(-16px)}
 #btnMode:hover:not(:disabled){background:#ffc06a}
 </style>
 </head>
-<body><script src="/site-nav.js?v=27"></script>
+<body><script src="/site-nav.js?v=28"></script>
 <div id="stage">
   <canvas id="bgsky" aria-hidden="true"></canvas>
   <svg id="map" aria-label="3D region map"></svg>
@@ -1736,7 +1736,7 @@ function shareOpen(){
   return share.ready;
 }
 function shareClose(){
-  share.owner = ''; share.map = null; share.charId = null;
+  share.owner = ''; share.map = null; share.charId = null; share.tools = false;
   if (share.ws){ share.byUs = share.ws; try{ share.ws.close(); }catch(e){} }
   share.ws = null; share.ready = null;
 }
@@ -1767,10 +1767,14 @@ async function shareConnect(){
     // which map: the one this character uses in the mapper, else their own, else one they were given access to
     let owner = (store.get(CK.slot + tok.charId, null) || {}).mapOwner || '';
     const access = await shareGet(`access/${share.uid}`).catch(() => null) || {};
-    const isOwner = share.uid === site.owner || !!(await shareGet(`owners/${share.uid}`).catch(() => null));
+    const ownRec = share.uid === site.owner ? null : await shareGet(`owners/${share.uid}`).catch(() => null);
+    const isOwner = share.uid === site.owner || !!ownRec;
+    if (ownRec){ const want = ownRec.tools === true ? true : null, has = await shareGet(`maps/${share.uid}/tools`).catch(() => null);   // the site owner's "all tools" grant, copied onto the map so its players can read it
+      if ((has === true) !== (want === true)) await shareSend({ op:'put', path:`maps/${share.uid}/tools`, data:want }).catch(() => {}); }
     if (!(owner && (owner === share.uid ? isOwner : access[owner]))) owner = isOwner ? share.uid : access[site.owner] ? site.owner : Object.keys(access)[0] || '';
     if (!owner){ share.owner = ''; share.map = null; shareState('none'); readMapper(); render(); renderWatch(); renderChars(); return; }
     share.owner = owner;
+    share.tools = owner === site.owner || (await shareGet(`maps/${owner}/tools`).catch(() => null)) === true; saveEnt();
     share.ownerName = owner === share.uid ? share.name : await shareGet(`maps/${owner}/ownerName`).catch(() => '') || '';
     const [data, pilots] = await Promise.all([shareGet(`maps/${owner}/data`), shareGet(`maps/${owner}/pilots`)]);
     shareApply('/', { data, pilots }); store.set('whmap.reg.payMap', payMapName()); renderChars();
@@ -2113,9 +2117,10 @@ async function renderAcc(){
       <select id="accRole" aria-label="Access right" style="width:auto"><option value="edit">Can edit</option><option value="view">Read only</option></select>
       <button type="submit" class="primary">Invite</button></form><div id="accList"><p class="dim">Loading…</p></div>`;
     if (siteOwner) h += `<h4>Site owner · give someone their own map</h4>
-      <p class="note">They can then create a separate map and manage its access. They never see your map, and you never see theirs, unless one invites the other.</p>
+      <p class="note">They can then create a separate map and invite players up to the limit. Tick <b>All tools</b> to open every page to their map. Admin stays yours only.</p><p class="note"> They never see your map, and you never see theirs, unless one invites the other.</p>
       <form id="ownForm2" class="row" autocomplete="off"><input id="ownName2" placeholder="Future map owner's in-game name" aria-label="Map owner's name">
       <label class="row" style="gap:4px;flex:0 0 auto">Max <input type="number" id="ownMax2" value="10" min="1" max="50" style="width:56px;flex:0 0 auto;min-width:0"> chars</label>
+      <label class="row" style="gap:4px;flex:0 0 auto" title="Everyone on their map can open every tool: trade routes, buy to reprocess, max buy price, contracts… Admin stays yours only."><input type="checkbox" id="ownTools2" style="flex:0 0 auto;min-width:0"> All tools</label>
       <button type="submit" class="primary">Allow</button></form><div id="ownList2"><p class="dim">Loading…</p></div>`;
   }
   box.innerHTML = h;
@@ -2193,13 +2198,17 @@ async function accLoadOwners(){
     const o = await shareGet('owners') || {};
     const ids = Object.keys(o).sort((a, b) => String(o[a].name).localeCompare(String(o[b].name)));
     if (!ids.length){ box.innerHTML = '<p class="note">Nobody else has their own map yet.</p>'; return; }
-    box.innerHTML = `<table><tr><th>Map owner</th><th>Corporation</th><th class="r">Max chars</th><th></th></tr>${ids.map(u => `
+    box.innerHTML = `<table><tr><th>Map owner</th><th>Corporation</th><th class="r">Max chars</th><th title="Everyone on their map can open every tool: trade routes, buy to reprocess, max buy price, contracts… Admin stays yours only.">All tools</th><th></th></tr>${ids.map(u => `
       <tr><td><b>${esc(o[u].name)}</b></td><td>${esc(o[u].corp || '–')}</td>
       <td class="r"><input type="number" min="1" max="50" value="${Number(o[u].max || 10)}" data-omax="${esc(u)}" style="width:56px" aria-label="Max characters for ${esc(o[u].name)}"></td>
+      <td><input type="checkbox" data-otools="${esc(u)}"${o[u].tools === true ? ' checked' : ''} aria-label="All tools for ${esc(o[u].name)}'s map"></td>
       <td class="r"><button type="button" class="small" data-odel="${esc(u)}">Remove</button></td></tr>`).join('')}</table>`;
     box.querySelectorAll('[data-omax]').forEach(x => x.onchange = async () => {
       const v = Math.max(1, Math.min(50, Number(x.value) || 10));
       try{ await shareSend({ op:'put', path:`owners/${x.dataset.omax}/max`, data:v }); toast('Limit updated'); }catch(e){ toast('Change refused: ' + e.message, true); } });
+    box.querySelectorAll('[data-otools]').forEach(x => x.onchange = async () => {
+      try{ await shareSend({ op:'put', path:`owners/${x.dataset.otools}/tools`, data:x.checked ? true : null }); toast(x.checked ? 'All tools allowed on their map' : 'All tools removed from their map'); }
+      catch(e){ x.checked = !x.checked; toast('Change refused: ' + e.message, true); } });
     box.querySelectorAll('[data-odel]').forEach(x => x.onclick = async () => {
       try{ await shareSend({ op:'del', path:`owners/${x.dataset.odel}` }); toast('This player can no longer use their own map.'); accLoadOwners(); }catch(e){ toast('Removal refused: ' + e.message, true); } });
   }catch(e){ box.innerHTML = `<p class="bad">Cannot read the list: ${esc(e.message)}</p>`; }
@@ -2212,7 +2221,7 @@ async function accAddOwner(){
     if ('eve-' + c.id === share.uid){ toast('You already own your map.', true); return; }
     let corp = '';
     try{ const ch = await (await fetch(`${ESI}/characters/${c.id}/`)).json(); corp = (await (await fetch(`${ESI}/corporations/${ch.corporation_id}/`)).json()).name || ''; }catch(e){}
-    await shareSend({ op:'put', path:`owners/eve-${c.id}`, data:{ name:c.name, corp, max, t:Date.now() } });
+    await shareSend({ op:'put', path:`owners/eve-${c.id}`, data:{ name:c.name, corp, max, ...($('#ownTools2').checked ? { tools:true } : {}), t:Date.now() } });
     toast(`${c.name}${corp ? ' (' + corp + ')' : ''} can now create their own map.`); $('#ownName2').value = ''; accLoadOwners();
   }catch(e){ toast('Refused: ' + e.message, true); }
 }
@@ -3564,7 +3573,7 @@ function renderWatch(){
 // payment reason: it names the MAP (its owner), so any member can pay for the whole group
 const payMapName = () => share.owner ? (share.ownerName || (share.owner === share.uid ? share.name : '')) : '';
 /* the subscription of your map, kept for the market tools pages (Trade routes, Buy to reprocess, Max buy price, Contracts, Contract watch) */
-function saveEnt(){ try{ const s = share.sub || {}; store.set('at.ent', { site:!!siteMap(), paidMax:Number(s.paidMax) || 0, paidUntil:Number(s.paidUntil) || 0, t:Date.now() }); }catch(e){} }
+function saveEnt(){ try{ const s = share.sub || {}; store.set('at.ent', { site:!!siteMap(), tools:!!share.tools, paidMax:Number(s.paidMax) || 0, paidUntil:Number(s.paidUntil) || 0, t:Date.now() }); }catch(e){} }
 const siteMap = () => !!share.owner && ((share.site && share.owner === share.site.owner) || (share.sub && share.sub.site));
 const payV = () => `Anoikis-${payMapName()}-${store.get('whmap.reg.payTier', 10)}`;
 
@@ -5559,6 +5568,6 @@ function setupWidgets(){
 })();
 </script>
 <div id="chainMenu" class="cmenu" role="menu" hidden></div>
-<script src="contracts/watch.js?v=3"></script>
+<script src="contracts/watch.js?v=4"></script>
 </body>
 </html>

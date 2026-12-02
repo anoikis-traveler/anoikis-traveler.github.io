@@ -59,6 +59,9 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Fenêtre **Cartes & accès** (`wAcc`, groupe « Maps » de Fenêtres, fonctions `renderAcc`/`acc*` dans `v2/index.html`) : carte affichée
   par perso (`whmap.slot.<charId>`.mapOwner, partagé avec `/map/`), « Créer ma propre carte » (`op:'createMap'`), joueurs invités
   (`maps/<uid>/acl`, `slots`, `access/<invité>/<uid>`), et pour le propriétaire du site « donner une carte » (`owners/<uid>`).
+  Case « All tools » (`owners/<uid>/tools`, propriétaire du site seulement) : le propriétaire de la carte la recopie dans
+  `maps/<uid>/tools` à sa connexion, chaque joueur de la carte la lit (`share.tools` → `at.ent.tools`), et `v2/gate.js` ouvre alors
+  les outils payants. Le portefeuille et l'admin restent réservés aux persos du propriétaire du site.
   S'ouvre aussi par le bouton « 🗺 Maps & access » et la ligne « Shared map » de la fenêtre Personnages, ou `?access` dans l'URL.
 
 ## Planificateur de sauts (`v2/jump-planner/jp.js`) : à savoir
@@ -119,7 +122,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=27` dans toutes les pages (charge `/v2/i18n.js?v=19`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=28` dans toutes les pages (charge `/v2/i18n.js?v=20`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`, `trade.js?v=7`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),

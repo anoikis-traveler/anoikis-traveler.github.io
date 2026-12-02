@@ -10,7 +10,7 @@
   let ok = false;
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWNERS.includes(t.charName)) ok = true; } } }catch(e){}
   try{ for (const t of JSON.parse(localStorage.getItem('fit.chars') || '[]')) if (OWNERS.includes(t.charName)) ok = true; }catch(e){}
-  if (!PRIVATE) try{ const e = JSON.parse(localStorage.getItem('at.ent') || 'null'); if (e && (e.site || (e.paidMax >= 10 && e.paidUntil > Date.now()))) ok = true; }catch(e){}
+  if (!PRIVATE) try{ const e = JSON.parse(localStorage.getItem('at.ent') || 'null'); if (e && (e.site || e.tools || (e.paidMax >= 10 && e.paidUntil > Date.now()))) ok = true; }catch(e){}
   if (ok || (!PRIVATE && /[?&]code=/.test(location.search))) return;
   let fr = false; try{ fr = (new URLSearchParams(location.search).get('lang') || localStorage.getItem('at.lang') || navigator.language || '').slice(0, 2) === 'fr'; }catch(e){}
   document.documentElement.style.background = '#03050b';
