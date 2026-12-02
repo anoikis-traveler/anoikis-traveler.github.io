@@ -493,6 +493,53 @@ const RX = [
   X('Pick up everything in the shortest way', 'Tout récupérer par le chemin le plus court', 'Alles auf dem kürzesten Weg einsammeln', 'Recogerlo todo por el camino más corto');
   X('The site reads the assets of your character, keeps the high-sec stations and finds the shortest trip through them, region after region, without ever leaving high-sec.', 'Le site lit les assets de ton personnage, garde les stations high-sec et trouve le trajet le plus court qui les traverse, région après région, sans jamais quitter le high-sec.', 'Die Seite liest den Besitz deines Charakters, behält die High-Sec-Stationen und findet die kürzeste Reise durch sie, Region für Region, ohne je das High-Sec zu verlassen.', 'El sitio lee los activos de tu personaje, conserva las estaciones high-sec y encuentra el viaje más corto a través de ellas, región por región, sin salir nunca del high-sec.');
 }
+{ const X = (en, fr, de, es) => { D[en] = [fr, de, es]; }, R = (re, fr, de, es) => { RX.push([re, fr, de, es]); };
+  // Maps & access (v2, 02/12/2026)
+  X('Maps & access', 'Cartes & accès', 'Karten & Zugang', 'Mapas y acceso'); X('🗺 Maps & access', '🗺 Cartes & accès', '🗺 Karten & Zugang', '🗺 Mapas y acceso');
+  X('Maps & access: choose the map, invite players', 'Cartes & accès : choisir la carte, inviter des joueurs', 'Karten & Zugang: Karte wählen, Spieler einladen', 'Mapas y acceso: elegir el mapa, invitar jugadores');
+  X('Create my own map', 'Créer ma propre carte', 'Eigene Karte erstellen', 'Crear mi propio mapa'); X('Create my own map (free)', 'Créer ma propre carte (gratuit)', 'Eigene Karte erstellen (kostenlos)', 'Crear mi propio mapa (gratis)');
+  X('Ask the owner of your group\'s map to add this character, or create your own map.', 'Demande au propriétaire de la carte de ton groupe d\'ajouter ce perso, ou crée ta propre carte.', 'Bitte den Besitzer der Karte deiner Gruppe, diesen Charakter hinzuzufügen, oder erstelle deine eigene Karte.', 'Pide al propietario del mapa de tu grupo que añada este personaje, o crea tu propio mapa.');
+  X('Opens its own map', 'Ouvre sa propre carte', 'Öffnet die eigene Karte', 'Abre su propio mapa');
+  X('Not available in the demo.', 'Pas disponible dans la démo.', 'In der Demo nicht verfügbar.', 'No disponible en la demo.');
+  X('Log in with EVE first (Characters window).', 'Connecte-toi d\'abord avec EVE (fenêtre Personnages).', 'Melde dich zuerst mit EVE an (Fenster Charaktere).', 'Primero inicia sesión con EVE (ventana Personajes).');
+  X('Connecting…', 'Connexion…', 'Verbinde…', 'Conectando…');
+  X('Map shown for this character', 'Carte affichée pour ce perso', 'Angezeigte Karte für diesen Charakter', 'Mapa mostrado para este personaje'); X('Map shown', 'Carte affichée', 'Angezeigte Karte', 'Mapa mostrado');
+  X('This character has no map yet and nobody has invited it.', 'Ce perso n\'a pas encore de carte et personne ne l\'a invité.', 'Dieser Charakter hat noch keine Karte und wurde von niemandem eingeladen.', 'Este personaje aún no tiene mapa y nadie lo ha invitado.');
+  X('You own this map: free, no limit on characters.', 'Cette carte est à toi : gratuite, sans limite de persos.', 'Diese Karte gehört dir: kostenlos, ohne Charakterlimit.', 'Este mapa es tuyo: gratis, sin límite de personajes.');
+  X('You own this map.', 'Cette carte est à toi.', 'Diese Karte gehört dir.', 'Este mapa es tuyo.');
+  X('You can edit this map.', 'Tu peux modifier cette carte.', 'Du kannst diese Karte bearbeiten.', 'Puedes editar este mapa.');
+  X('You have read-only access to this map.', 'Tu as accès à cette carte en lecture seule.', 'Du hast nur Lesezugriff auf diese Karte.', 'Tienes acceso de solo lectura a este mapa.');
+  X('Each character keeps its own choice. Tip: one browser tab per character shows two maps side by side.', 'Chaque perso garde son propre choix. Astuce : un onglet par perso affiche deux cartes côte à côte.', 'Jeder Charakter behält seine eigene Wahl. Tipp: ein Browser-Tab pro Charakter zeigt zwei Karten nebeneinander.', 'Cada personaje guarda su propia elección. Consejo: una pestaña por personaje muestra dos mapas a la vez.');
+  X('Your own map', 'Ta propre carte', 'Deine eigene Karte', 'Tu propio mapa');
+  X('Create a separate, private map owned by', 'Crée une carte privée et séparée, appartenant à', 'Erstelle eine eigene, private Karte im Besitz von', 'Crea un mapa privado y separado, propiedad de');
+  X(', then invite your friends. Nobody on your other maps sees it.', ', puis invite tes amis. Personne sur tes autres cartes ne la voit.', ' und lade dann deine Freunde ein. Niemand auf deinen anderen Karten sieht sie.', ', y luego invita a tus amigos. Nadie en tus otros mapas lo ve.');
+  X('Free up to 5 characters; beyond that, 50 M ISK a week per block of 5.', 'Gratuit jusqu\'à 5 persos ; au-delà, 50 M ISK par semaine par bloc de 5.', 'Kostenlos bis 5 Charaktere; darüber 50 Mio. ISK pro Woche je 5er-Block.', 'Gratis hasta 5 personajes; más allá, 50 M ISK por semana por bloque de 5.');
+  X('Players on your map', 'Joueurs sur ta carte', 'Spieler auf deiner Karte', 'Jugadores en tu mapa');
+  X('In-game character name', 'Nom du perso en jeu', 'Charaktername im Spiel', 'Nombre del personaje en el juego'); X('Character name', 'Nom du perso', 'Charaktername', 'Nombre del personaje');
+  X('Access right', 'Droit d\'accès', 'Zugriffsrecht', 'Derecho de acceso'); X('Can edit', 'Peut modifier', 'Darf bearbeiten', 'Puede editar'); X('Read only', 'Lecture seule', 'Nur lesen', 'Solo lectura');
+  X('Invite', 'Inviter', 'Einladen', 'Invitar'); X('Allow', 'Autoriser', 'Erlauben', 'Permitir'); X('Loading…', 'Chargement…', 'Lädt…', 'Cargando…');
+  X('Right', 'Droit', 'Recht', 'Derecho'); X('Multi-char', 'Multi-persos', 'Mehrere Chars', 'Multi-personaje');
+  X('Can track several of their characters at once', 'Peut suivre plusieurs de ses persos à la fois', 'Kann mehrere seiner Charaktere gleichzeitig verfolgen', 'Puede seguir varios de sus personajes a la vez');
+  X('Nobody else is on your map yet.', 'Personne d\'autre n\'est encore sur ta carte.', 'Noch niemand sonst ist auf deiner Karte.', 'Nadie más está en tu mapa todavía.');
+  X('Site owner · give someone their own map', 'Propriétaire du site · donner une carte à quelqu\'un', 'Seitenbesitzer · jemandem eine eigene Karte geben', 'Propietario · dar a alguien su propio mapa');
+  X('They can then create a separate map and manage its access. They never see your map, and you never see theirs, unless one invites the other.', 'Il peut alors créer une carte séparée et gérer ses accès. Il ne voit jamais ta carte, et tu ne vois jamais la sienne, sauf si l\'un invite l\'autre.', 'Er kann dann eine eigene Karte erstellen und ihren Zugang verwalten. Er sieht nie deine Karte und du nie seine, außer einer lädt den anderen ein.', 'Puede crear un mapa separado y gestionar su acceso. Nunca ve tu mapa, ni tú el suyo, salvo que uno invite al otro.');
+  X('Future map owner\'s in-game name', 'Nom en jeu du futur propriétaire', 'Spielname des künftigen Kartenbesitzers', 'Nombre en el juego del futuro propietario'); X('Map owner\'s name', 'Nom du propriétaire', 'Name des Kartenbesitzers', 'Nombre del propietario');
+  X('Map owner', 'Propriétaire', 'Kartenbesitzer', 'Propietario'); X('Corporation', 'Corporation', 'Corporation', 'Corporación'); X('Max chars', 'Persos max', 'Max. Chars', 'Personajes máx.'); X('chars', 'persos', 'Chars', 'personajes');
+  X('Nobody else has their own map yet.', 'Personne d\'autre n\'a encore sa propre carte.', 'Noch niemand sonst hat eine eigene Karte.', 'Nadie más tiene su propio mapa todavía.');
+  X('Your map is ready. Invite your friends below.', 'Ta carte est prête. Invite tes amis ci-dessous.', 'Deine Karte ist bereit. Lade unten deine Freunde ein.', 'Tu mapa está listo. Invita a tus amigos abajo.');
+  X('You already own a map: opening it.', 'Tu as déjà une carte : on l\'ouvre.', 'Du hast schon eine Karte: sie wird geöffnet.', 'Ya tienes un mapa: se abre.');
+  X('Access removed', 'Accès retiré', 'Zugang entfernt', 'Acceso quitado'); X('Right updated', 'Droit modifié', 'Recht geändert', 'Derecho cambiado'); X('Limit updated', 'Limite modifiée', 'Limit geändert', 'Límite cambiado');
+  X('Multi-char allowed', 'Multi-persos autorisé', 'Mehrere Chars erlaubt', 'Multi-personaje permitido'); X('Multi-char removed', 'Multi-persos retiré', 'Mehrere Chars entfernt', 'Multi-personaje quitado');
+  X('That is this character: it already owns the map.', 'C\'est ce perso : il possède déjà la carte.', 'Das ist dieser Charakter: ihm gehört die Karte schon.', 'Es este personaje: ya es dueño del mapa.');
+  X('This player can no longer use their own map.', 'Ce joueur ne peut plus utiliser sa propre carte.', 'Dieser Spieler kann seine eigene Karte nicht mehr nutzen.', 'Este jugador ya no puede usar su propio mapa.');
+  R(/^My map \((.+)\)$/, 'Ma carte ($1)', 'Meine Karte ($1)', 'Mi mapa ($1)');
+  R(/^(.+)'s map$/, 'Carte de $1', 'Karte von $1', 'Mapa de $1');
+  R(/^Up to (\d+) characters: you \+ (\d+) invited\.$/, 'Jusqu\'à $1 persos : toi + $2 invités.', 'Bis zu $1 Charaktere: du + $2 eingeladene.', 'Hasta $1 personajes: tú + $2 invitados.');
+  R(/^(.+) is now on your map\.$/, '$1 est maintenant sur ta carte.', '$1 ist jetzt auf deiner Karte.', '$1 ya está en tu mapa.');
+  R(/^(.+) can now create their own map\.$/, '$1 peut maintenant créer sa propre carte.', '$1 kann jetzt eine eigene Karte erstellen.', '$1 ya puede crear su propio mapa.');
+  R(/^Character "(.+)" not found\. Check the exact in-game spelling\.$/, 'Perso « $1 » introuvable. Vérifie l\'orthographe exacte en jeu.', 'Charakter „$1“ nicht gefunden. Prüfe die genaue Schreibweise im Spiel.', 'Personaje «$1» no encontrado. Revisa la ortografía exacta en el juego.');
+  R(/^Your map is limited to (\d+) characters \(you \+ (\d+)\)\. Remove someone first\.$/, 'Ta carte est limitée à $1 persos (toi + $2). Retire quelqu\'un d\'abord.', 'Deine Karte ist auf $1 Charaktere begrenzt (du + $2). Entferne zuerst jemanden.', 'Tu mapa está limitado a $1 personajes (tú + $2). Quita a alguien primero.');
+}
 const li = { fr:0, de:1, es:2 }[lang];
 function t(s){
   if (lang === 'en' || s == null) return s;

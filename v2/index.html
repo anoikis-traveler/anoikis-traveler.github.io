@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="i18n.js?v=5"></script>
+<script src="i18n.js?v=19"></script>
 <style>
 /* Region map: real EVE coordinates in 3D, live position from the mapper's EVE login, wormholes from the mapper. */
 :root{
@@ -44,6 +44,23 @@ input,select{background:rgba(3,5,11,.6);border:1px solid var(--line);padding:5px
 .privc h4{margin:0 0 4px;font-family:var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-size:13px}
 .privc p{margin:0 0 6px}
 .privc .row{display:flex;gap:6px;flex-wrap:wrap}
+.accwb{width:min(480px,calc(100vw - 40px));max-height:min(640px,calc(100vh - 120px));overflow:auto;font-size:12.5px}
+.accwb h4{margin:14px 0 5px;font-family:var(--display);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.accwb h4:first-child{margin-top:2px}
+.accwb select{width:100%}
+.accwb .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.accwb .row input{flex:1;min-width:150px}
+.accwb table{width:100%;border-collapse:collapse;margin-top:6px}
+.accwb td,.accwb th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:normal}
+.accwb th{color:var(--dim);font-size:11px}
+.accwb .r{text-align:right}
+.accwb .note{color:var(--dim);font-size:11.5px;margin:4px 0}
+.accwb .role{margin:6px 0 0}
+.accwb .ok{color:var(--ok)}
+.accwb .box{border:1px solid rgba(242,167,75,.45);background:rgba(242,167,75,.07);border-radius:6px;padding:8px 10px;margin-top:6px}
+.share-st.click{cursor:pointer}
+.share-st.click:hover{text-decoration:underline}
+.chars-act .accbtn{width:100%}
 #wWins{width:max-content;max-width:320px}
 .hchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:1px 4px;margin:1px 4px 1px 0;font-size:12px}
 .hchip img{width:18px;height:18px}
@@ -687,7 +704,7 @@ body.nf #hint{transform:translateY(-16px)}
 #btnMode:hover:not(:disabled){background:#ffc06a}
 </style>
 </head>
-<body><script src="/site-nav.js?v=26"></script>
+<body><script src="/site-nav.js?v=27"></script>
 <div id="stage">
   <canvas id="bgsky" aria-hidden="true"></canvas>
   <svg id="map" aria-label="3D region map"></svg>
@@ -709,14 +726,13 @@ body.nf #hint{transform:translateY(-16px)}
 
   <section class="widget" id="wTool" data-title="Anoikis Traveler">
     <header class="wh"><span class="wt">Tools</span><nav class="wnav" hidden><a id="navAdmin" class="navadm" href="../admin/" hidden>Admin</a><a id="navPay" class="navadm" href="../pay/" hidden>Payments</a></nav><button class="wcol" type="button" aria-label="Fold">–</button></header>
-    <div class="v2bar"><b>v2</b><span>New version, being rebuilt</span>·<a href="../regions/">Back to the current map</a></div>
     <div class="wb tool">
       <select id="regSel" aria-label="Region"></select>
       <select id="whSel" aria-label="Regions with an active wormhole connection" title="Regions with an active wormhole connection"></select>
       <input id="search" list="sysList" placeholder="Find a system…" aria-label="Find a system">
       <datalist id="sysList"></datalist>
       <div class="marksbar"><button id="btnMe" type="button" class="gbtn" title="Back to your pilot">◎ My position</button><button id="btnHome" type="button" class="gbtn">⌂ HOME</button><button id="btnEnter" type="button" class="gbtn" hidden>ENTER</button><button id="btnExit" type="button" class="gbtn" hidden>EXIT</button><button id="btnNames" type="button" class="namesbtn" aria-pressed="false" title="Show or hide the names of all the systems (hover a system to see its name)">🏷 System names</button></div>
-      <div class="marksbar hubbar"><button type="button" class="gbtn" data-hubmap="31000005" style="color:#e8d25a">Thera</button><button type="button" class="gbtn" data-hubmap="30002086" style="color:#f28c5a">Turnur</button><button type="button" class="gbtn" data-hubmap="POCH" style="color:#d65a9a">Pochven</button><span class="dim" style="font-size:11.5px">their own map</span></div>
+      <div class="marksbar hubbar"><button type="button" class="gbtn" data-hubmap="31000005" title="Opens its own map" style="color:#e8d25a">Thera</button><button type="button" class="gbtn" data-hubmap="30002086" title="Opens its own map" style="color:#f28c5a">Turnur</button><button type="button" class="gbtn" data-hubmap="POCH" title="Opens its own map" style="color:#d65a9a">Pochven</button></div>
     </div>
   </section>
 
@@ -804,6 +820,11 @@ body.nf #hint{transform:translateY(-16px)}
   <section class="widget" id="wPay" data-title="Payments" hidden>
     <header class="wh"><span class="wt" style="color:#e8c25a">Payments</span><span class="wsub dim" id="paySub"></span><button class="wcol" type="button" aria-label="Fold">–</button><button class="wcol" type="button" id="payClose" aria-label="Close" title="Close">✕</button></header>
     <div class="wb admwb" id="payBody"></div>
+  </section>
+
+  <section class="widget" id="wAcc" data-title="Maps & access" hidden>
+    <header class="wh"><span class="wt">Maps & access</span><span class="wsub dim" id="accSub"></span><button class="wcol" type="button" aria-label="Fold">–</button><button class="wcol" type="button" id="accClose" aria-label="Close" title="Close">✕</button></header>
+    <div class="wb accwb" id="accBody"></div>
   </section>
 
   <section class="widget" id="wSet" data-title="Settings" hidden>
@@ -1732,7 +1753,7 @@ function shareApply(path, data){
   shareState('on');
   clearTimeout(shareRT); shareRT = setTimeout(() => { readMapper(); renderWhSel(); renderWatch(); renderHomeBtn(); renderJb(); renderPoch(); computeRoute(); render(); renderPanel(); scheduleAp(); if (!$('#wChain').hidden || !$('#wChains').hidden) buildChains(); }, 120);
 }
-function shareState(st, txt){ share.state = st; if (txt !== undefined || st !== 'err') share.txt = txt; txt = share.txt; const e = $('#shareSt'); if (!e) return;
+function shareState(st, txt){ if (typeof accRefresh === 'function') setTimeout(accRefresh, 0); share.state = st; if (txt !== undefined || st !== 'err') share.txt = txt; txt = share.txt; const e = $('#shareSt'); if (!e) return;
   e.className = 'share-st ' + st; e.textContent = st === 'on' ? '● Shared map · live' + (share.ownerName ? ' (' + share.ownerName + ')' : '') + (share.sub && share.sub.paidUntil ? ' · subscription valid until ' + new Date(share.sub.paidUntil).toLocaleString(undefined, { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '') : st === 'err' ? '● Shared map: ' + (txt || 'error') : st === 'wait' ? '● Shared map: connecting…' : st === 'none' ? '○ No shared map for this character' : '';
   e.hidden = st === 'off'; }
 async function shareConnect(){
@@ -2039,6 +2060,166 @@ function setupAdmin(){
     $(close).onclick = () => { $(box).hidden = true; };
   }
   setInterval(() => { renderAdmin(); renderPay(); }, 120000);
+}
+/* ---------- Maps & access (moved here from the old 2D mapper): which map to show, who is on yours, create your own, give others their own ---------- */
+const acc = { ownerRec:null, key:'', busy:false };
+const accSite = () => share.site || {};
+function accLimit(){   // places for invited characters (0 = no limit): the site owner's map has none
+  if (!acc.ownerRec || share.uid === accSite().owner) return 0;
+  return Math.max(0, Number((share.sub && share.sub.freeSite && share.sub.max) || acc.ownerRec.max || 10) - 1);
+}
+async function accFindChar(name){
+  const r = await fetch(ESI + '/universe/ids/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify([name]) });
+  const j = r.ok ? await r.json() : {};
+  return j.characters && j.characters[0] || null;
+}
+function openAcc(){ const was = $('#wAcc').hidden; openWin('wAcc', true); if (!was) renderAcc(); }
+function accRefresh(){   // the shared map changed (character, map, connection): redraw the window if it is open
+  const el = $('#wAcc'); if (!el || el.hidden) return;
+  const k = [tok && tok.charId, share.uid, share.owner, share.state].join('|'); if (k === acc.key) return;
+  renderAcc();
+}
+async function renderAcc(){
+  const el = $('#wAcc'), box = $('#accBody'); if (!el || el.hidden || !box) return;
+  acc.key = [tok && tok.charId, share.uid, share.owner, share.state].join('|');
+  $('#accSub').textContent = '';
+  if (DEMO){ box.innerHTML = '<p class="dim">Not available in the demo.</p>'; return; }
+  if (!tok){ box.innerHTML = '<p class="dim">Log in with EVE first (Characters window).</p>'; return; }
+  if (share.state === 'wait' || !share.ws || !share.uid){
+    box.innerHTML = share.state === 'err' ? `<p class="bad">Shared map: ${esc(share.txt || 'error')}</p>` : '<p class="dim">Connecting…</p>';
+    if (!share.ws && share.state !== 'wait') shareConnect();
+    return;
+  }
+  const site = await shareSite(), uid = share.uid, siteOwner = uid === site.owner;
+  const [access, rec] = await Promise.all([shareGet(`access/${uid}`).catch(() => null), siteOwner ? { max:0 } : shareGet(`owners/${uid}`).catch(() => null)]);
+  acc.ownerRec = rec;
+  const isOwner = !!rec, cur = share.owner, mine = !!cur && cur === uid, list = access || {};
+  $('#accSub').textContent = tok.charName;
+  let role = '';
+  if (cur && !mine){ const a = await shareGet(`maps/${cur}/acl/${uid}/role`).catch(() => null); role = a === 'edit' ? 'You can edit this map.' : 'You have read-only access to this map.'; }
+  const lim = accLimit();
+  const opts = (isOwner ? [[uid, `My map (${share.name || tok.charName})`]] : []).concat(Object.keys(list).filter(o => o !== uid).map(o => [o, `${(list[o] && list[o].name) || o}'s map`]));
+  let h = '<h4>Map shown for this character</h4>';
+  h += opts.length ? `<select id="accSel" aria-label="Map shown">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+    : '<p class="note">This character has no map yet and nobody has invited it.</p>';
+  h += `<p class="note role">${mine ? (siteOwner ? '<span class="ok">You own this map: free, no limit on characters.</span>' : `<span class="ok">You own this map.</span>${lim ? ` Up to ${lim + 1} characters: you + ${lim} invited.` : ''}`) : esc(role)}</p>`;
+  if (opts.length > 1) h += '<p class="note">Each character keeps its own choice. Tip: one browser tab per character shows two maps side by side.</p>';
+  if (!isOwner) h += `<h4>Your own map</h4><div class="box"><p style="margin:0 0 6px">Create a separate, private map owned by <b>${esc(tok.charName)}</b>, then invite your friends. Nobody on your other maps sees it.</p>
+    <p class="note">Free up to 5 characters; beyond that, 50 M ISK a week per block of 5. <a href="../guide/#pricing" target="_blank" rel="noopener">pricing</a></p>
+    <button type="button" class="primary" id="accCreate">Create my own map (free)</button></div>`;
+  if (mine){
+    h += `<h4>Players on your map</h4>
+      <form id="accForm" class="row" autocomplete="off"><input id="accName" placeholder="In-game character name" aria-label="Character name">
+      <select id="accRole" aria-label="Access right" style="width:auto"><option value="edit">Can edit</option><option value="view">Read only</option></select>
+      <button type="submit" class="primary">Invite</button></form><div id="accList"><p class="dim">Loading…</p></div>`;
+    if (siteOwner) h += `<h4>Site owner · give someone their own map</h4>
+      <p class="note">They can then create a separate map and manage its access. They never see your map, and you never see theirs, unless one invites the other.</p>
+      <form id="ownForm2" class="row" autocomplete="off"><input id="ownName2" placeholder="Future map owner's in-game name" aria-label="Map owner's name">
+      <label class="row" style="gap:4px;flex:0 0 auto">Max <input type="number" id="ownMax2" value="10" min="1" max="50" style="width:56px;flex:0 0 auto;min-width:0"> chars</label>
+      <button type="submit" class="primary">Allow</button></form><div id="ownList2"><p class="dim">Loading…</p></div>`;
+  }
+  box.innerHTML = h;
+  const sel = $('#accSel'); if (sel) sel.onchange = () => accSwitch(sel.value);
+  const cb = $('#accCreate'); if (cb) cb.onclick = () => accCreate(cb);
+  if (mine){ $('#accForm').onsubmit = ev => { ev.preventDefault(); accInvite(); }; accLoadList(); }
+  if (mine && siteOwner){ $('#ownForm2').onsubmit = ev => { ev.preventDefault(); accAddOwner(); }; accLoadOwners(); }
+}
+async function accSwitch(owner){
+  const k = CK.slot + tok.charId; store.set(k, { ...(store.get(k, null) || {}), mapOwner:owner });
+  shareClose(); shareState('wait'); await shareConnect(); render(); renderAcc();
+}
+async function accCreate(btn){
+  if (acc.busy) return; acc.busy = true; btn.disabled = true;
+  try{
+    const r = await shareSend({ op:'createMap', plan:'p6', period:'week' });
+    toast(r.existed ? 'You already own a map: opening it.' : 'Your map is ready. Invite your friends below.');
+    await accSwitch(share.uid);
+  }catch(e){ toast(e.message || 'Could not create the map.', true); btn.disabled = false; }
+  acc.busy = false;
+}
+async function accLoadList(){
+  const box = $('#accList'), uid = share.uid; if (!box) return;
+  try{
+    const acl = await shareGet(`maps/${uid}/acl`) || {};
+    const ids = Object.keys(acl).sort((a, b) => String(acl[a].name).localeCompare(String(acl[b].name)));
+    if (!ids.length){ box.innerHTML = '<p class="note">Nobody else is on your map yet.</p>'; return; }
+    box.innerHTML = `<table><tr><th>Character</th><th>Right</th><th title="Can track several of their characters at once">Multi-char</th><th></th></tr>${ids.map(u => `
+      <tr><td><b>${esc(acl[u].name)}</b></td>
+      <td><select data-arole="${esc(u)}" aria-label="${esc(acl[u].name)}'s right" style="width:auto"><option value="edit"${acl[u].role === 'edit' ? ' selected' : ''}>Can edit</option><option value="view"${acl[u].role !== 'edit' ? ' selected' : ''}>Read only</option></select></td>
+      <td><input type="checkbox" data-amulti="${esc(u)}"${acl[u].multi === true ? ' checked' : ''} aria-label="${esc(acl[u].name)} can track several characters"></td>
+      <td class="r"><button type="button" class="small" data-adel="${esc(u)}">Remove</button></td></tr>`).join('')}</table>`;
+    box.querySelectorAll('[data-arole]').forEach(x => x.onchange = async () => {
+      try{ await shareSend({ op:'put', path:`maps/${uid}/acl/${x.dataset.arole}/role`, data:x.value }); toast('Right updated'); }catch(e){ toast('Change refused: ' + e.message, true); } });
+    box.querySelectorAll('[data-amulti]').forEach(x => x.onchange = async () => {
+      try{ await shareSend({ op:'put', path:`maps/${uid}/acl/${x.dataset.amulti}/multi`, data:x.checked ? true : null }); toast(x.checked ? 'Multi-char allowed' : 'Multi-char removed'); }
+      catch(e){ x.checked = !x.checked; toast('Change refused: ' + e.message, true); } });
+    box.querySelectorAll('[data-adel]').forEach(x => x.onclick = async () => {
+      const u = x.dataset.adel;
+      try{ const cur = await shareGet(`maps/${uid}/acl/${u}`).catch(() => null);
+        await shareSend({ op:'del', path:`maps/${uid}/acl/${u}` });
+        if (cur && cur.slot) await shareSend({ op:'del', path:`maps/${uid}/slots/${cur.slot}` }).catch(() => {});
+        await shareSend({ op:'del', path:`access/${u}/${uid}` });
+        await shareSend({ op:'del', path:`maps/${uid}/pilots/${u}` }).catch(() => {});
+        toast('Access removed'); accLoadList(); }
+      catch(e){ toast('Removal refused: ' + e.message, true); } });
+  }catch(e){ box.innerHTML = `<p class="bad">Cannot read the list: ${esc(e.message)}</p>`; }
+}
+async function accInvite(){
+  const name = $('#accName').value.trim(), uid = share.uid; if (!name) return;
+  try{
+    const c = await accFindChar(name);
+    if (!c){ toast(`Character "${name}" not found. Check the exact in-game spelling.`, true); return; }
+    const u = 'eve-' + c.id;
+    if (u === uid){ toast('That is this character: it already owns the map.', true); return; }
+    const rec = { name:c.name, role:$('#accRole').value, t:Date.now() }, lim = accLimit();
+    if (lim){   // limited map: each invited character takes one numbered place, checked by the server
+      const cur = await shareGet(`maps/${uid}/acl/${u}`).catch(() => null);
+      if (cur && cur.slot) rec.slot = cur.slot;
+      else {
+        const slots = await shareGet(`maps/${uid}/slots`).catch(() => null) || {};
+        let n = 0; for (let k = 1; k <= lim; k++) if (!slots[k]){ n = k; break; }
+        if (!n){ toast(`Your map is limited to ${lim + 1} characters (you + ${lim}). Remove someone first.`, true); return; }
+        rec.slot = n;
+      }
+      await shareSend({ op:'patch', path:`maps/${uid}`, data:{ [`acl/${u}`]:rec, [`slots/${rec.slot}`]:u } });
+    } else await shareSend({ op:'put', path:`maps/${uid}/acl/${u}`, data:rec });
+    await shareSend({ op:'put', path:`access/${u}/${uid}`, data:{ name:share.name || tok.charName, t:Date.now() } });
+    $('#accName').value = ''; toast(`${c.name} is now on your map.`); accLoadList();
+  }catch(e){ toast('Invite refused: ' + e.message, true); }
+}
+async function accLoadOwners(){
+  const box = $('#ownList2'); if (!box) return;
+  try{
+    const o = await shareGet('owners') || {};
+    const ids = Object.keys(o).sort((a, b) => String(o[a].name).localeCompare(String(o[b].name)));
+    if (!ids.length){ box.innerHTML = '<p class="note">Nobody else has their own map yet.</p>'; return; }
+    box.innerHTML = `<table><tr><th>Map owner</th><th>Corporation</th><th class="r">Max chars</th><th></th></tr>${ids.map(u => `
+      <tr><td><b>${esc(o[u].name)}</b></td><td>${esc(o[u].corp || '–')}</td>
+      <td class="r"><input type="number" min="1" max="50" value="${Number(o[u].max || 10)}" data-omax="${esc(u)}" style="width:56px" aria-label="Max characters for ${esc(o[u].name)}"></td>
+      <td class="r"><button type="button" class="small" data-odel="${esc(u)}">Remove</button></td></tr>`).join('')}</table>`;
+    box.querySelectorAll('[data-omax]').forEach(x => x.onchange = async () => {
+      const v = Math.max(1, Math.min(50, Number(x.value) || 10));
+      try{ await shareSend({ op:'put', path:`owners/${x.dataset.omax}/max`, data:v }); toast('Limit updated'); }catch(e){ toast('Change refused: ' + e.message, true); } });
+    box.querySelectorAll('[data-odel]').forEach(x => x.onclick = async () => {
+      try{ await shareSend({ op:'del', path:`owners/${x.dataset.odel}` }); toast('This player can no longer use their own map.'); accLoadOwners(); }catch(e){ toast('Removal refused: ' + e.message, true); } });
+  }catch(e){ box.innerHTML = `<p class="bad">Cannot read the list: ${esc(e.message)}</p>`; }
+}
+async function accAddOwner(){
+  const name = $('#ownName2').value.trim(), max = Math.max(1, Math.min(50, Number($('#ownMax2').value) || 10)); if (!name) return;
+  try{
+    const c = await accFindChar(name);
+    if (!c){ toast(`Character "${name}" not found. Check the exact in-game spelling.`, true); return; }
+    if ('eve-' + c.id === share.uid){ toast('You already own your map.', true); return; }
+    let corp = '';
+    try{ const ch = await (await fetch(`${ESI}/characters/${c.id}/`)).json(); corp = (await (await fetch(`${ESI}/corporations/${ch.corporation_id}/`)).json()).name || ''; }catch(e){}
+    await shareSend({ op:'put', path:`owners/eve-${c.id}`, data:{ name:c.name, corp, max, t:Date.now() } });
+    toast(`${c.name}${corp ? ' (' + corp + ')' : ''} can now create their own map.`); $('#ownName2').value = ''; accLoadOwners();
+  }catch(e){ toast('Refused: ' + e.message, true); }
+}
+function setupAcc(){
+  $('#accClose').onclick = () => openWin('wAcc', false);
+  new MutationObserver(() => { if (!$('#wAcc').hidden) renderAcc(); }).observe($('#wAcc'), { attributes:true, attributeFilter:['hidden'] });
+  if (new URLSearchParams(location.search).has('access')) setTimeout(openAcc, 1500);
 }
 /* ---------- Kill alarms (zKillboard + CCP): a red blinking halo on the system; known space under 10 min, wormhole space under 30 min ---------- */
 let KILL_K_MIN = SET.killK, KILL_J_MIN = SET.killJ;
@@ -3410,8 +3591,9 @@ function renderChars(){
          <label><input type="checkbox" id="askAs"${store.get('whmap.reg.askassets', true) ? ' checked' : ''}> Allow reading assets (shown on the map, stays in this browser)</label>
          <label title="Your, your corporation's and your alliance's contacts: threat levels of WH holders and sovereignty are set from them (the EVE application of the site must allow the 3 contacts scopes)"><input type="checkbox" id="askSt"${store.get('whmap.reg.askst', false) ? ' checked' : ''}> Allow reading standings (contacts)</label>
          <label title="Finds the Ansiblex your character can use (the EVE application of the site must allow esi-search.search_structures.v1)"><input type="checkbox" id="askJb"${store.get('whmap.reg.askjb', false) ? ' checked' : ''}> Allow importing jump bridges</label>`}
-      <span id="shareSt" class="share-st ${share.state}"${share.state === 'off' || DEMO ? ' hidden' : ''}></span>
-      ${!DEMO && list.length && share.state === 'none' ? `<div class="privc"><h4>🔒 <span>Private map</span></h4><p>This character is not on any shared map yet.</p><p>Ask the owner of your group's map to add this character, or watch the demo to see what the map does.</p><p class="dim">The map itself works for everyone: regions, routes, Thera and Turnur. Only your group's wormholes and pilots need the access.</p><div class="row"><a href="./?demo"><button type="button" class="small">Watch the demo</button></a><a href="../guide/" target="_blank" rel="noopener"><button type="button" class="small">Read the guide</button></a></div></div>` : ''}
+      <span id="shareSt" class="share-st click ${share.state}" title="Maps & access: choose the map, invite players"${share.state === 'off' || DEMO ? ' hidden' : ''}></span>
+      ${!DEMO && list.length ? '<button type="button" class="accbtn" data-openacc>🗺 Maps & access</button>' : ''}
+      ${!DEMO && list.length && share.state === 'none' ? `<div class="privc"><h4>🔒 <span>Private map</span></h4><p>This character is not on any shared map yet.</p><p>Ask the owner of your group's map to add this character, or create your own map.</p><p class="dim">The map itself works for everyone: regions, routes, Thera and Turnur. Only your group's wormholes and pilots need the access.</p><div class="row"><button type="button" class="small primary" data-openacc>Create my own map</button><a href="./?demo"><button type="button" class="small">Watch the demo</button></a><a href="../guide/" target="_blank" rel="noopener"><button type="button" class="small">Read the guide</button></a></div></div>` : ''}
       <span class="dim" style="font-size:11.5px">${DEMO ? 'Everything here is simulated.' : 'One login for the whole site. Tokens stay in this browser.'}</span>
       ${!DEMO && list.length ? `<div class="payid" title="Free up to 5 characters on a map, then 50 M ISK a week per block of 5. Anyone on the map can pay: the reason names the map (its owner), the number is how many characters you pay for, the amount gives the weeks.">${siteMap() ? `<span class="payto">Map of <b>${esc(payMapName())}</b>: <span class="paid">free, no limit on characters</span>. Nothing to pay.</span>` : payMapName() ? `<span class="payto">Map of <b>${esc(payMapName())}</b>: send ISK to <b>Sava Yesh</b> for</span> <select id="payTier">${[10, 15, 20, 25, 30, 40, 50].map(n => `<option value="${n}"${n === store.get('whmap.reg.payTier', 10) ? ' selected' : ''}>${n} characters</option>`).join('')}</select>
         <span class="payto">with this reason:</span> <code id="payCode">${esc(payV())}</code><button type="button" class="small" id="bPayId">Copy</button>
@@ -3420,6 +3602,8 @@ function renderChars(){
   box.querySelectorAll('[data-char]').forEach(r => r.addEventListener('click', e => { if (e.target.closest('[data-logout]')) return; pickPilot(Number(r.dataset.char)); }));
   box.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); logout(Number(b.dataset.logout)); }));
   const bl = $('#bLogin'); if (bl) bl.onclick = login;
+  box.querySelectorAll('[data-openacc]').forEach(b => b.onclick = () => openAcc());
+  const ss = $('#shareSt'); if (ss) ss.onclick = () => openAcc();
   const aw = $('#askWp'); if (aw) aw.onchange = () => store.set('whmap.reg.askwp', aw.checked);
   const aa = $('#askAs'); if (aa) aa.onchange = () => store.set('whmap.reg.askassets', aa.checked);
   const aj = $('#askJb'); if (aj) aj.onchange = () => store.set('whmap.reg.askjb', aj.checked);
@@ -5240,7 +5424,7 @@ function defaultPos(id, el){
            wJb:{ x:Math.max(12, W0 / 2 - 190), y:90 },
            wCols:{ x:Math.max(12, W0 / 2 - 170), y:70 }, wSet:{ x:Math.max(12, W0 / 2 - 230), y:80 }, wStats:{ x:12, y:Math.min(H0 - 420, below('wView', 240)) }, wSigs:{ x:Math.max(12, W0 / 2 - 220), y:90 }, wHold:{ x:Math.max(12, W0 / 2 - 235), y:110 }, wHubs:{ x:Math.max(12, W0 / 2 - 260), y:130 }, wMine:{ x:Math.max(12, W0 - 360), y:150 }, wWhc:{ x:Math.max(12, W0 / 2 - 210), y:150 }, wAct:{ x:Math.max(12, W0 / 2 - 280), y:120 }, wBan:{ x:Math.max(12, W0 / 2 - 320), y:110 },
            wPoch:{ x:Math.max(12, W0 - 760), y:120 },
-           wAdmin:{ x:Math.max(12, W0 / 2 - 450), y:60 }, wPay:{ x:Math.max(12, W0 / 2 - 400), y:90 },
+           wAdmin:{ x:Math.max(12, W0 / 2 - 450), y:60 }, wAcc:{ x:Math.max(12, W0 - w - 512), y:60 }, wPay:{ x:Math.max(12, W0 / 2 - 400), y:90 },
            wChains:{ x:12, y:Math.min(H0 - 240, below('wView', 240)) },
            wAssets:{ x:Math.max(12, W0 - 760), y:90 } }[id] || { x:40, y:40 };
 }
@@ -5299,10 +5483,10 @@ function initWidget(el){
   placeWidget(el);
 }
 // windows the player has not moved follow their neighbours once the content is in (sizes change after loading)
-function relayoutDefaults(){ ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan'].forEach(id => { const st = wstate[id]; if (!st || st.x == null) placeWidget($('#' + id)); }); }
+function relayoutDefaults(){ ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan', 'wAcc'].forEach(id => { const st = wstate[id]; if (!st || st.x == null) placeWidget($('#' + id)); }); }
 /* ---------- View menu in the top bar: every window, open or closed, can be reopened from here ---------- */
 const WINS = [ ['Your group', [['wChars', 'Characters'], ['wWatch', 'Pilots'], ['wInfo', 'Region info']]],
-  ['Maps', [['wChain', 'Chain', '#btnChain'], ['wStats', 'Statistics', '#btnStats'], ['wAct', 'Active systems', '#btnAct'], ['wMine', 'My pilots', '#btnMine'], ['wSigs', 'Signatures', '#btnSigs'], ['wHold', 'WH holders', '#btnHold'], ['wHubs', 'Hub routes', '#btnHubr'], ['wJb', 'Jump bridges', '#btnJb'], ['wAssets', 'Assets', '#btnAssets']]],
+  ['Maps', [['wAcc', 'Maps & access'], ['wChain', 'Chain', '#btnChain'], ['wStats', 'Statistics', '#btnStats'], ['wAct', 'Active systems', '#btnAct'], ['wMine', 'My pilots', '#btnMine'], ['wSigs', 'Signatures', '#btnSigs'], ['wHold', 'WH holders', '#btnHold'], ['wHubs', 'Hub routes', '#btnHubr'], ['wJb', 'Jump bridges', '#btnJb'], ['wAssets', 'Assets', '#btnAssets']]],
   ['Settings', [['wCols', 'Colours', '#btnCols'], ['wSet', 'Settings', '#btnSet']]],
   ['Site owner', [['wWhc', 'Holes by pilot', '#btnWhc'], ['wCnt', 'Counters', '#btnCnt'], ['wBan', 'Forum banner', '#btnBan'], ['wAdmin', 'Admin', '#navAdmin'], ['wPay', 'Payments', '#navPay']]] ];
 // The dashboard separately enforces these character IDs on the Worker.
@@ -5334,10 +5518,10 @@ function setupWidgets(){
   new MutationObserver(ms => { if (ms.some(m => m.target.classList && m.target.classList.contains('widget'))) dockFolded(); }).observe(document.body, { subtree:true, attributes:true, attributeFilter:['hidden'] });   // a window closed or opened: the column closes up
   addEventListener('resize', dockFolded);
   $('#assetsClose').onclick = () => { $('#wAssets').hidden = true; assetsSys = null; };
-  ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan'].forEach(id => initWidget($('#' + id)));
-  addEventListener('resize', () => ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan'].forEach(id => placeWidget($('#' + id))));
+  ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan', 'wAcc'].forEach(id => initWidget($('#' + id)));
+  addEventListener('resize', () => ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan', 'wAcc'].forEach(id => placeWidget($('#' + id))));
   $('#btnLayout').onclick = () => { wstate = {}; store.set('whmap.reg.widgets', wstate); for (const [id] of WINS[0][1]) $('#' + id).hidden = false; for (const k in hubPos) delete hubPos[k]; store.set('whmap.reg.hubpos', hubPos);
-    ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan'].forEach(id => { const el = $('#' + id); el.querySelector('.wcol').textContent = '–'; if (el._applySize) el._applySize(); placeWidget(el); }); render(); };
+    ['wTool', 'wChars', 'wWatch', 'wView', 'wWins', 'wCnt', 'wInfo', 'apBox', 'wChain', 'wChains', 'wJb', 'wCols', 'wPoch', 'wAdmin', 'wPay', 'wSet', 'wStats', 'wAssets', 'wSigs', 'wHold', 'wHubs', 'wMine', 'wWhc', 'wAct', 'wBan', 'wAcc'].forEach(id => { const el = $('#' + id); el.querySelector('.wcol').textContent = '–'; if (el._applySize) el._applySize(); placeWidget(el); }); render(); };
 }
 
 /* ---------- Start ---------- */
@@ -5367,7 +5551,7 @@ function setupWidgets(){
   else if (me.sys && byId[me.sys]) centerOn(me.sys);
   render(); computeAp(true);
   relayoutDefaults();
-  setupChain(); setupAllChains(); setupJb(); setupCols(); setupPoch(); setupAdmin(); setupKills(); loadIncursions(); every(loadIncursions, () => SET.inc * 60000); loadSov(); setInterval(loadSov, 3600e3); setupSettings(); setupStats(); setupSigs(); setupHold(); setupHubr(); setupMine(); setupWhc(); setupBan(); setupCnt(); setupAct(); setupHover(); loadStandings(); setInterval(loadStandings, 30 * 60000);
+  setupChain(); setupAllChains(); setupJb(); setupCols(); setupPoch(); setupAdmin(); setupAcc(); setupKills(); loadIncursions(); every(loadIncursions, () => SET.inc * 60000); loadSov(); setInterval(loadSov, 3600e3); setupSettings(); setupStats(); setupSigs(); setupHold(); setupHubr(); setupMine(); setupWhc(); setupBan(); setupCnt(); setupAct(); setupHover(); loadStandings(); setInterval(loadStandings, 30 * 60000);
   poll().then(relayoutDefaults);
   loadScout(); every(loadScout, () => SET.scout * 60000);
   if (assetsOn) loadAssets(); every(() => { if (assetsOn) return loadAssets(); }, () => SET.assets * 60000);

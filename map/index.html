@@ -340,7 +340,7 @@ label.f{display:grid;gap:4px;font-size:12px;color:var(--dim)}
 @media (max-width:860px){.layout{grid-template-columns:1fr;grid-template-rows:60vh auto}aside{border-left:0;border-top:1px solid var(--line)}body{overflow:auto}}
 </style>
 </head>
-<body><script src="/site-nav.js?v=26"></script>
+<body><script src="/site-nav.js?v=27"></script>
 <header>
     <span class="ver" id="appVersion" title="Map version">v6.4</span>
   <form id="addForm" autocomplete="off">
@@ -1960,7 +1960,7 @@ function createMapDialog(){
   return new Promise(res => {
     const d = document.createElement('div'); d.className = 'cm-overlay';
     d.innerHTML = `<div class="cm-box" role="dialog" aria-modal="true" aria-labelledby="cmT"><h3 id="cmT">🗺️ Create my map</h3>
-      <p class="cm-lead">Your map is <b>free</b> and private. You can invite up to <b>10 characters</b> (you included) from <i>Access</i>. More on request (quote): EVE mail to <b>${esc(SUB_PAYEE)}</b>.</p>
+      <p class="cm-lead">Your map is <b>free</b> and private. Invite your group from <i>Access</i>.</p>
       <p class="cm-note">Free up to 5 characters; beyond that, 50 M ISK a week per block of 5, sent in game to <b>${esc(SUB_PAYEE)}</b> with your Anoikis-… identifier.</p>
       <div class="cm-row"><button type="button" class="primary" data-cm="ok">Create my map</button><button type="button" data-cm="no">Cancel</button></div></div>`;
     document.body.appendChild(d);

@@ -53,6 +53,14 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Un nouvel outil = un lien dans le bon thème (4 langues) + l'accroche `lead` si c'est un outil majeur.
 - Guide : `hero_tag` / `hero_sub` (dernières définitions) présentent aussi l'ensemble des outils.
 
+## Carte : la v2 partout (02/12/2026)
+- Le lien « Carte » de la bannière, l'accueil, le guide et la démo mènent à `/v2/`. `/regions/` (v1) renvoie vers `/v2/`
+  (sauf retour de connexion EVE `code`/`state`, et `?v1` pour forcer l'ancienne). `/map/` (mapper 2D) reste en ligne mais n'est plus lié.
+- Fenêtre **Cartes & accès** (`wAcc`, groupe « Maps » de Fenêtres, fonctions `renderAcc`/`acc*` dans `v2/index.html`) : carte affichée
+  par perso (`whmap.slot.<charId>`.mapOwner, partagé avec `/map/`), « Créer ma propre carte » (`op:'createMap'`), joueurs invités
+  (`maps/<uid>/acl`, `slots`, `access/<invité>/<uid>`), et pour le propriétaire du site « donner une carte » (`owners/<uid>`).
+  S'ouvre aussi par le bouton « 🗺 Maps & access » et la ligne « Shared map » de la fenêtre Personnages, ou `?access` dans l'URL.
+
 ## Planificateur de sauts (`v2/jump-planner/jp.js`) : à savoir
 - **Règle absolue** : un trajet de gate à gate reste en high-sec (`!HS[v]` dans `plan()`). Ne jamais l'assouplir.
 - Un JF ou un black ops peut **sauter depuis** n'importe quel système high-sec (départ ou atteint par gate) mais jamais
@@ -111,7 +119,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=26` dans toutes les pages (charge `/v2/i18n.js?v=18`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=27` dans toutes les pages (charge `/v2/i18n.js?v=19`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`, `trade.js?v=7`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
