@@ -103,6 +103,18 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   (case pour le remettre, bouton « Put them all back »).
   Changer l'option recalcule sans relire les assets. Encadré ⚠ quand la route passe par la low-sec ou la null-sec.
 
+## Appli Dons ISK (`dons/`, PWA du propriétaire, 02/12/2026)
+- Même serveur et mêmes données qu'avant : `config.json` (worker `petit-poucet-dons`), endpoints `/stats`, `/subs`, `/donations`,
+  `/check`, `/test`, `/grant`, `/register`, `/subscribe`, `/vapid`, `/decide`. Clé du téléphone : `localStorage` `dons.dev` (ne pas renommer).
+  Dernières données gardées dans `dons.cache` (affichées tout de suite, même hors ligne). Onglet mémorisé dans `dons.tab` ; `#dons`, `#maps`, `#visits` dans l'URL.
+- Haut de page gardé : portrait (`img/finale-face.jpg`) sur la galaxie (`img/neweden.jpg`). Onglets Aperçu · Dons · Cartes · Visites
+  (collés sous la bannière avec `var(--sbh)`). Statistiques calculées dans la page : dons 7/30 j et tendance, record, moyenne, donateurs,
+  paiements de carte / dons libres, ISK par semaine (12 sem.), cartes payantes actives (dons avec `map` + `days`, mis bout à bout),
+  cartes créées par semaine et cumul, corporations, visites 30 j, langues, nouveaux visiteurs.
+- Icônes générées (portrait sur la galaxie, anneau doré, pièce ISK) : `icon-192/512.png` (any), `icon-maskable-192/512.png` (Android),
+  `apple-touch-icon.png`, `favicon-64.png`, `badge-96.png` (monochrome, petite icône des notifications Android). Toutes en `?v=4`.
+  Bouton « Installer l'appli » quand Chrome propose l'installation (`beforeinstallprompt`). Service worker : cache `dons-v4`.
+
 ## Routes commerciales (`v2/trade-routes/trade.js`) : à savoir
 - Mode « régions » : les agrégats Fuzzwork par région mélangent low-sec, null-sec et structures. Ils ne servent qu'à deviner.
   La vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`, mis en cache par région/objet/côté).
@@ -141,7 +153,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=33` dans toutes les pages (charge `/v2/i18n.js?v=24`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=5`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=33` dans toutes les pages (charge `/v2/i18n.js?v=24`), `jp.js?v=17`, `app.js?v=5`, `route.js?v=5`, `trade.js?v=7`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
