@@ -1023,14 +1023,14 @@ function tabMaxBuy(box){
     </div>
     ${t12Btn()} <label class="dim" style="display:inline-flex;gap:6px;align-items:center;margin:4px 0 4px 8px"><input type="checkbox" id="mxCmp"${MX.cmp ? ' checked' : ''}> Compare with the sell prices of ${esc(hub.short || hub.name)}${hub.whole || scopeOf(hub) !== 'station' ? ` (${hub.whole ? 'whole region' : scopeOf(hub) === 'jumps' ? jumpsN() + ' jumps' : 'its ' + scopeOf(hub)})` : ''}</label>
     <div class="go"><span class="dim" id="mxSt"></span></div>
-    <div class="mxx" title="Every sell order of the region at or below its max buy price (filters above included): where, how many, what volume">
+    ${isSiteOwner() ? `<div class="mxx" title="Every sell order of the region at or below its max buy price (filters above included): where, how many, what volume">
       <b>🔎 Explore a region</b>
       <select id="mxReg" aria-label="Region to explore"><option value="">Choose a region…</option></select>
       <label title="Keep only the orders at least this much under the max price">Room at least <input id="mxRoom" type="number" min="0" step="1" value="${MX.room || 0}" style="width:64px"> %</label>
       <button type="button" class="primary small" id="mxExp">Find the sellers</button>
       ${mxeRun && mxeRun.res ? '<button type="button" class="small" id="mxShow">Show the results</button>' : ''}
       <span class="dim" id="mxExpSt"></span>
-    </div>
+    </div>` : ''}
     <button type="button" class="small treebtn" data-treefold aria-pressed="${!S.treeOff}">${S.treeOff ? '▸ Show the market tree' : '◂ Hide the market tree'}</button>
     <div class="mkwrap${S.treeOff ? ' notree' : ''}"><nav class="mktree" id="mxTree" role="tree" aria-label="Market groups"></nav><div id="mxRes"></div></div></div>`;
   const allIds = Object.keys(MATS).map(Number).filter(id => { const it = T.byId.get(id); return it && it.mg && t12ok(id); });
@@ -1066,12 +1066,13 @@ function tabMaxBuy(box){
   // explore a region: the region of the market chosen above by default
   const fillReg = () => { const r = $('#mxReg'); if (!r) return; r.innerHTML = '<option value="">Choose a region…</option>' + (REGIONS || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
     r.value = String(MX.reg || hub.region || 10000002); };
+  if ($('#mxReg')){
   if (REGIONS) fillReg(); else loadRegions().then(fillReg);
   $('#mxReg').onchange = () => { MX.reg = Number($('#mxReg').value) || 0; store.set('appr.maxbuy', MX); };
   $('#mxRoom').onchange = async () => { MX.room = Math.max(0, Number($('#mxRoom').value) || 0); store.set('appr.maxbuy', MX);
     if (mxeRun && mxeRun.res){ mxeRun.res.places = await mxePlaces(mxeRun.res, mxeRun.res.rows); mxeShow(); } };
   $('#mxExp').onclick = () => mxeGo(st);
-  const sh = $('#mxShow'); if (sh) sh.onclick = mxeShow;
+  const sh = $('#mxShow'); if (sh) sh.onclick = mxeShow; }
   clearInterval(tabMaxBuy.timer);   // fresh prices every 15 minutes while this view is open
   tabMaxBuy.timer = setInterval(() => { if (S.tab !== 'maxbuy' || !$('#mxRes')){ clearInterval(tabMaxBuy.timer); return; } mxData = null; go(); }, 900000);
   $('#mxQ').oninput = () => { clearTimeout(tabMaxBuy.t); tabMaxBuy.t = setTimeout(go, 350); };
@@ -1079,7 +1080,14 @@ function tabMaxBuy(box){
 }
 /* Max buy prices → explore a region: every sell order of the region at or below the max buy price, grouped by place (or by item),
    with quantities, volumes, cost and expected profit, in a floating window */
-const MXE_MAX = 400;   // items whose order book is read (the most promising first)
+const MXE_MAX = 400;
+// the region explorer is for the site owner only: one of his characters logged in on this browser (same check as gate.js / site-nav.js)
+const SITE_OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
+function isSiteOwner(){
+  try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && SITE_OWNERS.includes(t.charName)) return true; } } }catch(e){}
+  try{ if (JSON.parse(localStorage.getItem('fit.chars') || '[]').some(t => SITE_OWNERS.includes(t.charName))) return true; }catch(e){}
+  return false;
+}   // items whose order book is read (the most promising first)
 let mxeRun = null;
 async function mxExplore(reg, rows, say, run){
   const maxBy = new Map(rows.map(r => [r.id, r])), ids = rows.map(r => r.id), cand = [];
@@ -1132,7 +1140,7 @@ async function mxePlaces(found, rows){
   return out;
 }
 function mxeShow(){
-  const d = $('#mxDeals'), R = mxeRun && mxeRun.res; if (!d || !R) return;
+  const d = $('#mxDeals'), R = mxeRun && mxeRun.res; if (!d || !R || !isSiteOwner()) return;
   const S0 = { profit:(a, b) => b.profit - a.profit, vol:(a, b) => b.vol - a.vol, jumps:(a, b) => (a.jumps ?? 1e9) - (b.jumps ?? 1e9) || b.profit - a.profit, room:(a, b) => b.room - a.room || b.profit - a.profit };
   const sorter = S0[MX.esort] || S0.profit, view = MX.view === 'item' ? 'item' : 'place';
   const places = R.places.filter(p => !MX.noStruct || !p.struct).sort(sorter);
@@ -1174,6 +1182,7 @@ function mxeShow(){
   dragBy(d, d.querySelector('h3'), 'appr.mxDealsPos');
 }
 async function mxeGo(st){
+  if (!isSiteOwner()) return;
   const sel = $('#mxReg'), reg = Number(sel && sel.value); if (!reg) return toast('Choose a region', true);
   MX.reg = reg; MX.room = Math.max(0, Number($('#mxRoom').value) || 0); store.set('appr.maxbuy', MX);
   const run = mxeRun = { reg }, say = m => { if (run === mxeRun){ const e = $('#mxExpSt'); if (e) e.textContent = m; } }, btn = $('#mxExp');

@@ -85,7 +85,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Si le calcul change, refaire la capture et les chiffres de ces 3 clés dans les 4 langues.
 
 ## Prix d'achat max : explorer une région (`v2/appraisal/app.js`, fonctions `mxe*`)
-- Encadré « 🔎 Explore a region » sous les réglages : région (par défaut celle du marché choisi), « Room at least » (%).
+- Réservé aux persos du propriétaire du site (`isSiteOwner()`, même liste que gate.js). Encadré « 🔎 Explore a region » sous les réglages : région (par défaut celle du marché choisi), « Room at least » (%).
 - 1) prix agrégés Fuzzwork de la région (sell.min) pour tous les items filtrés → ceux dont le min ≤ prix max ; 2) les 400 plus prometteurs :
   vrais ordres de vente ESI (`/markets/<région>/orders/?order_type=sell&type_id=`), gardés si prix ≤ prix max.
 - Fenêtre flottante `#mxDeals` (déplaçable, redimensionnable) : par lieu ou par item, unités, prix moyen, prix max, marge, volume
