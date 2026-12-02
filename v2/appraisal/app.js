@@ -1023,6 +1023,14 @@ function tabMaxBuy(box){
     </div>
     ${t12Btn()} <label class="dim" style="display:inline-flex;gap:6px;align-items:center;margin:4px 0 4px 8px"><input type="checkbox" id="mxCmp"${MX.cmp ? ' checked' : ''}> Compare with the sell prices of ${esc(hub.short || hub.name)}${hub.whole || scopeOf(hub) !== 'station' ? ` (${hub.whole ? 'whole region' : scopeOf(hub) === 'jumps' ? jumpsN() + ' jumps' : 'its ' + scopeOf(hub)})` : ''}</label>
     <div class="go"><span class="dim" id="mxSt"></span></div>
+    <div class="mxx" title="Every sell order of the region at or below its max buy price (filters above included): where, how many, what volume">
+      <b>🔎 Explore a region</b>
+      <select id="mxReg" aria-label="Region to explore"><option value="">Choose a region…</option></select>
+      <label title="Keep only the orders at least this much under the max price">Room at least <input id="mxRoom" type="number" min="0" step="1" value="${MX.room || 0}" style="width:64px"> %</label>
+      <button type="button" class="primary small" id="mxExp">Find the sellers</button>
+      ${mxeRun && mxeRun.res ? '<button type="button" class="small" id="mxShow">Show the results</button>' : ''}
+      <span class="dim" id="mxExpSt"></span>
+    </div>
     <button type="button" class="small treebtn" data-treefold aria-pressed="${!S.treeOff}">${S.treeOff ? '▸ Show the market tree' : '◂ Hide the market tree'}</button>
     <div class="mkwrap${S.treeOff ? ' notree' : ''}"><nav class="mktree" id="mxTree" role="tree" aria-label="Market groups"></nav><div id="mxRes"></div></div></div>`;
   const allIds = Object.keys(MATS).map(Number).filter(id => { const it = T.byId.get(id); return it && it.mg && t12ok(id); });
@@ -1055,10 +1063,132 @@ function tabMaxBuy(box){
       st(''); draw(); }
     catch(e){ st('Prices unavailable (' + e.message + '), try again.'); } };
   box.querySelectorAll('input,select').forEach(i => i.onchange = go);
+  // explore a region: the region of the market chosen above by default
+  const fillReg = () => { const r = $('#mxReg'); if (!r) return; r.innerHTML = '<option value="">Choose a region…</option>' + (REGIONS || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+    r.value = String(MX.reg || hub.region || 10000002); };
+  if (REGIONS) fillReg(); else loadRegions().then(fillReg);
+  $('#mxReg').onchange = () => { MX.reg = Number($('#mxReg').value) || 0; store.set('appr.maxbuy', MX); };
+  $('#mxRoom').onchange = async () => { MX.room = Math.max(0, Number($('#mxRoom').value) || 0); store.set('appr.maxbuy', MX);
+    if (mxeRun && mxeRun.res){ mxeRun.res.places = await mxePlaces(mxeRun.res, mxeRun.res.rows); mxeShow(); } };
+  $('#mxExp').onclick = () => mxeGo(st);
+  const sh = $('#mxShow'); if (sh) sh.onclick = mxeShow;
   clearInterval(tabMaxBuy.timer);   // fresh prices every 15 minutes while this view is open
   tabMaxBuy.timer = setInterval(() => { if (S.tab !== 'maxbuy' || !$('#mxRes')){ clearInterval(tabMaxBuy.timer); return; } mxData = null; go(); }, 900000);
   $('#mxQ').oninput = () => { clearTimeout(tabMaxBuy.t); tabMaxBuy.t = setTimeout(go, 350); };
   go();
+}
+/* Max buy prices → explore a region: every sell order of the region at or below the max buy price, grouped by place (or by item),
+   with quantities, volumes, cost and expected profit, in a floating window */
+const MXE_MAX = 400;   // items whose order book is read (the most promising first)
+let mxeRun = null;
+async function mxExplore(reg, rows, say, run){
+  const maxBy = new Map(rows.map(r => [r.id, r])), ids = rows.map(r => r.id), cand = [];
+  // 1. shortlist: the lowest sell price of the region (Fuzzwork) at or below the max price
+  for (let i = 0; i < ids.length; i += 200){
+    if (run !== mxeRun) return null;
+    say(`Region prices: ${Math.min(i + 200, ids.length)} / ${ids.length} items`);
+    const r = await fetch(`https://market.fuzzwork.co.uk/aggregates/?region=${reg}&types=${ids.slice(i, i + 200).join(',')}`);
+    if (!r.ok) throw new Error('Fuzzwork ' + r.status);
+    const j = await r.json();
+    for (const k in j){ const mn = Number(j[k].sell.min) || 0, x = maxBy.get(Number(k)); if (mn > 0 && x && mn <= x.best) cand.push({ id:x.id, room:(x.best - mn) / mn }); }
+  }
+  cand.sort((a, b) => b.room - a.room);
+  const pick = cand.slice(0, MXE_MAX), orders = [];
+  // 2. the real sell orders of each item in the region, kept when at or below its max price
+  await pool(pick, 10, async c => {
+    if (run !== mxeRun) return; const x = maxBy.get(c.id);
+    for (let page = 1, pages = 1; page <= pages; page++){
+      const res = await fetch(`${ESI}/markets/${reg}/orders/?order_type=sell&type_id=${c.id}&page=${page}`); if (!res.ok) throw new Error('ESI ' + res.status);
+      pages = Number(res.headers.get('x-pages')) || 1;
+      for (const o of await res.json()) if (o.price <= x.best) orders.push({ id:c.id, loc:o.location_id, sys:o.system_id, price:o.price, qty:o.volume_remain });
+    }
+  }, (d, n) => { if (run === mxeRun) say(`Order books: ${d} / ${n} items · ${orders.length} orders at or below the max price`); });
+  return { orders, shortlisted:cand.length, checked:pick.length };
+}
+async function mxePlaces(found, rows){
+  const maxBy = new Map(rows.map(r => [r.id, r])), places = new Map(), keepM = 1 + MX.margin / 100;
+  for (const o of found.orders){
+    if ((maxBy.get(o.id).best - o.price) / o.price * 100 < (MX.room || 0)) continue;
+    const P = places.get(o.loc) || places.set(o.loc, { loc:o.loc, sys:o.sys, items:new Map() }).get(o.loc);
+    const it = P.items.get(o.id) || P.items.set(o.id, { id:o.id, qty:0, cost:0, low:Infinity, orders:0 }).get(o.id);
+    it.qty += o.qty; it.cost += o.qty * o.price; it.low = Math.min(it.low, o.price); it.orders++;
+  }
+  // names: NPC stations by ESI; player structures cannot be named without access, their system is shown
+  const npc = [...places.keys()].filter(l => l < 1e12), names = {};
+  for (let i = 0; i < npc.length; i += 900){
+    try{ const r = await fetch(`${ESI}/universe/names/`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(npc.slice(i, i + 900)) });
+      if (r.ok) for (const x of await r.json()) names[x.id] = x.name; }catch(e){} }
+  await sysInfo(); await ensureGates();
+  const fromO = rtHere ? distFrom(rtHere) : null;
+  const out = [];
+  for (const P of places.values()){
+    const items = [...P.items.values()].map(x => { const r = maxBy.get(x.id), avg = x.cost / x.qty, vol = x.qty * ((T.byId.get(x.id) || {}).vol || 0);
+      return { ...x, it:r.it, max:r.best, avg, room:(r.best - avg) / avg * 100, vol, profit:x.qty * r.best * keepM - x.cost, at:r.at }; });
+    const struct = P.loc >= 1e12;
+    out.push({ loc:P.loc, sys:P.sys, struct, name:names[P.loc] || (struct ? `Player structure · ${sysNm(P.sys)}` : 'station ' + P.loc),
+      sec:secOf(P.sys), jumps:fromO ? fromO.get(P.sys) : undefined, items:items.sort((a, b) => b.profit - a.profit),
+      qty:items.reduce((m, x) => m + x.qty, 0), vol:items.reduce((m, x) => m + x.vol, 0), cost:items.reduce((m, x) => m + x.cost, 0), profit:items.reduce((m, x) => m + x.profit, 0) });
+  }
+  return out;
+}
+function mxeShow(){
+  const d = $('#mxDeals'), R = mxeRun && mxeRun.res; if (!d || !R) return;
+  const S0 = { profit:(a, b) => b.profit - a.profit, vol:(a, b) => b.vol - a.vol, jumps:(a, b) => (a.jumps ?? 1e9) - (b.jumps ?? 1e9) || b.profit - a.profit, room:(a, b) => b.room - a.room || b.profit - a.profit };
+  const sorter = S0[MX.esort] || S0.profit, view = MX.view === 'item' ? 'item' : 'place';
+  const places = R.places.filter(p => !MX.noStruct || !p.struct).sort(sorter);
+  const all = places.flatMap(p => p.items.map(x => ({ ...x, p })));
+  const tot = all.reduce((o, x) => ({ qty:o.qty + x.qty, vol:o.vol + x.vol, cost:o.cost + x.cost, profit:o.profit + x.profit }), { qty:0, vol:0, cost:0, profit:0 });
+  const jtxt = p => p.jumps === undefined ? '' : p.jumps ? ` · ${p.jumps} jump${p.jumps > 1 ? 's' : ''}` : ' · here';
+  const plc = p => `${p.struct ? '🏗' : '🏢'} <b>${esc(p.name)}</b> <span style="color:${secColor(p.sec)}">${secTxt(p.sec)}</span><span class="dim">${jtxt(p)}</span>`;
+  const room = x => `<span style="color:var(--ok)">+${x.room.toFixed(1)} %</span>`;
+  const body = !places.length ? '<p class="dim">No sell order of this region is at or below the max price with these settings.</p>'
+    : view === 'place' ? places.slice(0, 60).map((p, i) => `<div class="spot"><div>${plc(p)}</div>
+        <div class="dim" style="font-size:12.5px">${p.items.length} item${p.items.length > 1 ? 's' : ''} · ${fmt(p.qty)} units · 📦 <b style="color:var(--text)">${fmtM3(p.vol)} m³</b> · cost ${fmt(p.cost)} ISK · profit <span class="g">${fmt(p.profit)} ISK</span></div>
+        <table class="mxet"><thead><tr><th>Item</th><th class="r">Units</th><th class="r">Avg price</th><th class="r">Max price</th><th class="r">Room</th><th class="r">Volume</th><th class="r">Profit</th></tr></thead><tbody>
+        ${p.items.map(x => `<tr><td>${esc(x.it.name)}${cpBtn(x.it.name)}</td><td class="r num">${fmt(x.qty)}</td><td class="r num">${fmtU(x.avg)}</td><td class="r num">${fmtU(x.max)}</td><td class="r num">${room(x)}</td><td class="r num">${fmtM3(x.vol)} m³</td><td class="r num g">${fmt(x.profit)}</td></tr>`).join('')}</tbody></table>
+        <div class="row">${wpBtns(p.struct ? p.sys : p.loc, p.name)}<button type="button" class="small" data-xmb="${i}" title="Item names and units, to paste in EVE's multibuy">Copy multibuy</button></div></div>`).join('')
+      + (places.length > 60 ? `<p class="dim">${places.length - 60} more places, smaller.</p>` : '')
+    : `<table class="mxet"><thead><tr><th>Item</th><th>Place</th><th class="r">Units</th><th class="r">Avg price</th><th class="r">Max price</th><th class="r">Room</th><th class="r">Volume</th><th class="r">Profit</th></tr></thead><tbody>
+        ${all.sort((a, b) => MX.esort === 'vol' ? b.vol - a.vol : MX.esort === 'room' ? b.room - a.room : MX.esort === 'jumps' ? ((a.p.jumps ?? 1e9) - (b.p.jumps ?? 1e9)) || b.profit - a.profit : b.profit - a.profit).slice(0, 400).map(x => `<tr><td>${esc(x.it.name)}${cpBtn(x.it.name)}</td><td style="font-size:12px">${plc(x.p)}</td><td class="r num">${fmt(x.qty)}</td><td class="r num">${fmtU(x.avg)}</td><td class="r num">${fmtU(x.max)}</td><td class="r num">${room(x)}</td><td class="r num">${fmtM3(x.vol)} m³</td><td class="r num g">${fmt(x.profit)}</td></tr>`).join('')}</tbody></table>`;
+  d.innerHTML = `<button type="button" class="small x" aria-label="Close">✕</button><h3 title="Drag to move">Sellers at or below the max price · ${esc(R.regName)}</h3>
+    <div class="dim" style="font-size:12.5px">${places.length} place${places.length > 1 ? 's' : ''} · ${new Set(all.map(x => x.id)).size} items · ${fmt(tot.qty)} units · 📦 <b style="color:var(--text)">${fmtM3(tot.vol)} m³</b> · cost <b style="color:var(--text)">${fmt(tot.cost)} ISK</b> · profit <span class="g">${fmt(tot.profit)} ISK</span></div>
+    <div class="dim" style="font-size:11.5px;margin:2px 0 6px">${R.checked} item${R.checked > 1 ? 's' : ''} read in ${esc(R.regName)}${R.shortlisted > R.checked ? ` (the ${R.checked} with the most room, out of ${R.shortlisted})` : ''} · margin ${MX.margin} % already counted in the max price · profit = units × max price × ${(1 + MX.margin / 100).toFixed(2)} − cost</div>
+    <div class="row" style="margin-bottom:6px">
+      <span class="seg" role="group" aria-label="Group by"><button type="button" data-xv="place" aria-pressed="${view === 'place'}">By place</button><button type="button" data-xv="item" aria-pressed="${view === 'item'}">By item</button></span>
+      <label class="dim" style="font-size:12px">Sort <select id="mxeSort"><option value="profit">Profit</option><option value="vol">Volume</option><option value="room">Room</option><option value="jumps">Jumps from you</option></select></label>
+      <label class="dim" style="font-size:12px;display:inline-flex;gap:4px;align-items:center" title="Player structures can be closed to you: leave them out"><input type="checkbox" id="mxeNoSt"${MX.noStruct ? ' checked' : ''}> NPC stations only</label>
+      <button type="button" class="small" id="mxeCsv">Copy CSV</button>
+    </div>${body}`;
+  $('#mxeSort').value = MX.esort || 'profit';
+  d.querySelector('.x').onclick = () => d.close();
+  d.querySelectorAll('[data-xv]').forEach(b => b.onclick = () => { MX.view = b.dataset.xv; store.set('appr.maxbuy', MX); mxeShow(); });
+  $('#mxeSort').onchange = e => { MX.esort = e.target.value; store.set('appr.maxbuy', MX); mxeShow(); };
+  $('#mxeNoSt').onchange = e => { MX.noStruct = e.target.checked; store.set('appr.maxbuy', MX); mxeShow(); };
+  d.querySelectorAll('[data-xmb]').forEach(b => b.onclick = async () => { const p = places[b.dataset.xmb];
+    try{ await navigator.clipboard.writeText(p.items.map(x => `${x.it.name} ${x.qty}`).join('\n')); toast('Copied: paste it in the multibuy window'); }catch(e){ toast('Copy refused by the browser', true); } });
+  $('#mxeCsv').onclick = async () => { const L = [['Item', 'Place', 'System', 'Security', 'Jumps', 'Units', 'Avg price', 'Max price', 'Room %', 'Volume m3', 'Cost', 'Profit'].join(',')]
+      .concat(all.map(x => [`"${x.it.name.replace(/"/g, '""')}"`, `"${x.p.name.replace(/"/g, '""')}"`, `"${sysNm(x.p.sys)}"`, secTxt(x.p.sec), x.p.jumps ?? '', x.qty, x.avg.toFixed(2), x.max.toFixed(2), x.room.toFixed(1), x.vol.toFixed(2), Math.round(x.cost), Math.round(x.profit)].join(',')));
+    try{ await navigator.clipboard.writeText(L.join('\n')); toast(`${all.length} lines copied`); }catch(e){ toast('Copy refused by the browser', true); } };
+  wireWp(d);
+  if (!d.open) d.show();
+  dragBy(d, d.querySelector('h3'), 'appr.mxDealsPos');
+}
+async function mxeGo(st){
+  const sel = $('#mxReg'), reg = Number(sel && sel.value); if (!reg) return toast('Choose a region', true);
+  MX.reg = reg; MX.room = Math.max(0, Number($('#mxRoom').value) || 0); store.set('appr.maxbuy', MX);
+  const run = mxeRun = { reg }, say = m => { if (run === mxeRun){ const e = $('#mxExpSt'); if (e) e.textContent = m; } }, btn = $('#mxExp');
+  if (btn) btn.disabled = true;
+  try{
+    await mxPrices(st); const rows = mxRows();
+    if (!rows.length){ say('No item matches the filters above.'); return; }
+    const found = await mxExplore(reg, rows, say, run); if (!found || run !== mxeRun) return;
+    say('Station names…');
+    const regName = (REGIONS || []).find(x => x.id === reg)?.name || REGION_NAMES[reg] || 'region ' + reg;
+    run.res = { ...found, regName, rows, places:await mxePlaces(found, rows) };
+    if (run !== mxeRun) return;
+    say(`${run.res.places.length} place${run.res.places.length === 1 ? '' : 's'} found`); mxeShow();
+  }catch(e){ say('Could not read the market (' + e.message + '), try again.'); }
+  finally{ if (btn && run === mxeRun) btn.disabled = false; }
 }
 const BR = Object.assign({ cat:'*', mg:0, min:5, tax:3.6, broker:1.5, rtax:5, sellTo:'buy', max:120, q:'' }, store.get('appr.buyrep', {}));
 let brRun = null;

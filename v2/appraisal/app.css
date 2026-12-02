@@ -178,3 +178,19 @@ tr.detail td{background:var(--bg);padding:10px 14px}
 #repOnly[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
 
 .ico{width:20px;height:20px;vertical-align:-5px;margin-right:6px;border-radius:3px;background:#0b1020}.chip .ico{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+
+/* max buy price: explore a region */
+.mxx{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid rgba(242,167,75,.45);background:rgba(242,167,75,.06);border-radius:6px}
+.mxx select{max-width:220px}
+#mxDeals{position:fixed;inset:120px 18px auto auto;width:min(820px,calc(100vw - 36px));max-height:78vh;overflow:auto;resize:both;background:var(--panel);border:1px solid var(--accent);border-radius:6px;box-shadow:0 10px 40px #000a;padding:12px 14px;z-index:8;margin:0;color:var(--text)}
+#mxDeals h3{margin:0 24px 6px 0;font-size:14px;color:var(--accent);letter-spacing:.04em;text-transform:uppercase}
+#mxDeals .x{position:absolute;top:8px;right:8px;padding:2px 8px}
+#mxDeals .spot{border-top:1px solid var(--line);padding:8px 0}
+#mxDeals .g{color:var(--ok);font-weight:600}
+#mxDeals .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#mxDeals .mxet{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0 6px}
+#mxDeals .mxet td:first-child{min-width:170px}
+#mxDeals .mxet th,#mxDeals .mxet td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+#mxDeals .mxet th{color:var(--dim);font-weight:500;font-size:11.5px}
+#mxDeals .mxet .r{text-align:right}
+#mxDeals .seg button{white-space:nowrap}
