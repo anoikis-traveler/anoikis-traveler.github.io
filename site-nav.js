@@ -27,7 +27,7 @@
 
   // the wallet is for the site owner's characters only, for now: the link only shows for them
   var OWN = false;
-  try { var OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
+  try { var OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux', 'le bourdon'];
     for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('whmap.tok.') === 0) { var t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWNERS.indexOf(t.charName) >= 0) OWN = true; } }
     JSON.parse(localStorage.getItem('fit.chars') || '[]').forEach(function (t) { if (OWNERS.indexOf(t.charName) >= 0) OWN = true; });
   } catch (e) {}

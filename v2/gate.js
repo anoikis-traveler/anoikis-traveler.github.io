@@ -6,7 +6,7 @@
 (function(){
   const PAID = /\/(trade-routes|buy-to-reprocess|max-buy|contracts)\//.test(location.pathname), PRIVATE = /\/wallet\//.test(location.pathname);   // PRIVATE: the site owner's characters only
   if (!PAID && !PRIVATE) return;
-  const OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
+  const OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux', 'le bourdon'];
   let ok = false;
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWNERS.includes(t.charName)) ok = true; } } }catch(e){}
   try{ for (const t of JSON.parse(localStorage.getItem('fit.chars') || '[]')) if (OWNERS.includes(t.charName)) ok = true; }catch(e){}

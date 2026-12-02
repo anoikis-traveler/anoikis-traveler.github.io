@@ -143,7 +143,7 @@ tr.detail td{background:var(--bg);padding:10px 14px}
 @media (max-width:980px){ main{grid-template-columns:1fr} .left{position:static} .tiles{grid-template-columns:repeat(2,1fr)} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=31"></script>
+<body><script src="/site-nav.js?v=32"></script>
 <span data-sitebar-right style="display:flex;gap:8px;align-items:center"><a id="v2link" href="../v2/appraisal/" hidden style="color:#f2a74b;border:1px solid #f2a74b;border-radius:3px;padding:0 5px;text-decoration:none" title="New version: your character's skills, your station, Buy to reprocess">v2 ♻</a><span class="sde" id="sdeVer">loading items…</span></span>
 <main>
   <div class="left">
@@ -719,7 +719,7 @@ function setup(){
 }
 
 // the site owner sees the way to the version being rebuilt (v2); nobody else does
-(function(){ const OWN = ['cloporte', 'Sava Yesh', 'Calimeroombrageux']; let ok = false;
+(function(){ const OWN = ['cloporte', 'Sava Yesh', 'Calimeroombrageux', 'le bourdon']; let ok = false;
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWN.includes(t.charName)) ok = true; } }
     for (const t of JSON.parse(localStorage.getItem('fit.chars') || '[]')) if (OWN.includes(t.charName)) ok = true; }catch(e){}
   if (ok) document.getElementById('v2link').hidden = false; })();

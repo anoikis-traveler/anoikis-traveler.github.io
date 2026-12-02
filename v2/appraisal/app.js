@@ -1082,7 +1082,7 @@ function tabMaxBuy(box){
    with quantities, volumes, cost and expected profit, in a floating window */
 const MXE_MAX = 400;
 // the region explorer is for the site owner only: one of his characters logged in on this browser (same check as gate.js / site-nav.js)
-const SITE_OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
+const SITE_OWNERS = ['cloporte', 'Sava Yesh', 'Calimeroombrageux', 'le bourdon'];
 function isSiteOwner(){
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && SITE_OWNERS.includes(t.charName)) return true; } } }catch(e){}
   try{ if (JSON.parse(localStorage.getItem('fit.chars') || '[]').some(t => SITE_OWNERS.includes(t.charName))) return true; }catch(e){}

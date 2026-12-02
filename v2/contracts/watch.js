@@ -130,7 +130,7 @@ setInterval(() => { const p = window.__cwPos && window.__cwPos(); if (S.on && p 
 
 /* the watch is part of the market tools: maps on the 10-characters tier or above (and the site owner's characters) */
 function entOK(){
-  const OWN = ['cloporte', 'Sava Yesh', 'Calimeroombrageux'];
+  const OWN = ['cloporte', 'Sava Yesh', 'Calimeroombrageux', 'le bourdon'];
   try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = JSON.parse(localStorage.getItem(k) || 'null'); if (t && OWN.includes(t.charName)) return true; } } }catch(e){}
   try{ for (const t of JSON.parse(localStorage.getItem('fit.chars') || '[]')) if (OWN.includes(t.charName)) return true; }catch(e){}
   try{ const e = JSON.parse(localStorage.getItem('at.ent') || 'null'); if (e && (e.site || e.tools || (e.paidMax >= 10 && e.paidUntil > Date.now()))) return true; }catch(e){}

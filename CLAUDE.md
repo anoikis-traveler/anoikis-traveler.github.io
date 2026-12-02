@@ -137,7 +137,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=31` dans toutes les pages (charge `/v2/i18n.js?v=23`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=4`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=32` dans toutes les pages (charge `/v2/i18n.js?v=23`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=4`, `trade.js?v=7`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
