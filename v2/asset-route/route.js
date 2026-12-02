@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 /* Asset route: every NPC station where the character has assets, a shortest tour through them,
-   high-sec only (paths and stations), region by region or all at once. */
+   high-sec only by default (paths and stations), or with low-sec, or with low-sec and null-sec (CFG.sec), region by region or all at once. */
 const ESI = 'https://esi.evetech.net/latest', SSO = 'https://login.eveonline.com/v2/oauth';
 const SCOPE_ASSETS = 'esi-assets.read_assets.v1', SCOPE_LOC = 'esi-location.read_location.v1', SCOPE_WP = 'esi-ui.write_waypoint.v1';
 const $ = s => document.querySelector(s);
@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const fmt = n => Math.round(n).toLocaleString('en-US');
 function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
-const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[], full:true }, store.get('route.cfg', {}));   // skip: the regions the user unticked
+const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[], full:true, sec:'hs' }, store.get('route.cfg', {}));   // skip: the regions the user unticked
 const saveCfg = () => store.set('route.cfg', CFG);
 
 /* ---------- Login (same EVE application as the rest of the site; the Appraisal page receives the answer and sends us back) ---------- */
@@ -45,10 +45,13 @@ const secOf = sy => SYS[sy] ? SYS[sy][1] : null, nameOf = sy => SYS[sy] ? SYS[sy
 const isHS = sy => { const v = secOf(sy); return v != null && v >= 0.45; };                 // 0.45 and up shows as 0.5 in game
 const secColor = v => v == null ? 'var(--dim)' : v >= 0.45 ? (v >= 0.75 ? '#5fb8f2' : '#5fd68a') : v > 0 ? '#f2a74b' : '#ef5a5a';
 const secTxt = v => v == null ? '' : (v > 0 && v < 0.05 ? 0.1 : Math.round(v * 10) / 10).toFixed(1);
-const hsNeighbours = sy => ((GATES[sy] || []).slice(1)).filter(isHS);
+// the systems the route may use: high-sec only, + low-sec, or + low-sec and null-sec (never wormhole space)
+const allowed = sy => { const v = secOf(sy); if (v == null || sy >= 31000000) return false; return CFG.sec === 'ns' ? true : CFG.sec === 'ls' ? v > 0 : v >= 0.45; };
+const SEC_TXT = { hs:'high-sec paths only', ls:'high-sec and low-sec paths', ns:'high-sec, low-sec and null-sec paths' };
+const hsNeighbours = sy => ((GATES[sy] || []).slice(1)).filter(allowed);
 const regionOf = sy => (GATES[sy] || [])[0];
 
-// breadth-first search over high-sec systems only; cached per source
+// breadth-first search over the allowed systems only; cached per source (cleared when the setting changes)
 const bfsCache = new Map();
 function bfs(src){
   if (bfsCache.has(src)) return bfsCache.get(src);
@@ -108,7 +111,7 @@ function plan(data, start, mode, ret, skip){
   // one stop per system, with its stations
   const stops = new Map(), ignored = { notHS:0, unknown:0, unreachable:0, notHSStations:[] };
   for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i){ ignored.unknown++; continue; }
-    if (!isHS(i.sys)){ ignored.notHS++; ignored.notHSStations.push(`${i.name} (${secTxt(secOf(i.sys))})`); continue; }
+    if (!allowed(i.sys)){ ignored.notHS++; ignored.notHSStations.push(`${i.name} (${secTxt(secOf(i.sys))})`); continue; }
     if (D(start, i.sys) === Infinity){ ignored.unreachable++; continue; }
     if (skip.has(regionOf(i.sys))) continue;                                                  // a region the user left out
     const s = stops.get(i.sys) || { sys:i.sys, stations:[] }; s.stations.push({ id:stId, name:i.name, items:cnt }); stops.set(i.sys, s); }
@@ -165,18 +168,22 @@ function showPlan(P, names, start, data){
         <td>${stationsTxt(x.stop)}</td><td class="r num">${x.jumps}<div><button type="button" class="small" data-wpstop="${x.stop.stations[0].id}" data-wpl="${esc(x.stop.stations[0].name)}" title="Set only this station as your destination in EVE">⤳ Set dest.</button></div></td></tr>`).join('')}
       </tbody></table></section>`).join('');
   const bad = P.ignored;
+  const lowSys = new Set(), nullSys = new Set();
+  for (const p of P.legs.flatMap(l => l.seq.map(x => x.path)).concat(P.back ? [P.back.path] : [])) for (const sy of p){ const v = secOf(sy); if (v != null && v < 0.45) (v > 0 ? lowSys : nullSys).add(sy); }
+  const risky = lowSys.size || nullSys.size ? { ls:lowSys.size, ns:nullSys.size } : null;
   out.innerHTML = `<div class="tiles">
       <div class="tile"><div class="k">Total jumps</div><div class="v num">${fmt(P.total)}</div></div>
       <div class="tile"><div class="k">Stops</div><div class="v num">${fmt(P.stops)}</div></div>
       <div class="tile"><div class="k">Stations</div><div class="v num">${fmt(P.stations)}</div></div>
       <div class="tile"><div class="k">${CFG.mode === 'region' ? 'Regions' : 'Mode'}</div><div class="v num">${CFG.mode === 'region' ? P.legs.length : 'all'}</div></div>
     </div>
-    <div class="meta" style="margin-top:10px"><span>Start: <b>${esc(nameOf(start))}</b> <span style="color:${secColor(secOf(start))}">${secTxt(secOf(start))}</span> · ${data.total.toLocaleString('en-US')} assets read · high-sec paths only${CFG.ret ? ' · back to the start included' : ''}</span><span class="grow"></span><label class="dim" style="display:inline-flex;gap:5px;align-items:center;font-size:12px;cursor:pointer" title="EVE plans each leg with your own autopilot setting, which can cross low-sec. Sending every system of the high-sec path as a waypoint keeps you in high-sec."><input type="checkbox" id="wpFull"${CFG.full ? ' checked' : ''}> every system as a waypoint (stay in high-sec)</label><button class="small" id="cpRoute">Copy the route</button><button class="small primary" id="wpAll" title="Clears your waypoints in EVE and sends the whole route">⤳ Send the route to EVE</button></div>
+    <div class="meta" style="margin-top:10px"><span>Start: <b>${esc(nameOf(start))}</b> <span style="color:${secColor(secOf(start))}">${secTxt(secOf(start))}</span> · ${data.total.toLocaleString('en-US')} assets read · ${SEC_TXT[CFG.sec] || SEC_TXT.hs}${CFG.ret ? ' · back to the start included' : ''}</span><span class="grow"></span><label class="dim" style="display:inline-flex;gap:5px;align-items:center;font-size:12px;cursor:pointer" title="EVE plans each leg with your own autopilot setting, which can take another way. Sending every system of this path as a waypoint keeps you on it."><input type="checkbox" id="wpFull"${CFG.full ? ' checked' : ''}> every system as a waypoint (stay on this route)</label><button class="small" id="cpRoute">Copy the route</button><button class="small primary" id="wpAll" title="Clears your waypoints in EVE and sends the whole route">⤳ Send the route to EVE</button></div>
+    ${risky ? `<div class="warnbox" style="margin-top:12px"><b>⚠ This route leaves high-sec:</b> ${risky.ls ? `${risky.ls} low-sec system${risky.ls > 1 ? 's' : ''}` : ''}${risky.ls && risky.ns ? ' and ' : ''}${risky.ns ? `${risky.ns} null-sec system${risky.ns > 1 ? 's' : ''}` : ''} on the way (shown in orange and red in the paths).</div>` : ''}
     ${cards}
     ${P.back ? `<section class="card" style="margin-top:12px"><h2>Back to the start <span class="dim" style="text-transform:none;letter-spacing:0">· ${P.back.jumps} jump${P.back.jumps > 1 ? 's' : ''}</span></h2><div class="dim" style="font-size:12.5px;line-height:1.5">${pathTxt(P.back.path)}</div></section>` : ''}
     ${(bad.notHS || bad.unreachable || bad.unknown || data.structures || data.inSpace || data.safety) ? `<div class="warnbox" style="margin-top:12px"><b>Left out:</b>
-      ${bad.notHS ? `<div>${bad.notHS} station${bad.notHS > 1 ? 's' : ''} outside high-sec (low-sec, null-sec, wormhole): ${esc(bad.notHSStations.slice(0, 12).join(', '))}${bad.notHSStations.length > 12 ? '…' : ''}</div>` : ''}
-      ${bad.unreachable ? `<div>${bad.unreachable} high-sec station${bad.unreachable > 1 ? 's' : ''} not reachable from the start without leaving high-sec</div>` : ''}
+      ${bad.notHS ? `<div>${bad.notHS} station${bad.notHS > 1 ? 's' : ''} ${CFG.sec === 'ns' ? 'in wormhole space' : CFG.sec === 'ls' ? 'outside high-sec and low-sec (null-sec, wormhole)' : 'outside high-sec (low-sec, null-sec, wormhole)'}: ${esc(bad.notHSStations.slice(0, 12).join(', '))}${bad.notHSStations.length > 12 ? '…' : ''}</div>` : ''}
+      ${bad.unreachable ? `<div>${bad.unreachable} station${bad.unreachable > 1 ? 's' : ''} not reachable from the start without leaving the systems allowed</div>` : ''}
       ${bad.unknown ? `<div>${bad.unknown} station${bad.unknown > 1 ? 's' : ''} whose system could not be read (EVE servers), try again</div>` : ''}
       ${data.structures ? `<div>${data.structures} asset line${data.structures > 1 ? 's' : ''} in player structures (their system is not public)</div>` : ''}
       ${data.inSpace ? `<div>${data.inSpace} asset line${data.inSpace > 1 ? 's' : ''} in space</div>` : ''}
@@ -195,7 +202,7 @@ function showPlan(P, names, start, data){
 let STATE = null;   // { data, start, names, regions:[{id, name, stations, items}] }
 function regionList(data, start){
   const by = new Map();
-  for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i || !isHS(i.sys) || D(start, i.sys) === Infinity) continue;
+  for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i || !allowed(i.sys) || D(start, i.sys) === Infinity) continue;
     const g = regionOf(i.sys), r = by.get(g) || by.set(g, { id:g, stations:0, items:0 }).get(g); r.stations++; r.items += cnt; }
   return [...by.values()];
 }
@@ -244,12 +251,12 @@ async function startOf(t){
 async function run(){
   const t = await tokOf(CFG.char); if (!t){ toast('Choose a character logged in on the map', true); return; }
   if (!scopesOf(t).includes(SCOPE_ASSETS)){ toast('Allow the access to the assets first', true); return; }
-  CFG.start = $('#startIn').value.trim(); CFG.mode = document.querySelector('[data-mode][aria-pressed=true]').dataset.mode; CFG.ret = $('#ret').checked; saveCfg();
+  CFG.start = $('#startIn').value.trim(); CFG.mode = document.querySelector('[data-mode][aria-pressed=true]').dataset.mode; CFG.ret = $('#ret').checked; saveCfg(); bfsCache.clear();
   $('#go').disabled = true;
   try{
     await loadMap(); say('Where are you…');
     const start = await startOf(t);
-    if (!isHS(start)) throw new Error(`The start (${nameOf(start)}, ${secTxt(secOf(start))}) is not in high-sec: type a high-sec starting system`);
+    if (!allowed(start)) throw new Error(CFG.sec === 'hs' ? `The start (${nameOf(start)}, ${secTxt(secOf(start))}) is not in high-sec: type a high-sec starting system, or allow low-sec / null-sec` : `The start (${nameOf(start)}, ${secTxt(secOf(start))}) is not in the systems allowed: allow null-sec, or type another starting system`);
     const data = await loadStations(t, say);
     say('Computing the route…'); await new Promise(r => setTimeout(r, 30));
     const regions = regionList(data, start), names = await regionNames(regions.map(r => r.id));
@@ -257,6 +264,17 @@ async function run(){
     STATE = { data, start, names, regions }; drawRegions(); replan(); say('');
   }catch(e){ say(''); toast(e.message || 'Something went wrong', true); }
   $('#go').disabled = false;
+}
+function fillSysList(){ if (SYS) $('#sysList').innerHTML = Object.keys(SYS).filter(id => allowed(Number(id))).map(id => `<option value="${esc(SYS[id][0])}">`).join(''); }
+// changing the systems allowed: the assets already read are kept, the regions and the route are recomputed
+async function setSec(v){
+  CFG.sec = v; saveCfg(); bfsCache.clear(); fillSysList();
+  if (!STATE) return;
+  const { data, start } = STATE;
+  if (!allowed(start)){ STATE = null; drawRegions(); $('#out').innerHTML = `<div class="empty"><h3>Start outside the systems allowed</h3><p>${esc(nameOf(start))} (${secTxt(secOf(start))}) is not allowed with this setting: type another starting system, or allow more.</p></div>`; return; }
+  const regions = regionList(data, start), miss = regions.map(r => r.id).filter(g => !(g in STATE.names));
+  if (miss.length) Object.assign(STATE.names, await regionNames(miss));
+  STATE.regions = regions; drawRegions(); replan();
 }
 function setup(){
   fillChars();
@@ -267,8 +285,10 @@ function setup(){
   $('#ret').checked = !!CFG.ret;
   $('#go').onclick = run;
   document.querySelectorAll('[data-mode]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); replan(); }; });
+  document.querySelectorAll('[data-sec]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.sec === (CFG.sec || 'hs')));
+    b.onclick = () => { document.querySelectorAll('[data-sec]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); setSec(b.dataset.sec); }; });
   $('#ret').onchange = replan;
-  loadMap().then(() => { $('#sysList').innerHTML = Object.values(SYS).filter(v => v[1] >= 0.45).map(v => `<option value="${esc(v[0])}">`).join(''); });
+  loadMap().then(fillSysList);
 }
 setup();
 })();

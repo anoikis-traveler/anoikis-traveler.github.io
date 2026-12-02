@@ -84,6 +84,11 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Alternative : 6 gates jusqu'à Galeh, puis 1 saut, 6 439 isotopes (−46 %). Autres exemples au-dessus de 40 % : Shintaht, D61A-G, Y-MPWL.
   Si le calcul change, refaire la capture et les chiffres de ces 3 clés dans les 4 langues.
 
+## Route des assets (`v2/asset-route/route.js`)
+- Option « Systèmes autorisés » (`CFG.sec` dans `route.cfg`) : `hs` high-sec seulement (défaut), `ls` + low-sec (sécu > 0), `ns` + null-sec.
+  L'espace wormhole est toujours exclu. `allowed()` remplace `isHS` pour les stations, les chemins (BFS, cache vidé à chaque changement) et le départ.
+  Changer l'option recalcule sans relire les assets. Encadré ⚠ quand la route passe par la low-sec ou la null-sec.
+
 ## Routes commerciales (`v2/trade-routes/trade.js`) : à savoir
 - Mode « régions » : les agrégats Fuzzwork par région mélangent low-sec, null-sec et structures. Ils ne servent qu'à deviner.
   La vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`, mis en cache par région/objet/côté).
@@ -122,7 +127,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=28` dans toutes les pages (charge `/v2/i18n.js?v=20`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=2`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=29` dans toutes les pages (charge `/v2/i18n.js?v=21`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=3`, `trade.js?v=7`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
