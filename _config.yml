@@ -1,0 +1,2 @@
+# GitHub Pages: publish the .well-known folder (Android app link for the Dons ISK app); nothing else changes
+include: [".well-known"]

@@ -115,6 +115,13 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   `apple-touch-icon.png`, `favicon-64.png`, `badge-96.png` (monochrome, petite icône des notifications Android). Toutes en `?v=4`.
   Bouton « Installer l'appli » quand Chrome propose l'installation (`beforeinstallprompt`). Service worker : cache `dons-v4`.
 
+## Appli Android Dons ISK (TWA, 02/12/2026)
+- Projet Android Studio sur le PC du propriétaire : `Desktop\Android studio\DonsISK` (package `io.github.anoikistraveler.dons`,
+  `androidbrowserhelper` 2.5.0, AGP 8.7.3, Gradle 8.9 avec la JVM 21). Ouvre `https://anoikis-traveler.github.io/dons/` en plein écran.
+- `/.well-known/assetlinks.json` déclare la clé qui signe l'appli (aujourd'hui la clé **debug** du PC, empreinte SHA-256 `90:69:01:7B…99:5E`).
+  `_config.yml` (`include: [".well-known"]`) sert à ce que GitHub Pages publie ce dossier. Si l'appli est signée avec une autre clé
+  (clé de publication, Play Store), ajouter son empreinte dans `sha256_cert_fingerprints`.
+
 ## Routes commerciales (`v2/trade-routes/trade.js`) : à savoir
 - Mode « régions » : les agrégats Fuzzwork par région mélangent low-sec, null-sec et structures. Ils ne servent qu'à deviner.
   La vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`, mis en cache par région/objet/côté).

@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.anoikistraveler.dons",
+    "sha256_cert_fingerprints": ["90:69:01:7B:21:FC:D1:E1:A1:09:30:52:E4:60:CB:62:63:56:77:4E:B8:7C:A6:68:BB:2D:11:94:93:2E:99:5E"]
+  }
+}]
