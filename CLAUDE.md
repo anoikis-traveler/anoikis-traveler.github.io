@@ -87,6 +87,9 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 ## Route des assets (`v2/asset-route/route.js`)
 - Option « Systèmes autorisés » (`CFG.sec` dans `route.cfg`) : `hs` high-sec seulement (défaut), `ls` + low-sec (sécu > 0), `ns` + null-sec.
   L'espace wormhole est toujours exclu. `allowed()` remplace `isHS` pour les stations, les chemins (BFS, cache vidé à chaque changement) et le départ.
+- Volume par station et par système (ligne orange sous le nom du système, tuiles « Volume, hors vaisseaux » et « Vaisseaux ») :
+  volumes emballés de `appraisal/data/types.json` ; les vaisseaux (catégorie Ship) sont comptés mais leur volume exclu, ainsi que les
+  modules montés (`location_flag` *Slot*) ; la soute et les drones comptent. « + » = lignes de volume inconnu (objets hors marché).
   Changer l'option recalcule sans relire les assets. Encadré ⚠ quand la route passe par la low-sec ou la null-sec.
 
 ## Routes commerciales (`v2/trade-routes/trade.js`) : à savoir
@@ -127,7 +130,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=29` dans toutes les pages (charge `/v2/i18n.js?v=21`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=3`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=30` dans toutes les pages (charge `/v2/i18n.js?v=22`), `jp.js?v=17`, `app.js?v=2`, `route.js?v=4`, `trade.js?v=7`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
