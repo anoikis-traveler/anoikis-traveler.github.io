@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 /* Asset route: every NPC station where the character has assets, a shortest tour through them,
-   high-sec only by default (paths and stations), or with low-sec, or with low-sec and null-sec (CFG.sec), region by region or all at once. */
+   high-sec only by default (paths and stations), each system with its estimated value and a box to leave it out, or with low-sec, or with low-sec and null-sec (CFG.sec), region by region or all at once. */
 const ESI = 'https://esi.evetech.net/latest', SSO = 'https://login.eveonline.com/v2/oauth';
 const SCOPE_ASSETS = 'esi-assets.read_assets.v1', SCOPE_LOC = 'esi-location.read_location.v1', SCOPE_WP = 'esi-ui.write_waypoint.v1';
 const $ = s => document.querySelector(s);
@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
 const fmt = n => Math.round(n).toLocaleString('en-US');
 function toast(m, err){ const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6000 : 2500); }
-const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[], full:true, sec:'hs' }, store.get('route.cfg', {}));   // skip: the regions the user unticked
+const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[], skipSys:[], full:true, sec:'hs' }, store.get('route.cfg', {}));   // skip: the regions the user unticked
 const saveCfg = () => store.set('route.cfg', CFG);
 
 /* ---------- Login (same EVE application as the rest of the site; the Appraisal page receives the answer and sends us back) ---------- */
@@ -94,6 +94,14 @@ async function loadTypes(){
     for (const [id, , , , vol, grp] of d.t){ const g = d.g[grp]; TYPES.set(id, [Number(vol) || 0, !!g && String(g[1]) === String(shipCat)]); } }catch(e){}
   return TYPES;
 }
+// EVE's estimated value: the average price of each item (ESI /markets/prices, the same as the game's asset window); blueprint copies count 0
+let PRICES = null;
+async function loadPrices(){
+  if (PRICES) return PRICES; PRICES = new Map();
+  try{ for (const x of await (await fetch(`${ESI}/markets/prices/`)).json()) PRICES.set(x.type_id, Number(x.average_price || x.adjusted_price) || 0); }catch(e){}
+  return PRICES;
+}
+const isk = v => v >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : v >= 1e9 ? (v / 1e9).toFixed(2) + ' B' : v >= 1e6 ? (v / 1e6).toFixed(1) + ' M' : v >= 1e3 ? (v / 1e3).toFixed(0) + ' k' : fmt(v);
 const m3 = v => v >= 100 ? fmt(v) : v.toLocaleString('en-US', { maximumFractionDigits:1 });
 
 /* ---------- Assets -> stations ---------- */
@@ -103,12 +111,13 @@ async function loadStations(t, say){
   for (let p = 2; p <= pages; p++){ say(`Reading the assets… page ${p} / ${pages}`); all.push(...await (await esiAuth(t, `/characters/${t.charId}/assets/?page=${p}`)).json()); }
   const byId = new Map(all.map(a => [a.item_id, a]));
   const root = a => { let c = a, n = 0; while (c.location_type === 'item' && byId.has(c.location_id) && n++ < 30) c = byId.get(c.location_id); return c; };
-  const types = await loadTypes();
+  const types = await loadTypes(); say('Item prices…'); const prices = await loadPrices();
   const perStation = new Map(), load = new Map(); let inSpace = 0, structures = 0, safety = 0;   // load: station -> { vol (m³, ships left out), ships, unk (lines of unknown volume) }
   for (const a of all){ const r = root(a);
     if (a.location_flag === 'AssetSafety' || r.location_flag === 'AssetSafety'){ safety++; continue; }          // asset safety wraps are collected elsewhere
     if (r.location_type === 'station'){ perStation.set(r.location_id, (perStation.get(r.location_id) || 0) + 1);
-      const L = load.get(r.location_id) || load.set(r.location_id, { vol:0, ships:0, unk:0 }).get(r.location_id), ty = types.get(a.type_id);
+      const L = load.get(r.location_id) || load.set(r.location_id, { vol:0, ships:0, unk:0, isk:0 }).get(r.location_id), ty = types.get(a.type_id);
+      if (!a.is_blueprint_copy) L.isk += (prices.get(a.type_id) || 0) * (a.quantity || 1);   // estimated value: everything, ships and fittings included
       if (ty && ty[1]) L.ships += a.quantity || 1;                       // a ship (assembled or packaged): counted, its volume left out; its cargo and drones still count
       else if (a.location_type === 'item' && /Slot/.test(a.location_flag || '')){}   // modules and rigs fitted on a ship travel with it: left out too
       else if (ty) L.vol += ty[0] * (a.quantity || 1); else L.unk++; }
@@ -122,14 +131,15 @@ async function loadStations(t, say){
 
 /* ---------- Plan ---------- */
 async function regionNames(ids){ const out = {}; await Promise.all([...ids].filter(Boolean).map(async g => { try{ const r = await fetch(`${ESI}/universe/regions/${g}/`); out[g] = r.ok ? (await r.json()).name : 'Region ' + g; }catch(e){ out[g] = 'Region ' + g; } })); return out; }
-function plan(data, start, mode, ret, skip){
+function plan(data, start, mode, ret, skip, skipSys = new Set()){
   // one stop per system, with its stations
-  const stops = new Map(), ignored = { notHS:0, unknown:0, unreachable:0, notHSStations:[] };
+  const stops = new Map(), off = new Map(), ignored = { notHS:0, unknown:0, unreachable:0, notHSStations:[] };   // off: systems the user unticked
   for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i){ ignored.unknown++; continue; }
     if (!allowed(i.sys)){ ignored.notHS++; ignored.notHSStations.push(`${i.name} (${secTxt(secOf(i.sys))})`); continue; }
     if (D(start, i.sys) === Infinity){ ignored.unreachable++; continue; }
     if (skip.has(regionOf(i.sys))) continue;                                                  // a region the user left out
-    const s = stops.get(i.sys) || { sys:i.sys, stations:[] }; const ld = (data.load && data.load.get(stId)) || { vol:0, ships:0, unk:0 }; s.stations.push({ id:stId, name:i.name, items:cnt, vol:ld.vol, ships:ld.ships, unk:ld.unk }); stops.set(i.sys, s); }
+    const into = skipSys.has(i.sys) ? off : stops;
+    const s = into.get(i.sys) || { sys:i.sys, stations:[] }; const ld = (data.load && data.load.get(stId)) || { vol:0, ships:0, unk:0, isk:0 }; s.stations.push({ id:stId, name:i.name, items:cnt, vol:ld.vol, ships:ld.ships, unk:ld.unk, isk:ld.isk || 0 }); into.set(i.sys, s); }
   const groups = new Map();       // region -> systems
   for (const sy of stops.keys()){ const g = mode === 'region' ? regionOf(sy) : 0; (groups.get(g) || groups.set(g, []).get(g)).push(sy); }
   const legs = []; let cur = start, remaining = new Set(groups.keys());
@@ -142,7 +152,7 @@ function plan(data, start, mode, ret, skip){
   }
   let back = null; if (ret && cur !== start){ const p = pathBetween(cur, start); back = { jumps:p.length - 1, path:p }; }
   const total = legs.reduce((m, l) => m + l.jumps, 0) + (back ? back.jumps : 0);
-  return { legs, back, total, stops:stops.size, stations:[...stops.values()].reduce((m, s) => m + s.stations.length, 0), ignored };
+  return { legs, back, total, off:[...off.values()], stops:stops.size, stations:[...stops.values()].reduce((m, s) => m + s.stations.length, 0), ignored };
 }
 
 /* ---------- Waypoints in the EVE client (esi-ui.write_waypoint.v1) ---------- */
@@ -173,21 +183,27 @@ async function sendWaypoints(list, clearFirst){
 function showPlan(P, names, start, data){
   const out = $('#out');
   const loadTxt = x => `${m3(x.vol || 0)} m³${x.unk ? '+' : ''}${x.ships ? ` · ${fmt(x.ships)} ship${x.ships > 1 ? 's' : ''}` : ''}`;
-  const sysLoad = st => st.stations.reduce((o, x) => ({ vol:o.vol + (x.vol || 0), ships:o.ships + (x.ships || 0), unk:o.unk + (x.unk || 0) }), { vol:0, ships:0, unk:0 });
-  const stationsTxt = s => s.stations.map(x => `${esc(x.name)} <span class="dim">· ${fmt(x.items)} item${x.items > 1 ? 's' : ''} · <span title="Volume of the assets, ships left out (packaged volumes)">${loadTxt(x)}</span></span>`).join('<br>');
+  const sysLoad = st => st.stations.reduce((o, x) => ({ vol:o.vol + (x.vol || 0), ships:o.ships + (x.ships || 0), unk:o.unk + (x.unk || 0), isk:o.isk + (x.isk || 0) }), { vol:0, ships:0, unk:0, isk:0 });
+  const valTxt = v => `<b class="sysval" style="color:var(--ok)" title="Estimated value of the assets (EVE average prices, everything included, blueprint copies at 0)">≈ ${isk(v)} ISK</b>`;
+  const stationsTxt = s => s.stations.map(x => `${esc(x.name)} <span class="dim">· ${fmt(x.items)} item${x.items > 1 ? 's' : ''} · <span title="Volume of the assets, ships left out (packaged volumes)">${loadTxt(x)}</span> · ≈ ${isk(x.isk || 0)} ISK</span>`).join('<br>');
   const pathTxt = p => p.map(sy => `<span style="color:${secColor(secOf(sy))}" title="${secTxt(secOf(sy))}">${esc(nameOf(sy))}</span>`).join(' → ');
   let n = 0;
   const cards = P.legs.map(l => `<section class="card" style="margin-top:12px">
       <h2>${l.region ? esc(names[l.region] || 'Region ' + l.region) : 'All regions'} <span class="dim" style="text-transform:none;letter-spacing:0">· ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${fmt(l.jumps)} jump${l.jumps > 1 ? 's' : ''}</span>${P.legs.length > 1 ? ` <button type="button" class="small" data-wpleg="${P.legs.indexOf(l)}" title="Clears your waypoints and sends this region, from ${esc(nameOf(l.origin))}" style="float:right">⤳ Send this region</button>` : ''}</h2>
-      <table><thead><tr><th style="width:34px">#</th><th>System</th><th>Station(s) to visit</th><th class="r">Jumps</th></tr></thead><tbody>
-      ${l.seq.map(x => `<tr><td class="num dim">${++n}</td><td><b style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</b> <b>${esc(nameOf(x.stop.sys))}</b><small class="sysload" style="display:block;color:var(--accent)" title="Volume of the assets in this system, ships left out (packaged volumes), and number of ships">${loadTxt(sysLoad(x.stop))}</small>${P.legs.length > 0 && !l.region ? `<small class="dim" style="display:block">${esc(names[regionOf(x.stop.sys)] || '')}</small>` : ''}
+      <table><thead><tr><th style="width:52px" title="Untick a system to leave it out of the route">#</th><th>System</th><th>Station(s) to visit</th><th class="r">Jumps</th></tr></thead><tbody>
+      ${l.seq.map(x => `<tr><td class="num dim"><label style="display:flex;gap:5px;align-items:center;cursor:pointer" title="Untick to leave this system out of the route"><input type="checkbox" checked data-skipsys="${x.stop.sys}" aria-label="Go to ${esc(nameOf(x.stop.sys))}">${++n}</label></td><td><b style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</b> <b>${esc(nameOf(x.stop.sys))}</b><small class="sysload" style="display:block;color:var(--accent)" title="Volume of the assets in this system, ships left out (packaged volumes), and number of ships">${loadTxt(sysLoad(x.stop))}</small><small style="display:block">${valTxt(sysLoad(x.stop).isk)}</small>${P.legs.length > 0 && !l.region ? `<small class="dim" style="display:block">${esc(names[regionOf(x.stop.sys)] || '')}</small>` : ''}
         <details style="margin-top:3px"><summary class="dim" style="cursor:pointer;font-size:12px">path</summary><div class="dim" style="font-size:12px;line-height:1.5">${pathTxt(x.path)}</div></details></td>
         <td>${stationsTxt(x.stop)}</td><td class="r num">${x.jumps}<div><button type="button" class="small" data-wpstop="${x.stop.stations[0].id}" data-wpl="${esc(x.stop.stations[0].name)}" title="Set only this station as your destination in EVE">⤳ Set dest.</button></div></td></tr>`).join('')}
       </tbody></table></section>`).join('');
   const bad = P.ignored;
   const lowSys = new Set(), nullSys = new Set();
   for (const p of P.legs.flatMap(l => l.seq.map(x => x.path)).concat(P.back ? [P.back.path] : [])) for (const sy of p){ const v = secOf(sy); if (v != null && v < 0.45) (v > 0 ? lowSys : nullSys).add(sy); }
-  const allLoad = P.legs.flatMap(l => l.seq.map(x => sysLoad(x.stop))).reduce((o, x) => ({ vol:o.vol + x.vol, ships:o.ships + x.ships, unk:o.unk + x.unk }), { vol:0, ships:0, unk:0 });
+  const allLoad = P.legs.flatMap(l => l.seq.map(x => sysLoad(x.stop))).reduce((o, x) => ({ vol:o.vol + x.vol, ships:o.ships + x.ships, unk:o.unk + x.unk, isk:o.isk + x.isk }), { vol:0, ships:0, unk:0, isk:0 });
+  const offLoad = P.off.map(sysLoad).reduce((o, x) => ({ vol:o.vol + x.vol, isk:o.isk + x.isk }), { vol:0, isk:0 });
+  const offCard = P.off.length ? `<section class="card" style="margin-top:12px"><h2>Left out by you <span class="dim" style="text-transform:none;letter-spacing:0">· ${P.off.length} system${P.off.length > 1 ? 's' : ''} · ≈ ${isk(offLoad.isk)} ISK · ${m3(offLoad.vol)} m³</span> <button type="button" class="small" id="offAll">Put them all back</button></h2>
+      <table><tbody>${P.off.sort((a, b) => sysLoad(b).isk - sysLoad(a).isk).map(st => `<tr><td style="width:52px"><label style="display:flex;gap:5px;align-items:center;cursor:pointer" title="Tick to put this system back in the route"><input type="checkbox" data-skipsys="${st.sys}" aria-label="Go to ${esc(nameOf(st.sys))}"></label></td>
+        <td><b style="color:${secColor(secOf(st.sys))}">${secTxt(secOf(st.sys))}</b> <b>${esc(nameOf(st.sys))}</b><small class="dim" style="display:block">${esc(names[regionOf(st.sys)] || '')}</small></td>
+        <td>${valTxt(sysLoad(st).isk)}<small class="dim" style="display:block">${loadTxt(sysLoad(st))}</small></td><td>${stationsTxt(st)}</td></tr>`).join('')}</tbody></table></section>` : '';
   const risky = lowSys.size || nullSys.size ? { ls:lowSys.size, ns:nullSys.size } : null;
   out.innerHTML = `<div class="tiles">
       <div class="tile"><div class="k">Total jumps</div><div class="v num">${fmt(P.total)}</div></div>
@@ -195,11 +211,13 @@ function showPlan(P, names, start, data){
       <div class="tile"><div class="k">Stations</div><div class="v num">${fmt(P.stations)}</div></div>
       <div class="tile" title="Volume of the assets on the route, ships and their fitted modules left out (packaged volumes)"><div class="k">Volume, ships left out</div><div class="v num">${loadTxt(allLoad).split(' · ')[0]}</div></div>
       <div class="tile"><div class="k">Ships</div><div class="v num">${fmt(allLoad.ships)}</div></div>
+      <div class="tile" title="Estimated value of the assets on the route (EVE average prices)${P.off.length ? `; ${isk(offLoad.isk)} ISK more in the systems you left out` : ''}"><div class="k">Estimated value</div><div class="v num">${isk(allLoad.isk)}</div></div>
       <div class="tile"><div class="k">${CFG.mode === 'region' ? 'Regions' : 'Mode'}</div><div class="v num">${CFG.mode === 'region' ? P.legs.length : 'all'}</div></div>
     </div>
     <div class="meta" style="margin-top:10px"><span>Start: <b>${esc(nameOf(start))}</b> <span style="color:${secColor(secOf(start))}">${secTxt(secOf(start))}</span> · ${data.total.toLocaleString('en-US')} assets read · ${SEC_TXT[CFG.sec] || SEC_TXT.hs}${CFG.ret ? ' · back to the start included' : ''}</span><span class="grow"></span><label class="dim" style="display:inline-flex;gap:5px;align-items:center;font-size:12px;cursor:pointer" title="EVE plans each leg with your own autopilot setting, which can take another way. Sending every system of this path as a waypoint keeps you on it."><input type="checkbox" id="wpFull"${CFG.full ? ' checked' : ''}> every system as a waypoint (stay on this route)</label><button class="small" id="cpRoute">Copy the route</button><button class="small primary" id="wpAll" title="Clears your waypoints in EVE and sends the whole route">⤳ Send the route to EVE</button></div>
     ${risky ? `<div class="warnbox" style="margin-top:12px"><b>⚠ This route leaves high-sec:</b> ${risky.ls ? `${risky.ls} low-sec system${risky.ls > 1 ? 's' : ''}` : ''}${risky.ls && risky.ns ? ' and ' : ''}${risky.ns ? `${risky.ns} null-sec system${risky.ns > 1 ? 's' : ''}` : ''} on the way (shown in orange and red in the paths).</div>` : ''}
     ${cards}
+    ${offCard}
     ${P.back ? `<section class="card" style="margin-top:12px"><h2>Back to the start <span class="dim" style="text-transform:none;letter-spacing:0">· ${P.back.jumps} jump${P.back.jumps > 1 ? 's' : ''}</span></h2><div class="dim" style="font-size:12.5px;line-height:1.5">${pathTxt(P.back.path)}</div></section>` : ''}
     ${(bad.notHS || bad.unreachable || bad.unknown || data.structures || data.inSpace || data.safety) ? `<div class="warnbox" style="margin-top:12px"><b>Left out:</b>
       ${bad.notHS ? `<div>${bad.notHS} station${bad.notHS > 1 ? 's' : ''} ${CFG.sec === 'ns' ? 'in wormhole space' : CFG.sec === 'ls' ? 'outside high-sec and low-sec (null-sec, wormhole)' : 'outside high-sec (low-sec, null-sec, wormhole)'}: ${esc(bad.notHSStations.slice(0, 12).join(', '))}${bad.notHSStations.length > 12 ? '…' : ''}</div>` : ''}
@@ -209,11 +227,14 @@ function showPlan(P, names, start, data){
       ${data.inSpace ? `<div>${data.inSpace} asset line${data.inSpace > 1 ? 's' : ''} in space</div>` : ''}
       ${data.safety ? `<div>${data.safety} asset line${data.safety > 1 ? 's' : ''} in asset safety</div>` : ''}</div>` : ''}`;
   $('#wpFull').onchange = e => { CFG.full = e.target.checked; saveCfg(); };
+  out.querySelectorAll('[data-skipsys]').forEach(c => c.onchange = () => { const sy = Number(c.dataset.skipsys), set = new Set(CFG.skipSys || []);
+    if (c.checked) set.delete(sy); else set.add(sy); CFG.skipSys = [...set]; saveCfg(); replan(); });
+  const oa = $('#offAll'); if (oa) oa.onclick = () => { CFG.skipSys = []; saveCfg(); replan(); };
   $('#wpAll').onclick = () => sendWaypoints(wpList(P.legs.flatMap(l => l.seq), P.back), true);
   out.querySelectorAll('[data-wpleg]').forEach(b => b.onclick = () => sendWaypoints(wpList(P.legs[Number(b.dataset.wpleg)].seq, null), true));
   out.querySelectorAll('[data-wpstop]').forEach(b => b.onclick = () => sendWaypoints([{ id:Number(b.dataset.wpstop), label:b.dataset.wpl }], true));
   $('#cpRoute').onclick = async () => { const L = []; let k = 0;
-    for (const l of P.legs){ L.push(`== ${l.region ? names[l.region] || l.region : 'All regions'} (${l.jumps} jumps)`); for (const x of l.seq) L.push(`${++k}. ${nameOf(x.stop.sys)} ${secTxt(secOf(x.stop.sys))} (${x.jumps} j): ` + x.stop.stations.map(s => `${s.name} [${s.items} items, ${m3(s.vol || 0)} m³${s.ships ? `, ${s.ships} ship${s.ships > 1 ? 's' : ''}` : ''}]`).join(' / ')); }
+    for (const l of P.legs){ L.push(`== ${l.region ? names[l.region] || l.region : 'All regions'} (${l.jumps} jumps)`); for (const x of l.seq) L.push(`${++k}. ${nameOf(x.stop.sys)} ${secTxt(secOf(x.stop.sys))} (${x.jumps} j): ` + x.stop.stations.map(s => `${s.name} [${s.items} items, ${m3(s.vol || 0)} m³${s.ships ? `, ${s.ships} ship${s.ships > 1 ? 's' : ''}` : ''}, ~${isk(s.isk || 0)} ISK]`).join(' / ')); }
     if (P.back) L.push(`== Back to ${nameOf(start)} (${P.back.jumps} jumps)`); L.push(`Total: ${P.total} jumps`);
     try{ await navigator.clipboard.writeText(L.join('\n')); toast('Route copied'); }catch(e){ toast('Copy refused by the browser', true); } };
 }
@@ -241,7 +262,9 @@ function drawRegions(){
 function replan(){
   if (!STATE) return;
   CFG.mode = document.querySelector('[data-mode][aria-pressed=true]').dataset.mode; CFG.ret = $('#ret').checked; saveCfg();
-  const { data, start, names } = STATE, P = plan(data, start, CFG.mode, CFG.ret, new Set(CFG.skip));
+  const { data, start, names } = STATE, P = plan(data, start, CFG.mode, CFG.ret, new Set(CFG.skip), new Set(CFG.skipSys || []));
+  for (const st of P.off){ const g = regionOf(st.sys); if (!(g in names)) names[g] = 'Region ' + g; }
+  if (!P.legs.length && P.off.length){ P.legs = []; showPlan(P, names, start, data); return; }
   if (!P.legs.length){ $('#out').innerHTML = '<div class="empty"><h3>No region selected</h3><p>Tick at least one region on the left.</p></div>'; return; }
   for (const l of P.legs) for (const x of l.seq){ const g = regionOf(x.stop.sys); if (!(g in names)) names[g] = 'Region ' + g; }
   showPlan(P, names, start, data);

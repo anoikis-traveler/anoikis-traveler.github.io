@@ -507,6 +507,13 @@ const RX = [
   R(/^Player structure · (.+)$/, 'Structure de joueur · $1', 'Spielerstruktur · $1', 'Estructura de jugador · $1');
   R(/^([\d,]+) more places, smaller\.$/, '$1 autres lieux, plus petits.', '$1 weitere, kleinere Orte.', '$1 lugares más, más pequeños.');
   // Asset route
+  X('Estimated value', 'Valeur estimée', 'Geschätzter Wert', 'Valor estimado'); X('Left out by you', 'Exclus par toi', 'Von dir ausgelassen', 'Excluidos por ti'); X('Put them all back', 'Tout remettre', 'Alle wieder aufnehmen', 'Volver a incluirlos todos');
+  X('Untick a system to leave it out of the route', 'Décoche un système pour le retirer de la route', 'Hake ein System ab, um es aus der Route zu nehmen', 'Desmarca un sistema para quitarlo de la ruta');
+  X('Untick to leave this system out of the route', 'Décocher pour retirer ce système de la route', 'Abhaken, um dieses System aus der Route zu nehmen', 'Desmarcar para quitar este sistema de la ruta');
+  X('Tick to put this system back in the route', 'Cocher pour remettre ce système dans la route', 'Anhaken, um dieses System wieder in die Route zu nehmen', 'Marcar para volver a poner este sistema en la ruta');
+  X('Estimated value of the assets (EVE average prices, everything included, blueprint copies at 0)', 'Valeur estimée des assets (prix moyens d\'EVE, tout compris, copies de plans à 0)', 'Geschätzter Wert des Besitzes (EVE-Durchschnittspreise, alles inbegriffen, Blaupausenkopien mit 0)', 'Valor estimado de los activos (precios medios de EVE, todo incluido, copias de planos a 0)');
+  R(/^· ([\d,]+) systems? · ≈ (.+) ISK · (.+) m³$/, '· $1 système(s) · ≈ $2 ISK · $3 m³', '· $1 System(e) · ≈ $2 ISK · $3 m³', '· $1 sistema(s) · ≈ $2 ISK · $3 m³');
+  R(/^Go to (.+)$/, 'Aller à $1', 'Nach $1 fliegen', 'Ir a $1');
   X('Volume, ships left out', 'Volume, hors vaisseaux', 'Volumen ohne Schiffe', 'Volumen, sin naves'); X('Ships', 'Vaisseaux', 'Schiffe', 'Naves');
   X('Volume of the assets, ships left out (packaged volumes)', 'Volume des assets, hors vaisseaux (volumes emballés)', 'Volumen des Besitzes ohne Schiffe (verpackte Volumen)', 'Volumen de los activos, sin naves (volúmenes empaquetados)');
   X('Volume of the assets in this system, ships left out (packaged volumes), and number of ships', 'Volume des assets dans ce système, hors vaisseaux (volumes emballés), et nombre de vaisseaux', 'Volumen des Besitzes in diesem System ohne Schiffe (verpackte Volumen) und Anzahl der Schiffe', 'Volumen de los activos en este sistema, sin naves (volúmenes empaquetados), y número de naves');
