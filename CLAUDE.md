@@ -170,6 +170,12 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - En attendant, le WH est affiché seul (`openSolo()`, `R.solo`, une « chaîne » d'un seul système à son nom) : le pilote suivi n'est jamais hors carte.
   `checkChainView()` remplace cette vue par la vraie chaîne dès que le WH en fait partie.
 
+## Carte : les alts de l'ancien mapper enregistrent les trous (04/12/2026)
+- Avant le 02/12, `/map/` ouvert enregistrait les sauts du perso et de ses alts (`whmap.alts.<main>`, ajoutés dans le mapper).
+  `/map/` n'étant plus lié, la v2 le fait aussi : `pollAlts()` (à chaque `poll()`) lit la position de ces alts (jeton rafraîchi par `altToken()`,
+  même verrou `whmap-tok-<id>` et même stockage que le mapper), et appelle `autoMap()` à chaque changement de système (sauf en capsule).
+  Seulement si « Add a wormhole… » (`SET.autoMap`) est coché. Test : jetons factices dans `whmap.tok.111` / `whmap.alts.111` et ESI interceptée par Playwright.
+
 ## Carte : WH avec habitants certifiés (04/12/2026)
 - Un WH présent dans la liste WH holders (`holdAll()`, avec au moins un holder ; hors Thera/Turnur) est marqué dans `draw()` (`holdersAt`) :
   3D : hexagone rouge (`.holdhex`, rayon r + 12, en dehors des anneaux dorés), pastille rouge ⚑ (`.holdb`) et étiquette « ⚑ nom » sous le système (`.htag`) ;

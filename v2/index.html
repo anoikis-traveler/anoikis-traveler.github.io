@@ -3374,6 +3374,43 @@ function assetsAt(sys){
   return Object.entries(assetData).filter(([id, d]) => ids.has(id) && d && d.bySys && d.bySys[sys]).map(([id, d]) => ({ name:d.name, n:d.bySys[sys] }));
 }
 
+/* ---------- The alts added in the old mapper (/map/, « whmap.alts.<main> »): their jumps put the holes on the map, as the mapper did ---------- */
+const altPos = {};
+function mapperAlts(){
+  const have = new Set(vaultChars().map(c => String(c.charId))), out = [];
+  for (const c of vaultChars()) for (const a of store.get('whmap.alts.' + c.charId, null) || [])
+    if (a && a.charId && a.refresh_token && !have.has(String(a.charId)) && !out.some(x => x.a.charId === a.charId)) out.push({ main:c.charId, a });
+  return out;
+}
+async function altToken(main, a){
+  if (Date.now() < (a.exp || 0) - 60000) return a;
+  let cur = a;
+  await withLock('whmap-tok-' + a.charId, async () => {      // same lock as the mapper: one refresh at a time for this character
+    const list = store.get('whmap.alts.' + main, null) || [], i = list.findIndex(x => x && x.charId === a.charId);
+    cur = i >= 0 ? list[i] : a; if (Date.now() < (cur.exp || 0) - 60000) return;
+    const t = await tokenRequest({ grant_type:'refresh_token', refresh_token:cur.refresh_token, client_id:await getClientId() });
+    cur = { ...cur, ...t, charId:a.charId, charName:a.charName };
+    if (i >= 0){ list[i] = cur; store.set('whmap.alts.' + main, list); }
+  });
+  return cur;
+}
+async function altEsi(t, path){
+  const r = await fetch(ESI + path, { headers:{ Accept:'application/json', Authorization:'Bearer ' + t.access_token }, cache:'no-store' });
+  if (!r.ok) throw new Error('ESI ' + r.status); return r.json();
+}
+async function pollAlts(){
+  if (DEMO || !SET.autoMap) return;
+  await Promise.all(mapperAlts().map(async ({ main, a }) => {
+    try{
+      const t = await altToken(main, a), loc = await altEsi(t, `/characters/${a.charId}/location/`), sys = String(loc.solar_system_id), before = altPos[a.charId];
+      altPos[a.charId] = sys;
+      if (!before || before === sys) return;
+      try{ const sh = await altEsi(t, `/characters/${a.charId}/ship/`); if (sh && [670, 33328].includes(sh.ship_type_id)) return; }catch(e){}   // in a capsule: a death or a clone jump, not a hole
+      await autoMap(before, sys, a.charName, null);
+    }catch(e){}
+  }));
+}
+
 /* ---------- Live positions: the active character follows the map, the others are shown on it ---------- */
 let pollT = null, lastErr = '', pollN = 0;
 async function poll(){
@@ -3393,6 +3430,7 @@ async function poll(){
       if (tok && c.charId === tok.charId){ lastErr = ''; if (sys !== me.sys){ me.sys = sys; onMove(); } }
     }catch(e){ if (tok && c.charId === tok.charId && e.message !== lastErr){ lastErr = e.message; if (!/ESI 5/.test(e.message)) toast(e.message, true); } }
   }));
+  await pollAlts();
   renderChars(); renderWho(); render(); renderChain(); retryJ();
   if (tok && share.charId !== tok.charId && !DEMO) shareConnect(); else sharePublish();
   pollT = setTimeout(poll, document.hidden ? Math.max(20000, SET.pos * 1000) : DEMO ? 4000 : SET.pos * 1000);
