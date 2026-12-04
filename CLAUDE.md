@@ -170,6 +170,13 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - En attendant, le WH est affiché seul (`openSolo()`, `R.solo`, une « chaîne » d'un seul système à son nom) : le pilote suivi n'est jamais hors carte.
   `checkChainView()` remplace cette vue par la vraie chaîne dès que le WH en fait partie.
 
+## Carte : WH avec habitants certifiés (04/12/2026)
+- Un WH présent dans la liste WH holders (`holdAll()`, avec au moins un holder ; hors Thera/Turnur) est marqué dans `draw()` (`holdersAt`) :
+  3D : hexagone rouge (`.holdhex`, rayon r + 12, en dehors des anneaux dorés), pastille rouge ⚑ (`.holdb`) et étiquette « ⚑ nom » sous le système (`.htag`) ;
+  2D : carte encadrée de rouge (classe `hold`) et « ⚑ nom » en tête de la 2e ligne, ou « ⚑ » à côté de la case sur une carte régionale.
+  Les résidents seulement probables (killmails) ne sont pas marqués. Test : démo, `whmap.reg.holders.demo` = `{ "31000900": {...holders} }`.
+- Le serveur local de test (`python3 -m http.server`) peut s'arrêter entre deux commandes : sans lui, `index` reste vide et la carte se comporte bizarrement. Vérifier avec curl avant un test.
+
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
   gratuite, mais Chrome envoie l'audio aux serveurs de Google. Le texte est ensuite analysé (perso + action + système),

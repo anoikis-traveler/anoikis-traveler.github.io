@@ -597,6 +597,13 @@ body.nf #hint{transform:translateY(-16px)}
 #jbStatus{font-size:11.5px}
 #wJb .wcol + .wcol{margin-left:0}
 .goldring{fill:none;stroke:var(--c-gold);stroke-width:2.2;animation:goldbreath 4s ease-in-out infinite;pointer-events:none}
+/* a wormhole with certified residents (WH holders list): red hexagon, red flag badge, holder's name */
+.holdhex{fill:rgba(255,59,92,.10);stroke:#ff3b5c;stroke-width:2.4;stroke-linejoin:round;pointer-events:none;filter:drop-shadow(0 0 5px rgba(255,59,92,.7))}
+.holdb{fill:#ff3b5c;stroke:#05070d;stroke-width:1.2;pointer-events:none}
+.holdbt{fill:#fff;font:700 9px system-ui,sans-serif;pointer-events:none}
+.htag rect{fill:rgba(40,6,14,.88);stroke:#ff3b5c;stroke-width:1}
+.htag text{fill:#ffd6dd;font:600 10.5px system-ui,sans-serif}
+.mc.hold,.fc.hold{stroke:#ff3b5c!important;stroke-width:2.4!important;filter:drop-shadow(0 0 4px rgba(255,59,92,.8))}
 .goldglow{fill:var(--c-gold);fill-opacity:.18;stroke:none;filter:blur(3px);animation:goldbreath 4s ease-in-out infinite;pointer-events:none}
 .ce.k.hm{stroke:#e8c25a!important;opacity:.8}
 .goldbox{fill:none;stroke:var(--c-gold);stroke-width:2;filter:drop-shadow(0 0 5px rgba(232,194,90,.7));animation:goldbreath 4s ease-in-out infinite;pointer-events:none}
@@ -4233,6 +4240,7 @@ function draw(){
   // systems, far to near; labels are placed afterwards, skipping those that would overlap (zoom in to see them all)
   const labels = [];
   const order = R.systems.slice().sort((a, b) => P[b.id].d - P[a.id].d);
+  const HOLD = holdAll(), holdersAt = id => isJ(id) && !HUB_LIST.includes(id) ? holdersOf(HOLD[id]) : [];   // certified residents (WH holders list)
   for (const s of order){
     const id = String(s.id), p = P[id];
     const g = el('g', { class:'sys' + (s.ext ? ' ext' : '') + (onRoute.has(id) ? ' onr' : ''), 'data-id':id, tabindex:'0', role:'button', 'aria-label':`${s.n} ${secR(s.s).toFixed(1)}` }, gNodes);
@@ -4241,7 +4249,8 @@ function draw(){
       const { w, h } = flatSize(), x0 = p.x - w / 2, y0 = p.y - h / 2, tree = R._flat && R._flat.tree;
       const pil = pilotsAt(id), kk = killsAt(id), mk = markAt(id), hm = isHome(id), inc = incSys[id], as = assetsAt(id), ally = !s.ext ? sovOf(id) : null;
       const golds = (hm ? ['⌂ HOME'] : []).concat(mk.map(k => MARKS[k].label));
-      const st = (sel === id ? ' sel' : '') + (me.sys === id ? ' me' : '') + (kk.length ? ' kill' : '') + (golds.length ? ' gold' : '') + (pil.length ? ' pil' : '') + (apNodes.has(id) ? ' ap' : '');
+      const hh = holdersAt(id);
+      const st = (sel === id ? ' sel' : '') + (me.sys === id ? ' me' : '') + (kk.length ? ' kill' : '') + (golds.length ? ' gold' : '') + (pil.length ? ' pil' : '') + (apNodes.has(id) ? ' ap' : '') + (hh.length ? ' hold' : '');
       const tip = `${s.ext ? `${s.n} (${s.ext})` : `${s.n} ${isJ(id) ? classOf(id) : secR(s.s).toFixed(1)}${R.constellations[s.c] ? ' · ' + R.constellations[s.c] : ''}`}${pil.length ? '\nPilots: ' + pil.map(x => x.name || x).join(', ') : ''}${kk.length ? `\n☠ ${kk.length} recent kill${kk.length > 1 ? 's' : ''}` : ''}${golds.length ? '\n' + golds.join(' · ') : ''}`;
       if (tree){   // a wormhole mapper card: class badge, name, statics / effect or region, pilots
         const K = !isJ(id), badge = K ? secR(s.s).toFixed(1) : classOf(id), bc = K ? secCol(s.s) : (WH_COL[classOf(id)] || WH_COL.J);
@@ -4257,7 +4266,7 @@ function draw(){
           // every line cut to the width of its card (monospace: about 0.6 em a character)
           const fit = (txt, size) => { const n = Math.max(4, Math.floor((w - pad * 2) / (size * 0.62))); return txt.length > n ? txt.slice(0, n - 1) + '…' : txt; };
           const [stat, eff] = K ? [s.ext || regionName(regionOf(id)) || '', ''] : sysSub(id).split(' · ');
-          const l2 = [stat, ...golds, kk.length ? '☠' + kk.length : '', inc ? '☣' : ''].filter(Boolean).join('  '), l3 = pil.length ? '👤 ' + pil.map(x => x.name || x).join(', ') : eff || '';
+          const l2 = [hh.length ? '⚑ ' + hh.map(x => x.name).join(', ') : '', stat, ...golds, kk.length ? '☠' + kk.length : '', inc ? '☣' : ''].filter(Boolean).join('  '), l3 = pil.length ? '👤 ' + pil.map(x => x.name || x).join(', ') : eff || '';
           if (h > 34 && l2){ const t2 = el('text', { x:x0 + pad, y:y0 + h * 0.64, class:'mcs', style:`font-size:${fs * 0.78}px` }, g); t2.textContent = fit(l2, fs * 0.78); }
           if (h > 48 && l3){ const t3 = el('text', { x:x0 + pad, y:y0 + h * 0.88, class:pil.length ? 'mcp' : 'mcs', style:`font-size:${fs * 0.78}px` }, g); t3.textContent = fit(l3, fs * 0.78); }
         }
@@ -4268,10 +4277,10 @@ function draw(){
         if (ally && sovLogos){ const tl = sovLvl(ally).lvl; if (tl) el('circle', { cx:x0 + w - 1, cy:y0 + 1, r:Math.max(2.5, Math.min(4.5, h / 6)), fill:THREAT[tl].c, stroke:'#05070d', 'stroke-width':1, class:'thr' + tl }, g); }
         const fs = Math.max(6.5, Math.min(15, h * 0.46));
         if (w > 30 && h > 9){ const t1 = el('text', { x:p.x, y:p.y + fs * 0.36, 'text-anchor':'middle', class:'fct' + (s.ext ? ' ext' : ''), style:`font-size:${fs}px` }, g); t1.textContent = s.n; }
-        const mark = [pil.length ? pil.length : '', kk.length ? '☠' : '', golds.length ? '⌂' : '', inc ? '☣' : ''].filter(Boolean).join('');
+        const mark = [hh.length ? '⚑' : '', pil.length ? pil.length : '', kk.length ? '☠' : '', golds.length ? '⌂' : '', inc ? '☣' : ''].filter(Boolean).join('');
         if (mark){ const tm = el('text', { x:x0 + w + 2, y:y0 + fs * 0.8, class:'fcm', style:`font-size:${Math.max(6.5, fs * 0.8)}px` }, g); tm.textContent = mark; }
       }
-      el('title', {}, g).textContent = tip;
+      el('title', {}, g).textContent = tip + (hh.length ? `\n⚑ Lives here (certified): ${hh.map(x => x.name).join(', ')}` : '');
       continue;
     }
     if (colorMode === 'wh' && touch[id]) el('circle', { cx:p.x, cy:p.y, r:r + 4, fill:'none', stroke:touch[id], 'stroke-width':2, opacity:.85 }, g);
@@ -4300,6 +4309,19 @@ function draw(){
     if (inc){ el('circle', { cx:p.x, cy:p.y, r:r + 8, class:'inc' + (inc.staging ? ' stg' : '') }, g);
       const it = el('text', { x:p.x + r + 2, y:p.y - r - 2, class:'incg' }, g); it.textContent = inc.staging ? '☣ staging' : '☣';
       el('title', {}, it).textContent = `${inc.type}: ${inc.state}${inc.staging ? ' · staging system' : ''}${inc.boss ? ' · mothership present' : ''} · influence ${Math.round((inc.inf || 0) * 100)} %`; }
+    const hh = holdersAt(id);
+    if (hh.length){   // certified residents: a red hexagon round the system, a red flag badge and the holder's name
+      const hr = r + 12, hex = [...Array(6)].map((_, k) => { const a = Math.PI / 6 + k * Math.PI / 3; return `${(p.x + hr * Math.cos(a)).toFixed(1)},${(p.y + hr * Math.sin(a)).toFixed(1)}`; }).join(' ');
+      el('polygon', { points:hex, class:'holdhex' }, g);
+      const bx = p.x + hr * 0.8, by = p.y + hr * 0.8;
+      el('circle', { cx:bx, cy:by, r:7, class:'holdb' }, g);
+      const bt = el('text', { x:bx, y:by + 3.2, 'text-anchor':'middle', class:'holdbt' }, g); bt.textContent = '⚑';
+      const nm = hh.map(x => x.name).join(', '), txt = '⚑ ' + (nm.length > 22 ? nm.slice(0, 21) + '…' : nm), w = txt.length * 6 + 10;
+      const tg = el('g', { class:'htag', 'pointer-events':'none' }, gLbl);
+      el('rect', { x:p.x - w / 2, y:p.y + hr + 4, width:w, height:15, rx:3 }, tg);
+      const tt = el('text', { x:p.x, y:p.y + hr + 15, 'text-anchor':'middle' }, tg); tt.textContent = txt;
+      const t0 = g.querySelector('title'); if (t0) t0.textContent += `\n⚑ Lives here (certified, WH holders list): ${nm}`;
+    }
     const mk = markAt(id), hm = isHome(id);
     // home, ENTER, EXIT: gold on the system, slowly breathing
     const golds = (hm ? ['HOME'] : []).concat(mk.map(k => MARKS[k].label));
