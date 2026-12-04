@@ -177,6 +177,10 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   Les résidents seulement probables (killmails) ne sont pas marqués. Test : démo, `whmap.reg.holders.demo` = `{ "31000900": {...holders} }`.
 - Le serveur local de test (`python3 -m http.server`) peut s'arrêter entre deux commandes : sans lui, `index` reste vide et la carte se comporte bizarrement. Vérifier avec curl avant un test.
 
+## Carte : menu Fenêtres (04/12/2026)
+- `#winList .wg` : grille de 2 colonnes égales (`repeat(2,minmax(0,1fr))`), boutons centrés et tous de même largeur ; « Reset windows » = largeur d'une colonne.
+  `#wWins` max 380 px pour que le plus long libellé (de : « Routen zu Handelszentren ») tienne. Vérifier en fr et en de après un ajout de fenêtre.
+
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
   gratuite, mais Chrome envoie l'audio aux serveurs de Google. Le texte est ensuite analysé (perso + action + système),
