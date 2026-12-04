@@ -62,7 +62,7 @@ input,select{background:rgba(3,5,11,.6);border:1px solid var(--line);padding:5px
 .share-st.click:hover{text-decoration:underline}
 .chars-act .accbtn{width:100%}
 #wWins{width:max-content;max-width:380px}
-#wWins #btnLayout{width:calc(50% - 2px);justify-content:center}
+#wWins #btnLayout{width:calc(50% - 2.5px);justify-content:center;white-space:nowrap}
 .hchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:1px 4px;margin:1px 4px 1px 0;font-size:12px}
 .hchip img{width:18px;height:18px}
 .hgx{margin:3px 0;font-size:11.5px}
@@ -655,6 +655,10 @@ body.nf #hint{transform:translateY(-16px)}
 #killBar .kb a{color:#ff9b9b}
 #killBar .kb button{background:none;border:0;color:#ff9b9b;cursor:pointer;padding:0 2px}
 .marksbar{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%}
+/* every group of buttons in a panel (not the top banner): two columns of buttons of the same width (bgrid, set by gridButtons()) */
+.widget .bgrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.widget .bgrid > button,.widget .bgrid > a{width:100%;min-width:0;box-sizing:border-box;justify-content:center;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.widget .bgrid > a > button{width:100%}
 .gbtn{border-color:#8a6a1e;color:#f0cd6e;background:rgba(232,194,90,.08);font-weight:600}
 .gbtn:hover{background:rgba(232,194,90,.2);border-color:#e8c25a}
 .gbtn.unset{color:var(--dim);border-color:var(--line);background:none;font-weight:400}
@@ -5570,6 +5574,19 @@ function setupViewMenu(){
     .observe(document.body, { subtree:true, attributes:true, attributeFilter:['hidden', 'class'] });
   renderViewMenu();
 }
+// panels: a group of 2+ plain buttons (no text between them, not links inside a sentence, not a window header) gets two equal columns
+function gridButtons(){
+  const ok = b => (b.tagName === 'BUTTON' || (b.tagName === 'A' && (b.classList.contains('btn') || b.classList.contains('owner-link') || (b.children.length === 1 && b.firstElementChild.tagName === 'BUTTON'))))
+    && !b.classList.contains('lk') && !b.classList.contains('x') && !b.classList.contains('wcol') && !b.classList.contains('wx') && !b.hidden;
+  for (const c of document.querySelectorAll('.widget .wb, .widget .wb *')){
+    if (c.closest('.wh, table, li, svg') || c.tagName === 'BUTTON' || c.tagName === 'A' || c.tagName === 'SELECT') continue;
+    const kids = [...c.children].filter(k => !k.hidden && k.tagName !== 'BR');
+    const pure = kids.length >= 2 && kids.every(ok) && [...c.childNodes].every(n => n.nodeType !== 3 || !n.textContent.trim());
+    c.classList.toggle('bgrid', pure);
+  }
+}
+let gridT = 0;
+new MutationObserver(() => { if (!gridT) gridT = requestAnimationFrame(() => { gridT = 0; gridButtons(); }); }).observe(document.body, { subtree:true, childList:true });
 function setupWidgets(){
   new MutationObserver(ms => { if (ms.some(m => m.target.classList && m.target.classList.contains('widget'))) dockFolded(); }).observe(document.body, { subtree:true, attributes:true, attributeFilter:['hidden'] });   // a window closed or opened: the column closes up
   addEventListener('resize', dockFolded);

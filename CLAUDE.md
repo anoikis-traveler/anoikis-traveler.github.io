@@ -180,6 +180,8 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 ## Carte : menu Fenêtres (04/12/2026)
 - `#winList .wg` : grille de 2 colonnes égales (`repeat(2,minmax(0,1fr))`), boutons centrés et tous de même largeur ; « Reset windows » = largeur d'une colonne.
   `#wWins` max 380 px pour que le plus long libellé (de : « Routen zu Handelszentren ») tienne. Vérifier en fr et en de après un ajout de fenêtre.
+- Tous les panneaux (pas la bannière du haut) : `gridButtons()` (MutationObserver sur le `body`) met la classe `bgrid` sur tout groupe de 2 boutons ou plus
+  sans texte entre eux (hors `.lk`, `.x`, en-têtes `.wh`, tableaux, listes) → 2 colonnes égales. Pour exclure un groupe : y mettre du texte, ou ajouter une exception dans `ok()`.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
