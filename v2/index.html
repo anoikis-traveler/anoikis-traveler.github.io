@@ -1137,7 +1137,7 @@ function readMapper(){
   applyEdits();
 }
 const _readMapper = readMapper;
-readMapper = function(){ _readMapper(); whcT = 0; setTimeout(() => { checkNewHoles(); if (typeof renderWhSel === 'function') renderWhSel(); if (typeof renderNoFollow === 'function') renderNoFollow(); }, 0); };
+readMapper = function(){ _readMapper(); whcT = 0; setTimeout(() => { checkNewHoles(); if (typeof renderWhSel === 'function') renderWhSel(); if (typeof renderNoFollow === 'function') renderNoFollow(); if (typeof retryJ === 'function') retryJ(); if (typeof trackRemote === 'function') trackRemote(); }, 0); };
 /* A wormhole newly opened to a system that was not on the map: zoom on it; in null-sec sovereignty, show who holds it */
 function checkNewHoles(){
   const key = 'whmap.reg.seen.' + (DEMO ? 'demo' : share.owner || 'local');
@@ -2877,16 +2877,19 @@ function setupHubr(){
 }
 /* My pilots: the characters of this browser (same computer), and alts on other computers you mark as yours */
 let mineOther = store.get('whmap.reg.mineOther', []);
-var followRemote = sess.get('whmap.followRemote') || null, remoteLast = null;   // one of your alts on another computer, followed through the shared map
+var followRemote = sess.get('whmap.followRemote') || null, remoteLast = null, remotePrev = null, remoteOk = false;   // one of your alts on another computer, followed through the shared map
 const remotePilot = () => followRemote ? watchList().find(p => !p.self && String(p.name).toLowerCase() === followRemote.toLowerCase()) : null;
-function setRemote(name){ followRemote = name || null; remoteLast = null; sess.set('whmap.followRemote', followRemote || ''); setFollow(true); trackRemote(); renderMine(); render(); if (!$('#wAssets').hidden && assetsSys) openAssets(assetsSys); }
+function setRemote(name){ followRemote = name || null; remoteLast = null; remotePrev = null; remoteOk = false; sess.set('whmap.followRemote', followRemote || ''); setFollow(true); trackRemote(); renderMine(); render(); if (!$('#wAssets').hidden && assetsSys) openAssets(assetsSys); }
 async function trackRemote(){
   if (!followRemote || !follow || peek) return;
-  const p = remotePilot(); if (!p || !p.sys || p.sys === remoteLast) return;
-  const was = remoteLast; remoteLast = p.sys; const reg = regionOf(p.sys);
-  if (was && was !== p.sys){ pivotPilot = true; if (sel === String(was)){ sel = String(p.sys); renderPanel(); } }
-  if (was) travelShow(was, p.sys);                                     // the alt you follow changes region or leaves a hole: same big logo
+  const p = remotePilot(); if (!p || !p.sys || (p.sys === remoteLast && remoteOk)) return;
+  const fresh = p.sys !== remoteLast;
+  if (fresh){ remotePrev = remoteLast; remoteLast = p.sys; remoteOk = false; }
+  const was = remotePrev, reg = regionOf(p.sys);
+  if (fresh && was && was !== p.sys){ pivotPilot = true; if (sel === String(was)){ sel = String(p.sys); renderPanel(); } }
+  if (fresh && was) travelShow(was, p.sys);                            // the alt you follow changes region or leaves a hole: same big logo
   const jc = !reg && isJ(p.sys) ? chainOfSys(p.sys) : null;
+  remoteOk = !!reg || !!jc || !isJ(p.sys);                             // a hole not on the map yet: tried again until it appears
   if (reg && (!R || reg !== R.region.id)){ await loadRegion(reg); centerOn(p.sys); }
   else if (jc && (!R || R.chain !== jc.name)){ await openChain(jc.name); centerOn(p.sys); }
   if (byId[p.sys] && !byId[p.sys].ext){ if (!(was && byId[was] && tunnelFly(was, p.sys))) followTo(p.sys); }
@@ -3371,11 +3374,11 @@ async function poll(){
       if (isJ(sys) || !regionOf(sys)) await lookupName(sys);
       const before = chars[c.charId] && chars[c.charId].sys;
       chars[c.charId] = { sys, online, name:c.charName };
-      if (before && before !== sys) autoMap(before, sys, c.charName, c);
+      if (before && before !== sys){ const am = autoMap(before, sys, c.charName, c); if (tok && c.charId === tok.charId) try{ await am; }catch(e){} }
       if (tok && c.charId === tok.charId){ lastErr = ''; if (sys !== me.sys){ me.sys = sys; onMove(); } }
     }catch(e){ if (tok && c.charId === tok.charId && e.message !== lastErr){ lastErr = e.message; if (!/ESI 5/.test(e.message)) toast(e.message, true); } }
   }));
-  renderChars(); renderWho(); render(); renderChain();
+  renderChars(); renderWho(); render(); renderChain(); retryJ();
   if (tok && share.charId !== tok.charId && !DEMO) shareConnect(); else sharePublish();
   pollT = setTimeout(poll, document.hidden ? Math.max(20000, SET.pos * 1000) : DEMO ? 4000 : SET.pos * 1000);
 }
@@ -3536,7 +3539,18 @@ async function onMove(){
   else if (follow && jc && (!R || R.chain !== jc.name)){ await openChain(jc.name); sel = null; centerOn(me.sys); followTo(me.sys); }
   else if (follow && byId[me.sys] && !byId[me.sys].ext){ if (!(from && from !== me.sys && byId[from] && tunnelFly(from, me.sys))) followTo(me.sys, true); }
   else if (follow && me.sys && isJ(me.sys) && !$('#wChain').hidden){ const i = chainGroups.findIndex(g => g.set.has(me.sys)); if (i >= 0 && i !== (chainPick || 0)){ chainPick = i; chainKey = chainGroups[i].ids[0]; renderChainSel(); renderChain(); } }
+  // a hole that is not on the map yet (the jump is added a moment later, by you or by your map): follow it as soon as it appears
+  pendJ = follow && isJ(me.sys) && !reg && !jc && !(byId[me.sys] && !byId[me.sys].ext) ? me.sys : null;
   computeRoute(); render(); renderPanel(); renderWho(); computeAp();
+}
+let pendJ = null;
+async function retryJ(){
+  if (!pendJ || pendJ !== me.sys || followRemote || !follow || peek || Date.now() < holdCam) return;
+  const jc = chainOfSys(pendJ); if (!jc) return;
+  pendJ = null;
+  if (!R || R.chain !== jc.name) await openChain(jc.name);
+  sel = null; centerOn(me.sys); followTo(me.sys);
+  computeRoute(); render(); renderPanel(); renderWho();
 }
 const whereTxt = sys => !sys ? '<span class="dim">locating…</span>' : `<b>${esc(sysName(sys))}</b>${byId[sys] && !byId[sys].ext ? '' : regionOf(sys) ? ` <span class="dim">· ${esc(regionName(regionOf(sys)))}</span>` : isJ(sys) ? ' <span class="dim">· J-space</span>' : ''}`;
 function renderWho(){

@@ -162,6 +162,12 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
 - Versions : `site-nav.js?v=33` dans toutes les pages (charge `/v2/i18n.js?v=24`), `jp.js?v=17`, `app.js?v=5`, `route.js?v=5`, `trade.js?v=7`.
 
+## Carte : « Follow me » en entrant dans un WH (04/12/2026)
+- Un WH qui n'est pas encore sur la carte n'a ni région ni chaîne : `onMove()` ne pouvait rien ouvrir, et le système ne changeant plus,
+  la carte ne réessayait jamais. Maintenant : `poll()` attend `autoMap()` pour le perso actif avant `onMove()` ; sinon `pendJ` garde le WH
+  et `retryJ()` (à chaque `poll()` et après chaque `readMapper()`) ouvre la chaîne dès que le trou apparaît (ajouté par toi ou par ta carte partagée).
+  Même chose pour un alt suivi sur un autre ordinateur (`trackRemote()`, `remoteOk`) : il réessaie tant que son WH n'est pas sur la carte.
+
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
   gratuite, mais Chrome envoie l'audio aux serveurs de Google. Le texte est ensuite analysé (perso + action + système),
