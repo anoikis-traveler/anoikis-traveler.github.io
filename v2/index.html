@@ -1150,7 +1150,7 @@ function readMapper(){
   applyEdits();
 }
 const _readMapper = readMapper;
-readMapper = function(){ _readMapper(); whcT = 0; setTimeout(() => { checkNewHoles(); if (typeof renderWhSel === 'function') renderWhSel(); if (typeof renderNoFollow === 'function') renderNoFollow(); if (typeof retryJ === 'function') retryJ(); if (typeof trackRemote === 'function') trackRemote(); }, 0); };
+readMapper = function(){ _readMapper(); whcT = 0; setTimeout(() => { dropDupHoles(); checkNewHoles(); if (typeof renderWhSel === 'function') renderWhSel(); if (typeof renderNoFollow === 'function') renderNoFollow(); if (typeof retryJ === 'function') retryJ(); if (typeof trackRemote === 'function') trackRemote(); }, 0); };
 /* A wormhole newly opened to a system that was not on the map: zoom on it; in null-sec sovereignty, show who holds it */
 function checkNewHoles(){
   const key = 'whmap.reg.seen.' + (DEMO ? 'demo' : share.owner || 'local');
@@ -1226,7 +1226,29 @@ function whPhase(l){
   return now < d ? 'ok' : now < d + SET.blink * 60000 ? 'dying' : 'dead';
 }
 const whAlive = l => whPhase(l) !== 'dead';
-const whLinks = () => Object.values(mapper.links).filter(l => l && l.type !== 'gate' && l.a != null && l.b != null && whPhase(l) !== 'dead');
+// one hole per pair of systems: the same jump recorded twice (this map and the old mapper, two quick polls…) is shown once
+const linkRank = l => (l.auto ? 0 : 4) + (l.wh ? 2 : 0) + (l.size && l.size !== '?' ? 1 : 0);
+function dedupLinks(list){
+  const best = {};
+  for (const l of list){ const k = (l.type === 'gate' ? 'g:' : 'w:') + [String(l.a), String(l.b)].sort().join('|'), o = best[k];
+    if (!o || linkRank(l) > linkRank(o) || (linkRank(l) === linkRank(o) && (l.created || 0) > (o.created || 0))) best[k] = l; }
+  return Object.values(best);
+}
+const whLinks = () => dedupLinks(Object.values(mapper.links).filter(l => l && l.type !== 'gate' && l.a != null && l.b != null && whPhase(l) !== 'dead'));
+// automatic copies of a hole that is already there: removed (only the ones added automatically, never a hole entered by hand)
+let dupT = 0;
+async function dropDupHoles(){
+  if (DEMO || Date.now() - dupT < 30000) return; dupT = Date.now();
+  const all = Object.values(mapper.links).filter(l => l && l.type !== 'gate' && l.a != null && l.b != null && whPhase(l) !== 'dead');
+  const keep = new Set(dedupLinks(all).map(l => l.id)), extra = all.filter(l => l.auto && l.id && !keep.has(l.id));
+  if (!extra.length) return;
+  let changed = false;
+  for (const l of extra){
+    if (E().links[l.id]){ delete E().links[l.id]; changed = true; continue; }
+    if (share.owner && share.ws){ try{ await shareSend({ op:'del', path:`maps/${share.owner}/data/links/${l.id}` }); }catch(e){} }
+  }
+  if (changed){ saveEdits(); _readMapper(); render(); }
+}
 /* ---------- Wormhole chains as regions of their own: Alpha, Beta, Gamma…
    A chain = the wormhole systems linked to each other by live holes (Thera and the other hubs left out: they have their own place).
    Its known-space exits are the systems its holes open on. A chain keeps its name while it grows or shrinks;
@@ -4898,7 +4920,7 @@ async function jumps(a, b){
   return jumpCache[k];
 }
 const isK = id => !!(index && index.sys[String(id)]);
-function chainLinks(){ return Object.values(mapper.links).filter(l => l && l.a != null && l.b != null && (l.type === 'gate' || whPhase(l) !== 'dead')); }
+function chainLinks(){ return dedupLinks(Object.values(mapper.links).filter(l => l && l.a != null && l.b != null && (l.type === 'gate' || whPhase(l) !== 'dead'))); }
 async function buildChains(){
   const my = ++chainBusy;
   // Thera / Turnur links do not make a chain: a system hanging only on Thera or Turnur is not a chain of its own
@@ -5365,13 +5387,16 @@ async function gateNeighbours(a){
   for (const g of sg){ try{ const r = await fetch(`${ESI}/universe/stargates/${g}/`); if (r.ok){ const j = await r.json(); if (j.destination) out.push(String(j.destination.system_id)); } }catch(e){} }
   gateAdj[a] = out; store.set('whmap.reg.gateAdj', gateAdj); return out;
 }
+const autoSent = {};
 async function autoMap(prev, now, who, c){
   prev = String(prev); now = String(now);
   if (!SET.autoMap || DEMO || prev === now) return;
   if (allHoles().some(l => pairKey(l.a, l.b) === pairKey(prev, now))) return;              // already on the map (yours or EVE-Scout)
-  if (jbList().some(j => pairKey(j.a, j.b) === pairKey(prev, now))) return;                // a jump bridge
-  if (!isJ(prev) && !isJ(now)){ const nb = await gateNeighbours(prev); if (!nb || nb.includes(now)) return; }   // a gate (or no answer: do nothing)
-  if (c){ try{ const sh = await esiFor(c, `/characters/${c.charId}/ship/`); if (sh && [670, 33328].includes(sh.ship_type_id)) return; }catch(e){} }   // in a capsule: most likely a death or a clone jump, not a hole
+  const pk = pairKey(prev, now); if (Date.now() - (autoSent[pk] || 0) < 120000) return;   // just sent (by you or an alt in the same jump): the shared map has not answered yet
+  autoSent[pk] = Date.now(); const skip = () => { delete autoSent[pk]; };
+  if (jbList().some(j => pairKey(j.a, j.b) === pairKey(prev, now))) return skip();         // a jump bridge
+  if (!isJ(prev) && !isJ(now)){ const nb = await gateNeighbours(prev); if (!nb || nb.includes(now)) return skip(); }   // a gate (or no answer: do nothing)
+  if (c){ try{ const sh = await esiFor(c, `/characters/${c.charId}/ship/`); if (sh && [670, 33328].includes(sh.ship_type_id)) return skip(); }catch(e){} }   // in a capsule: most likely a death or a clone jump, not a hole
   await lookupName(prev); await lookupName(now);
   // the type, when the previous system has exactly one scanned wormhole signature naming a known type
   let wh = '';

@@ -175,6 +175,10 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   `/map/` n'étant plus lié, la v2 le fait aussi : `pollAlts()` (à chaque `poll()`) lit la position de ces alts (jeton rafraîchi par `altToken()`,
   même verrou `whmap-tok-<id>` et même stockage que le mapper), et appelle `autoMap()` à chaque changement de système (sauf en capsule).
   Seulement si « Add a wormhole… » (`SET.autoMap`) est coché. Test : jetons factices dans `whmap.tok.111` / `whmap.alts.111` et ESI interceptée par Playwright.
+- Trous en double (même saut enregistré par la v2 et l'ancien mapper, ou par un perso et un alt dans le même saut) : `dedupLinks()` n'en garde qu'un
+  par paire de systèmes dans `whLinks()` et `chainLinks()` (préférés : saisi à la main, puis type connu, taille connue, le plus récent).
+  `dropDupHoles()` (après `readMapper()`, au plus toutes les 30 s) supprime les copies **automatiques** (`auto:true`) en trop, locales ou sur la carte partagée.
+  `autoMap()` réserve la paire (`autoSent`, 2 min) avant toute attente, pour ne pas l'envoyer deux fois.
 
 ## Carte : WH avec habitants certifiés (04/12/2026)
 - Un WH présent dans la liste WH holders (`holdAll()`, avec au moins un holder ; hors Thera/Turnur) est marqué dans `draw()` (`holdersAt`) :
