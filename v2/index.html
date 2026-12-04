@@ -1338,6 +1338,7 @@ async function openHub(h, keepCam){
 // a chain on view that grows, shrinks or is cut: rebuilt, renamed
 function checkChainView(){
   if (!R || !R.chain || cam.fly) return;
+  if (R.solo){ const c = chainOfSys(R.solo); if (c) openChain(c.name, true); return; }   // the lone hole is now part of a chain
   if (R.hub){ hubChain(R.hub).then(c => { if (R && R.hub === c.hub && (c.mem.join(',') + '|' + [...c.exits].sort().join(',')) !== R.sig) openHub(c.hub, true); }); return; }
   const cs = whChains(), c = cs.find(x => x.name === R.chain);
   if (c){ if ((c.mem.join(',') + '|' + [...c.exits].sort().join(',')) !== R.sig) openChain(c.name, true); return; }
@@ -2892,6 +2893,7 @@ async function trackRemote(){
   remoteOk = !!reg || !!jc || !isJ(p.sys);                             // a hole not on the map yet: tried again until it appears
   if (reg && (!R || reg !== R.region.id)){ await loadRegion(reg); centerOn(p.sys); }
   else if (jc && (!R || R.chain !== jc.name)){ await openChain(jc.name); centerOn(p.sys); }
+  else if (!reg && !jc && isJ(p.sys) && (!R || R.solo !== String(p.sys))){ openSolo(p.sys); centerOn(p.sys); }
   if (byId[p.sys] && !byId[p.sys].ext){ if (!(was && byId[was] && tunnelFly(was, p.sys))) followTo(p.sys); }
   renderNoFollow();
 }
@@ -3541,9 +3543,16 @@ async function onMove(){
   else if (follow && me.sys && isJ(me.sys) && !$('#wChain').hidden){ const i = chainGroups.findIndex(g => g.set.has(me.sys)); if (i >= 0 && i !== (chainPick || 0)){ chainPick = i; chainKey = chainGroups[i].ids[0]; renderChainSel(); renderChain(); } }
   // a hole that is not on the map yet (the jump is added a moment later, by you or by your map): follow it as soon as it appears
   pendJ = follow && isJ(me.sys) && !reg && !jc && !(byId[me.sys] && !byId[me.sys].ext) ? me.sys : null;
+  if (pendJ && (!R || R.solo !== pendJ)){ openSolo(pendJ); sel = null; centerOn(me.sys); followTo(me.sys); }   // meanwhile: the hole on its own
   computeRoute(); render(); renderPanel(); renderWho(); computeAp();
 }
 let pendJ = null;
+// a wormhole that is in no chain of your map yet: shown on its own, so the followed pilot is never off the map
+function openSolo(id){
+  id = String(id);
+  R = chainR({ name:sysName(id), mem:[id], exits:new Set(), hubs:new Set(), links:[], n:1 }); R.solo = id;
+  setupR(R.region.id); renderNoFollow();
+}
 async function retryJ(){
   if (!pendJ || pendJ !== me.sys || followRemote || !follow || peek || Date.now() < holdCam) return;
   const jc = chainOfSys(pendJ); if (!jc) return;

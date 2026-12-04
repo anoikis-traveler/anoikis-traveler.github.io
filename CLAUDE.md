@@ -167,6 +167,8 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   la carte ne réessayait jamais. Maintenant : `poll()` attend `autoMap()` pour le perso actif avant `onMove()` ; sinon `pendJ` garde le WH
   et `retryJ()` (à chaque `poll()` et après chaque `readMapper()`) ouvre la chaîne dès que le trou apparaît (ajouté par toi ou par ta carte partagée).
   Même chose pour un alt suivi sur un autre ordinateur (`trackRemote()`, `remoteOk`) : il réessaie tant que son WH n'est pas sur la carte.
+- En attendant, le WH est affiché seul (`openSolo()`, `R.solo`, une « chaîne » d'un seul système à son nom) : le pilote suivi n'est jamais hors carte.
+  `checkChainView()` remplace cette vue par la vraie chaîne dès que le WH en fait partie.
 
 ## Idée : commandes vocales (pas commencé)
 - Exemple : « envoie à Cloporte une route pour Jita ». Reconnaissance : `SpeechRecognition` (Chrome, Edge, Safari ; pas Firefox),
