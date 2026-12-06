@@ -1,6 +1,6 @@
 # Notes du dépôt : à lire en premier
 
-Site statique **anoikis-traveler.github.io** (EVE Online : carte 3D, appraisal, outils v2).
+Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.io, redirigée) — EVE Online : carte 3D, appraisal, outils v2.
 Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par GitHub Pages.
 
 ## Déploiement
@@ -9,6 +9,19 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Pousser : `git -c push.negotiate=true push origin main` (évite un « 413 » depuis un clone peu profond).
 - Si le push est refusé (le bot a poussé entre-temps) : `git pull --rebase origin main` puis on repousse.
 - Cache des navigateurs : quand on change un `.js`/`.json` chargé avec `?v=N`, on incrémente `N` dans le HTML qui le charge.
+
+## Domaine anoikistraveler.com (06/12/2026)
+- Acheté chez Cloudflare Registrar (compte Dual.cloporte@gmail.com, zone `anoikistraveler.com`). DNS « DNS only » (pas de proxy, sinon le certificat
+  GitHub échoue) : A 185.199.108-111.153, AAAA 2606:50c0:8000-8003::153, CNAME `www` → anoikis-traveler.github.io, TXT `_github-pages-challenge-anoikis-traveler`
+  (domaine vérifié par l'organisation GitHub : ne pas supprimer). Fichier `CNAME` à la racine du dépôt : `anoikistraveler.com`.
+- GitHub Pages redirige anoikis-traveler.github.io vers le domaine. Les données du navigateur (`localStorage`) sont propres à chaque adresse :
+  les joueurs ont dû se reconnecter une fois.
+- Applications EVE (developers.eveonline.com, une seule adresse de retour chacune) : « moi » (`6b55e548…`, site) → `https://anoikistraveler.com/`,
+  « Anoikis Fitting » (`5a46c9a7…`) → `https://anoikistraveler.com/fitting/`. L'appli Dons (`1bce6c60…`, autre compte EVE) → `https://anoikistraveler.com/dons/` à régler par le propriétaire.
+- Workers Cloudflare `petit-poucet`, `anoikis-live`, `petit-poucet-dons` : variable `ALLOWED_ORIGIN` =
+  `https://anoikis-traveler.github.io,https://anoikistraveler.com,https://www.anoikistraveler.com`.
+- Google Search Console : la propriété validée est l'ancienne adresse ; ajouter le domaine comme nouvelle propriété et y déclarer `sitemap.xml`.
+- Appli Android Dons (TWA) : elle ouvre encore l'ancienne adresse ; à reconstruire avec `anoikistraveler.com` pour ne pas afficher de barre d'adresse.
 
 ## Règles du site
 - Lancer en local : `python3 -m http.server` à la racine (les pages chargent leurs JSON avec `fetch`).
