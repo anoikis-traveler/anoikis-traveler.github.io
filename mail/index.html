@@ -135,7 +135,12 @@ async function login(){
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = 'ml' + b64url(crypto.getRandomValues(new Uint8Array(12)));        // "ml": the site root sends the answer back here
   sessionStorage.setItem('at.mail.pkce', JSON.stringify({ verifier, state }));
-  location.href = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:ROOT, client_id:site.clientId, scope:SCOPES, code_challenge:challenge, code_challenge_method:'S256', state });
+  const url = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:ROOT, client_id:site.clientId, scope:SCOPES, code_challenge:challenge, code_challenge_method:'S256', state });
+  // ouverte dans le widget Mail de la carte v3 : la page de connexion EVE ne s'affiche pas dans un cadre, on la charge dans l'onglet,
+  // puis on revient à la carte avec le widget ouvert
+  let top = null; try{ if (window.top !== window.self && window.top.location.origin === location.origin) top = window.top; }catch(e){}
+  if (top){ sessionStorage.setItem('at.mail.back', top.location.pathname + '?open=mail'); top.location.href = url; }
+  else location.href = url;
 }
 async function tokenRequest(params){
   const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams(params) });
@@ -402,6 +407,8 @@ async function poll(){   // unread counts of every character, and new mail in th
     if (!saved || saved.state !== q.get('state')) return showLogin('<span class="bad">Login interrupted, try again.</span>');
     try{ const t = await tokenRequest({ grant_type:'authorization_code', code:q.get('code'), client_id:site.clientId, code_verifier:saved.verifier }); chars[t.id] = t; cur = t.id; saveChars(); }
     catch(e){ return showLogin(`<span class="bad">${esc(e.message)}</span>`); }
+    const back = sessionStorage.getItem('at.mail.back');
+    if (back){ sessionStorage.removeItem('at.mail.back'); if (/^\/[\w\/.-]*\?open=mail$/.test(back)) return location.replace(back); }
   }
   if (cur && !chars[cur]) cur = Object.keys(chars)[0] ? +Object.keys(chars)[0] : null;
   if (!cur) return showLogin('Your tokens never leave this browser: the site has no server copy of your mail.');

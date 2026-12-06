@@ -36,8 +36,12 @@
   const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
   const whClass = i => { const m = /^([A-K])-R\d/.exec(REGIONS[REG[i]].name); return m ? WH_CLASS[m[1]] : null; };
   const isPoch = i => REGIONS[REG[i]].name === 'Pochven';
+  /* Couleur des systèmes k-space : selon leur sécurité, ou gris pour tous (bouton SEC, gardé dans ce navigateur) */
+  const GREY_K = '#7d8696';
+  let greyK = false;
   const colorOf = i => {
     if (REGIONS[REG[i]].wh) return WH_COL[whClass(i)] || '#9aa6b8';
+    if (greyK) return GREY_K;
     if (isPoch(i)) return '#d65a9a';
     const s = secRound(SEC[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))];
   };
@@ -70,6 +74,7 @@
     <div class="gx-top">
       <form class="gx-find" autocomplete="off"><input id="gxFind" placeholder="Find a system…" aria-label="Find a system in New Eden" list="gxList"><button type="submit">Go</button><datalist id="gxList"></datalist></form>
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
+      <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
     </div>
     <div class="gx-chains" id="gxChains" hidden>
       <button type="button" class="gx-chh" id="gxChHead" aria-expanded="true" aria-controls="gxChBody">Wormhole chains <span id="gxChCount"></span><span class="chev" aria-hidden="true">▾</span></button>
@@ -1013,6 +1018,15 @@
     focusIdx(i, kFit * 13);
   });
   hud.querySelector('#gx3d').addEventListener('click', () => setMode(!mode3d));
+  function setGrey(on){
+    greyK = !!on; for (let i = 0; i < N; i++) COL[i] = colorOf(i);
+    const b = hud.querySelector('#gxSec'); b.setAttribute('aria-pressed', String(!greyK)); b.textContent = greyK ? 'GREY' : 'SEC';
+    b.title = greyK ? 'K-space systems are grey: click to colour them by security status' : 'K-space systems are coloured by security status: click to make them all grey';
+    legend.querySelector('.gx-sec').hidden = greyK; legend.querySelector('.gx-lbl').hidden = greyK;
+    store.set({ grey:greyK }); kick(); draw();
+  }
+  hud.querySelector('#gxSec').addEventListener('click', () => setGrey(!greyK));
+  if (store.get().grey) setGrey(true);
 
   /* ---------- Souris, tactile, clavier ---------- */
   const ptrs = new Map(); let drag = null, pinch = null, moved = false;
