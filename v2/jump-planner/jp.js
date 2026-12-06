@@ -31,7 +31,7 @@ const secCol = s => { const r = secR(s); return r <= 0 ? '#e0524d' : r < 0.5 ? '
 /* ---------- state ---------- */
 const P = store.get('at.jp', {});
 let viewMode = 'auto', AVOID = store.get('at.jp.avoid', ['Ahbazon']), route = null, focus = -1, view = { yaw:0.6, pitch:0.55, zoom:1 }, colorBy = 'region', showAll = false, hover = -1, pts = [], inRange = [];
-let params = null;
+let params = null, altOpen = false;   // encadré de l'alternative : replié par défaut
 
 function ship(){ return SHIPS.find(s => s.id === $('#ship').value) || SHIPS[0]; }
 function readParams(){
@@ -128,10 +128,10 @@ function render(){
         : `<tr data-f="${l.a}" class="${focus === l.a ? 'on' : ''}"><td>${++ji}</td><td>${esc(NAME[l.a])}</td><td><b>${esc(NAME[l.b])}</b>${l.b !== destIdx ? ` <button type="button" class="small" data-av="${esc(NAME[l.b])}" title="Plan again without this system" style="padding:0 5px;font-size:11px">avoid</button>` : ''} <button type="button" class="small" data-sd="${l.b}" title="Set this system as the destination in your EVE client" style="padding:0 5px;font-size:11px">set dest</button></td><td>${esc(REGN[REG[l.b]])}</td><td class="r" style="color:${secCol(SEC[l.b])}">${secR(SEC[l.b]).toFixed(1)}</td><td class="r">${fmt(l.d, 2)} ly${l.gj != null ? ` <span class="dim">(${l.gj} by gate)</span>` : ''}</td><td class="r">${fmt(l.fuel)}</td><td class="r">${mins(l.before)}</td><td class="r">${mins(l.after)}</td><td class="r">${mins(l.cd)}</td></tr>`).join('')
       + `</tbody></table></div>`;
       return html; };
-    html += `<div class="rbox rmain"><div class="rtitle">Your route</div>` + block(L) + `</div>`;
+    html += `<div class="rbox rmain"><div class="rtitle">${route.prevMain ? `Alternative route, shown on the 3D map <button type="button" class="small" id="backMain">↩ Back to your route</button>` : 'Your route'}</div>` + block(L) + `</div>`;
     if (route.alt){ const A = legs(route.alt, pr), cur = route.partial;
-      html += `<div class="rbox ralt"><div class="rtitle">${cur ? 'Alternative: a complete route with a few high-sec gate jumps' : route.alt.why === 'fuel' ? `Alternative route: ${fmt(L.fuel - A.fuel)} isotopes saved with ${A.gates} high-sec gate jump${A.gates > 1 ? 's' : ''}${A.jumps < L.jumps ? '' : `, still ${A.jumps} jump${A.jumps > 1 ? 's' : ''}`}` : 'Alternative route: ' + (L.jumps - A.jumps) + ' jump' + (L.jumps - A.jumps > 1 ? 's' : '') + ' fewer with ' + A.gates + ' high-sec gate jump' + (A.gates > 1 ? 's' : '')} <button type="button" class="small" id="useAlt">Show this route on the 3D map</button></div>`
-        + `<div class="save">${L.fuel > A.fuel ? `<b>Fuel saved: ${fmt(L.fuel - A.fuel)} isotopes</b> (−${Math.round((1 - A.fuel / L.fuel) * 100)} %)` : `<b>Isotopes: ${fmt(A.fuel)}</b> instead of ${fmt(L.fuel)}`} <span class="dim">· ${A.jumps} jump${A.jumps > 1 ? 's' : ''} instead of ${L.jumps} · ${fmt(A.fuel)} isotopes instead of ${fmt(L.fuel)} · fatigue at the end ${mins(A.fatEnd)} instead of ${mins(L.fatEnd)}</span></div>` + block(A) + `</div>`; }
+      html += `<details class="rbox ralt" id="altBox"${altOpen ? ' open' : ''}><summary><div class="rtitle"><span class="chev" aria-hidden="true">▸</span>${cur ? 'Alternative: a complete route with a few high-sec gate jumps' : route.alt.why === 'fuel' ? `Alternative route: ${fmt(L.fuel - A.fuel)} isotopes saved with ${A.gates} high-sec gate jump${A.gates > 1 ? 's' : ''}${A.jumps < L.jumps ? '' : `, still ${A.jumps} jump${A.jumps > 1 ? 's' : ''}`}` : 'Alternative route: ' + (L.jumps - A.jumps) + ' jump' + (L.jumps - A.jumps > 1 ? 's' : '') + ' fewer with ' + A.gates + ' high-sec gate jump' + (A.gates > 1 ? 's' : '')} <button type="button" class="small" id="useAlt">Show this route on the 3D map</button><span class="dim altHint">${altOpen ? 'click to fold' : 'click to see the details'}</span></div>`
+        + `<div class="save">${L.fuel > A.fuel ? `<b>Fuel saved: ${fmt(L.fuel - A.fuel)} isotopes</b> (−${Math.round((1 - A.fuel / L.fuel) * 100)} %)` : `<b>Isotopes: ${fmt(A.fuel)}</b> instead of ${fmt(L.fuel)}`} <span class="dim">· ${A.jumps} jump${A.jumps > 1 ? 's' : ''} instead of ${L.jumps} · ${fmt(A.fuel)} isotopes instead of ${fmt(L.fuel)} · fatigue at the end ${mins(A.fatEnd)} instead of ${mins(L.fatEnd)}</span></div></summary>` + block(A) + `</details>`; }
     html += `<p class="hint">Click a row to see the range around the system you leave from. The wait after the last jump is the time before you can jump again. Gate jumps count no fatigue and are taken as instant.</p>`;
   } else if (focus >= 0){
     html += `<div class="kpis"><div><small>Range</small><b>${fmt(pr.range, 2)} ly</b></div><div><small>Systems in range</small><b id="nIn">…</b></div><div><small>Isotopes at full range</small><b>${fmt(pr.range * pr.fuel)}</b></div></div>`;
@@ -153,7 +153,9 @@ function render(){
   out.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => { focus = +tr.dataset.f; viewMode = 'focus'; if ($('#vMode')) $('#vMode').value = 'focus'; out.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('on', x === tr)); buildPts(); draw(); });
   out.querySelectorAll('[data-sd]').forEach(b => b.onclick = e => { e.stopPropagation(); sendDest(+b.dataset.sd); });
   out.querySelectorAll('[data-av]').forEach(b => b.onclick = e => { e.stopPropagation(); avAdd(b.dataset.av); go(true); });
-  const ua = $('#useAlt'); if (ua) ua.onclick = () => { const alt = route.alt; delete route.alt; const back = route; alt.alt = null; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast(`Showing the alternative route (${alt.why === 'fuel' ? 'fewer isotopes' : 'fewer jumps'}). Press “Plan the jumps” to go back to your settings.`); };
+  const ua = $('#useAlt'); if (ua) ua.onclick = e => { e.preventDefault(); e.stopPropagation(); const alt = route.alt, main = route; delete main.alt; alt.alt = null; alt.prevMain = main; route = alt; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); toast(`Showing the alternative route (${alt.why === 'fuel' ? 'fewer isotopes' : 'fewer jumps'}). “↩ Back to your route” brings yours back.`); };
+  const bm = $('#backMain'); if (bm) bm.onclick = () => { const main = route.prevMain, alt = route; delete alt.prevMain; main.alt = alt; route = main; focus = route.path.find((u, k) => route.types[k] === 'j') ?? route.path[0]; render(); };
+  const ab = $('#altBox'); if (ab) ab.addEventListener('toggle', () => { altOpen = ab.open; const h = ab.querySelector('.altHint'); if (h) h.textContent = altOpen ? 'click to fold' : 'click to see the details'; });
   bindCanvas(); buildPts(); draw();
 }
 
