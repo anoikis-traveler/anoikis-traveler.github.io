@@ -66,6 +66,16 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Ancienne page d'accueil (4 thèmes, tous les outils) supprimée ; les outils v2 restent en ligne à leurs adresses.
 - Une fonction ajoutée ou retirée de la v3 = mettre à jour les cartes de l'accueil (4 langues).
 
+## Publicité Google AdSense (06/12/2026, en attente du compte)
+- La carte reste entièrement gratuite (choix du propriétaire) ; revenu = publicité AdSense.
+- Tout est dans `/ads.js` (`?v=1`) : `CLIENT` (ca-pub-…) et `SLOTS` (`home`, `v3`). Vide = rien chargé ; en local ou avec `?adpreview`, un cadre gris montre l'emplacement.
+  Emplacements : `[data-ad="home"]` sur l'accueil (entre les captures et l'encadré gratuit, responsive), `#adZone` `[data-ad="v3"]` dans la v3 (300×100 fixe, en bas à droite).
+- Règles AdSense : pas de rafraîchissement des annonces (l'ancien code Ad Manager qui rafraîchissait au clic a été retiré), pas d'annonces automatiques sur la v3
+  (les désactiver dans AdSense pour ne pas couvrir la carte), consentement UE via le message RGPD d'AdSense (Confidentialité et messages), pas de code à ajouter.
+- Une fois le compte créé : `<meta name="google-adsense-account" content="ca-pub-…">` dans `<head>` de `index.html`, fichier `ads.txt` à la racine
+  (`google.com, pub-…, DIRECT, f08c47fec0942fa0`), `CLIENT` et `SLOTS` dans `ads.js`, puis incrémenter `ads.js?v=` dans `index.html` et `v3/index.html`.
+- Page `privacy/` (4 langues, articles `data-l`) : connexion EVE, cartes partagées (Firebase), réglages, publicité et cookies. Liée en pied de l'accueil et de la v3.
+
 ## Carte : la v2 partout (02/12/2026)
 - Le lien « Carte » de la bannière, l'accueil, le guide et la démo mènent à `/v2/`. `/regions/` (v1) renvoie vers `/v2/`
   (sauf retour de connexion EVE `code`/`state`, et `?v1` pour forcer l'ancienne). `/map/` (mapper 2D) reste en ligne mais n'est plus lié.

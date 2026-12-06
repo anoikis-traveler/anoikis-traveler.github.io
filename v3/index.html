@@ -1110,14 +1110,14 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
               <span><b>Help keep it free</b><small>If you'd like to help, send ISK in game to <b class="who">Sava Yesh</b>. Donating gives no extra access: everyone gets the same map.</small></span>
               <button type="button" class="small" id="btnCopyDonor" title="Copy the exact character name">Copy name</button></div>
           </div>
-          <p class="credits">© 2026 Sava Yesh · Anoikis Traveler · All rights reserved · <a href="../guide/">Guide &amp; tutorial</a><br>EVE Online © CCP hf. Not affiliated with CCP.</p>
+          <p class="credits">© 2026 Sava Yesh · Anoikis Traveler · All rights reserved · <a href="../guide/">Guide &amp; tutorial</a> · <a href="../privacy/">Privacy</a><br>EVE Online © CCP hf. Not affiliated with CCP.</p>
         </div>
       </section>
     </div>
-    <!-- Zone partenaire : fixe, ni repliable ni déplaçable. Réglages dans ANOIKIS_ADS (fin de page). -->
-    <aside class="adzone" id="adZone" aria-label="Advertisements" hidden>
+    <!-- Zone publicitaire AdSense : fixe, ni repliable ni déplaçable. Réglages dans /ads.js. -->
+    <aside class="adzone" id="adZone" aria-label="Advertisements" data-ad="v3" data-ad-w="300" data-ad-h="100" hidden>
       <span class="ad-label">Advertisements</span>
-      <div class="ad-slot" id="adSlot"><div class="ad-ph"><b>Partner slot</b><span>320 × 100 · inactive</span></div></div>
+      <div class="ad-slot ad-in" id="adSlot"></div>
     </aside>
   </div>
 </main>
@@ -4421,52 +4421,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   apply();
 })();
 </script>
-<script>
-/* =========================================================
-   Zone partenaire (Google Ad Manager / GPT) : désactivée par défaut.
-   Règles suivies (CCP §4.4(c) + Google) :
-   - un seul emplacement, hors de la carte, sans son ni animation ;
-   - rafraîchi UNIQUEMENT après une vraie action de l'utilisateur
-     (système, connexion, onglet ouvert), au plus une fois par minRefreshSec,
-     jamais quand l'onglet est caché. À déclarer dans Ad Manager :
-     refresh déclenché par l'utilisateur ("user action").
-   - Joueurs UE/UK/Suisse : charger AVANT ce script le code d'une CMP
-     certifiée par Google (TCF), sinon pas de pubs personnalisées.
-   ========================================================= */
-window.ANOIKIS_ADS = {
-  enabled: false,                 // true quand le compte Ad Manager est prêt
-  unitPath: '',                   // ex. '/1234567/anoikis_bottom'
-  sizes: [[320, 100], [300, 100], [320, 50]],
-  minRefreshSec: 60
-};
-(function(){
-  const A = window.ANOIKIS_ADS, zone = document.getElementById('adZone');
-  if (!zone) return;
-  const local = window.ANOIKIS_PREVIEW === true || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]adpreview\b/.test(location.search);
-  if (!A.enabled || !A.unitPath){ zone.hidden = !local; return; }   // aperçu de l'emplacement en local seulement
-  zone.hidden = false;
-  document.querySelector('#adSlot .ad-ph')?.remove();
-  window.googletag = window.googletag || { cmd: [] };
-  const s = document.createElement('script');
-  s.async = true; s.src = 'https://securepagead2.googlesyndication.com/tag/js/gpt.js';
-  document.head.appendChild(s);
-  let slot = null, last = 0;
-  googletag.cmd.push(() => {
-    slot = googletag.defineSlot(A.unitPath, A.sizes, 'adSlot').addService(googletag.pubads());
-    googletag.pubads().collapseEmptyDivs(false);
-    googletag.enableServices(); googletag.display('adSlot'); last = Date.now();
-  });
-  // Actions qui comptent : ouvrir un système ou une connexion, changer d'onglet, déplier une sortie
-  const ACTION = '#map .node, #map .link-hit, #vol .vnode, #vol .link-hit, [role="tab"], [data-hopen]';
-  document.addEventListener('click', e => {
-    if (!slot || !e.isTrusted || !e.target.closest(ACTION)) return;
-    if (document.visibilityState !== 'visible') return;
-    if (Date.now() - last < A.minRefreshSec * 1000) return;
-    last = Date.now();
-    googletag.cmd.push(() => googletag.pubads().refresh([slot]));
-  }, true);
-})();
-</script>
+<script src="../ads.js?v=1"></script>
 <script>
 /* ===== Widgets plein écran : planificateur de sauts et messagerie =====
    Chaque widget ouvre une page du site (même origine : mêmes connexions EVE dans le localStorage) dans un cadre,

@@ -103,6 +103,11 @@ figure img{display:block;width:100%;height:auto;border:1px solid rgba(0,0,0,.6)}
 figcaption{font-size:.95rem;color:#c3cddd;padding:10px 6px 4px}
 figcaption b{font-family:var(--display);font-size:1.1rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-right:6px}
 
+/* publicité (AdSense, /ads.js) */
+.adbox{margin:10px 0 0;padding:10px;border:1px solid var(--line);background:rgba(10,16,30,.5);text-align:center;min-height:120px}
+.adbox .ad-label{display:block;font:500 10.5px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.adbox .ad-ph{display:grid;place-items:center;height:90px;font:500 11px var(--mono);color:var(--dim);letter-spacing:.15em;text-transform:uppercase;border:1px dashed var(--line)}
+
 /* gratuit */
 .band{background:linear-gradient(90deg,rgba(95,214,138,.1),rgba(10,16,30,.8));border:1px solid #24533a;padding:24px 26px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center}
 .band .big{font-family:var(--brand);font-weight:800;font-size:2rem;color:var(--ok);letter-spacing:.06em;white-space:nowrap}
@@ -174,6 +179,8 @@ footer a{color:var(--accent)}
     </div>
   </section>
 
+  <aside class="adbox" data-ad="home" aria-label="Advertisement" hidden><span class="ad-label" data-i18n="ad_label">Advertisement</span><div class="ad-in"></div></aside>
+
   <section>
     <div class="band">
       <div class="big">100% FREE</div>
@@ -184,7 +191,7 @@ footer a{color:var(--accent)}
   </main>
 
   <footer>
-    <span>© 2026 Sava Yesh · Anoikis Traveler · <a href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener">Discord</a></span>
+    <span>© 2026 Sava Yesh · Anoikis Traveler · <a href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener">Discord</a> · <a href="/privacy/" data-i18n="privacy">Privacy</a></span>
     <span data-i18n="legal">EVE Online and all related names and images are the property of CCP hf. Not affiliated with or endorsed by CCP.</span>
   </footer>
 </div>
@@ -195,7 +202,7 @@ footer a{color:var(--accent)}
 /* Textes en 4 langues : la clé est dans data-i18n (texte) ou data-i18n-html (avec <b>) ; l'anglais est dans la page */
 const T = { en:{}, fr:{}, de:{}, es:{} };
 Object.assign(T.fr, {
-  top_open:'Ouvrir la carte', kicker:'EVE Online · carte des wormholes',
+  ad_label:'Publicité', privacy:'Confidentialité', top_open:'Ouvrir la carte', kicker:'EVE Online · carte des wormholes',
   lead:'Cartographiez votre chaîne de wormholes en direct, sur tout New Eden en 3D. Chaque saut s\'ajoute tout seul, votre corpo le voit aussitôt.',
   free_sub:'sans abonnement', cta_open:'Ouvrir la carte', cta_demo:'Voir la démo',
   feat_h:'Ce qu\'elle <b>fait</b>',
@@ -217,7 +224,7 @@ Object.assign(T.fr, {
   legal:'EVE Online et tous les noms et images associés sont la propriété de CCP hf. Non affilié à CCP ni approuvé par CCP.'
 });
 Object.assign(T.de, {
-  top_open:'Karte öffnen', kicker:'EVE Online · Wurmloch-Karte',
+  ad_label:'Werbung', privacy:'Datenschutz', top_open:'Karte öffnen', kicker:'EVE Online · Wurmloch-Karte',
   lead:'Kartiere deine Wurmloch-Kette live, über ganz New Eden in 3D. Jeder Sprung wird von selbst eingetragen, deine Corp sieht ihn sofort.',
   free_sub:'kein Abo', cta_open:'Karte öffnen', cta_demo:'Demo ansehen',
   feat_h:'Was sie <b>kann</b>',
@@ -239,7 +246,7 @@ Object.assign(T.de, {
   legal:'EVE Online und alle zugehörigen Namen und Bilder sind Eigentum von CCP hf. Nicht mit CCP verbunden und nicht von CCP unterstützt.'
 });
 Object.assign(T.es, {
-  top_open:'Abrir el mapa', kicker:'EVE Online · mapa de agujeros de gusano',
+  ad_label:'Publicidad', privacy:'Privacidad', top_open:'Abrir el mapa', kicker:'EVE Online · mapa de agujeros de gusano',
   lead:'Mapea tu cadena de agujeros de gusano en directo, sobre todo New Eden en 3D. Cada salto se añade solo y tu corporación lo ve al instante.',
   free_sub:'sin suscripción', cta_open:'Abrir el mapa', cta_demo:'Ver la demo',
   feat_h:'Lo que <b>hace</b>',
@@ -296,5 +303,6 @@ document.querySelectorAll('.lang [data-l]').forEach(b => b.addEventListener('cli
   build(); addEventListener('resize', build); requestAnimationFrame(draw);
 })();
 </script>
+<script src="/ads.js?v=1"></script>
 </body>
 </html>
