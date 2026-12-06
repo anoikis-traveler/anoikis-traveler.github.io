@@ -121,7 +121,7 @@ function showCorpChoices(q, hits){
 
 
 /* ---------- Liste des WH habités identifiés ---------- */
-let listMin = 2, listTerm = '';                 // 2 = likely seulement, 1 = likely + possible
+let listMin = 2, listView = 'auto', listTerm = '';   // auto : likely/possible (listMin 2/1) · cert : certifiés
 const sysNm = id => names.get(Number(id)) || 'system ' + id;
 function listRows(){
   const rows = [];
@@ -134,8 +134,27 @@ function listRows(){
   const t = listTerm.trim().toLowerCase();
   return t ? rows.filter(r => sysNm(r.sy).toLowerCase().includes(t) || String(r.top[1] || corpName(r.top[0])).toLowerCase().includes(t)) : rows;
 }
+function certLiveRows(){
+  const q = lj(KCERT, []).filter(o => o.op === 'add'), h = lj(KHOLD, {}), rows = [];
+  for (const o of q) rows.push({ sys:String(o.sys), sn:o.sn, id:o.h.id, name:o.h.name, kind:o.h.kind, t:o.t || 0 });
+  for (const sy in h){ const r = h[sy], hs = Array.isArray(r.holders) && r.holders.length ? r.holders : r.holder ? [r.holder] : [];
+    for (const x of hs) if (!rows.some(y => y.sys === String(sy) && y.id === x.id && y.kind === x.kind)) rows.push({ sys:String(sy), sn:r.n, id:x.id, name:x.name, kind:x.kind, t:r.t || 0 }); }
+  const live = rows.filter(r => isCert(r.sys, r.kind, r.id)).sort((a, b) => b.t - a.t);
+  const t = listTerm.trim().toLowerCase();
+  return t ? live.filter(r => sysNm(r.sys).toLowerCase().includes(t) || String(r.name || '').toLowerCase().includes(t)) : live;
+}
 function renderListBody(){
   if (!$('#listBody')) return;
+  if (listView === 'cert'){
+    const rows = certLiveRows(), shown = rows.slice(0, 600);
+    $('#listCount').innerHTML = `<b>${rows.length}</b> certified resident${rows.length > 1 ? 's' : ''} <span class="dim">· verified by you</span>`;
+    $('#listBody').innerHTML = shown.map(r => `<tr><td><b><a href="#" data-sys="${r.sys}">${esc(sysNm(r.sys))}</a></b></td><td>${esc(r.name)}</td><td class="dim">${esc(r.kind)}</td><td><span class="bd lik">✓ Verified</span></td><td class="r dim">—</td><td class="r dim">—</td><td class="dim">—</td></tr>`).join('') || `<tr><td colspan="7" class="dim" style="padding:14px">${listTerm ? 'Nothing matches this filter.' : 'No certified resident yet. Certify one from a system, or with the form on the left.'}</td></tr>`;
+    $('#listMore').textContent = rows.length > shown.length ? `Showing the first ${shown.length}.` : '';
+    $('#listBody').querySelectorAll('[data-sys]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.sys); });
+    const missN = shown.map(r => Number(r.sys)).filter(id => !names.has(id));
+    if (missN.length) nameMany(missN).then(renderListBody).catch(() => {});
+    return;
+  }
   const rows = listRows(), shown = rows.slice(0, 600);
   $('#listCount').innerHTML = `<b>${rows.length}</b> inhabited wormhole${rows.length > 1 ? 's' : ''} <span class="dim">${listMin === 2 ? '· likely residents' : '· likely or possible'}</span>`;
   $('#listBody').innerHTML = shown.map(r => `<tr><td><b><a href="#" data-sys="${r.sy}">${esc(sysNm(r.sy))}</a></b></td><td>${esc(r.top[1] || corpName(r.top[0]))}</td><td>${allianceCell(r.top[0])}</td><td><span class="bd ${CLS[r.best]}">${LABEL[r.best]}</span></td><td class="r num"><b>${r.top[8].toFixed(0)}</b></td><td class="r num">${fmt(r.top[2])}</td><td class="num">${esc(r.last)}</td></tr>`).join('') || '<tr><td colspan="7" class="dim" style="padding:14px">Nothing matches this filter.</td></tr>';
@@ -148,13 +167,14 @@ function renderListBody(){
 }
 function showList(){
   const out = $('#out'); if (!DATA) return;
+  const cert = listView === 'cert';
   out.innerHTML = `<div class="listhead"><span id="listCount" class="meta"></span>
-      <span class="seg" role="group" aria-label="Rating"><button type="button" data-lm="2"${listMin === 2 ? ' class="on"' : ''}>Likely</button><button type="button" data-lm="1"${listMin === 1 ? ' class="on"' : ''}>+ Possible</button></span>
-      <input id="listQ" placeholder="Filter by system or corporation…" autocomplete="off" spellcheck="false" aria-label="Filter the list"></div>
-    <table><thead><tr><th>Wormhole</th><th>Top resident</th><th>Alliance</th><th>Verdict</th><th class="r">Index</th><th class="r">Killmails</th><th>Last seen</th></tr></thead><tbody id="listBody"></tbody></table>
+      <span class="seg" role="group" aria-label="View"><button type="button" data-lv="likely"${!cert && listMin === 2 ? ' class="on"' : ''}>Likely</button><button type="button" data-lv="possible"${!cert && listMin === 1 ? ' class="on"' : ''}>+ Possible</button><button type="button" data-lv="cert"${cert ? ' class="on"' : ''}>✓ Certified</button></span>
+      <input id="listQ" placeholder="Filter by system or ${cert ? 'name' : 'corporation'}…" autocomplete="off" spellcheck="false" aria-label="Filter the list"></div>
+    <table><thead><tr><th>Wormhole</th><th>${cert ? 'Resident' : 'Top resident'}</th><th>${cert ? 'Kind' : 'Alliance'}</th><th>Verdict</th><th class="r">Index</th><th class="r">Killmails</th><th>Last seen</th></tr></thead><tbody id="listBody"></tbody></table>
     <p class="hint" id="listMore"></p>`;
   const lq = $('#listQ'); lq.value = listTerm; lq.oninput = () => { listTerm = lq.value; renderListBody(); };
-  out.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { listMin = Number(b.dataset.lm); showList(); });
+  out.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const v = b.dataset.lv; if (v === 'cert'){ listView = 'cert'; } else { listView = 'auto'; listMin = v === 'possible' ? 1 : 2; } showList(); });
   renderListBody();
 }
 
@@ -213,10 +233,10 @@ $('#cf').onsubmit = async e => {
     names.set(sid, sname);
     const a = (r.alliances || [])[0], c = (r.corporations || [])[0], x = a ? { kind:'alliance', ...a } : c ? { kind:'corporation', ...c } : null;
     if (!x) return toast('EVE knows no corporation or alliance called “' + who + '” (exact name)', true);
-    setCert(sid, sname, x.kind, x.id, x.name, true); $('#cWho').value = ''; drawCertList();
+    setCert(sid, sname, x.kind, x.id, x.name, true); $('#cWho').value = ''; drawCertList(); if (listView === 'cert') renderListBody();
   }catch(err){ toast(err.message, true); }
 };
-addEventListener('storage', drawCertList);
+addEventListener('storage', () => { drawCertList(); if (listView === 'cert') renderListBody(); });
 $('#f').onsubmit = e => { e.preventDefault(); go($('#q').value); };
 if ($('#btnList')) $('#btnList').onclick = () => { location.hash = ''; showList(); };
 drawCertList();
