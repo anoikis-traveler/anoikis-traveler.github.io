@@ -78,6 +78,12 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Message RGPD publié le 06/12/2026 (en, fr, de, es ; bouton « Refuser » activé ; logo 1000×200 fait à partir de `img/home/face.jpg` ; URL de confidentialité `/privacy/`).
 - Page `privacy/` (4 langues, articles `data-l`) : connexion EVE, cartes partagées (Firebase), réglages, publicité et cookies. Liée en pied de l'accueil et de la v3.
 
+## Cartes sans limite de personnages (06/12/2026)
+- Site entièrement gratuit : plus de limite de personnages par carte. Serveur `anoikis-live` (dépôt privé `anoikis-traveler/anoikis-live`) : `FREE_MODE = true`
+  et variable Cloudflare `FREE_MAX` = `100000` (réglée dans le tableau de bord, Workers > anoikis-live > Paramètres > Variables).
+- Les invités gardent un numéro de place (`maps/<o>/slots`, vérifié par le serveur : place ≤ FREE_MAX − 1) ; `aclLimit()` (v3, `/map/`) et `accLimit()` (v2) renvoient 99999.
+- Champ « Max … chars » masqué et colonne « Max chars » retirée du panneau des propriétaires de carte (v2, v3, `/map/`) ; message « free, no limit on characters ».
+
 ## Carte : la v2 partout (02/12/2026)
 - Le lien « Carte » de la bannière, l'accueil, le guide et la démo mènent à `/v2/`. `/regions/` (v1) renvoie vers `/v2/`
   (sauf retour de connexion EVE `code`/`state`, et `?v1` pour forcer l'ancienne). `/map/` (mapper 2D) reste en ligne mais n'est plus lié.

@@ -2063,7 +2063,7 @@ async function renderAdmin(){
     <table><tr>${th('name', 'Map (owner)')}${th('members', 'On it')}${th('max', 'Allowed')}<th>Plan</th>${th('until', 'Paid until')}<th>Left</th>${th('seen', 'Last activity')}<th>Payments</th></tr>`;
   for (const m of maps){
     const active = m.paidUntil && m.paidUntil > now, over = m.max != null && m.members > m.max;
-    h += `<tr><td><b>${esc(m.name)}</b></td><td class="n${over ? ' bad' : ''}">${m.members}</td><td class="n">${m.site ? '∞' : m.max}</td>
+    h += `<tr><td><b>${esc(m.name)}</b></td><td class="n${over ? ' bad' : ''}">${m.members}</td><td class="n">${m.site || m.max == null || m.max >= 1000 ? '∞' : m.max}</td>
       <td>${m.site ? '<span class="ok">site owner · free, no limit</span>' : active ? `<span class="ok">paid · up to ${m.paidMax}</span>` : m.paidUntil ? '<span class="warn">ended</span>' : '<span class="dim">free tier</span>'}</td>
       <td>${m.site ? '—' : whenT(m.paidUntil)}</td><td class="${active && m.paidUntil - now < 3 * 864e5 ? 'warn' : ''}">${m.site ? '—' : m.paidUntil ? leftT(m.paidUntil - now) : '—'}</td>
       <td>${whenT(m.lastSeen)}</td><td>${m.pays ? `<button type="button" class="small" data-h="${m.owner}">${adm.open.has(m.owner) ? 'Hide' : 'History'} (${m.pays})</button>` : '<span class="dim">none</span>'}</td></tr>`;
@@ -2106,7 +2106,7 @@ const acc = { ownerRec:null, key:'', busy:false };
 const accSite = () => share.site || {};
 function accLimit(){   // places for invited characters (0 = no limit): the site owner's map has none
   if (!acc.ownerRec || share.uid === accSite().owner) return 0;
-  return Math.max(0, Number((share.sub && share.sub.freeSite && share.sub.max) || acc.ownerRec.max || 10) - 1);
+  return 99999;   // site gratuit : pas de limite (FREE_MAX = 100000 sur le serveur)
 }
 async function accFindChar(name){
   const r = await fetch(ESI + '/universe/ids/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify([name]) });
@@ -2142,7 +2142,7 @@ async function renderAcc(){
   let h = '<h4>Map shown for this character</h4>';
   h += opts.length ? `<select id="accSel" aria-label="Map shown">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
     : '<p class="note">This character has no map yet and nobody has invited it.</p>';
-  h += `<p class="note role">${mine ? (siteOwner ? '<span class="ok">You own this map: free, no limit on characters.</span>' : `<span class="ok">You own this map.</span>${lim ? ` Up to ${lim + 1} characters: you + ${lim} invited.` : ''}`) : esc(role)}</p>`;
+  h += `<p class="note role">${mine ? (siteOwner ? '<span class="ok">You own this map: free, no limit on characters.</span>' : '<span class="ok">You own this map: free, no limit on characters.</span>') : esc(role)}</p>`;
   if (opts.length > 1) h += '<p class="note">Each character keeps its own choice. Tip: one browser tab per character shows two maps side by side.</p>';
   if (!isOwner) h += `<h4>Your own map</h4><div class="box"><p style="margin:0 0 6px">Create a separate, private map owned by <b>${esc(tok.charName)}</b>, then invite your friends. Nobody on your other maps sees it.</p>
     <p class="note">Free up to 5 characters; beyond that, 50 M ISK a week per block of 5. <a href="../guide/#pricing" target="_blank" rel="noopener">pricing</a></p>
@@ -2155,7 +2155,7 @@ async function renderAcc(){
     if (siteOwner) h += `<h4>Site owner · give someone their own map</h4>
       <p class="note">They can then create a separate map and invite players up to the limit. Tick <b>All tools</b> to open every page to their map. Admin stays yours only.</p><p class="note"> They never see your map, and you never see theirs, unless one invites the other.</p>
       <form id="ownForm2" class="row" autocomplete="off"><input id="ownName2" placeholder="Future map owner's in-game name" aria-label="Map owner's name">
-      <label class="row" style="gap:4px;flex:0 0 auto">Max <input type="number" id="ownMax2" value="10" min="1" max="50" style="width:56px;flex:0 0 auto;min-width:0"> chars</label>
+      <label class="row" hidden style="gap:4px;flex:0 0 auto">Max <input type="number" id="ownMax2" value="10" min="1" max="50" style="width:56px;flex:0 0 auto;min-width:0"> chars</label>
       <label class="row" style="gap:4px;flex:0 0 auto" title="Everyone on their map can open every tool: trade routes, buy to reprocess, max buy price, contracts… Admin stays yours only."><input type="checkbox" id="ownTools2" style="flex:0 0 auto;min-width:0"> All tools</label>
       <button type="submit" class="primary">Allow</button></form><div id="ownList2"><p class="dim">Loading…</p></div>`;
   }
@@ -2234,9 +2234,8 @@ async function accLoadOwners(){
     const o = await shareGet('owners') || {};
     const ids = Object.keys(o).sort((a, b) => String(o[a].name).localeCompare(String(o[b].name)));
     if (!ids.length){ box.innerHTML = '<p class="note">Nobody else has their own map yet.</p>'; return; }
-    box.innerHTML = `<table><tr><th>Map owner</th><th>Corporation</th><th class="r">Max chars</th><th title="Everyone on their map can open every tool: trade routes, buy to reprocess, max buy price, contracts… Admin stays yours only.">All tools</th><th></th></tr>${ids.map(u => `
+    box.innerHTML = `<table><tr><th>Map owner</th><th>Corporation</th><th title="Everyone on their map can open every tool: trade routes, buy to reprocess, max buy price, contracts… Admin stays yours only.">All tools</th><th></th></tr>${ids.map(u => `
       <tr><td><b>${esc(o[u].name)}</b></td><td>${esc(o[u].corp || '–')}</td>
-      <td class="r"><input type="number" min="1" max="50" value="${Number(o[u].max || 10)}" data-omax="${esc(u)}" style="width:56px" aria-label="Max characters for ${esc(o[u].name)}"></td>
       <td><input type="checkbox" data-otools="${esc(u)}"${o[u].tools === true ? ' checked' : ''} aria-label="All tools for ${esc(o[u].name)}'s map"></td>
       <td class="r"><button type="button" class="small" data-odel="${esc(u)}">Remove</button></td></tr>`).join('')}</table>`;
     box.querySelectorAll('[data-omax]').forEach(x => x.onchange = async () => {
