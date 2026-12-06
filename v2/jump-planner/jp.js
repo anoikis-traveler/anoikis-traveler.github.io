@@ -254,6 +254,10 @@ const jc = r => r.types.filter(t => t === 'j').length, gc = r => r.types.filter(
 // is there a better way that needs only a few high-sec stargate jumps (gates never leave high-sec)?
 // 1) fewer jumps; 2) otherwise no more jumps but clearly fewer isotopes (FUEL_MIN of the fuel at least). The smallest number of gates that gets it
 const FUEL_MIN = 0.40, GATE_MIN = 0.05;
+/* « Moins de sauts » n'est proposé que s'il ne finit pas avec plus de fatigue que ta route,
+   et ne coûte pas plus de FEWER_FUEL_MAX (5 %) d'isotopes en plus (06/12/2026 : avant, un saut de moins suffisait,
+   même au prix de plus d'isotopes et de fatigue) */
+const FEWER_FUEL_MAX = 0.05;
 const lyOf = r => { let s = 0; for (let k = 0; k < r.types.length; k++) if (r.types[k] === 'j') s += dist(r.path[k], r.path[k + 1]); return s; };
 function smallest(run, ok, altMax){
   const hi = run(altMax); if (!ok(hi)) return null;
@@ -263,7 +267,9 @@ function smallest(run, ok, altMax){
 }
 function alternative(a, b, pr, avoid, cur, altMax){
   if (!pr.sh.hs || altMax <= 0) return null;
-  const fewer = smallest(h => plan(a, b, { ...pr, H:h }, 'jumps', avoid), r => !r.partial && (cur.partial || jc(r) < jc(cur)), altMax);
+  const L0 = cur.partial ? null : legs(cur, pr);
+  const better = r => { const A = legs(r, pr); return A.fatEnd <= L0.fatEnd + 1e-9 && A.fuel <= L0.fuel * (1 + FEWER_FUEL_MAX); };
+  const fewer = smallest(h => plan(a, b, { ...pr, H:h }, 'jumps', avoid), r => !r.partial && (cur.partial || (jc(r) < jc(cur) && better(r))), altMax);
   if (fewer){ fewer.why = 'jumps'; return fewer; }
   if (cur.partial) return null;
   // each extra gate must save at least GATE_MIN of the fuel of your route, or it is not worth it

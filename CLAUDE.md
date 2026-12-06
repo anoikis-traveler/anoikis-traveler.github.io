@@ -73,6 +73,9 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   1. moins de sauts (`why = 'jumps'`), avec le plus petit nombre de gates possible ;
   2. sinon, autant de sauts ou moins, mais au moins `FUEL_MIN` (40 %, choisi le 30/11/2026 : en dessous, le détour ne vaut pas la peine) d'isotopes en moins (`why = 'fuel'`, mode `'fuel'` de `plan()`).
      Chaque gate en plus doit faire gagner au moins `GATE_MIN` (5 %) d'isotopes en plus.
+- « Moins de sauts » n'est retenu que s'il ne finit pas avec plus de fatigue que ta route et ne coûte pas plus de `FEWER_FUEL_MAX` (5 %)
+  d'isotopes en plus (06/12/2026). Exemple qui a motivé la règle : X0-6LH → Jita, Anshar, `hsg` = 3 : avant, 4 sauts mais +984 isotopes et +7 min de fatigue ;
+  maintenant, 4 sauts avec 5 gates, 74 343 isotopes au lieu de 89 862 (−17 %), fatigue 82 min au lieu de 113.
 - La route principale prend déjà jusqu'à `hsg` gates (8 par défaut). L'alternative « moins de sauts » n'apparaît donc
   que si `hsg` < `alt`. L'alternative « isotopes » apparaît aussi avec les réglages par défaut.
 - Test hors navigateur : extraire `prepare/plan/legs/alternative` de `jp.js` et les lancer avec Node sur `systems.json` et `gates.json`.
@@ -160,7 +163,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=33` dans toutes les pages (charge `/v2/i18n.js?v=24`), `jp.js?v=17`, `app.js?v=5`, `route.js?v=5`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=33` dans toutes les pages (charge `/v2/i18n.js?v=24`), `jp.js?v=18`, `app.js?v=5`, `route.js?v=5`, `trade.js?v=7`.
 
 ## Carte : « Follow me » en entrant dans un WH (04/12/2026)
 - Un WH qui n'est pas encore sur la carte n'a ni région ni chaîne : `onMove()` ne pouvait rien ouvrir, et le système ne changeant plus,
