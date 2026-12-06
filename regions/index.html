@@ -2579,7 +2579,7 @@ function renderAct(){
 }
 /* ---------- Forum banner (site owner): the signature images and the code to paste at the end of a forum post ---------- */
 function setupBan(){
-  const box = $('#wBan'), btn = $('#btnBan'), SITE = 'https://anoikis-traveler.github.io/', LINK = SITE + 'guide/?lang=en';
+  const box = $('#wBan'), btn = $('#btnBan'), SITE = 'https://anoikistraveler.com/', LINK = SITE + 'guide/?lang=en';
   const V = [['Large · 1200 × 260', 'img/signature.png'], ['Compact · 600 × 130', 'img/signature-small.png']];
   $('#banBody').innerHTML = V.map(([n, f]) => { const img = SITE + f;
     const codes = [['Markdown', `[![Anoikis Traveler — We need you](${img})](${LINK})`], ['BBCode', `[url=${LINK}][img]${img}[/img][/url]`], ['HTML', `<a href="${LINK}"><img src="${img}" alt="Anoikis Traveler — We need you"></a>`], ['Image', img]];
