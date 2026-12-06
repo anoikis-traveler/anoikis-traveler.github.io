@@ -65,12 +65,14 @@ details.ralt:not([open]){padding-bottom:2px}details.ralt .altHint{font:400 12px 
       <div class="go"><button type="button" class="primary" id="go">Plan the jumps</button> <button type="button" id="clr" title="Empty the route and the two systems">Clear the route</button> <span class="dim" id="st"></span></div>
       <p class="rules"><b>Rules used</b>: a jump drive needs a cynosural field, which cannot be lit in high-sec: a jump always lands in a low-sec or null-sec system. Jump freighters and black ops may leave high-sec by jump drive (as in Jita). Pochven cannot be entered. They may also use stargates through high-sec, and finish in high-sec by gate: you choose how many high-sec gate jumps you accept; the planner uses them wherever they save jumps. Carriers, dreadnoughts, supers, titans and Rorquals cannot enter high-sec. Range = base range × (1 + 20 % per Jump Drive Calibration level). Fuel = distance × fuel per light-year × (1 − 10 % per Jump Fuel Conservation level), and for jump freighters also × (1 − 10 % per Jump Freighters level); Jump Drive Economizer rigs are not counted. Fatigue and cooldown follow CCP's Phoebe rules: after a jump, fatigue is multiplied by (1 + distance), at least 10 × (1 + distance) minutes; the cooldown is the larger of 1 + distance minutes and a tenth of the fatigue you had before the jump. Jump freighters and Rorquals count 10 % of the distance, black ops 25 %.</p>
     </section>
+    <aside data-ad="tool" aria-label="Advertisement" hidden style="margin:12px 0 0;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px">Advertisement</span><div class="ad-in"></div></aside>
   </div>
   <div id="out" aria-live="polite">
     <div class="empty"><h3>How far can you jump, and how fast?</h3><p>Pick a ship and the system you start from: the 3D map shows every system inside your jump range, whatever its region. Add a destination to get the jump-by-jump route with the fuel, the fatigue and the time to wait between jumps.</p></div>
   </div>
 </main>
 <div id="toast" role="status"></div>
+<script src="/ads.js?v=5"></script>
 <script src="jp.js?v=19"></script>
 </body>
 </html>

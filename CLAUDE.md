@@ -69,8 +69,8 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 ## Publicité Google AdSense (06/12/2026, compte ca-pub-9320427071067417, en examen)
 - La carte reste entièrement gratuite (choix du propriétaire) ; revenu = publicité AdSense.
 - Balise `google-adsense-account` et script AdSense écrits en dur dans `<head>` de `index.html` (vérification du site), `ads.txt` à la racine.
-- Tout est dans `/ads.js` (`?v=4`, blocs « Accueil » = 1722630728, « Carte v3 » = 5546325665, 300×100) : `CLIENT` (ca-pub-…) et `SLOTS` (`home`, `v3`). Vide = rien chargé ; en local ou avec `?adpreview`, un cadre gris montre l'emplacement.
-  Emplacements : `[data-ad="home"]` sur l'accueil (entre les captures et l'encadré gratuit, responsive), `#adZone` `[data-ad="v3"]` dans la v3 (300×100 fixe, en bas à droite).
+- Tout est dans `/ads.js` (`?v=5`, blocs « Accueil » = 1722630728, « Carte v3 » = 5546325665, 300×100) : `CLIENT` (ca-pub-…) et `SLOTS` (`home`, `v3`). Vide = rien chargé ; en local ou avec `?adpreview`, un cadre gris montre l'emplacement.
+  Emplacements : `[data-ad="home"]` sur l'accueil (entre les captures et l'encadré gratuit, responsive), `#adZone` `[data-ad="v3"]` dans la v3 (300×100 fixe, en bas à droite), et `[data-ad="tool"]` (slot `tool`, réutilise le bloc responsive de l'accueil) dans `mail/` (barre en bas), `v2/jump-planner/` et `v2/asset-route/` (sous le formulaire) : une impression à chaque ouverture du widget, sans recharger la carte.
 - Règles AdSense : pas de rafraîchissement des annonces (l'ancien code Ad Manager qui rafraîchissait au clic a été retiré), pas d'annonces automatiques sur la v3
   (les désactiver dans AdSense pour ne pas couvrir la carte), consentement UE via le message RGPD d'AdSense (Confidentialité et messages), pas de code à ajouter.
 - Une fois le compte créé : `<meta name="google-adsense-account" content="ca-pub-…">` dans `<head>` de `index.html`, fichier `ads.txt` à la racine
@@ -276,7 +276,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Widgets plein écran (06/12/2026) : **Jump planner** (bouton « Transport », à côté de Navigation) ouvre `/v2/jump-planner/`, **Mail** (bouton « Comms », à côté de View)
   ouvre `/mail/`, chacun dans un cadre (`.fsw`, iframe chargée au premier clic), sous la barre du haut (`--hdrh`). La bannière du site est masquée dans le cadre
   (style `#v3embed` injecté : `#sitebar` caché, `--sbh:0`). Même origine : mêmes connexions EVE. Échap ou ✕ ferment ; « ↗ New tab » ouvre la page seule.
-- Les cadres chargent `../v2/jump-planner/?v=19` et `../mail/?v=2` : GitHub Pages garde le HTML 10 min en cache, donc à chaque changement de `jp.js` ou de `mail/`,
+- Les cadres chargent `../v2/jump-planner/?v=20` et `../mail/?v=3` : GitHub Pages garde le HTML 10 min en cache, donc à chaque changement de `jp.js` ou de `mail/`,
   incrémenter aussi ce `?v=` (sinon le cadre peut garder l'ancienne page, et l'ancien `jp.js`).
 - Mail dans le cadre : la page de connexion EVE refuse les cadres, donc `login()` de `mail/` charge la connexion dans l'onglet (`window.top`) et garde
   `at.mail.back` (sessionStorage) ; au retour, `mail/` renvoie vers `/v3/?open=mail`, qui rouvre le widget. `?open=jp` ouvre le planificateur.

@@ -98,6 +98,7 @@ code{font-family:var(--mono);color:#e8c25a}
   </section>
   <article class="pane" id="read"><div class="empty">Choose a mail to read it.</div></article>
 </div>
+<aside data-ad="tool" aria-label="Advertisement" hidden style="flex:none;border-top:1px solid var(--line);padding:8px;text-align:center;background:var(--panel2)"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:4px">Advertisement</span><div class="ad-in"></div></aside>
 
 <div id="cw" hidden role="dialog" aria-label="New mail">
   <div class="bar"><span id="cwTitle">New mail</span><button type="button" id="cwClose" title="Close (the draft is kept)">✕</button></div>
@@ -417,5 +418,6 @@ async function poll(){   // unread counts of every character, and new mail in th
   if ('Notification' in window && Notification.permission === 'default') document.addEventListener('click', () => Notification.requestPermission(), { once:true });
 })();
 </script>
+<script src="/ads.js?v=5"></script>
 </body>
 </html>
