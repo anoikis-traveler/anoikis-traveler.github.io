@@ -3800,8 +3800,10 @@ function renderPilots(){
   const list = [];
   // your own characters are tracked by this open map, so they are always "on the map"
   if (tok || demoMode) list.push({ id:'me', name:(tok ? tok.charName : 'Demo pilot') + ' (you)', sys:me.current, ship:pilot.shipType || pilot.ship, live:true, ingame:!!pilot.online, self:true });
-  if (tok && canMulti()) for (const a of myAltsInfo()) list.push({ id:'alt' + a.charId, name:a.name + ' (you)', sys:a.sys, ship:a.ship, live:true, ingame:!!a.online, self:true });
-  activePilots().sort((a, b) => String(a.name).localeCompare(String(b.name))).forEach(p => list.push(p));
+  if (tok && canMulti()) for (const a of myAltsInfo()) list.push({ id:'alt' + a.charId, alt:String(a.charId), name:a.name + ' (you)', sys:a.sys, ship:a.ship, live:true, ingame:!!a.online, self:true });
+  // un personnage connecté dans ce navigateur (onglet ou suivi ailleurs) : cliquer son nom le fait suivre ici
+  const vault = new Set(vaultChars().map(c => String(c.charId)));
+  activePilots().sort((a, b) => String(a.name).localeCompare(String(b.name))).forEach(p => { const m = /(\d+)$/.exec(String(p.id)); if (m && vault.has(m[1])) p.alt = m[1]; list.push(p); });
   const others = list.filter(p => !p.self).length;
   const on = list.filter(p => p.live), off = list.filter(p => !p.live);
   $('#mapPilots').hidden = !(shared() || demoMode || others || tok);
@@ -3810,7 +3812,7 @@ function renderPilots(){
     const n = p.sys != null ? map.nodes[p.sys] : null;
     return `<div class="prow">
       <span class="dot ${p.live ? 'on' : 'dead'}" title="${p.live ? 'Map open' : esc(p.why || 'Map not open')}"></span>
-      <span class="pname"><button type="button" class="plink ${p.live ? 'live' : 'dead'}" data-sys="${n ? esc(p.sys) : ''}" ${n ? '' : 'disabled'} title="${(p.live ? 'Map open' : esc(p.why || 'Map not open')) + (p.ingame ? ' · in game' : ' · not in game') + ' · ' + (n ? 'Center the map on ' + esc(n.name) : 'Not on the map')}">${esc(p.name)}</button>${p.ingame ? '<span class="evebadge" title="Connected in EVE">EVE</span>' : ''}</span>
+      <span class="pname">${p.alt ? `<button type="button" class="plink live" data-follow-char="${esc(p.alt)}" title="${(p.ingame ? 'In game' : 'Not in game') + ' · Follow this character (the map switches to it)'}">${esc(p.name)}</button>` : `<button type="button" class="plink ${p.live ? 'live' : 'dead'}" data-sys="${n ? esc(p.sys) : ''}" ${n ? '' : 'disabled'} title="${(p.live ? 'Map open' : esc(p.why || 'Map not open')) + (p.ingame ? ' · in game' : ' · not in game') + ' · ' + (p.id === 'me' ? 'Followed now · ' : '') + (n ? 'Center the map on ' + esc(n.name) : 'Not on the map')}">${esc(p.name)}</button>`}${p.ingame ? '<span class="evebadge" title="Connected in EVE">EVE</span>' : ''}</span>
       <span class="where">${n ? esc(n.name) : 'off map'}</span>
       ${full && p.ship ? `<span class="ship">${esc(p.ship)}</span>` : ''}
     </div>`;
@@ -3821,6 +3823,9 @@ function renderPilots(){
   $('#mpOff').innerHTML = off.map(p => row(p, false)).join('');
   for (const box of [$('#mpList'), $('#mpOff')])
     box.querySelectorAll('.plink[data-sys]:not([disabled])').forEach(b => b.addEventListener('click', () => focusSystem(b.dataset.sys)));
+  // un de tes autres personnages : le suivre (même chose que le choix du personnage en haut du widget)
+  for (const box of [$('#mpList'), $('#mpOff')])
+    box.querySelectorAll('.plink[data-follow-char]').forEach(b => b.addEventListener('click', () => followChar(b.dataset.followChar)));
 }
 /* Centre la carte sur un système (vue à plat ou en volume) et le sélectionne */
 function focusSystem(id){
@@ -3953,12 +3958,15 @@ $('#btnAddAlt').addEventListener('click', () => login(true));
   apply2(store.get('whmap.mpOffOpen', false));
   t2.addEventListener('click', () => { const open = t2.getAttribute('aria-expanded') !== 'true'; apply2(open); store.set('whmap.mpOffOpen', open); });
 })();
+function followChar(v){
+  if (!v || (tok && String(tok.charId) === String(v))) return;
+  sess.set('whmap.tabChar', String(v)); store.set('whmap.lastChar', Number(v));
+  location.reload();
+}
 $('#charSel').addEventListener('change', async e => {
   const v = e.target.value;
   if (v === 'new'){ login(); return; }
-  if (!v || (tok && String(tok.charId) === v)) return;
-  sess.set('whmap.tabChar', v); store.set('whmap.lastChar', Number(v));
-  location.reload();
+  followChar(v);
 });
 
 /* =========================================================

@@ -253,6 +253,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 
 - Aucune chaîne cochée dans « Wormhole chains » : le panneau ANOIKIS · W-SPACE n'est pas dessiné (`panelRect()` renvoie une largeur nulle, `drawPanel` s'arrête)
   et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).
+- Widget Pilots : cliquer le nom d'un de tes autres personnages (alts suivis, ou perso connecté dans ce navigateur, `vaultChars()`) le fait suivre (`followChar()`, comme le menu `#charSel` : recharge la page sur ce perso) ; les autres noms centrent la carte sur leur système.
 - Widget Pilots : le bouton de repli ferme tout le widget (classe `folded`), pas seulement la liste.
 - `.widget.folded .w-body{display:none!important}` : un widget replié cache tout son contenu, même si une règle propre au widget fixe `display` (cas de Top probers, `#probeCard .w-body{display:grid}`).
 - **Route dans la galaxie** (06/12/2026) : après un Set dest. / Add waypoint réussi (`setDestination()` de `v3/index.html`, et la tournée de
