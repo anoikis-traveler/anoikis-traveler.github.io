@@ -37,7 +37,7 @@
       CORPS = new Map();
       for (const rows of Object.values(DATA.systems)) for (const x of rows){ const c = CORPS.get(x[0]) || CORPS.set(x[0], { id:x[0], name:x[1], n:0 }).get(x[0]); c.n++; if (x[1] && !c.name) c.name = x[1]; }
       asof.innerHTML = `Killmails ${esc(DATA.span[0])} → ${esc(DATA.span[1])} · updated ${esc(DATA.generated)} · ${fmt(Object.keys(DATA.systems).length)} rated holes`;
-      full.href = BASE || '../v2/wh-residents/';
+      full.href = 'wh-residents/';   // page native v3 (07/12), plus la v2
       if (!document.getElementById('rwCorpList')){ const dl = document.createElement('datalist'); dl.id = 'rwCorpList';
         dl.innerHTML = [...CORPS.values()].filter(c => c.name).sort((a, b) => b.n - a.n).slice(0, 3000).map(c => `<option value="${esc(c.name)}">`).join(''); box.appendChild(dl); }
       return DATA;
