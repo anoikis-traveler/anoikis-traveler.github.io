@@ -4,7 +4,7 @@
    Règles AdSense : pas de rafraîchissement des annonces, pas d'incitation au clic, pas d'annonce sous un bouton de la carte. */
 (function(){
   const CLIENT = 'ca-pub-9320427071067417';                       // ex. 'ca-pub-1234567890123456'
-  const SLOTS = { home: '', v3: '' };      // numéros d'emplacement créés dans AdSense > Annonces > Par bloc d'annonces
+  const SLOTS = { home: '1722630728', v3: '' };      // numéros d'emplacement créés dans AdSense > Annonces > Par bloc d'annonces
   const preview = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]adpreview\b/.test(location.search);
   function boxes(){ return [...document.querySelectorAll('[data-ad]')]; }
   function run(){
