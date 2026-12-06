@@ -1312,7 +1312,9 @@
     idOf: name => { const i = byName.get(String(name || '').toLowerCase()); return i == null ? null : IDS[i]; },
     nameOf: id => { const i = byId.get(String(id)); return i == null ? null : NAMES[i]; },
     regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; },
-    route: (id, add) => setRoute(id, add), clearRoute: () => clearRoute()
+    route: (id, add) => setRoute(id, add), clearRoute: () => clearRoute(),
+    // Follow me : la caméra va sur le système du pilote (k-space ; un WH est déjà montré dans le panneau W-space)
+    follow: id => { const i = idxOf(id); if (i < 0 || ISWH[i]) return; flyTo({ x:X[i], y:Y[i], h:mode3d ? HH[i] : 0, k:Math.max(cam.k, kFit * 6) }); }
   });
   // Au départ : vue d'ensemble de New Eden (sauf si le joueur a choisi la chaîne la dernière fois), en 2D ou 3D selon le dernier choix
   const saved = store.get();

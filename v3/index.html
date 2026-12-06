@@ -496,6 +496,8 @@ header.hud a.discord svg{width:17px;height:17px}
   background:linear-gradient(180deg,rgba(10,18,34,.98),rgba(5,9,18,.98));border:1px solid var(--line-hi);border-top:2px solid var(--accent);box-shadow:0 14px 40px rgba(0,0,0,.7)}
 .hm-pop[hidden]{display:none}
 .hm-pop .navbtns{flex-wrap:wrap;gap:6px}
+#btnFollow[aria-pressed="true"]{background:rgba(95,214,138,.16);border-color:#5fd68a;color:#bff3d2}
+#btnFollow[aria-pressed="false"]{opacity:.75}
 .hm-pop form{display:flex}
 .hm-pop form input{flex:1;width:auto}
 [data-menu="view"] .hm-pop{flex-direction:row;flex-wrap:wrap}
@@ -885,6 +887,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
         <button type="submit">Add</button>
       </form>
       <div class="navbtns" role="group" aria-label="Go to">
+        <button id="btnFollow" type="button" class="follow" aria-pressed="true" title="Follow me: after each jump, the chain and the galaxy center on your character's system">⦿ Follow me</button>
         <button id="btnHere" type="button" title="Center the map on your character's system">◎ My location</button>
         <button id="btnHome" type="button" title="Center the map on your home system">⌂ Home</button>
         <button id="btnThera" type="button" class="hubbtn" title="Center the map on Thera">Thera</button>
@@ -2769,9 +2772,24 @@ async function arriveAt(id, info){
   const prev = me.current;
   await moveChar(prev, id, info, tok ? tok.charName : (demoMode ? 'Demo' : ''));
   me.current = id; saveMe();
+  followTo(id);
   // Went through a wormhole: look for your assets within range
   const l = prev != null ? linkBetween(prev, id) : null;
   if (l && l.type !== 'gate' && tok && !demoMode) assetCheck(id);
+}
+/* ---------- Follow me : après chaque saut, la chaîne (2D/3D) et la galaxie se centrent sur le système du pilote suivi ---------- */
+const followOn = () => cfg.follow !== false;
+function followTo(id){
+  if (!followOn() || id == null) return;
+  setTimeout(() => {
+    if (map.nodes[id]) focusSystem(id);
+    try{ if (window.AnoikisGalaxy && window.AnoikisGalaxy.on() && window.AnoikisGalaxy.follow) window.AnoikisGalaxy.follow(id); }catch(e){}
+  }, 250);   // le temps que le nouveau système et son lien soient dessinés
+}
+function renderFollow(){
+  const b = $('#btnFollow'); if (!b) return;
+  b.setAttribute('aria-pressed', String(followOn()));
+  const sum = $('#hmSum-nav'); if (sum) sum.textContent = followOn() ? 'following you · go to · add' : 'go to · add';
 }
 /* ---------- "Assets within range" window, after each wormhole jump ---------- */
 let assetCheckN = 0;
@@ -3893,6 +3911,8 @@ $('#btnHubs').setAttribute('aria-pressed', String(!!cfg.showHubs));
 renderAssetsBtn();
 setInterval(() => { if (assetsOn && tok) loadAssets(false); }, 10 * 60e3);
 setTimeout(() => { if (assetsOn && tok) loadAssets(false); }, 4000);
+$('#btnFollow').addEventListener('click', () => { cfg.follow = !followOn(); saveCfg(); renderFollow(); if (followOn() && me.current != null) followTo(me.current); toast(followOn() ? 'Follow me on: the map follows your character after each jump.' : 'Follow me off: the map stays where you put it.'); });
+renderFollow();
 $('#btnHere').addEventListener('click', () => { if (me.current != null && map.nodes[me.current]) focusSystem(me.current); else toast('Your character\'s location is unknown: log in with EVE.', true); });
 $('#btnHome').addEventListener('click', () => { if (!cfg.home){ openSetup(); $('#homeName').focus(); toast('Enter your home system, then Save.'); return; } gotoSystem(cfg.home.id, cfg.home.name); });
 $('#btnExit').addEventListener('click', () => clickMark('exit'));
@@ -4367,7 +4387,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=7"></script>
+<script src="galaxy.js?v=8"></script>
 <script src="residents-widget.js"></script>
 <script src="asset-route-widget.js?v=3"></script>
 <script>

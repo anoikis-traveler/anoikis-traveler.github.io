@@ -245,7 +245,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Connexion EVE : `redirect_uri` = racine du site ; le `state` commence par `m3`, et `index.html` (racine) renvoie ces retours vers `v3/`.
   `appUrl` = la page elle-même (barre d'adresse, liens de config). `site.json` est lu à la racine (`../site.json`) : même carte partagée que `/map/` et `/v2/`.
 - `?demo` lance la démo (`DEMO_ONLY`), comme `/map/`.
-- Vue galaxie (`v3/galaxy.js`, chargé en `?v=7`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
+- Vue galaxie (`v3/galaxy.js`, chargé en `?v=8`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
   (ESI renvoie « Théra » aux navigateurs en français ; avant, Thera passait pour un système ordinaire et ses sorties se mélangeaient à la chaîne).
   Leurs cases gardent l'affichage 2D des systèmes (cartes). Leurs ports se répartissent sur la hauteur de la case, chacun à la hauteur de sa sortie
   dans la galaxie (`spreadY`), et glissent quand la carte bouge ; un éventail de traits fins relie la carte de Thera / Turnur à chaque port
@@ -253,6 +253,8 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 
 - Aucune chaîne cochée dans « Wormhole chains » : le panneau ANOIKIS · W-SPACE n'est pas dessiné (`panelRect()` renvoie une largeur nulle, `drawPanel` s'arrête)
   et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).
+- **Follow me** (06/12/2026) : bouton `#btnFollow` dans le menu Navigation (vert quand actif, résumé « following you »), réglage `cfg.follow` (actif par défaut).
+  Après chaque saut du pilote suivi (`arriveAt()` → `followTo()`), la chaîne sélectionne et centre son système (`focusSystem`) et la galaxie y va (`AnoikisGalaxy.follow`, k-space seulement : un WH est déjà dans le panneau W-space). `galaxy.js?v=8`.
 - Widget Pilots : cliquer le nom d'un de tes autres personnages (alts suivis, ou perso connecté dans ce navigateur, `vaultChars()`) le fait suivre (`followChar()`, comme le menu `#charSel` : recharge la page sur ce perso) ; les autres noms centrent la carte sur leur système.
 - Widget Pilots : le bouton de repli ferme tout le widget (classe `folded`), pas seulement la liste.
 - `.widget.folded .w-body{display:none!important}` : un widget replié cache tout son contenu, même si une règle propre au widget fixe `display` (cas de Top probers, `#probeCard .w-body{display:grid}`).
