@@ -198,14 +198,17 @@
   const isJn = n => !!n && J_CLS.has(n.cls);
   /* Une « chaîne » = un groupe de systèmes reliés entre eux sur la carte de chaîne, qui contient au moins un système W-space.
      Sorties = systèmes k-space reliés par un trou de ver à un système W-space de ce groupe. */
-  const isHubN = n => !!n && /^(thera|turnur)$/i.test(n.name || '');
+  const HUB_KEY = { 31000005:'THERA', 30002086:'TURNUR' };
+  const plainName = n => String((n && n.name) || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const isHubN = (n, id) => (id != null && !!HUB_KEY[id]) || (!!n && /^(thera|turnur)$/i.test(plainName(n)));
+  const hubKey = (n, id) => HUB_KEY[id] || plainName(n).toUpperCase();
   /* Chaînes :
      - normales : systèmes reliés entre eux (sans passer par Thera / Turnur) avec au moins un système W-space ;
        sorties = systèmes k-space reliés par trou de ver à un système W-space de la chaîne ;
      - THERA et TURNUR : toujours des chaînes à part, avec leurs connexions directes (EVE-Scout ou saisies). */
   function buildChains(nodes, links, meId){
     const ids = Object.keys(nodes).filter(id => nodes[id]);
-    const hubIds = ids.filter(id => isHubN(nodes[id]));
+    const hubIds = ids.filter(id => isHubN(nodes[id], id));
     const hubSet = new Set(hubIds);
     const L = Object.values(links).filter(l => l && nodes[l.a] && nodes[l.b]);
     const adj = {}; ids.forEach(id => adj[id] = []);
@@ -222,8 +225,8 @@
       // liaisons vers Thera / Turnur : étiquette sur le système concerné
       const hubTags = {};
       for (const l of L){ const a = String(l.a), b = String(l.b);
-        if (hubSet.has(a) && set.has(b)) (hubTags[b] = hubTags[b] || []).push(nodes[a].name.toUpperCase());
-        if (hubSet.has(b) && set.has(a)) (hubTags[a] = hubTags[a] || []).push(nodes[b].name.toUpperCase()); }
+        if (hubSet.has(a) && set.has(b)) (hubTags[b] = hubTags[b] || []).push(hubKey(nodes[a], a));
+        if (hubSet.has(b) && set.has(a)) (hubTags[a] = hubTags[a] || []).push(hubKey(nodes[b], b)); }
       const hasMe = meId != null && set.has(String(meId));
       // un système seul, relié uniquement à Thera / Turnur, fait partie de leur chaîne (sauf si vous y êtes)
       if (comp.length === 1 && hubTags[comp[0]] && !hasMe) continue;
@@ -235,7 +238,7 @@
       const nb = [...new Set(hl.map(l => String(l.a) === h ? String(l.b) : String(l.a)))].filter(id => !hubSet.has(id));
       const J = [h, ...nb.filter(id => isJn(nodes[id]))];
       const exits = nb.filter(id => !isJn(nodes[id]));
-      const name = nodes[h].name.toUpperCase();
+      const name = hubKey(nodes[h], h);
       out.push({ kind:'hub', key:name, ids:[h, ...nb], J, exits, links:hl, hasMe: meId != null && String(meId) === h, hubTags:{}, name, hubId:h, hubK:!isJn(nodes[h]) });
     }
     // la vôtre d'abord, puis les plus grandes, Thera et Turnur à la fin
@@ -471,6 +474,7 @@
   }
   /* ---------- Cadres des chaînes (comme le cadre ANOIKIS · W-SPACE) ---------- */
   let boxHits = [];
+  const hubScroll = {}, hubMax = {};   // défilement de la liste de Thera / Turnur, par case
   const NW = 156, NH = 62;   // taille d'un système sur la carte de chaîne (pour reprendre sa disposition)
   function linkStyle(l){
     return { col: l.eol ? '#c07cff' : l.mass === 'critical' ? '#ef5a5a' : l.mass === 'reduced' ? '#f2c94b' : '#f2a74b',
@@ -513,7 +517,7 @@
     const head = 44, gap = 8, viewTop = py + head, viewH = ph - head - 6;
     // --- mise en page : une case par chaîne ; si elles ne tiennent pas, le panneau défile (Maj + molette)
     const minH = W < 720 ? 120 : 140;
-    const wts = chains.map(c => 1 + Math.min(8, c.J.length) * 0.45), sum = wts.reduce((a, b) => a + b, 0) || 1;
+    const wts = chains.map(c => c.kind === 'hub' ? 1 + Math.min(10, c.ids.length - 1) * 0.3 : 1 + Math.min(8, c.J.length) * 0.45), sum = wts.reduce((a, b) => a + b, 0) || 1;
     const fitAvail = viewH - gap * Math.max(0, chains.length - 1);
     let hs = wts.map(w => fitAvail * w / sum);
     if (hs.some(h => h < minH)) hs = hs.map(h => Math.max(minH, h));
@@ -574,9 +578,56 @@
       y += hc + gap;
     });
     const nodeIn = (L, id) => L.pos[id] && inR(L.pos[id][0], L.pos[id][1], L.inner) && L.pos[id][1] >= viewTop && L.pos[id][1] <= viewTop + viewH;
+    /* Case Thera / Turnur : une ligne par liaison (même numéro et même couleur que la courbe et le port),
+       k-space d'abord (high-sec, low-sec, null-sec), puis W-space ; la molette fait défiler la liste */
+    function hubRows(L){
+      const { c, box } = L, ix = box[0] + 8, iy = box[1] + 30, iw = box[2] - 16, ih = box[3] - 36, RH = 22;
+      const seen = new Set(), rows = [];
+      for (const l of c.links){
+        const a = String(l.a), b = String(l.b), id = a === c.hubId ? b : b === c.hubId ? a : null;
+        if (!id || id === c.hubId || !nodes[id] || seen.has(id)) continue;
+        seen.add(id); rows.push({ id, n:nodes[id], l });
+      }
+      const rank = n => isJn(n) ? 4 : n.cls === 'HS' ? 0 : n.cls === 'LS' ? 1 : n.cls === 'NS' ? 2 : 3;
+      rows.sort((p, q) => rank(p.n) - rank(q.n) || (p.l.expires || 9e15) - (q.l.expires || 9e15) || String(p.n.name).localeCompare(String(q.n.name)));
+      const maxS = Math.max(0, rows.length * RH - ih), sc = hubScroll[c.key] = Math.max(0, Math.min(maxS, hubScroll[c.key] || 0));
+      hubMax[c.key] = maxS;
+      ctx.save(); ctx.beginPath(); ctx.rect(ix, Math.max(iy, viewTop), iw, Math.min(iy + ih, viewTop + viewH) - Math.max(iy, viewTop)); ctx.clip();
+      ctx.textBaseline = 'middle'; setLS(ctx, '0px');
+      if (!rows.length){ ctx.font = mono(10.5); ctx.fillStyle = 'rgba(125,140,166,.95)'; ctx.textAlign = 'left'; ctx.fillText('No connection known yet.', ix + 6, iy + 14); }
+      const nums = hubNums[c.key] || {}, now2 = Date.now();
+      rows.forEach((r, k) => {
+        const y = iy + k * RH - sc, yc = y + RH / 2; if (y + RH < iy || y > iy + ih) return;
+        const { n, l } = r, col = CLS_COL[n.cls] || '#9aa6b8', i = chainIndex(n, r.id);
+        const on = (selected >= 0 && i === selected) || (hover >= 0 && i === hover);
+        ctx.fillStyle = on ? 'rgba(242,167,75,.14)' : k % 2 ? 'rgba(255,255,255,.025)' : 'rgba(0,0,0,0)'; ctx.fillRect(ix, y + 1, iw, RH - 2);
+        ctx.fillStyle = col; ctx.fillRect(ix, y + 3, 3, RH - 6);
+        const m = nums[r.id]; let x = ix + 9;
+        if (m){ badge(x + 7, yc, m.num, m.col, 7.5); } x += 20;
+        ctx.textAlign = 'left'; ctx.font = `700 11.5px "IBM Plex Mono",ui-monospace,monospace`; ctx.fillStyle = '#eaf2ff';
+        ctx.fillText(n.name, x, yc + 1); x += Math.max(78, ctx.measureText(n.name).width + 8);
+        ctx.font = mono(10); ctx.fillStyle = col;
+        const cl = isJn(n) ? (CLS_LBL[n.cls] || n.cls || '') : (n.sec != null ? (Math.round(n.sec * 10) / 10).toFixed(1) : (n.cls || ''));
+        ctx.fillText(cl, x, yc + 1); x += ctx.measureText(cl).width + 8;
+        // à droite : type, taille, temps restant
+        const left = l.expires ? Math.max(0, l.expires - now2) : null;
+        const tl = left != null ? (left < 3600e3 ? Math.round(left / 60000) + ' min' : Math.floor(left / 3600e3) + ' h ' + String(Math.floor(left % 3600e3 / 60000)).padStart(2, '0')) : (l.eol ? 'EOL' : '');
+        const rt = [l.wh, l.size, tl].filter(Boolean).join(' · ');
+        ctx.textAlign = 'right'; ctx.font = mono(10); ctx.fillStyle = (left != null && left < 4 * 3600e3) || l.eol ? '#c07cff' : 'rgba(169,193,224,.95)';
+        ctx.fillText(rt, ix + iw - 6, yc + 1);
+        const rw = ctx.measureText(rt).width;
+        // au milieu : la région, coupée si besoin
+        ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(125,140,166,1)'; let reg = n.region || ''; const room2 = ix + iw - 14 - rw - x;
+        while (reg && ctx.measureText(reg).width > room2) reg = reg.slice(0, -2) + (reg.length > 2 ? '' : '');
+        if (room2 > 30) ctx.fillText(reg, x, yc + 1);
+        if (yc >= viewTop && yc <= viewTop + viewH) boxHits.push({ x:ix + iw / 2, y:yc, w:iw, h:RH, i, key:c.key, id:r.id, row:true });
+      });
+      if (maxS){ const tr = ih * ih / (ih + maxS), ty = iy + (ih - tr) * sc / maxS; ctx.fillStyle = 'rgba(232,210,90,.55)'; ctx.fillRect(ix + iw - 2, ty, 2, tr); }
+      ctx.restore();
+    }
 
     // --- liens vers les sorties : une couleur et un numéro par trou de ver, repris partout (case, bord, courbe, arrivée)
-    const stubs = [], exitMark = {}, later = [];   // étiquettes : dessinées après toutes les courbes
+    const stubs = [], exitMark = {}, later = [], hubNums = {};   // étiquettes : dessinées après toutes les courbes
     let num = 0;
     const fewLinks = lay.reduce((s, L) => s + L.c.links.length, 0) <= 8;   // peu de liaisons : toutes les étiquettes sont affichées
     ctx.save(); ctx.lineCap = 'round';
@@ -598,15 +649,28 @@
         todo.push({ l, jid, kid, ki }); perJ[jid] = (perJ[jid] || 0) + 1;
       }
       const seenJ = {};
-      for (const { l, jid, kid, ki } of todo){
+      /* Thera / Turnur : les ports se répartissent sur la hauteur de la case, chacun à la hauteur de sa sortie
+         dans la galaxie (ils glissent quand la carte bouge), sans se chevaucher */
+      let spreadY = null;
+      if (c.kind === 'hub' && todo.length){
+        const top = Math.max(L.box[1] + 30, viewTop) + 10, bot = Math.min(L.box[1] + L.box[3] - 8, viewTop + viewH) - 10;
+        const it = todo.map((t, k) => ({ k, y:Math.max(top, Math.min(bot, SY[t.ki])) })).sort((a, b) => a.y - b.y);
+        const gy = it.length > 1 ? Math.min(20, Math.max(6, (bot - top) / (it.length - 1))) : 20;
+        for (let k = 1; k < it.length; k++) it[k].y = Math.max(it[k].y, it[k - 1].y + gy);
+        if (it[it.length - 1].y > bot){ it[it.length - 1].y = bot; for (let k = it.length - 2; k >= 0; k--) it[k].y = Math.min(it[k].y, it[k + 1].y - gy); }
+        spreadY = {}; for (const q of it) spreadY[q.k] = q.y;
+        hubNums[c.key] = {};
+      }
+      for (const [ti, { l, jid, kid, ki }] of todo.entries()){
         num++;
         const col = l.self ? '#ffcf8a' : LINK_PAL[(num - 1) % LINK_PAL.length];
+        if (spreadY) hubNums[c.key][kid] = { num, col };
         const jn = nodes[jid], hi = hover >= 0 && chainIndex(jn, jid) === hover, strong = hi || FC === c;
         // départ : bord gauche de la carte du système (décalé s'il a plusieurs sorties)
-        const ins = nodeIn(L, jid), kk = seenJ[jid] = (seenJ[jid] || 0) + 1, off = (kk - 1 - (perJ[jid] - 1) / 2) * 11 * L.z;
+        const ins = !spreadY && nodeIn(L, jid), kk = seenJ[jid] = (seenJ[jid] || 0) + 1, off = (kk - 1 - (perJ[jid] - 1) / 2) * 11 * L.z;
         const yRaw = ins ? pos[jid][1] + off : pos[jid][1];
-        const y1 = ins ? yRaw : Math.max(Math.max(L.inner[1], viewTop), Math.min(Math.min(L.inner[1] + L.inner[3], viewTop + viewH), yRaw));
-        const x1 = ins ? Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2) : L.inner[0];
+        const y1 = spreadY ? spreadY[ti] : ins ? yRaw : Math.max(Math.max(L.inner[1], viewTop), Math.min(Math.min(L.inner[1] + L.inner[3], viewTop + viewH), yRaw));
+        const x1 = spreadY ? px - 2 : ins ? Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2) : L.inner[0];
         if (!L.visible && !ins) continue;
         const x2 = SX[ki], y2 = SY[ki], ex = px - 2, c1x = ex - 90, c2x = x2 + (ex - x2) * 0.35;
         const path = () => { ctx.beginPath(); ctx.moveTo(ex, y1); ctx.bezierCurveTo(c1x, y1, c2x, y2, x2, y2); };
@@ -726,6 +790,7 @@
         ctx.fillText(b.lbl, b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2 + 1);
       }
       ctx.textAlign = 'left';
+      if (c.kind === 'hub'){ hubRows(L); ctx.restore(); continue; }
       // pied : sorties
       const exAll = c.exits.map(id => nodes[id].name), full = exAll.length ? '▲ ' + exAll.join(', ') : 'no k-space exit known';
       ctx.textBaseline = 'bottom'; ctx.font = mono(9.5); setLS(ctx, '.04em'); ctx.fillStyle = 'rgba(242,167,75,.85)';
@@ -968,7 +1033,7 @@
       pdrag = { x:e.offsetX, y:e.offsetY, cs, btn: cs ? cs.btns.find(b => inR(e.offsetX, e.offsetY, b.r)) : null, v: cs ? { ...cview(cs.key) } : null };
       if (cs && !pdrag.btn){
         const h = boxHits.find(h => h.key === cs.ckey && Math.abs(h.x - e.offsetX) <= h.w / 2 && Math.abs(h.y - e.offsetY) <= h.h / 2);
-        if (h) pdrag.node = { id:h.id, ux:h.ux, uy:h.uy };
+        if (h && !h.row) pdrag.node = { id:h.id, ux:h.ux, uy:h.uy };
       }
       return;
     }
@@ -1057,6 +1122,7 @@
     if (inR(e.offsetX, e.offsetY, activeRect())){
       const dy = e.deltaY * (e.deltaMode ? 30 : 1), cs = caseAt(e.offsetX, e.offsetY);
       if (e.shiftKey || !cs){ panelScroll += dy; draw(); return; }   // Maj + molette : fait défiler le panneau
+      if (hubMax[cs.ckey]){ hubScroll[cs.ckey] = (hubScroll[cs.ckey] || 0) + dy; draw(); return; }   // liste de Thera / Turnur
       zoomCase(cs, Math.pow(1.0022, -dy), e.offsetX, e.offsetY); return;   // molette : zoom dans la chaîne
     }
     zoomAround(Math.pow(1.0018, -e.deltaY * (e.deltaMode ? 30 : 1)), e.offsetX, e.offsetY);
