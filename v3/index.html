@@ -512,7 +512,18 @@ header.hud a.discord svg{width:17px;height:17px}
 .sg-in textarea{min-height:44px;height:44px;resize:vertical;font-family:var(--mono);font-size:11px}
 .sg-act{display:flex;flex-direction:column;gap:4px;align-items:stretch}
 .sg-act label{font-family:var(--mono);font-size:10px;color:var(--dim);display:flex;gap:4px;align-items:center;white-space:nowrap}
-.sg-t{width:100%;font-size:12px}
+.sg-t{width:100%;font-size:12px;border-collapse:collapse}
+.sg-t th{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:left;font-weight:500;padding:3px 4px}
+.sg-t td{padding:2px 3px;vertical-align:middle}
+.sg-t tr.wh td.id{color:var(--accent)}
+.sg-t select,.sg-t input{width:100%;min-width:0;font-size:11.5px;padding:3px 5px;height:26px}
+.sg-t td.gx{width:22%} .sg-t td.tx{width:22%} .sg-t td.dx{width:26%}
+.sg-t td.del{width:26px} .sg-t td.del button{padding:0 6px;height:24px;min-width:0;line-height:1}
+.sg-t .age{font-family:var(--mono);font-size:10px;color:var(--dim);white-space:nowrap}
+#sigWidget.sig-big{position:fixed;z-index:60;background:#070b14;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.75);border:1px solid var(--accent)}
+#sigWidget.sig-big .w-body{max-height:none!important;flex:1;overflow:auto}
+#sigWidget.sig-big .sg-t{font-size:13px} #sigWidget.sig-big .sg-t select,#sigWidget.sig-big .sg-t input{font-size:12.5px;height:30px}
+#sigWidget.sig-big .sg-in textarea{height:70px}
 .sg-t td.id{font-family:var(--mono)}
 #sigWidget.pop{position:fixed;z-index:45;display:flex;flex-direction:column;box-shadow:0 -14px 40px rgba(0,0,0,.65);border-top:2px solid var(--accent)}
 #sigWidget.pop .w-body{max-height:none!important;flex:1;overflow:auto}
@@ -1100,7 +1111,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
       </section>
 
       <section class="widget" data-wid="sigs" id="sigWidget">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Signatures panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">09</span><h2>Signatures</h2><span class="w-meta" id="sigMeta"></span><button type="button" class="w-set" id="sigPop" title="Open upward over the map" aria-label="Open the Signatures panel upward" aria-pressed="false">⤢</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Signatures panel"><span class="chev">▾</span></button></div>
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Signatures panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">09</span><h2>Signatures</h2><span class="w-meta" id="sigMeta"></span><button type="button" class="w-set" id="sigPop" title="Open upward over the map" aria-label="Open the Signatures panel upward" aria-pressed="false">⤢</button><button type="button" class="w-set" id="sigBig" title="Show large, over the map (Esc to close)" aria-label="Show the Signatures panel large" aria-pressed="false">⛶</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Signatures panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><div id="sigBody"><span class="empty">Select a system on the map, or log in to follow your own.</span></div></div>
       </section>
 
@@ -3562,6 +3573,7 @@ function renderPairPanel(box){
   });
 }
 let sigKey = '';
+const SIG_GROUPS = ['Wormhole', 'Combat Site', 'Data Site', 'Relic Site', 'Gas Site', 'Ore Site'];
 function renderSigs(){
   const box = $('#sigBody'); if (!box) return;
   const sid = sel && sel.kind === 'node' && map.nodes[sel.id] ? sel.id : (me.current != null && map.nodes[me.current] ? me.current : null);
@@ -3583,7 +3595,23 @@ function renderSigs(){
         <label title="Remove the saved signatures that are not in the pasted list"><input type="checkbox" id="sgReplace" checked> Remove gone</label>
         <button type="button" class="small" id="sgClear"${sigs.length ? '' : ' disabled'}>Clear all</button></div>
     </div>
-    ${sigs.length ? `<table class="sg-t"><thead><tr><th>ID</th><th>Group</th><th>Type</th><th class="r">%</th></tr></thead><tbody>${sigs.map(s => `<tr class="${wh(s) ? 'wh' : ''}"><td class="id">${esc(s.id)}</td><td>${esc(s.group || '–')}</td><td>${esc(s.type || '')}</td><td class="mono r">${esc(s.strength || '')}</td></tr>`).join('')}</tbody></table>` : '<span class="empty">No signatures saved for this system.</span>'}`;
+    ${sigs.length ? `<table class="sg-t"><thead><tr><th>ID</th><th>Group</th><th>Type / hole code</th><th>Leads to · note</th><th class="r">%</th><th></th></tr></thead><tbody>${sigs.map((s, i) => {
+      const g = s.group || '', opts = SIG_GROUPS.includes(g) || !g ? SIG_GROUPS : [g, ...SIG_GROUPS];
+      return `<tr class="${wh(s) ? 'wh' : ''}" data-si="${i}"><td class="id mono">${esc(s.id)}</td>
+        <td class="gx"><select data-sf="group" aria-label="Group of ${esc(s.id)}"><option value="">?</option>${opts.map(o => `<option${o === g ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></td>
+        <td class="tx"><input data-sf="type" value="${esc(s.type || '')}" list="${wh(s) ? 'sgWhCodes' : ''}" placeholder="${wh(s) ? 'e.g. H296, K162' : 'site name'}" aria-label="Type of ${esc(s.id)}"></td>
+        <td class="dx"><input data-sf="note" value="${esc(s.note || '')}" placeholder="${wh(s) ? 'e.g. Jita, C5, EOL…' : 'note'}" aria-label="Where ${esc(s.id)} leads, or a note"></td>
+        <td class="mono r">${esc(s.strength || '')}${s.t ? `<div class="age" title="Last scanned">${fmtDur((Date.now() - s.t) / 60000)}</div>` : ''}</td>
+        <td class="del"><button type="button" class="small" data-sdel="${i}" title="Remove ${esc(s.id)}" aria-label="Remove ${esc(s.id)}">✕</button></td></tr>`; }).join('')}</tbody></table>
+      <datalist id="sgWhCodes"><option value="K162">${Object.keys(whData.types || {}).sort().map(c => `<option value="${esc(c)}">${esc(destTxt(whData.types[c]))}</option>`).join('')}</datalist>` : '<span class="empty">No signatures saved for this system.</span>'}`;
+  // une modification enregistre la liste entière (même chemin que l'import)
+  const saveSig = (i, f, v) => { if (!canEdit()){ readOnlyToast(); return; } const list = (n.sigs || []).map(x => Object.assign({}, x)); if (!list[i]) return; list[i][f] = v; put(`nodes/${n.id}/sigs`, list); };
+  box.querySelectorAll('tr[data-si]').forEach(tr => {
+    const i = Number(tr.dataset.si);
+    tr.querySelectorAll('[data-sf]').forEach(el => el.addEventListener('change', () => { saveSig(i, el.dataset.sf, el.value.trim()); if (el.dataset.sf === 'group') sigKey = ''; }));
+    tr.querySelectorAll('input[data-sf]').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); }));
+  });
+  box.querySelectorAll('[data-sdel]').forEach(b => b.addEventListener('click', () => { if (!canEdit()){ readOnlyToast(); return; } const list = (n.sigs || []).filter((_, j) => j !== Number(b.dataset.sdel)); put(`nodes/${n.id}/sigs`, list); sigKey = ''; }));
   $('#sgAdd').addEventListener('click', () => {
     const res = importSigs(n.sigs || [], $('#sgPaste').value, $('#sgReplace').checked);
     if (!res.count){ toast('No signature recognised in the pasted text.', true); return; }
@@ -3596,8 +3624,20 @@ function renderSigs(){
 }
 /* Le widget Signatures peut s'ouvrir vers le haut, par-dessus la carte */
 let sigUp = false; try{ sigUp = localStorage.getItem('anoikis.sigs.up') === '1'; }catch(e){}
+let sigBig = false;
 function sigFit(){
   const w = $('#sigWidget'); if (!w) return;
+  $('#sigBig').setAttribute('aria-pressed', String(sigBig));
+  if (sigBig && !w.classList.contains('folded')){
+    // grand : par-dessus la carte, sur presque toute la scène
+    let ph = document.getElementById('sigPh');
+    if (!ph){ ph = document.createElement('div'); ph.id = 'sigPh'; ph.className = 'sig-ph'; w.parentElement.insertBefore(ph, w); }
+    w.classList.remove('pop'); w.classList.add('sig-big');
+    const st = document.getElementById('stage').getBoundingClientRect(), mw = Math.min(1100, st.width - 32);
+    w.style.cssText = `left:${Math.round(st.left + (st.width - mw) / 2)}px;width:${Math.round(mw)}px;top:${Math.round(st.top + 16)}px;bottom:16px;max-height:none`;
+    return;
+  }
+  w.classList.remove('sig-big');
   const body = w.querySelector('.w-body'), bottomDock = w.closest('#dockBottom'), mobile = matchMedia('(max-width:900px)').matches;
   const up = sigUp && !!bottomDock && !bottomDock.classList.contains('collapsed') && !mobile && !w.classList.contains('folded');
   $('#sigPop').setAttribute('aria-pressed', String(up)); $('#sigPop').hidden = !bottomDock || mobile;
@@ -3614,6 +3654,8 @@ function sigFit(){
 }
 addEventListener('resize', () => requestAnimationFrame(sigFit));
 { const az = document.getElementById('adZone'), stg = document.getElementById('stage'); if (az && window.ResizeObserver) new ResizeObserver(() => { if (az.offsetHeight) stg.style.setProperty('--adh', az.offsetHeight + 'px'); }).observe(az); }
+$('#sigBig').addEventListener('click', e => { e.stopPropagation(); sigBig = !sigBig; if (sigBig && $('#sigWidget').classList.contains('folded')) $('#sigWidget .w-fold').click(); sigFit(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sigBig){ sigBig = false; sigFit(); } });
 $('#sigPop').addEventListener('click', e => { e.stopPropagation(); sigUp = !sigUp; try{ localStorage.setItem('anoikis.sigs.up', sigUp ? '1' : '0'); }catch(_){} sigFit(); });
 { let wasF = null; new MutationObserver(() => { const f = $('#sigWidget').classList.contains('folded'); if (f !== wasF){ wasF = f; sigFit(); } }).observe($('#sigWidget'), { attributes:true, attributeFilter:['class'] }); }
 new MutationObserver(() => sigFit()).observe(document.getElementById('stage'), { attributes:true, attributeFilter:['class'] });
@@ -3624,11 +3666,11 @@ function importSigs(existing, text, replace){
   for (const line of String(text).split(/\r?\n/)){
     const p = line.split('\t').map(s => s.trim());
     if (!/^[A-Z]{3}-\d{3}$/.test(p[0] || '')) continue;
-    const s = { id:p[0], group:p[2] || '', type:p[3] || '', strength:p[4] || '' };
+    const s = { id:p[0], group:p[2] || '', type:/unstable wormhole|trou de ver instable|instabiles wurmloch|agujero de gusano inestable/i.test(p[3] || '') ? '' : (p[3] || ''), strength:p[4] || '' };   // « Unstable Wormhole » n'apprend rien : la case reste libre pour le code du trou
     seen.add(s.id);
     const i = list.findIndex(x => x.id === s.id);
-    if (i >= 0){ const o = list[i]; list[i] = { id:s.id, group:s.group || o.group, type:s.type || o.type, strength:s.strength || o.strength }; }
-    else list.push(s);
+    if (i >= 0){ const o = list[i]; list[i] = Object.assign({}, o, { group:s.group || o.group, type:s.type || o.type, strength:s.strength || o.strength, t:Date.now() }); }
+    else list.push(Object.assign(s, { t:Date.now() }));
     count++;
   }
   let removed = 0, out = list;
