@@ -232,6 +232,8 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Widgets plein écran (06/12/2026) : **Jump planner** (bouton « Transport », à côté de Navigation) ouvre `/v2/jump-planner/`, **Mail** (bouton « Comms », à côté de View)
   ouvre `/mail/`, chacun dans un cadre (`.fsw`, iframe chargée au premier clic), sous la barre du haut (`--hdrh`). La bannière du site est masquée dans le cadre
   (style `#v3embed` injecté : `#sitebar` caché, `--sbh:0`). Même origine : mêmes connexions EVE. Échap ou ✕ ferment ; « ↗ New tab » ouvre la page seule.
+- Les cadres chargent `../v2/jump-planner/?v=19` et `../mail/?v=2` : GitHub Pages garde le HTML 10 min en cache, donc à chaque changement de `jp.js` ou de `mail/`,
+  incrémenter aussi ce `?v=` (sinon le cadre peut garder l'ancienne page, et l'ancien `jp.js`).
 - Mail dans le cadre : la page de connexion EVE refuse les cadres, donc `login()` de `mail/` charge la connexion dans l'onglet (`window.top`) et garde
   `at.mail.back` (sessionStorage) ; au retour, `mail/` renvoie vers `/v3/?open=mail`, qui rouvre le widget. `?open=jp` ouvre le planificateur.
 
