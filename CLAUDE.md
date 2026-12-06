@@ -277,11 +277,11 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   En démo, les boutons Set dest. marchent et montrent la route sans rien envoyer au jeu.
 - Le repère « YOU » de la galaxie et les anneaux de survol / sélection ne sont pas dessinés sous le panneau W-space ni sous la vue agrandie d'une chaîne (`underPanel`) : la carte du système y affiche déjà « ▼ YOU ».
 - Bouton **SEC / GREY** dans la vue galaxie (`#gxSec`, `setGrey()`, gardé dans le store de galaxy.js `grey`) : systèmes k-space colorés selon leur sécurité, ou tous gris (`GREY_K`). Les W-space gardent la couleur de leur classe.
-- Widgets plein écran (06/12/2026) : **Jump planner** (bouton « Transport », à côté de Navigation) ouvre `/v2/jump-planner/`, **Mail** (bouton « Comms », à côté de View)
-  ouvre `/mail/`, chacun dans un cadre (`.fsw`, iframe chargée au premier clic), sous la barre du haut (`--hdrh`). La bannière du site est masquée dans le cadre
+- Widgets plein écran : **Jump planner** (bouton « Transport ») ouvre `/v2/jump-planner/`, **Mail** (bouton « Comms ») ouvre `/mail/`, **WH residents** (07/12, bouton « Intel », `#btnRes`, `#fsResidents`) ouvre `../v2/wh-residents/?v=1` (recherche killmails + certification + liste des certifiés, avec sa pub `tool`). `?open=residents` l'ouvre (table `OPEN` dans show()). Chacun dans un cadre (`.fsw`, iframe chargée au premier clic), sous la barre du haut (`--hdrh`). La bannière du site est masquée dans le cadre
   (style `#v3embed` injecté : `#sitebar` caché, `--sbh:0`). Même origine : mêmes connexions EVE. Échap ou ✕ ferment ; « ↗ New tab » ouvre la page seule.
 - Les cadres chargent `../v2/jump-planner/?v=20` et `../mail/?v=3` : GitHub Pages garde le HTML 10 min en cache, donc à chaque changement de `jp.js` ou de `mail/`,
   incrémenter aussi ce `?v=` (sinon le cadre peut garder l'ancienne page, et l'ancien `jp.js`).
+- **Certification WH residents → carte v3** (à faire) : la page de certification écrit dans la boîte `whmap.reg.holders.cert` (localStorage), que seule la v2 / `/map/` importe (`importCerts` → `holdAll()`/`saveHold`, marqueurs ⚑). La v3 n'a pas encore d'import ni d'affichage des holders certifiés : certifier depuis le widget ne marque pas (encore) la carte v3. À porter si besoin (importCerts + dessin des ⚑ dans la v3).
 - Mail dans le cadre : la page de connexion EVE refuse les cadres, donc `login()` de `mail/` charge la connexion dans l'onglet (`window.top`) et garde
   `at.mail.back` (sessionStorage) ; au retour, `mail/` renvoie vers `/v3/?open=mail`, qui rouvre le widget. `?open=jp` ouvre le planificateur.
 
