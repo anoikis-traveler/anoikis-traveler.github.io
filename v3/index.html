@@ -3933,7 +3933,7 @@ $('#btnLogin').addEventListener('click', () => tok ? logout() : login());
 $('#btnAddAlt').addEventListener('click', () => login(true));
 (function(){
   const t = $('#mpToggle'), list = $('#mpList');
-  const apply = open => { t.setAttribute('aria-expanded', String(open)); list.hidden = !open; $('#mpOffWrap').style.display = open ? '' : 'none'; };
+  const apply = open => { t.setAttribute('aria-expanded', String(open)); list.hidden = !open; $('#mpOffWrap').style.display = open ? '' : 'none'; $('#mapPilots').classList.toggle('folded', !open); };   // replié : tout le widget (persos, autres persos) se ferme
   apply(store.get('whmap.mpOpen', true));
   t.addEventListener('click', () => { const open = t.getAttribute('aria-expanded') !== 'true'; apply(open); store.set('whmap.mpOpen', open); });
   const t2 = $('#mpOffToggle'), off = $('#mpOff');
@@ -4348,7 +4348,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=3"></script>
+<script src="galaxy.js?v=4"></script>
 <script src="residents-widget.js"></script>
 <script src="asset-route-widget.js"></script>
 <script>

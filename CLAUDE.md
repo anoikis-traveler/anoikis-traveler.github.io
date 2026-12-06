@@ -211,11 +211,14 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Connexion EVE : `redirect_uri` = racine du site ; le `state` commence par `m3`, et `index.html` (racine) renvoie ces retours vers `v3/`.
   `appUrl` = la page elle-même (barre d'adresse, liens de config). `site.json` est lu à la racine (`../site.json`) : même carte partagée que `/map/` et `/v2/`.
 - `?demo` lance la démo (`DEMO_ONLY`), comme `/map/`.
-- Vue galaxie (`v3/galaxy.js`, chargé en `?v=3`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
+- Vue galaxie (`v3/galaxy.js`, chargé en `?v=4`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
   (ESI renvoie « Théra » aux navigateurs en français ; avant, Thera passait pour un système ordinaire et ses sorties se mélangeaient à la chaîne).
   Leurs cases listent les liaisons (`hubRows` : k-space high → low → null, puis W-space ; type, taille, temps restant ; molette = défilement).
   Leurs ports se répartissent sur la hauteur de la case, chacun à la hauteur de sa sortie dans la galaxie (`spreadY`), et glissent quand la carte bouge.
 
+- Aucune chaîne cochée dans « Wormhole chains » : le panneau ANOIKIS · W-SPACE n'est pas dessiné (`panelRect()` renvoie une largeur nulle, `drawPanel` s'arrête)
+  et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).
+- Widget Pilots : le bouton de repli ferme tout le widget (classe `folded`), pas seulement la liste.
 - Bouton **SEC / GREY** dans la vue galaxie (`#gxSec`, `setGrey()`, gardé dans le store de galaxy.js `grey`) : systèmes k-space colorés selon leur sécurité, ou tous gris (`GREY_K`). Les W-space gardent la couleur de leur classe.
 - Widgets plein écran (06/12/2026) : **Jump planner** (bouton « Transport », à côté de Navigation) ouvre `/v2/jump-planner/`, **Mail** (bouton « Comms », à côté de View)
   ouvre `/mail/`, chacun dans un cadre (`.fsw`, iframe chargée au premier clic), sous la barre du haut (`--hdrh`). La bannière du site est masquée dans le cadre

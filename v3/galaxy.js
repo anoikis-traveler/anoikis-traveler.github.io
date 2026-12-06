@@ -130,6 +130,7 @@
   }
   /* Panneau W-space : fixe à l'écran (à droite, ou en bas sur petit écran) */
   function panelRect(){
+    if (!shownChains().length) return [W, 34, 0, 0];   // aucune chaîne cochée : pas de panneau W-space, la galaxie prend toute la place
     if (W < 720){
       const ka = wrap.querySelector('#killAlarm'), kh2 = ka && ka.childElementCount ? ka.getBoundingClientRect().height + 16 : 10;
       const top = Math.round(H * 0.5); return [10, top, W - 20, Math.max(120, H - top - kh2)];
@@ -515,6 +516,7 @@
   const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
   function drawPanel(chains, T, z, room, rad, FC){
     boxHits = []; cases = [];
+    if (!chains.length && !expandKey) return;   // aucune chaîne cochée : panneau W-space masqué
     const nodes = overlay.nodes, now = performance.now();
     const EX = expandedChain(); if (!EX && expandKey) setExpand(null);
     if (EX) chains = [EX];
@@ -944,6 +946,7 @@
   }
   chBody.addEventListener('change', e => {
     const x = e.target; if (x.type !== 'checkbox') return;
+    const had = shownChains().length > 0;
     if (x.hasAttribute('data-all')) store.set({ chains: x.checked ? { all:true } : { keys:[] } });
     else {
       const s = chainSel(); x.checked ? s.add(x.dataset.key) : s.delete(x.dataset.key);
@@ -951,6 +954,7 @@
       store.set({ chains: all ? { all:true } : { keys:[...s] } });
     }
     renderChainList(); draw();
+    if (had !== shownChains().length > 0) flyTo(fitAll());   // le panneau W-space apparaît ou disparaît : la galaxie se recadre
   });
   chBody.addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return;
