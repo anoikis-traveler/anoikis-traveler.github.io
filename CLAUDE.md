@@ -213,7 +213,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Connexion EVE : `redirect_uri` = racine du site ; le `state` commence par `m3`, et `index.html` (racine) renvoie ces retours vers `v3/`.
   `appUrl` = la page elle-même (barre d'adresse, liens de config). `site.json` est lu à la racine (`../site.json`) : même carte partagée que `/map/` et `/v2/`.
 - `?demo` lance la démo (`DEMO_ONLY`), comme `/map/`.
-- Vue galaxie (`v3/galaxy.js`, chargé en `?v=6`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
+- Vue galaxie (`v3/galaxy.js`, chargé en `?v=7`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
   (ESI renvoie « Théra » aux navigateurs en français ; avant, Thera passait pour un système ordinaire et ses sorties se mélangeaient à la chaîne).
   Leurs cases gardent l'affichage 2D des systèmes (cartes). Leurs ports se répartissent sur la hauteur de la case, chacun à la hauteur de sa sortie
   dans la galaxie (`spreadY`), et glissent quand la carte bouge ; un éventail de traits fins relie la carte de Thera / Turnur à chaque port
@@ -227,6 +227,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   du pilote (ou le dernier point de passage). Pilote en W-space : les trous de la carte servent d'abord jusqu'à une sortie. Carte « ▶ Route » dans la galaxie :
   sauts, points de passage, low/null-sec traversés, bouton « Dim galaxy » (voile sur le reste de la galaxie, réglage `routeDim`), ⤢ Fit, ✕.
   En démo, les boutons Set dest. marchent et montrent la route sans rien envoyer au jeu.
+- Le repère « YOU » de la galaxie et les anneaux de survol / sélection ne sont pas dessinés sous le panneau W-space ni sous la vue agrandie d'une chaîne (`underPanel`) : la carte du système y affiche déjà « ▼ YOU ».
 - Bouton **SEC / GREY** dans la vue galaxie (`#gxSec`, `setGrey()`, gardé dans le store de galaxy.js `grey`) : systèmes k-space colorés selon leur sécurité, ou tous gris (`GREY_K`). Les W-space gardent la couleur de leur classe.
 - Widgets plein écran (06/12/2026) : **Jump planner** (bouton « Transport », à côté de Navigation) ouvre `/v2/jump-planner/`, **Mail** (bouton « Comms », à côté de View)
   ouvre `/mail/`, chacun dans un cadre (`.fsw`, iframe chargée au premier clic), sous la barre du haut (`--hdrh`). La bannière du site est masquée dans le cadre

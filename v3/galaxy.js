@@ -450,7 +450,9 @@
     drawRoute(rad, room, z);
     // 10. chaînes wormhole affichées : panneau W-space, relié aux sorties k-space
     drawPanel(SHOWN, T, z, room, rad, FC);
-    if (overlay.me >= 0 && SF[overlay.me] && !isJn(overlay.nodes[overlay.meId])){
+    // ce qui est dessiné après le panneau ne doit pas apparaître dessus (vue agrandie d'une chaîne, ou panneau W-space)
+    const underPanel = i => { const r = activeRect(); return r[2] > 0 && inR(SX[i], SY[i], [r[0] - 30, r[1] - 30, r[2] + 60, r[3] + 60]); };
+    if (overlay.me >= 0 && SF[overlay.me] && !isJn(overlay.nodes[overlay.meId]) && !underPanel(overlay.me)){
       const i = overlay.me, sx = SX[i], sy = SY[i], ri = rad(i);
       const p = reduced ? 0.5 : (now % 1800) / 1800;
       ctx.beginPath(); ctx.arc(sx, sy, ri + 6 + p * 22, 0, 6.2832); ctx.strokeStyle = `rgba(56,200,255,${0.9 * (1 - p)})`; ctx.lineWidth = 2; ctx.stroke();
@@ -460,7 +462,7 @@
     }
     // 11. survol et sélection
     for (const [i, c] of [[selected, '#ffcf8a'], [hover, '#ffffff']]){
-      if (i < 0 || !SF[i]) continue;
+      if (i < 0 || !SF[i] || underPanel(i)) continue;
       const sx = SX[i], sy = SY[i], ri = rad(i);
       ctx.beginPath(); ctx.arc(sx, sy, ri + 7, 0, 6.2832); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.beginPath(); for (const a of [0, 1.5708, 3.1416, 4.7124]){ const cx = Math.cos(a), cy = Math.sin(a); ctx.moveTo(sx + cx * (ri + 10), sy + cy * (ri + 10)); ctx.lineTo(sx + cx * (ri + 16), sy + cy * (ri + 16)); } ctx.stroke();
