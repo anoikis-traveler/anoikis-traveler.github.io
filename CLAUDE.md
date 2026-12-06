@@ -211,10 +211,11 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Connexion EVE : `redirect_uri` = racine du site ; le `state` commence par `m3`, et `index.html` (racine) renvoie ces retours vers `v3/`.
   `appUrl` = la page elle-même (barre d'adresse, liens de config). `site.json` est lu à la racine (`../site.json`) : même carte partagée que `/map/` et `/v2/`.
 - `?demo` lance la démo (`DEMO_ONLY`), comme `/map/`.
-- Vue galaxie (`v3/galaxy.js`, chargé en `?v=5`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
+- Vue galaxie (`v3/galaxy.js`, chargé en `?v=6`) : Thera et Turnur sont reconnus par leur id (31000005, 30002086) ou par leur nom sans accents
   (ESI renvoie « Théra » aux navigateurs en français ; avant, Thera passait pour un système ordinaire et ses sorties se mélangeaient à la chaîne).
-  Leurs cases listent les liaisons (`hubRows` : k-space high → low → null, puis W-space ; type, taille, temps restant ; molette = défilement).
-  Leurs ports se répartissent sur la hauteur de la case, chacun à la hauteur de sa sortie dans la galaxie (`spreadY`), et glissent quand la carte bouge.
+  Leurs cases gardent l'affichage 2D des systèmes (cartes). Leurs ports se répartissent sur la hauteur de la case, chacun à la hauteur de sa sortie
+  dans la galaxie (`spreadY`), et glissent quand la carte bouge ; un éventail de traits fins relie la carte de Thera / Turnur à chaque port
+  (`stub.from`, dessiné sur le fond de la case, sous les cartes). La liste des liaisons (`hubRows`, essayée le 06/12) a été retirée à la demande.
 
 - Aucune chaîne cochée dans « Wormhole chains » : le panneau ANOIKIS · W-SPACE n'est pas dessiné (`panelRect()` renvoie une largeur nulle, `drawPanel` s'arrête)
   et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).

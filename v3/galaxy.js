@@ -487,7 +487,6 @@
   }
   /* ---------- Cadres des chaînes (comme le cadre ANOIKIS · W-SPACE) ---------- */
   let boxHits = [];
-  const hubScroll = {}, hubMax = {};   // défilement de la liste de Thera / Turnur, par case
   const NW = 156, NH = 62;   // taille d'un système sur la carte de chaîne (pour reprendre sa disposition)
   function linkStyle(l){
     return { col: l.eol ? '#c07cff' : l.mass === 'critical' ? '#ef5a5a' : l.mass === 'reduced' ? '#f2c94b' : '#f2a74b',
@@ -592,53 +591,6 @@
       y += hc + gap;
     });
     const nodeIn = (L, id) => L.pos[id] && inR(L.pos[id][0], L.pos[id][1], L.inner) && L.pos[id][1] >= viewTop && L.pos[id][1] <= viewTop + viewH;
-    /* Case Thera / Turnur : une ligne par liaison (même numéro et même couleur que la courbe et le port),
-       k-space d'abord (high-sec, low-sec, null-sec), puis W-space ; la molette fait défiler la liste */
-    function hubRows(L){
-      const { c, box } = L, ix = box[0] + 8, iy = box[1] + 30, iw = box[2] - 16, ih = box[3] - 36, RH = 22;
-      const seen = new Set(), rows = [];
-      for (const l of c.links){
-        const a = String(l.a), b = String(l.b), id = a === c.hubId ? b : b === c.hubId ? a : null;
-        if (!id || id === c.hubId || !nodes[id] || seen.has(id)) continue;
-        seen.add(id); rows.push({ id, n:nodes[id], l });
-      }
-      const rank = n => isJn(n) ? 4 : n.cls === 'HS' ? 0 : n.cls === 'LS' ? 1 : n.cls === 'NS' ? 2 : 3;
-      rows.sort((p, q) => rank(p.n) - rank(q.n) || (p.l.expires || 9e15) - (q.l.expires || 9e15) || String(p.n.name).localeCompare(String(q.n.name)));
-      const maxS = Math.max(0, rows.length * RH - ih), sc = hubScroll[c.key] = Math.max(0, Math.min(maxS, hubScroll[c.key] || 0));
-      hubMax[c.key] = maxS;
-      ctx.save(); ctx.beginPath(); ctx.rect(ix, Math.max(iy, viewTop), iw, Math.min(iy + ih, viewTop + viewH) - Math.max(iy, viewTop)); ctx.clip();
-      ctx.textBaseline = 'middle'; setLS(ctx, '0px');
-      if (!rows.length){ ctx.font = mono(10.5); ctx.fillStyle = 'rgba(125,140,166,.95)'; ctx.textAlign = 'left'; ctx.fillText('No connection known yet.', ix + 6, iy + 14); }
-      const nums = hubNums[c.key] || {}, now2 = Date.now();
-      rows.forEach((r, k) => {
-        const y = iy + k * RH - sc, yc = y + RH / 2; if (y + RH < iy || y > iy + ih) return;
-        const { n, l } = r, col = CLS_COL[n.cls] || '#9aa6b8', i = chainIndex(n, r.id);
-        const on = (selected >= 0 && i === selected) || (hover >= 0 && i === hover);
-        ctx.fillStyle = on ? 'rgba(242,167,75,.14)' : k % 2 ? 'rgba(255,255,255,.025)' : 'rgba(0,0,0,0)'; ctx.fillRect(ix, y + 1, iw, RH - 2);
-        ctx.fillStyle = col; ctx.fillRect(ix, y + 3, 3, RH - 6);
-        const m = nums[r.id]; let x = ix + 9;
-        if (m){ badge(x + 7, yc, m.num, m.col, 7.5); } x += 20;
-        ctx.textAlign = 'left'; ctx.font = `700 11.5px "IBM Plex Mono",ui-monospace,monospace`; ctx.fillStyle = '#eaf2ff';
-        ctx.fillText(n.name, x, yc + 1); x += Math.max(78, ctx.measureText(n.name).width + 8);
-        ctx.font = mono(10); ctx.fillStyle = col;
-        const cl = isJn(n) ? (CLS_LBL[n.cls] || n.cls || '') : (n.sec != null ? (Math.round(n.sec * 10) / 10).toFixed(1) : (n.cls || ''));
-        ctx.fillText(cl, x, yc + 1); x += ctx.measureText(cl).width + 8;
-        // à droite : type, taille, temps restant
-        const left = l.expires ? Math.max(0, l.expires - now2) : null;
-        const tl = left != null ? (left < 3600e3 ? Math.round(left / 60000) + ' min' : Math.floor(left / 3600e3) + ' h ' + String(Math.floor(left % 3600e3 / 60000)).padStart(2, '0')) : (l.eol ? 'EOL' : '');
-        const rt = [l.wh, l.size, tl].filter(Boolean).join(' · ');
-        ctx.textAlign = 'right'; ctx.font = mono(10); ctx.fillStyle = (left != null && left < 4 * 3600e3) || l.eol ? '#c07cff' : 'rgba(169,193,224,.95)';
-        ctx.fillText(rt, ix + iw - 6, yc + 1);
-        const rw = ctx.measureText(rt).width;
-        // au milieu : la région, coupée si besoin
-        ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(125,140,166,1)'; let reg = n.region || ''; const room2 = ix + iw - 14 - rw - x;
-        while (reg && ctx.measureText(reg).width > room2) reg = reg.slice(0, -2) + (reg.length > 2 ? '' : '');
-        if (room2 > 30) ctx.fillText(reg, x, yc + 1);
-        if (yc >= viewTop && yc <= viewTop + viewH) boxHits.push({ x:ix + iw / 2, y:yc, w:iw, h:RH, i, key:c.key, id:r.id, row:true });
-      });
-      if (maxS){ const tr = ih * ih / (ih + maxS), ty = iy + (ih - tr) * sc / maxS; ctx.fillStyle = 'rgba(232,210,90,.55)'; ctx.fillRect(ix + iw - 2, ty, 2, tr); }
-      ctx.restore();
-    }
 
     // --- liens vers les sorties : une couleur et un numéro par trou de ver, repris partout (case, bord, courbe, arrivée)
     const stubs = [], exitMark = {}, later = [], hubNums = {};   // étiquettes : dessinées après toutes les courbes
@@ -685,6 +637,8 @@
         const yRaw = ins ? pos[jid][1] + off : pos[jid][1];
         const y1 = spreadY ? spreadY[ti] : ins ? yRaw : Math.max(Math.max(L.inner[1], viewTop), Math.min(Math.min(L.inner[1] + L.inner[3], viewTop + viewH), yRaw));
         const x1 = spreadY ? px - 2 : ins ? Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2) : L.inner[0];
+        // Thera / Turnur : le trait part de la carte du système (si elle est visible dans la case) jusqu'à son port
+        const from = spreadY && nodeIn(L, jid) ? [Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2), pos[jid][1]] : null;
         if (!L.visible && !ins) continue;
         const x2 = SX[ki], y2 = SY[ki], ex = px - 2, c1x = ex - 90, c2x = x2 + (ex - x2) * 0.35;
         const path = () => { ctx.beginPath(); ctx.moveTo(ex, y1); ctx.bezierCurveTo(c1x, y1, c2x, y2, x2, y2); };
@@ -726,7 +680,7 @@
           (exitMark[ki] = exitMark[ki] || []).push({ num, col, fade });
         }
         ctx.globalAlpha = 1;
-        stubs.push({ x1, y1, ex, col, fade, hi, num, self:!!l.self, ins });
+        stubs.push({ x1, y1, ex, col, fade, hi, num, self:!!l.self, ins, from, ckey:c.key });
       }
     }
     // étiquettes des liaisons, au-dessus de toutes les courbes
@@ -772,11 +726,12 @@
     // zone visible des cases
     ctx.beginPath(); ctx.rect(px + 1, viewTop, pw - 2, viewH); ctx.clip();
     // trait continu du système jusqu'au bord du panneau, puis un « port » aux couleurs du système
-    for (const s of stubs){
+    const stubLine = (s, fx, fy, lw) => {
       ctx.globalAlpha = s.fade;
-      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = s.hi ? 7 : 5.5; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = s.col; ctx.lineWidth = s.hi ? 3.4 : 2.4; ctx.stroke();
-    }
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = (s.hi ? 7 : 5.5) * lw; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = s.col; ctx.lineWidth = (s.hi ? 3.4 : 2.4) * lw; ctx.stroke();
+    };
+    for (const s of stubs) if (!s.from) stubLine(s, s.x1, s.y1, 1);
     ctx.globalAlpha = 1; ctx.setLineDash([]);
 
     for (const L of lay){
@@ -804,7 +759,6 @@
         ctx.fillText(b.lbl, b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2 + 1);
       }
       ctx.textAlign = 'left';
-      if (c.kind === 'hub'){ hubRows(L); ctx.restore(); continue; }
       // pied : sorties
       const exAll = c.exits.map(id => nodes[id].name), full = exAll.length ? '▲ ' + exAll.join(', ') : 'no k-space exit known';
       ctx.textBaseline = 'bottom'; ctx.font = mono(9.5); setLS(ctx, '.04em'); ctx.fillStyle = 'rgba(242,167,75,.85)';
@@ -812,6 +766,8 @@
       if (foot !== full) foot = foot.slice(0, -1) + '…';
       ctx.fillText(foot, bx + 12, by + bh - 6);
       setLS(ctx, '0px');
+      // Thera / Turnur : éventail de traits fins, de la carte du système jusqu'à chaque port (sous les cartes, sur le fond de la case)
+      if (c.kind === 'hub'){ for (const s of stubs) if (s.from && s.ckey === c.key) stubLine(s, s.from[0], s.from[1], 0.6); ctx.globalAlpha = fade; }
       // contenu de la chaîne : découpé à la case, zoomable et déplaçable
       ctx.save(); ctx.beginPath(); ctx.rect(...inner); ctx.clip();
       for (const l of c.links){
@@ -1267,7 +1223,6 @@
     if (inR(e.offsetX, e.offsetY, activeRect())){
       const dy = e.deltaY * (e.deltaMode ? 30 : 1), cs = caseAt(e.offsetX, e.offsetY);
       if (e.shiftKey || !cs){ panelScroll += dy; draw(); return; }   // Maj + molette : fait défiler le panneau
-      if (hubMax[cs.ckey]){ hubScroll[cs.ckey] = (hubScroll[cs.ckey] || 0) + dy; draw(); return; }   // liste de Thera / Turnur
       zoomCase(cs, Math.pow(1.0022, -dy), e.offsetX, e.offsetY); return;   // molette : zoom dans la chaîne
     }
     zoomAround(Math.pow(1.0018, -e.deltaY * (e.deltaMode ? 30 : 1)), e.offsetX, e.offsetY);
