@@ -3,7 +3,7 @@
    Tant que CLIENT est vide, rien n'est chargé (en local ou avec ?adpreview, un cadre gris montre l'emplacement).
    Règles AdSense : pas de rafraîchissement des annonces, pas d'incitation au clic, pas d'annonce sous un bouton de la carte. */
 (function(){
-  const CLIENT = '';                       // ex. 'ca-pub-1234567890123456'
+  const CLIENT = 'ca-pub-9320427071067417';                       // ex. 'ca-pub-1234567890123456'
   const SLOTS = { home: '', v3: '' };      // numéros d'emplacement créés dans AdSense > Annonces > Par bloc d'annonces
   const preview = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]adpreview\b/.test(location.search);
   function boxes(){ return [...document.querySelectorAll('[data-ad]')]; }
@@ -13,10 +13,13 @@
       list.forEach(b => { b.hidden = !preview; if (preview && !b.querySelector('.ad-ph')) b.insertAdjacentHTML('beforeend', '<div class="ad-ph">Ad slot · inactive</div>'); });
       return;
     }
-    const s = document.createElement('script');
-    s.async = true; s.crossOrigin = 'anonymous';
-    s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + CLIENT;
-    document.head.appendChild(s);
+    // le script AdSense : déjà dans la page (accueil, pour la vérification), sinon chargé ici s'il y a au moins un emplacement réglé
+    if (!document.querySelector('script[src*="adsbygoogle.js"]') && list.some(b => SLOTS[b.dataset.ad])){
+      const s = document.createElement('script');
+      s.async = true; s.crossOrigin = 'anonymous';
+      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + CLIENT;
+      document.head.appendChild(s);
+    }
     list.forEach(b => {
       const slot = SLOTS[b.dataset.ad];
       if (!slot){ b.hidden = true; return; }

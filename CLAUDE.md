@@ -66,9 +66,10 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Ancienne page d'accueil (4 thèmes, tous les outils) supprimée ; les outils v2 restent en ligne à leurs adresses.
 - Une fonction ajoutée ou retirée de la v3 = mettre à jour les cartes de l'accueil (4 langues).
 
-## Publicité Google AdSense (06/12/2026, en attente du compte)
+## Publicité Google AdSense (06/12/2026, compte ca-pub-9320427071067417, en examen)
 - La carte reste entièrement gratuite (choix du propriétaire) ; revenu = publicité AdSense.
-- Tout est dans `/ads.js` (`?v=1`) : `CLIENT` (ca-pub-…) et `SLOTS` (`home`, `v3`). Vide = rien chargé ; en local ou avec `?adpreview`, un cadre gris montre l'emplacement.
+- Balise `google-adsense-account` et script AdSense écrits en dur dans `<head>` de `index.html` (vérification du site), `ads.txt` à la racine.
+- Tout est dans `/ads.js` (`?v=2`) : `CLIENT` (ca-pub-…) et `SLOTS` (`home`, `v3`). Vide = rien chargé ; en local ou avec `?adpreview`, un cadre gris montre l'emplacement.
   Emplacements : `[data-ad="home"]` sur l'accueil (entre les captures et l'encadré gratuit, responsive), `#adZone` `[data-ad="v3"]` dans la v3 (300×100 fixe, en bas à droite).
 - Règles AdSense : pas de rafraîchissement des annonces (l'ancien code Ad Manager qui rafraîchissait au clic a été retiré), pas d'annonces automatiques sur la v3
   (les désactiver dans AdSense pour ne pas couvrir la carte), consentement UE via le message RGPD d'AdSense (Confidentialité et messages), pas de code à ajouter.
