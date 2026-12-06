@@ -75,6 +75,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   (les désactiver dans AdSense pour ne pas couvrir la carte), consentement UE via le message RGPD d'AdSense (Confidentialité et messages), pas de code à ajouter.
 - Une fois le compte créé : `<meta name="google-adsense-account" content="ca-pub-…">` dans `<head>` de `index.html`, fichier `ads.txt` à la racine
   (`google.com, pub-…, DIRECT, f08c47fec0942fa0`), `CLIENT` et `SLOTS` dans `ads.js`, puis incrémenter `ads.js?v=` dans `index.html` et `v3/index.html`.
+- Message RGPD publié le 06/12/2026 (en, fr, de, es ; bouton « Refuser » activé ; logo 1000×200 fait à partir de `img/home/face.jpg` ; URL de confidentialité `/privacy/`).
 - Page `privacy/` (4 langues, articles `data-l`) : connexion EVE, cartes partagées (Firebase), réglages, publicité et cookies. Liée en pied de l'accueil et de la v3.
 
 ## Carte : la v2 partout (02/12/2026)
