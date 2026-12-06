@@ -1,0 +1,1152 @@
+/* =====================================================================
+   ANOIKIS TRAVELER · VUE GALAXIE (New Eden complet, positions réelles)
+   - Tous les systèmes connus (données SDE de CCP, fichier galaxy-data.js)
+   - Vue d'ensemble dézoomée au départ, zoom molette / pincement, glisser
+   - Bouton 3D : la même carte en relief (vraie hauteur des systèmes),
+     rotation à la souris ; la vue 2D est la caméra 3D vue du dessus
+   - Superpose la chaîne (systèmes + trous de ver) et la position du pilote
+   Les cartes de chaîne (2D / 3D) ne sont pas modifiées.
+   ===================================================================== */
+(function(){
+  'use strict';
+  const G = window.ANOIKIS_GALAXY;
+  const wrap = document.getElementById('mapwrap');
+  if (!G || !wrap) return;
+  const B = () => window.AnoikisBridge || null;
+  const KEY = 'anoikis.galaxy.v1';
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = { get(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ return {}; } },
+                  set(v){ try{ localStorage.setItem(KEY, JSON.stringify(Object.assign(store.get(), v))); }catch(e){} } };
+
+  /* ---------- Données ---------- */
+  const N = G.id.length, X = G.x, Y = G.y, SEC = G.sec, REG = G.r, IDS = G.id;
+  const VEX = 1.5;                                  // relief accentué ×1,5 en 3D (la vue plate n'utilise pas la hauteur)
+  const HH = (G.h || new Array(N).fill(0)).map(v => v * VEX);   // hauteur réelle × VEX (même unité que x / y)
+  const NAMES = G.n.split('|');
+  const REGIONS = G.regions.map(r => ({ name:r[0], x:r[1], y:r[2], wh:!!r[3], id:r[4], n:0, h:0 }));
+  const byId = new Map(), byName = new Map();
+  for (let i = 0; i < N; i++){ byId.set(String(IDS[i]), i); byName.set(NAMES[i].toLowerCase(), i); }
+  for (let i = 0; i < N; i++){ const R = REGIONS[REG[i]]; R.n++; R.h += HH[i]; }
+  for (const R of REGIONS) R.h = R.n ? R.h / R.n : 0;
+  const REG_ORDER = REGIONS.slice().sort((a, b) => b.n - a.n);
+  const WH_CLASS = { A:'C1', B:'C2', C:'C3', D:'C4', E:'C5', F:'C6', G:'Thera', H:'C13', K:'Drifter' };
+  const WH_COL = { C1:'#52b6e8', C2:'#4f8de8', C3:'#7c74e8', C4:'#b06ce0', C5:'#e06cb8', C6:'#e85a6c', Thera:'#e8d25a', C13:'#9aa6b8', Drifter:'#5ad6c6' };
+  // Couleurs de sécurité façon EVE (1.0 bleu → 0.0 rouge)
+  const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
+  const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
+  const whClass = i => { const m = /^([A-K])-R\d/.exec(REGIONS[REG[i]].name); return m ? WH_CLASS[m[1]] : null; };
+  const isPoch = i => REGIONS[REG[i]].name === 'Pochven';
+  const colorOf = i => {
+    if (REGIONS[REG[i]].wh) return WH_COL[whClass(i)] || '#9aa6b8';
+    if (isPoch(i)) return '#d65a9a';
+    const s = secRound(SEC[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))];
+  };
+  const COL = new Array(N); for (let i = 0; i < N; i++) COL[i] = colorOf(i);
+  const secLabel = i => REGIONS[REG[i]].wh ? whClass(i) : (isPoch(i) ? 'Pochven' : secRound(SEC[i]).toFixed(1));
+  const HUBS = ['Jita','Amarr','Dodixie','Rens','Hek','Thera','Turnur'];
+  const HUB_IDX = HUBS.map(n => byName.get(n.toLowerCase())).filter(i => i != null);
+
+  // Limites du monde, centre du k-space, hauteur moyenne
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, kx = 0, ky = 0, kh = 0, kn = 0;
+  for (let i = 0; i < N; i++){
+    if (X[i] < minX) minX = X[i]; if (X[i] > maxX) maxX = X[i]; if (Y[i] < minY) minY = Y[i]; if (Y[i] > maxY) maxY = Y[i];
+    if (!REGIONS[REG[i]].wh){ kx += X[i]; ky += Y[i]; kh += HH[i]; kn++; }
+  }
+  kx /= kn; ky /= kn; kh /= kn;
+  const ISWH = new Uint8Array(N); for (let i = 0; i < N; i++) ISWH[i] = REGIONS[REG[i]].wh ? 1 : 0;
+  let kMinX = Infinity, kMaxX = -Infinity, kMinY = Infinity, kMaxY = -Infinity;
+  for (let i = 0; i < N; i++) if (!ISWH[i]){ kMinX = Math.min(kMinX, X[i]); kMaxX = Math.max(kMaxX, X[i]); kMinY = Math.min(kMinY, Y[i]); kMaxY = Math.max(kMaxY, Y[i]); }
+
+  /* ---------- Interface ---------- */
+  const cv = document.createElement('canvas');
+  cv.id = 'galaxy'; cv.tabIndex = 0; cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', 'Map of New Eden: every system at its real position. Drag to pan (or rotate in 3D), wheel or pinch to zoom.');
+  wrap.insertBefore(cv, wrap.querySelector('#killAlarm'));
+  const ctx = cv.getContext('2d');
+
+  const hud = document.createElement('div');
+  hud.className = 'gx-hud'; hud.hidden = true;
+  hud.innerHTML = `
+    <div class="gx-top">
+      <form class="gx-find" autocomplete="off"><input id="gxFind" placeholder="Find a system…" aria-label="Find a system in New Eden" list="gxList"><button type="submit">Go</button><datalist id="gxList"></datalist></form>
+      <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
+    </div>
+    <div class="gx-chains" id="gxChains" hidden>
+      <button type="button" class="gx-chh" id="gxChHead" aria-expanded="true" aria-controls="gxChBody">Wormhole chains <span id="gxChCount"></span><span class="chev" aria-hidden="true">▾</span></button>
+      <div class="gx-chb" id="gxChBody"></div>
+    </div>
+    <div class="gx-card" id="gxCard" hidden></div>`;
+  wrap.appendChild(hud);
+  const legend = document.createElement('div');
+  legend.className = 'gx-legend'; legend.hidden = true;
+  legend.innerHTML = `<span class="gx-sec">${SEC_COL.slice().reverse().map((c, i) => `<i style="background:${c}" title="${(1 - i / 10).toFixed(1)}"></i>`).join('')}</span><span class="gx-lbl"><b>1.0</b> security <b>0.0</b></span>
+    <span class="gx-key"><i class="k-chain"></i>Your chain</span><span class="gx-key"><i class="k-me"></i>You</span>
+    <span class="gx-help" id="gxHelp">Drag: pan · Wheel: zoom</span>`;
+  wrap.appendChild(legend);
+  const tip = document.createElement('div'); tip.className = 'gx-tip'; tip.hidden = true; wrap.appendChild(tip);
+
+  // Bouton de vue dans la barre du haut
+  const viewHb = document.getElementById('btnView')?.parentElement;
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'btnGalaxy'; btn.setAttribute('aria-pressed', 'false');
+  btn.title = 'Switch between the whole New Eden map and your chain map';
+  if (viewHb) viewHb.insertBefore(btn, viewHb.firstChild);
+
+  /* ---------- Caméra (une seule : la 2D est la 3D vue du dessus, sans perspective) ---------- */
+  const TOP = Math.PI / 2, P3 = 0.95, DIST = 9000;
+  let W = 0, H = 0, DPR = 1;
+  const cam = { x:(minX + maxX) / 2, y:(minY + maxY) / 2, h:0, k:0.05, yaw:0, pitch:TOP, ps:0 };
+  let kFit = 0.05, anim = null, mode3d = false;
+  const t3 = () => Math.max(0, Math.min(1, (TOP - Math.abs(cam.pitch)) / (TOP - P3), cam.ps));   // 0 = plat, 1 = relief complet (dessus ou dessous)
+  let cy_ = 1, sy_ = 0, cp_ = 0, sp_ = 1;
+  function camPrep(){ cy_ = Math.cos(cam.yaw); sy_ = Math.sin(cam.yaw); cp_ = Math.cos(cam.pitch); sp_ = Math.sin(cam.pitch); }
+  // Projection d'un point du monde : renvoie [sx, sy, échelle] (échelle 0 = derrière la caméra)
+  function proj(wx, wy, wh){
+    const px = wx - cam.x, py = wy - cam.y, ph = wh - cam.h;
+    const x1 = px * cy_ - py * sy_, y1 = px * sy_ + py * cy_;
+    const v = y1 * sp_ - ph * cp_, depth = y1 * cp_ + ph * sp_;
+    const q = 1 - cam.ps * depth / DIST;
+    if (q < 0.08) return [0, 0, 0];
+    const f = 1 / q;
+    return [W / 2 + x1 * cam.k * f, H / 2 + v * cam.k * f, f];
+  }
+  const flat = () => cam.ps < 0.001 && Math.abs(cam.pitch - TOP) < 0.001 && Math.abs(cam.yaw) < 0.001;
+  const toWorld = (sx, sy) => [(sx - W / 2) / cam.k + cam.x, (sy - H / 2) / cam.k + cam.y];   // vue plate uniquement
+  const clampK = k => Math.max(kFit * 0.5, Math.min(kFit * 90, k));
+  function fitAll(){
+    const P = panelRect(), side = P[1] > H * 0.4 ? 'bottom' : 'right';
+    const aw = side === 'right' ? P[0] : W, ah = side === 'right' ? H : P[1];   // place libre pour le k-space
+    const pad = 60, bw = kMaxX - kMinX, bh = kMaxY - kMinY + 300;
+    kFit = Math.min((aw - pad * 2) / bw, (ah - pad * 2) / bh);
+    // décalage : le centre du k-space va au centre de la place libre, pas au centre de l'écran
+    const cx = (kMinX + kMaxX) / 2 + (W / 2 - aw / 2) / kFit, cy = (kMinY + kMaxY) / 2 + (H / 2 - ah / 2) / kFit;
+    return mode3d ? { x:cx, y:cy + 200, h:kh, k:kFit * 1.05, pitch:P3, ps:1, yaw:-0.3 }
+                  : { x:cx, y:cy + 40, h:0, k:kFit, pitch:TOP, ps:0, yaw:0 };
+  }
+  /* Panneau W-space : fixe à l'écran (à droite, ou en bas sur petit écran) */
+  function panelRect(){
+    if (W < 720){
+      const ka = wrap.querySelector('#killAlarm'), kh2 = ka && ka.childElementCount ? ka.getBoundingClientRect().height + 16 : 10;
+      const top = Math.round(H * 0.5); return [10, top, W - 20, Math.max(120, H - top - kh2)];
+    }
+    const pw = Math.round(Math.max(270, Math.min(430, W * 0.34)));
+    let top = 34;
+    const ka = wrap.querySelector('#killAlarm'), wr = wrap.getBoundingClientRect();
+    if (ka && ka.childElementCount){ const r = ka.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - wr.top + 10); }
+    const hc = wrap.querySelector('.hudctl'), bottom = hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60;
+    return [W - pw - 16, top, pw, Math.max(160, bottom - top)];
+  }
+  function flyTo(t, ms = 650){
+    const tt = { ...t }; if (tt.k != null) tt.k = clampK(tt.k);
+    if (reduced || ms <= 0){ Object.assign(cam, tt); anim = null; draw(); return; }
+    const s = { ...cam }, t0 = performance.now(), e = u => 1 - Math.pow(1 - u, 3);
+    if (tt.yaw != null){ let d = tt.yaw - s.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tt.yaw = s.yaw + d; }
+    anim = now => {
+      const u = Math.min(1, (now - t0) / ms), v = e(u);
+      for (const key of ['x', 'y', 'h', 'yaw', 'pitch', 'ps']) if (tt[key] != null) cam[key] = s[key] + (tt[key] - s[key]) * v;
+      if (tt.k != null) cam.k = Math.exp(Math.log(s.k) + (Math.log(tt.k) - Math.log(s.k)) * v);   // zoom logarithmique
+      if (u >= 1) anim = null;
+    };
+    kick();
+  }
+  function zoomAround(f, sx, sy){
+    if (!flat()){ cam.k = clampK(cam.k * f); anim = null; draw(); return; }
+    const [wx, wy] = toWorld(sx, sy);
+    cam.k = clampK(cam.k * f);
+    cam.x = wx - (sx - W / 2) / cam.k; cam.y = wy - (sy - H / 2) / cam.k;
+    anim = null; draw();
+  }
+  function setMode(d3, ms){
+    mode3d = d3; store.set({ d3 });
+    const b = hud.querySelector('#gx3d'); b.setAttribute('aria-pressed', String(d3)); b.textContent = d3 ? '2D' : '3D';
+    b.title = d3 ? 'Back to the flat map' : 'Show New Eden in relief (real system heights)';
+    legend.querySelector('#gxHelp').textContent = d3 ? 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom' : 'Drag: pan · Wheel: zoom';
+    flyTo(d3 ? { pitch:P3, ps:1, yaw:cam.yaw || -0.3, h:selected >= 0 ? HH[selected] : kh, k:cam.k * 1.05 }
+             : { pitch:TOP, ps:0, yaw:0, h:0 }, ms == null ? 900 : ms);
+  }
+
+  /* ---------- Nébuleuse pré-calculée (vue plate) ---------- */
+  let neb = null;
+  const SHOW_NEBULA = false;   // halo flou derrière les régions : retiré à la demande
+  function buildNebula(){
+    const S = 1024, sc = S / (maxX - minX + 1600), oc = document.createElement('canvas');
+    oc.width = S; oc.height = Math.ceil((maxY - minY + 1600) * sc);
+    const o = oc.getContext('2d'); o.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < N; i++){
+      if (ISWH[i]) continue;
+      const px = (X[i] - minX + 800) * sc, py = (Y[i] - minY + 800) * sc, r = (REGIONS[REG[i]].wh ? 70 : 120) * sc;
+      const g = o.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, hexA(COL[i], 0.08)); g.addColorStop(1, hexA(COL[i], 0));
+      o.fillStyle = g; o.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+    neb = { c:oc, sc, ox:minX - 800, oy:minY - 800 };
+  }
+  function hexA(h, a){ const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+
+  /* ---------- Superposition : chaîne et pilotes ---------- */
+  let overlay = { chain:[], me:-1, meId:null, pilots:[], chains:[], nodes:{}, sig:'' };
+  const J_CLS = new Set(['C1','C2','C3','C4','C5','C6','THERA','C13','DRIFT']);
+  const CLS_COL = { C1:WH_COL.C1, C2:WH_COL.C2, C3:WH_COL.C3, C4:WH_COL.C4, C5:WH_COL.C5, C6:WH_COL.C6, THERA:WH_COL.Thera, C13:WH_COL.C13, DRIFT:WH_COL.Drifter, POCH:'#d65a9a', HS:'#4ecef8', LS:'#dc6d07', NS:'#bb1116' };
+  const CLS_DEF = Object.assign({}, CLS_COL);
+  addEventListener('anoikis:colors', e => { Object.assign(CLS_COL, CLS_DEF, e.detail || {}); kick(); });
+  const CLS_LBL = { THERA:'Thera', DRIFT:'Drifter', POCH:'Pochven' };
+  function chainIndex(node, id){
+    if (byId.has(String(id))) return byId.get(String(id));
+    if (node && node.name && byName.has(String(node.name).toLowerCase())) return byName.get(String(node.name).toLowerCase());
+    return -1;
+  }
+  const isJn = n => !!n && J_CLS.has(n.cls);
+  /* Une « chaîne » = un groupe de systèmes reliés entre eux sur la carte de chaîne, qui contient au moins un système W-space.
+     Sorties = systèmes k-space reliés par un trou de ver à un système W-space de ce groupe. */
+  const isHubN = n => !!n && /^(thera|turnur)$/i.test(n.name || '');
+  /* Chaînes :
+     - normales : systèmes reliés entre eux (sans passer par Thera / Turnur) avec au moins un système W-space ;
+       sorties = systèmes k-space reliés par trou de ver à un système W-space de la chaîne ;
+     - THERA et TURNUR : toujours des chaînes à part, avec leurs connexions directes (EVE-Scout ou saisies). */
+  function buildChains(nodes, links, meId){
+    const ids = Object.keys(nodes).filter(id => nodes[id]);
+    const hubIds = ids.filter(id => isHubN(nodes[id]));
+    const hubSet = new Set(hubIds);
+    const L = Object.values(links).filter(l => l && nodes[l.a] && nodes[l.b]);
+    const adj = {}; ids.forEach(id => adj[id] = []);
+    for (const l of L){ const a = String(l.a), b = String(l.b); if (hubSet.has(a) || hubSet.has(b)) continue; adj[a].push(b); adj[b].push(a); }
+    const seen = new Set(hubIds), out = [];
+    for (const root of ids){
+      if (seen.has(root)) continue;
+      const comp = [root]; seen.add(root);
+      for (let q = 0; q < comp.length; q++) for (const v of adj[comp[q]]) if (!seen.has(v)){ seen.add(v); comp.push(v); }
+      const set = new Set(comp), J = comp.filter(id => isJn(nodes[id]));
+      if (!J.length) continue;
+      const cl = L.filter(l => set.has(String(l.a)) && set.has(String(l.b)));
+      const exits = comp.filter(id => !isJn(nodes[id]) && cl.some(l => l.type !== 'gate' && ((String(l.a) === id && isJn(nodes[l.b])) || (String(l.b) === id && isJn(nodes[l.a])))));
+      // liaisons vers Thera / Turnur : étiquette sur le système concerné
+      const hubTags = {};
+      for (const l of L){ const a = String(l.a), b = String(l.b);
+        if (hubSet.has(a) && set.has(b)) (hubTags[b] = hubTags[b] || []).push(nodes[a].name.toUpperCase());
+        if (hubSet.has(b) && set.has(a)) (hubTags[a] = hubTags[a] || []).push(nodes[b].name.toUpperCase()); }
+      const hasMe = meId != null && set.has(String(meId));
+      // un système seul, relié uniquement à Thera / Turnur, fait partie de leur chaîne (sauf si vous y êtes)
+      if (comp.length === 1 && hubTags[comp[0]] && !hasMe) continue;
+      const lead = hasMe && isJn(nodes[meId]) ? String(meId) : J.slice().sort((a, b) => adj[b].length - adj[a].length)[0];
+      out.push({ kind:'chain', key:'', ids:comp, J, exits, links:cl, hasMe, hubTags, name:nodes[lead].name || lead });
+    }
+    for (const h of hubIds){
+      const hl = L.filter(l => String(l.a) === h || String(l.b) === h);
+      const nb = [...new Set(hl.map(l => String(l.a) === h ? String(l.b) : String(l.a)))].filter(id => !hubSet.has(id));
+      const J = [h, ...nb.filter(id => isJn(nodes[id]))];
+      const exits = nb.filter(id => !isJn(nodes[id]));
+      const name = nodes[h].name.toUpperCase();
+      out.push({ kind:'hub', key:name, ids:[h, ...nb], J, exits, links:hl, hasMe: meId != null && String(meId) === h, hubTags:{}, name, hubId:h, hubK:!isJn(nodes[h]) });
+    }
+    // la vôtre d'abord, puis les plus grandes, Thera et Turnur à la fin
+    return out.sort((a, b) => (b.hasMe - a.hasMe) || ((a.kind === 'hub') - (b.kind === 'hub')) || (b.J.length - a.J.length));
+  }
+  const GREEK = ['ALPHA','BETA','GAMMA','DELTA','EPSILON','ZETA','ETA','THETA','IOTA','KAPPA','LAMBDA','MU','NU','XI','OMICRON','PI','RHO','SIGMA','TAU','UPSILON','PHI','CHI','PSI','OMEGA'];
+  const canonNames = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, String((o[k] || {}).ids || '')]));
+  function nameChains(all){
+    const chains = all.filter(c => c.kind === 'chain');
+    // registre partagé (dans la carte, identique pour tous) ; sinon celui de ce navigateur
+    const b = B(), shared = b && b.chainNames ? b.chainNames() : null;
+    let reg = shared ? Object.entries(shared).filter(([, v]) => v && v.ids).map(([n, v]) => ({ n, ids:String(v.ids).split(',') })) : (store.get().names || []);
+    const used = new Set();
+    // d'abord les correspondances les plus fortes (systèmes W-space en commun)
+    const pairs = [];
+    chains.forEach((c, ci) => reg.forEach((r, ri) => { const ov = c.J.filter(id => r.ids.includes(String(id))).length; if (ov) pairs.push([ov, ci, ri]); }));
+    pairs.sort((a, b) => b[0] - a[0]);
+    const takenC = new Set(), takenR = new Set();
+    for (const [, ci, ri] of pairs){ if (takenC.has(ci) || takenR.has(ri) || used.has(reg[ri].n)) continue; chains[ci].key = reg[ri].n; used.add(reg[ri].n); takenC.add(ci); takenR.add(ri); }
+    // nouvelles chaînes : premier nom grec libre
+    const pool = [...GREEK, ...GREEK.map(g => g + '-2'), ...GREEK.map(g => g + '-3')];
+    chains.forEach((c, ci) => { if (takenC.has(ci)) return; c.key = pool.find(n => !used.has(n)) || ('CHAIN-' + ci); used.add(c.key); });
+    // mémorise (les noms d'anciennes chaînes disparues restent pour pouvoir revenir, sauf si réutilisés)
+    reg = reg.filter(r => !used.has(r.n)).concat(chains.map(c => ({ n:c.key, ids:c.J.map(String) }))).slice(-60);
+    store.set({ names:reg });
+    // écrit dans la carte partagée si quelque chose a changé (seulement pour ceux qui peuvent la modifier)
+    const obj = {}; for (const r of reg) obj[r.n] = { ids:r.ids.join(',') };
+    if (b && b.saveChainNames && canonNames(obj) !== canonNames(shared)) b.saveChainNames(obj);
+    return all;
+  }
+  function readOverlay(){
+    const b = B(); if (!b) return false;
+    const nodes = b.chain() || {}, links = b.links() || {}, pilots = b.pilots() || {}, meId = b.me();
+    const sig = JSON.stringify([Object.keys(nodes).length, Object.values(links).map(l => l && [l.a, l.b, l.mass, l.eol, l.type]), meId, Object.values(pilots).map(p => p && p.sys),
+      Object.values(nodes).map(n => n && [n.x, n.y, n.cls]), canonNames(b.chainNames ? b.chainNames() : null)]);
+    if (sig === overlay.sig) return false;
+    const idx = {}; const chain = [];
+    for (const [id, n] of Object.entries(nodes)){ if (!n) continue; const i = chainIndex(n, id); idx[id] = i; if (i >= 0) chain.push(i); }
+    const ps = [];
+    for (const p of Object.values(pilots)){ if (!p || p.sys == null) continue; const i = idx[p.sys] ?? chainIndex(nodes[p.sys], p.sys); ps.push([i, p.name || '', String(p.sys)]); }
+    overlay = { chain, idx, me: meId != null ? (idx[meId] ?? chainIndex(nodes[meId], meId)) : -1, meId: meId != null ? String(meId) : null, pilots:ps, nodes, chains:nameChains(buildChains(nodes, links, meId)), sig };
+    renderChainList();
+    return true;
+  }
+  /* Chaînes à afficher : mémorisées dans le navigateur. Par défaut : la vôtre (ou la première). */
+  function chainSel(){
+    const s = store.get().chains;
+    if (s && s.all) return new Set(overlay.chains.map(c => c.key));
+    if (s && Array.isArray(s.keys)) return new Set(s.keys);
+    const mine = overlay.chains.find(c => c.hasMe) || overlay.chains[0];
+    return new Set(mine ? [mine.key] : []);
+  }
+  const shownChains = () => { const s = chainSel(); return overlay.chains.filter(c => s.has(c.key)); };
+
+  /* ---------- Dessin ---------- */
+  let hover = -1, selected = -1, raf = 0, on = false, focusKey = null;
+  const focusChain = () => focusKey ? shownChains().find(c => c.key === focusKey) || null : null;
+  const SX = new Float32Array(N), SY = new Float32Array(N), SF = new Float32Array(N), VIS = new Uint8Array(N);
+  const font = (w, s) => `${w} ${s}px "Saira Condensed","Arial Narrow",sans-serif`;
+  const mono = s => `500 ${s}px "IBM Plex Mono",ui-monospace,monospace`;
+  function kick(){ if (!raf && on) raf = requestAnimationFrame(frame); }
+  function frame(now){
+    raf = 0;
+    if (anim) anim(now);
+    draw(now);
+    // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
+    if (on && (anim || (!reduced && (overlay.me >= 0 || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+  }
+  function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
+  function draw(now = performance.now()){
+    if (!on || !W) return;
+    camPrep();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const k = cam.k, z = k / kFit, T = t3();
+    // Projection de tous les systèmes une fois par image
+    for (let i = 0; i < N; i++){
+      const p = proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
+      VIS[i] = !ISWH[i] && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
+    }
+    const placed = []; placedBoxes = [];
+    // les panneaux posés sur la carte sont réservés : aucun nom ni étiquette ne s'y cache
+    { const wr = wrap.getBoundingClientRect();
+      for (const el of [hud, legend, wrap.querySelector('.hudctl'), wrap.querySelector('#killAlarm')]){
+        if (!el || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && r.height) placed.push([r.left - wr.left - 4, r.top - wr.top - 4, r.width + 8, r.height + 8]);
+      }
+      placed.push(expandedChain() ? expandedRect() : panelRect()); }
+    const room = (x, y, w, h, force) => { if (!force) for (const q of placed) if (x < q[0] + q[2] && x + w > q[0] && y < q[1] + q[3] && y + h > q[1]) return false; placed.push([x, y, w, h]); return true; };
+
+    const FC = focusChain(), DIM = FC ? 0.09 : 1;   // chaîne sélectionnée : le reste de la carte est très estompé
+    // 1. nébuleuse (vue plate) / plan galactique (relief)
+    if (SHOW_NEBULA && neb && T < 0.98){
+      const s = k / neb.sc, a = Math.max(0.25, Math.min(1, 1.6 - z * 0.08)) * (1 - T) * DIM;
+      const o = proj(neb.ox, neb.oy, 0);
+      if (a > 0.01 && o[2]){ ctx.globalAlpha = a; ctx.drawImage(neb.c, o[0], o[1], neb.c.width * s, neb.c.height * s); ctx.globalAlpha = 1; }
+    }
+    if (T > 0.02){
+      ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(56,200,255,${0.13 * T})`;
+      for (let rr = 1000; rr <= 6000; rr += 1000){
+        ctx.beginPath(); let first = true;
+        for (let a = 0; a <= 64; a++){ const ang = a / 64 * 6.2832, p = proj(kx + Math.cos(ang) * rr, ky + Math.sin(ang) * rr, 0); if (!p[2]){ first = true; continue; } first ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); first = false; }
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      for (let a = 0; a < 12; a++){ const ang = a / 12 * 6.2832, p0 = proj(kx, ky, 0), p1 = proj(kx + Math.cos(ang) * 6000, ky + Math.sin(ang) * 6000, 0); if (p0[2] && p1[2]){ ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); } }
+      ctx.stroke(); ctx.restore();
+    }
+    ctx.globalAlpha = DIM;
+    // 3. portails
+    ctx.lineWidth = Math.max(0.5, Math.min(2.2, 0.35 * z));
+    const g = G.g, cross = [];
+    ctx.beginPath(); ctx.strokeStyle = `rgba(90,140,200,${Math.min(0.55, 0.16 + z * 0.02)})`;
+    for (let j = 0; j < g.length; j += 2){
+      const a = g[j], b = g[j + 1];
+      if ((!VIS[a] && !VIS[b]) || !SF[a] || !SF[b]) continue;
+      if (REG[a] !== REG[b]){ cross.push(a, b); continue; }
+      ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]);
+    }
+    ctx.stroke();
+    ctx.beginPath(); ctx.strokeStyle = `rgba(242,167,75,${Math.min(0.5, 0.2 + z * 0.02)})`;
+    for (let j = 0; j < cross.length; j += 2){ ctx.moveTo(SX[cross[j]], SY[cross[j]]); ctx.lineTo(SX[cross[j + 1]], SY[cross[j + 1]]); }
+    ctx.stroke();
+
+    // 4. en relief : tiges vers le plan pour les sorties des chaînes affichées et la sélection
+    const SHOWN = shownChains();
+    if (T > 0.05){
+      ctx.save(); ctx.setLineDash([2, 3]); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(242,167,75,${0.55 * T})`;
+      const stems = new Set([selected, overlay.me]);
+      for (const c of SHOWN) for (const id of c.exits) stems.add(overlay.idx[id]);
+      ctx.beginPath();
+      for (const i of stems){ if (i == null || i < 0 || !SF[i]) continue; const f = proj(X[i], Y[i], 0); if (!f[2]) continue; ctx.moveTo(SX[i], SY[i]); ctx.lineTo(f[0], f[1]); ctx.moveTo(f[0] + 4, f[1]); ctx.arc(f[0], f[1], 4, 0, 6.2832); }
+      ctx.stroke(); ctx.restore();
+    }
+
+    // 6. systèmes (par paquets de couleur ; taille selon la profondeur en relief)
+    const r = Math.max(0.9, Math.min(4.2, 0.55 * z + 0.5));
+    const rad = i => T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
+    const buckets = new Map();
+    for (let i = 0; i < N; i++){ if (!VIS[i]) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
+    for (const [c, list] of buckets){
+      ctx.fillStyle = c; ctx.beginPath();
+      for (const i of list){ const ri = rad(i); ctx.moveTo(SX[i] + ri, SY[i]); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); }
+      ctx.fill();
+    }
+
+    // 7. hubs commerciaux et Thera / Turnur (prioritaires pour la place)
+    ctx.font = font(700, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; setLS(ctx, '.12em');
+    for (const i of HUB_IDX){
+      if (!VIS[i] || ISWH[i]) continue;
+      const sx = SX[i], sy = SY[i], ri = rad(i);
+      ctx.strokeStyle = 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
+      const tw = ctx.measureText(NAMES[i]).width + 14;
+      if (z <= 7 && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
+    }
+    setLS(ctx, '0px');
+    // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
+    const ra = Math.max(0, Math.min(1, 1.5 - z * 0.12));
+    if (ra > 0.02){
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const R of REG_ORDER){
+        if (R.wh) continue;
+        const p = proj(R.x, R.y, R.h); if (!p[2]) continue;
+        const sx = p[0], sy = p[1]; if (sx < -200 || sx > W + 200 || sy < -50 || sy > H + 50) continue;
+        const fs = R.wh ? 10 : Math.max(10, Math.min(20, (9 + z * 1.6) * (1 + (p[2] - 1) * T * 0.6)));
+        ctx.font = R.wh ? mono(fs) : font(700, fs); setLS(ctx, R.wh ? '.08em' : '.22em');
+        const t = R.wh ? R.name : R.name.toUpperCase();
+        const tw = ctx.measureText(t).width + 6; if (!room(sx - tw / 2, sy - fs * 0.6, tw, fs * 1.2)) continue;
+        ctx.lineWidth = 3; ctx.strokeStyle = `rgba(3,5,10,${0.85 * ra})`;
+        ctx.fillStyle = R.wh ? `rgba(125,140,166,${0.8 * ra})` : `rgba(219,230,245,${0.85 * ra})`;
+        ctx.strokeText(t, sx, sy); ctx.fillText(t, sx, sy);
+      }
+      setLS(ctx, '0px');
+    }
+    // 9. noms des systèmes en zoom rapproché (sans chevauchement ; nom + sécurité ensemble)
+    if (z > 7){
+      const a = Math.min(1, (z - 7) / 4), fs = Math.min(12, 8 + (z - 7) * 0.35), withSec = z > 12;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)';
+      const order = [];
+      if (selected >= 0) order.push(selected); if (hover >= 0) order.push(hover);
+      for (const i of overlay.chain) order.push(i);
+      for (let i = 0; i < N; i++) if (VIS[i]) order.push(i);
+      const done = new Set();
+      for (const i of order){
+        if (done.has(i) || !VIS[i]) continue; done.add(i);
+        const ri = rad(i), sx = SX[i] + ((i === selected || i === hover) ? 15 : 0), sy = SY[i];
+        ctx.font = mono(fs); const tw = ctx.measureText(NAMES[i]).width;
+        const h = withSec ? fs + 11 : fs + 2;
+        if (!room(sx + ri + 2, sy - fs / 2 - 1, tw + 4, h)) continue;
+        ctx.fillStyle = `rgba(219,230,245,${0.85 * a})`;
+        ctx.strokeText(NAMES[i], sx + ri + 3, sy); ctx.fillText(NAMES[i], sx + ri + 3, sy);
+        if (withSec){ ctx.font = mono(9); ctx.fillStyle = COL[i]; ctx.fillText(secLabel(i), sx + ri + 3, sy + fs / 2 + 5); }
+      }
+    }
+
+    ctx.globalAlpha = 1;
+    // 10. chaînes wormhole affichées : panneau W-space, relié aux sorties k-space
+    drawPanel(SHOWN, T, z, room, rad, FC);
+    if (overlay.me >= 0 && SF[overlay.me] && !isJn(overlay.nodes[overlay.meId])){
+      const i = overlay.me, sx = SX[i], sy = SY[i], ri = rad(i);
+      const p = reduced ? 0.5 : (now % 1800) / 1800;
+      ctx.beginPath(); ctx.arc(sx, sy, ri + 6 + p * 22, 0, 6.2832); ctx.strokeStyle = `rgba(56,200,255,${0.9 * (1 - p)})`; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#38c8ff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = font(700, 13); setLS(ctx, '.2em'); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#38c8ff';
+      ctx.textAlign = 'right'; ctx.strokeText('YOU', sx - ri - 12, sy + 1); ctx.fillText('YOU', sx - ri - 12, sy + 1); ctx.textAlign = 'left'; setLS(ctx, '0px');
+    }
+    // 11. survol et sélection
+    for (const [i, c] of [[selected, '#ffcf8a'], [hover, '#ffffff']]){
+      if (i < 0 || !SF[i]) continue;
+      const sx = SX[i], sy = SY[i], ri = rad(i);
+      ctx.beginPath(); ctx.arc(sx, sy, ri + 7, 0, 6.2832); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.beginPath(); for (const a of [0, 1.5708, 3.1416, 4.7124]){ const cx = Math.cos(a), cy = Math.sin(a); ctx.moveTo(sx + cx * (ri + 10), sy + cy * (ri + 10)); ctx.lineTo(sx + cx * (ri + 16), sy + cy * (ri + 16)); } ctx.stroke();
+    }
+    // 12. échelle (vue plate seulement : en perspective elle n'aurait pas de sens)
+    if (T < 0.05 && !expandedChain()){
+      const ly = 1e14 * 100 / 9.4607e15;   // années-lumière par 100 unités du monde (1 unité = 1e14 m)
+      let units = 100; const want = 120 / k; while (units < want) units *= 2; while (units / 2 > want && units > 1) units /= 2;
+      const PR = panelRect(), right = PR[1] < H * 0.4;
+      const px = units * k, sx0 = (right ? PR[0] - 24 : W - 30) - px, sy0 = right ? H - 74 : PR[1] - 14;
+      ctx.strokeStyle = 'rgba(56,200,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx0, sy0 - 4); ctx.lineTo(sx0, sy0); ctx.lineTo(sx0 + px, sy0); ctx.lineTo(sx0 + px, sy0 - 4); ctx.stroke();
+      ctx.font = mono(10); ctx.fillStyle = 'rgba(56,200,255,.85)'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`${(units / 100 * ly).toFixed(units * ly < 100 ? 1 : 0)} ly`, sx0 + px, sy0 - 6);
+    }
+  }
+
+  /* Couleurs des liaisons vers le k-space : une par trou de ver, bien distinctes */
+  const LINK_PAL = ['#ff9f1c', '#2ec4ff', '#ff4d9d', '#7bff6b', '#c77dff', '#ffd60a', '#00f5d4', '#ff6b6b', '#4d96ff', '#f15bb5'];
+  function badge(x, y, n, col, r){
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = col; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(2,4,8,.95)'; ctx.stroke();
+    ctx.font = `700 ${Math.round(r * 1.25)}px "IBM Plex Mono",ui-monospace,monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#05070c';
+    ctx.fillText(String(n), x, y + 0.5); ctx.textAlign = 'left';
+  }
+  /* ---------- Cadres des chaînes (comme le cadre ANOIKIS · W-SPACE) ---------- */
+  let boxHits = [];
+  const NW = 156, NH = 62;   // taille d'un système sur la carte de chaîne (pour reprendre sa disposition)
+  function linkStyle(l){
+    return { col: l.eol ? '#c07cff' : l.mass === 'critical' ? '#ef5a5a' : l.mass === 'reduced' ? '#f2c94b' : '#f2a74b',
+             dash: l.type === 'gate' ? [2, 4] : l.mass === 'reduced' ? [9, 5] : l.mass === 'critical' ? [4, 4] : [] };
+  }
+  /* Vue propre à chaque chaîne du panneau : zoom (k) et décalage (x, y), indépendants de la galaxie */
+  const caseView = {};
+  const CW = 128, CH = 48;   // carte d'un système dans le panneau (avant zoom)
+  // Disposition propre à chaque utilisateur : { chaîne: { système: [x, y] } }, gardée dans ce navigateur
+  let layoutCache = store.get().layout || {};
+  const layoutOv = key => layoutCache[key] || {};
+  const saveLayout = () => store.set({ layout:layoutCache });
+  const frameLock = {};   // pendant un déplacement, le cadrage de la case ne bouge pas
+  const cardZ = key => Math.max(0.75, Math.min(1.6, Math.sqrt(cview(key).k)));
+  const cview = key => caseView[key] || (caseView[key] = { k:1, x:0, y:0 });
+  let panelScroll = 0, panelMax = 0, cases = [];
+  /* Vue agrandie d'une chaîne : presque toute la carte, sorties k-space comprises */
+  let expandKey = null;
+  const expandedChain = () => expandKey ? overlay.chains.find(c => c.key === expandKey) || null : null;
+  function expandedRect(){
+    const wr = wrap.getBoundingClientRect(), hc = wrap.querySelector('.hudctl');
+    const bottom = hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60;
+    let top = 34; const ka = wrap.querySelector('#killAlarm');
+    if (ka && ka.childElementCount){ const r = ka.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - wr.top + 10); }
+    return [16, top, W - 32, Math.max(200, bottom - top)];
+  }
+  const activeRect = () => expandedChain() ? expandedRect() : panelRect();
+  function setExpand(key){
+    expandKey = key; hud.classList.toggle('expanded', !!key);
+    if (key && !chainSel().has(key)){ const s = chainSel(); s.add(key); store.set({ chains:{ keys:[...s] } }); renderChainList(); }
+    draw();
+  }
+  const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
+  function drawPanel(chains, T, z, room, rad, FC){
+    boxHits = []; cases = [];
+    const nodes = overlay.nodes, now = performance.now();
+    const EX = expandedChain(); if (!EX && expandKey) setExpand(null);
+    if (EX) chains = [EX];
+    const [px, py, pw, ph] = EX ? expandedRect() : panelRect();
+    const head = 44, gap = 8, viewTop = py + head, viewH = ph - head - 6;
+    // --- mise en page : une case par chaîne ; si elles ne tiennent pas, le panneau défile (Maj + molette)
+    const minH = W < 720 ? 120 : 140;
+    const wts = chains.map(c => 1 + Math.min(8, c.J.length) * 0.45), sum = wts.reduce((a, b) => a + b, 0) || 1;
+    const fitAvail = viewH - gap * Math.max(0, chains.length - 1);
+    let hs = wts.map(w => fitAvail * w / sum);
+    if (hs.some(h => h < minH)) hs = hs.map(h => Math.max(minH, h));
+    const total = hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, chains.length - 1);
+    panelMax = Math.max(0, total - viewH); panelScroll = Math.max(0, Math.min(panelMax, panelScroll));
+    const lay = [];
+    let y = viewTop - panelScroll;
+    chains.forEach((c, k) => {
+      const hc = hs[k], box = [px + 8, y, pw - 16, hc];
+      const inner = [box[0] + 10, box[1] + 30, box[2] - 20, box[3] - 30 - 22];
+      const vk = EX ? c.key + '#X' : c.key;   // la vue agrandie a son propre zoom
+      const ov = layoutOv(c.key), user = Object.keys(ov).length > 0;
+      const pts = (EX ? c.ids : c.J).filter(id => nodes[id]).map(id => ({ id, n:nodes[id], x:ov[id] ? ov[id][0] : (nodes[id].x || 0) + NW / 2, y:ov[id] ? ov[id][1] : (nodes[id].y || 0) + NH / 2 }));
+      let fr = frameLock[vk];
+      if (!fr){
+        const mnx = Math.min(...pts.map(q => q.x)), mxx = Math.max(...pts.map(q => q.x)), mny = Math.min(...pts.map(q => q.y)), mxy = Math.max(...pts.map(q => q.y));
+        const bw = mxx - mnx, bh = mxy - mny;
+        fr = { mnx, mxx, mny, mxy, s0:Math.min(bw ? Math.max(20, inner[2] - CW - 8) / bw : 1, bh ? Math.max(10, inner[3] - CH - 6) / bh : 1, 0.6) };
+      }
+      const { mnx, mxx, mny, mxy, s0 } = fr;
+      const v = cview(vk), cx = inner[0] + inner[2] / 2, cy = inner[1] + inner[3] / 2;
+      const pos = {};
+      for (const q of pts) pos[q.id] = [cx + ((q.x - (mnx + mxx) / 2) * s0) * v.k + v.x, cy + ((q.y - (mny + mxy) / 2) * s0) * v.k + v.y];
+      const visible = box[1] + box[3] > viewTop && box[1] < viewTop + viewH;
+      const btns = [['in', '+'], ['out', '−'], ['reset', '⟲'], EX ? ['close', '✕'] : ['expand', '⤢']].map(([id, lbl], b) => ({ id, lbl, r:[box[0] + box[2] - 8 - (4 - b) * 22, box[1] + 6, 19, 18] }));
+      // taille des cartes : la plus grande possible sans qu'elles se recouvrent (le zoom de la case les agrandit)
+      let zc = cardZ(vk);
+      for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++){
+        const dx = Math.abs(pos[pts[a].id][0] - pos[pts[b].id][0]), dy = Math.abs(pos[pts[a].id][1] - pos[pts[b].id][1]);
+        zc = Math.min(zc, Math.max(dx / (CW + 6), dy / (CH + 4)));
+      }
+      zc = Math.max(0.7, zc);
+      // si des cartes se touchent encore : on les écarte un peu (sans changer la carte de chaîne d'origine)
+      if (!user && !frameLock[vk]){ const cw = CW * zc + 6, chh = CH * zc + 4;
+        for (let it = 0; it < 40; it++){
+          let movedAny = false;
+          for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++){
+            const A = pos[pts[a].id], Bp = pos[pts[b].id], dx = Bp[0] - A[0], dy = Bp[1] - A[1];
+            const ox = cw - Math.abs(dx), oy = chh - Math.abs(dy);
+            if (ox <= 0 || oy <= 0) continue;
+            movedAny = true;
+            if (ox / cw < oy / chh){ const s = (dx >= 0 ? 1 : -1) * ox / 2; A[0] -= s; Bp[0] += s; }
+            else { const s = (dy >= 0 ? 1 : -1) * oy / 2; A[1] -= s; Bp[1] += s; }
+          }
+          if (!movedAny) break;
+        } }
+      // cadrage par défaut : le groupe de cartes reste dans sa case
+      if (!user && !frameLock[vk] && v.k === 1 && !v.x && !v.y && pts.length){
+        const cw = CW * zc / 2, chh = CH * zc / 2;
+        const x0 = Math.min(...pts.map(q => pos[q.id][0])) - cw, x1 = Math.max(...pts.map(q => pos[q.id][0])) + cw;
+        const y0 = Math.min(...pts.map(q => pos[q.id][1])) - chh, y1 = Math.max(...pts.map(q => pos[q.id][1])) + chh;
+        const sx = x1 - x0 <= inner[2] ? (x0 < inner[0] + 2 ? inner[0] + 2 - x0 : x1 > inner[0] + inner[2] - 2 ? inner[0] + inner[2] - 2 - x1 : 0) : (inner[0] + inner[2] / 2) - (x0 + x1) / 2;   // trop large : centré
+        const sy = y1 - y0 <= inner[3] ? (y0 < inner[1] + 2 ? inner[1] + 2 - y0 : y1 > inner[1] + inner[3] - 2 ? inner[1] + inner[3] - 2 - y1 : 0) : 0;
+        if (sx || sy) for (const q of pts){ pos[q.id][0] += sx; pos[q.id][1] += sy; }
+      }
+      lay.push({ c, box, inner, pos, pts, visible, btns, z:zc });
+      if (visible) cases.push({ key:vk, ckey:c.key, box, inner, btns, frame:fr, user });
+      y += hc + gap;
+    });
+    const nodeIn = (L, id) => L.pos[id] && inR(L.pos[id][0], L.pos[id][1], L.inner) && L.pos[id][1] >= viewTop && L.pos[id][1] <= viewTop + viewH;
+
+    // --- liens vers les sorties : une couleur et un numéro par trou de ver, repris partout (case, bord, courbe, arrivée)
+    const stubs = [], exitMark = {}, later = [];   // étiquettes : dessinées après toutes les courbes
+    let num = 0;
+    const fewLinks = lay.reduce((s, L) => s + L.c.links.length, 0) <= 8;   // peu de liaisons : toutes les étiquettes sont affichées
+    ctx.save(); ctx.lineCap = 'round';
+    for (const L of lay){
+      if (EX) break;
+      const { c, pos } = L, fade = FC && FC !== c ? 0.1 : 1;
+      const links = c.links.slice();
+      if (c.kind === 'hub' && c.hubK) links.push({ a:c.hubId, b:c.hubId, self:true, type:'gate' });   // Turnur : relié à sa vraie position
+      // liens à tracer pour cette chaîne (et combien partent de chaque système, pour les décaler)
+      const todo = [], perJ = {};
+      for (const l of links){
+        const a = String(l.a), b = String(l.b);
+        let jid, kid;
+        if (l.self){ jid = a; kid = a; }
+        else if (pos[a] && !pos[b] && !isJn(nodes[b])){ jid = a; kid = b; }
+        else if (pos[b] && !pos[a] && !isJn(nodes[a])){ jid = b; kid = a; }
+        else continue;
+        const ki = overlay.idx[kid]; if (ki == null || ki < 0 || !SF[ki]) continue;
+        todo.push({ l, jid, kid, ki }); perJ[jid] = (perJ[jid] || 0) + 1;
+      }
+      const seenJ = {};
+      for (const { l, jid, kid, ki } of todo){
+        num++;
+        const col = l.self ? '#ffcf8a' : LINK_PAL[(num - 1) % LINK_PAL.length];
+        const jn = nodes[jid], hi = hover >= 0 && chainIndex(jn, jid) === hover, strong = hi || FC === c;
+        // départ : bord gauche de la carte du système (décalé s'il a plusieurs sorties)
+        const ins = nodeIn(L, jid), kk = seenJ[jid] = (seenJ[jid] || 0) + 1, off = (kk - 1 - (perJ[jid] - 1) / 2) * 11 * L.z;
+        const yRaw = ins ? pos[jid][1] + off : pos[jid][1];
+        const y1 = ins ? yRaw : Math.max(Math.max(L.inner[1], viewTop), Math.min(Math.min(L.inner[1] + L.inner[3], viewTop + viewH), yRaw));
+        const x1 = ins ? Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2) : L.inner[0];
+        if (!L.visible && !ins) continue;
+        const x2 = SX[ki], y2 = SY[ki], ex = px - 2, c1x = ex - 90, c2x = x2 + (ex - x2) * 0.35;
+        const path = () => { ctx.beginPath(); ctx.moveTo(ex, y1); ctx.bezierCurveTo(c1x, y1, c2x, y2, x2, y2); };
+        ctx.globalAlpha = fade;
+        // gaine sombre : le trait ressort sur les étoiles
+        path(); ctx.setLineDash([]); ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = strong ? 8 : 6.5; ctx.stroke();
+        // trait couleur
+        path(); ctx.strokeStyle = col; ctx.lineWidth = strong ? 3.6 : 2.6; ctx.shadowColor = col; ctx.shadowBlur = strong ? 16 : 9; ctx.stroke(); ctx.shadowBlur = 0;
+        // flux animé du système W-space vers la sortie
+        if (!l.self){
+          path(); ctx.setLineDash([5, 13]); ctx.lineDashOffset = reduced ? 0 : -((now / 28) % 18); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = strong ? 2.2 : 1.6; ctx.stroke();
+          ctx.setLineDash([]); ctx.lineDashOffset = 0;
+        } else { path(); ctx.setLineDash([3, 6]); ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.setLineDash([]); }
+        const bz = u => { const m = 1 - u; return [m*m*m*ex + 3*m*m*u*c1x + 3*m*u*u*c2x + u*u*u*x2, m*m*m*y1 + 3*m*m*u*y1 + 3*m*u*u*y2 + u*u*u*y2]; };
+        const ri = rad(ki) + 7;
+        if (!l.self){
+          // flèche d'arrivée
+          const [ax, ay] = bz(0.92), ang = Math.atan2(y2 - ay, x2 - ax), tx = x2 - Math.cos(ang) * ri, ty = y2 - Math.sin(ang) * ri;
+          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - Math.cos(ang - 0.5) * 12, ty - Math.sin(ang - 0.5) * 12); ctx.lineTo(tx - Math.cos(ang + 0.5) * 12, ty - Math.sin(ang + 0.5) * 12); ctx.closePath();
+          ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(2,4,8,.9)'; ctx.stroke();
+          // étiquette sur la courbe : numéro + système d'origine + code + état
+          const state = l.eol ? 'EOL' : l.mass === 'critical' ? 'critical' : l.mass === 'reduced' ? 'reduced' : '';
+          const txt = jn.name + (l.wh ? ' · ' + l.wh : '') + (state ? ' · ' + state : '');
+          ctx.font = mono(10.5); setLS(ctx, '0px');
+          const tw = ctx.measureText(txt).width + 32;
+          // place libre le long de la courbe, en partant du côté du panneau (là où les courbes sont séparées)
+          let lx = 0, ly = 0, ok = false;
+          let ax0 = 0, ay0 = 0;   // point de la courbe auquel l'étiquette se rattache
+          search: for (const dy of [0, -22, 22, -44, 44, -66, 66, -88, 88, -110, 110]) for (const u of [0.22, 0.32, 0.15, 0.42, 0.52, 0.62, 0.72, 0.82]){
+            [ax0, ay0] = bz(u); lx = Math.min(ax0, ex - tw / 2 - 6); ly = ay0 + dy;
+            if (ly < 14 || ly > H - 14) continue;
+            if (room(lx - tw / 2, ly - 10, tw, 20)){ ok = true; break search; }
+          }
+          if (!ok){ [ax0, ay0] = bz(0.22); lx = Math.min(ax0, ex - tw / 2 - 6); ly = ay0; }
+          if (ok || strong || fewLinks){
+            if (!ok) room(lx - tw / 2, ly - 10, tw, 20, true);   // forcée : réserve quand même sa place
+            later.push({ lx, ly, ax0, ay0, tw, txt, col, num, state, fade });
+          }
+          (exitMark[ki] = exitMark[ki] || []).push({ num, col, fade });
+        }
+        ctx.globalAlpha = 1;
+        stubs.push({ x1, y1, ex, col, fade, hi, num, self:!!l.self, ins });
+      }
+    }
+    // étiquettes des liaisons, au-dessus de toutes les courbes
+    for (const { lx, ly, ax0, ay0, tw, txt, col, num, state, fade } of later){
+      ctx.globalAlpha = fade; ctx.font = mono(10.5);
+      if (Math.abs(ly - ay0) > 12){ ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.lineTo(Math.max(lx - tw / 2, Math.min(lx + tw / 2, ax0)), ly + (ly > ay0 ? -10 : 10)); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]); }   // trait de rappel
+      ctx.fillStyle = 'rgba(4,8,16,.94)'; ctx.fillRect(lx - tw / 2, ly - 10, tw, 20);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(lx - tw / 2 + 0.5, ly - 9.5, tw - 1, 19);
+      badge(lx - tw / 2 + 11, ly, num, col, 8);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = state === 'EOL' ? '#c07cff' : state === 'critical' ? '#ef5a5a' : state === 'reduced' ? '#f2c94b' : '#eaf2ff';
+      ctx.fillText(txt, lx - tw / 2 + 23, ly + 1);
+    }
+    ctx.globalAlpha = 1;
+    // à l'arrivée : anneau de la couleur du lien + numéro(s)
+    for (const ki in exitMark){
+      const i = Number(ki), m = exitMark[ki], ri = rad(i);
+      m.forEach((q, k) => {
+        ctx.globalAlpha = q.fade;
+        ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 6 + k * 4, 0, 6.2832); ctx.strokeStyle = q.col; ctx.lineWidth = 2.4; ctx.stroke();
+        badge(SX[i] - ri - 14 - k * 18, SY[i] - ri - 10, q.num, q.col, 8);
+      });
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    // --- panneau (fixe à l'écran)
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,8,16,.94)'; ctx.fillRect(px, py, pw, ph);
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(56,200,255,.45)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
+    ctx.setLineDash([]); ctx.fillStyle = '#38c8ff'; ctx.fillRect(px, py, 40, 2);
+    ctx.font = font(700, 15); setLS(ctx, '.3em'); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(56,200,255,.9)';
+    ctx.fillText(EX ? 'ANOIKIS · CHAIN VIEW' : 'ANOIKIS · W-SPACE', px + 12, py + 9);
+    ctx.font = mono(9.5); setLS(ctx, '0px'); ctx.fillStyle = 'rgba(125,140,166,.95)';
+    { const n = chains.length ? `${chains.length} chain${chains.length > 1 ? 's' : ''}` : 'fixed 2D view';
+      const opts = chains.length ? [`${n} · click: select · wheel: zoom · drag: move${panelMax ? ' · ⇧wheel: scroll' : ''}`, `${n} · click · wheel · drag${panelMax ? ' · ⇧wheel' : ''}`, n] : [n];
+      ctx.fillText(opts.find(o => ctx.measureText(o).width < pw - 24) || n, px + 12, py + 28); }
+    setLS(ctx, '0px');
+    if (!chains.length){
+      ctx.font = mono(11); ctx.fillStyle = 'rgba(125,140,166,.95)'; ctx.textBaseline = 'middle';
+      const msg = overlay.chains.length ? ['No chain selected.', 'Tick one or more in “Wormhole chains”.'] : ['No wormhole chain on your map yet.', 'Jump into wormhole space to start one.'];
+      msg.forEach((m, k) => ctx.fillText(m, px + 14, py + ph / 2 + k * 16 - 8));
+    }
+    // zone visible des cases
+    ctx.beginPath(); ctx.rect(px + 1, viewTop, pw - 2, viewH); ctx.clip();
+    // trait continu du système jusqu'au bord du panneau, puis un « port » aux couleurs du système
+    for (const s of stubs){
+      ctx.globalAlpha = s.fade;
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = s.hi ? 7 : 5.5; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = s.col; ctx.lineWidth = s.hi ? 3.4 : 2.4; ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.setLineDash([]);
+
+    for (const L of lay){
+      if (!L.visible) continue;
+      const { c, box, inner, pos, pts, btns } = L, [bx, by, bw, bh] = box;
+      const isF = FC === c, fade = FC && !isF ? 0.35 : 1;
+      const accent = c.hasMe ? '#38c8ff' : c.kind === 'hub' ? (c.key === 'THERA' ? WH_COL.Thera : '#dc6d07') : '#f2a74b';
+      ctx.save(); ctx.globalAlpha = fade;
+      ctx.fillStyle = isF ? 'rgba(20,30,50,.96)' : 'rgba(10,17,30,.9)'; ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = isF ? accent : 'rgba(44,68,104,.9)'; ctx.lineWidth = isF ? 1.5 : 1; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+      if (isF){ ctx.shadowColor = accent; ctx.shadowBlur = 14; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1); ctx.shadowBlur = 0; }
+      ctx.fillStyle = accent; ctx.fillRect(bx, by, 3, bh);
+      // titre
+      ctx.font = font(700, 14); setLS(ctx, '.22em'); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = accent;
+      const title = (c.hasMe ? '★ ' : '') + (c.kind === 'hub' ? c.key : 'CHAIN ' + c.key);
+      ctx.fillText(title, bx + 12, by + 8);
+      const tw = ctx.measureText(title).width;
+      ctx.font = mono(9.5); setLS(ctx, '.04em'); ctx.fillStyle = 'rgba(125,140,166,.95)';
+      const info = c.kind === 'hub' ? `${c.J.length - 1} WH · ${c.exits.length} k-space` : `${c.name} · ${c.J.length} WH`;
+      if (bx + 22 + tw + ctx.measureText(info).width < btns[0].r[0] - 4) ctx.fillText(info, bx + 22 + tw, by + 11);
+      // boutons zoom / zoom arrière / recadrer
+      for (const b of btns){
+        ctx.fillStyle = 'rgba(3,6,12,.85)'; ctx.fillRect(...b.r); ctx.strokeStyle = 'rgba(56,200,255,.45)'; ctx.lineWidth = 1; ctx.strokeRect(b.r[0] + 0.5, b.r[1] + 0.5, b.r[2] - 1, b.r[3] - 1);
+        ctx.font = mono(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#38c8ff'; setLS(ctx, '0px');
+        ctx.fillText(b.lbl, b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2 + 1);
+      }
+      ctx.textAlign = 'left';
+      // pied : sorties
+      const exAll = c.exits.map(id => nodes[id].name), full = exAll.length ? '▲ ' + exAll.join(', ') : 'no k-space exit known';
+      ctx.textBaseline = 'bottom'; ctx.font = mono(9.5); setLS(ctx, '.04em'); ctx.fillStyle = 'rgba(242,167,75,.85)';
+      let foot = full; while (ctx.measureText(foot).width > bw - 24 && foot.length > 8) foot = foot.slice(0, -2);
+      if (foot !== full) foot = foot.slice(0, -1) + '…';
+      ctx.fillText(foot, bx + 12, by + bh - 6);
+      setLS(ctx, '0px');
+      // contenu de la chaîne : découpé à la case, zoomable et déplaçable
+      ctx.save(); ctx.beginPath(); ctx.rect(...inner); ctx.clip();
+      for (const l of c.links){
+        const a = String(l.a), b = String(l.b); if (!pos[a] || !pos[b]) continue;
+        const st = linkStyle(l);
+        ctx.beginPath(); ctx.moveTo(pos[a][0], pos[a][1]); ctx.lineTo(pos[b][0], pos[b][1]);
+        ctx.strokeStyle = st.col; ctx.setLineDash(st.dash); ctx.lineWidth = 1.8; ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      const zf = L.z, cw = CW * zf, chh = CH * zf;
+      const fit = (txt, maxW) => { if (ctx.measureText(txt).width <= maxW) return txt; while (txt.length > 2 && ctx.measureText(txt + '…').width > maxW) txt = txt.slice(0, -1); return txt + '…'; };
+      for (const q of pts){
+        const [x, y] = pos[q.id], n = q.n, col = CLS_COL[n.cls] || '#9aa6b8', me = overlay.meId === q.id, hub = c.kind === 'hub' && q.id === c.hubId;
+        const sel = selected >= 0 && chainIndex(n, q.id) === selected, hov = hover >= 0 && chainIndex(n, q.id) === hover;
+        const rx = x - cw / 2, ry = y - chh / 2;
+        // halo « vous »
+        if (me){
+          const ph2 = reduced ? 0.5 : (now % 1800) / 1800;
+          ctx.strokeStyle = `rgba(56,200,255,${0.8 * (1 - ph2)})`; ctx.lineWidth = 2; ctx.strokeRect(rx - 3 - ph2 * 6, ry - 3 - ph2 * 6, cw + 6 + ph2 * 12, chh + 6 + ph2 * 12);
+        }
+        // carte
+        ctx.fillStyle = hov || sel ? 'rgba(22,34,56,.98)' : 'rgba(12,20,36,.97)'; ctx.fillRect(rx, ry, cw, chh);
+        ctx.lineWidth = me || sel || hub ? 1.6 : 1; ctx.strokeStyle = me ? '#38c8ff' : sel ? '#ffcf8a' : hub ? '#ffcf8a' : c.exits.includes(q.id) ? 'rgba(242,167,75,.85)' : 'rgba(44,68,104,1)';
+        ctx.strokeRect(rx + 0.5, ry + 0.5, cw - 1, chh - 1);
+        ctx.fillStyle = col; ctx.fillRect(rx, ry, 4 * zf, chh);   // barre de classe
+        // ligne 1 : nom + classe
+        const pad = 9 * zf, inW = cw - pad - 6 * zf;
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'right'; ctx.font = mono(9 * zf); ctx.fillStyle = col;
+        const cl = CLS_LBL[n.cls] || n.cls || ''; ctx.fillText(cl, rx + cw - 6 * zf, ry + 11 * zf);
+        const clW = ctx.measureText(cl).width;
+        ctx.textAlign = 'left'; ctx.font = `700 ${11 * zf}px "IBM Plex Mono",ui-monospace,monospace`; ctx.fillStyle = me ? '#38c8ff' : '#eaf2ff';
+        ctx.fillText(fit(n.name, inW - clW - 6 * zf), rx + pad, ry + 11 * zf);
+        // ligne 2 : région (W-space) ou région + sécurité (k-space)
+        ctx.font = mono(8.5 * zf); ctx.fillStyle = 'rgba(125,140,166,1)';
+        const l2 = isJn(n) ? (n.region || '') : `${n.region || ''} ${n.sec != null ? (Math.round(n.sec * 10) / 10).toFixed(1) : ''}`.trim();
+        ctx.fillText(fit(l2, inW), rx + pad, ry + 24 * zf);
+        // ligne 3 : vous / pilotes / liaison Thera-Turnur / signatures
+        const pil = overlay.pilots.filter(pp => pp[2] === q.id).map(pp => pp[1]);
+        const tags = (c.hubTags[q.id] || []).map(h => '⇄ ' + h).join(' ');
+        const sigs = Array.isArray(n.sigs) ? n.sigs.length : (n.sigs ? Object.keys(n.sigs).length : 0);
+        let l3 = '', c3 = '#5ad6c6';
+        if (me){ l3 = '▼ YOU'; c3 = '#38c8ff'; }
+        else if (pil.length){ l3 = '▸ ' + pil.join(', '); }
+        else if (tags){ l3 = tags; c3 = '#ffcf8a'; }
+        else if (c.exits.includes(q.id)){ l3 = '▲ EXIT · K-SPACE'; c3 = '#f2a74b'; }
+        else if (sigs){ l3 = sigs + ' sig'; c3 = 'rgba(169,193,224,.9)'; }
+        if (me && tags) l3 += '  ' + tags;
+        if (l3){ ctx.font = mono(8.5 * zf); ctx.fillStyle = c3; ctx.fillText(fit(l3, inW), rx + pad, ry + 37 * zf); }
+        if (nodeIn(L, q.id)) boxHits.push({ x, y, w:cw, h:chh, i:chainIndex(n, q.id), key:c.key, id:q.id, ux:q.x, uy:q.y });
+      }
+      ctx.restore(); ctx.restore();
+    }
+    for (const s of stubs){ if (!s.self && s.ins){ ctx.globalAlpha = s.fade; badge(s.x1, s.y1, s.num, s.col, 7.5); ctx.globalAlpha = 1; } }
+    ctx.restore(); ctx.save();
+    for (const s of stubs){
+      if (s.y1 < viewTop || s.y1 > viewTop + viewH) continue;
+      ctx.globalAlpha = s.fade;
+      if (s.self){ ctx.beginPath(); ctx.arc(s.ex + 2, s.y1, 5, 0, 6.2832); ctx.fillStyle = s.col; ctx.fill(); }
+      else badge(s.ex + 2, s.y1, s.num, s.col, s.hi ? 10 : 9);   // port numéroté sur le bord du panneau
+      ctx.globalAlpha = 1;
+    }
+    // indicateur de défilement
+    if (panelMax){
+      const tr = viewH * viewH / (viewH + panelMax), ty = viewTop + (viewH - tr) * panelScroll / panelMax;
+      ctx.fillStyle = 'rgba(56,200,255,.5)'; ctx.fillRect(px + pw - 5, ty, 3, tr);
+    }
+    ctx.restore();
+
+    // --- dans la galaxie : sorties, autres systèmes k-space des chaînes, portails entre eux
+    for (const { c } of lay){
+      if (EX) break;   // vue agrandie : la galaxie est derrière
+      const isF = FC === c, fade = FC && !isF ? 0.12 : 1;
+      ctx.save(); ctx.globalAlpha = fade; ctx.setLineDash([2, 4]); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(169,193,224,.8)';
+      for (const l of c.links){
+        const a = String(l.a), b = String(l.b); if (isJn(nodes[a]) || isJn(nodes[b])) continue;
+        if (c.kind === 'hub' && (a === c.hubId || b === c.hubId) && l.type !== 'gate') continue;
+        const ia = overlay.idx[a], ib = overlay.idx[b]; if (!(ia >= 0 && ib >= 0) || !SF[ia] || !SF[ib]) continue;
+        ctx.beginPath(); ctx.moveTo(SX[ia], SY[ia]); ctx.lineTo(SX[ib], SY[ib]); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (const id of c.ids){
+        if (isJn(nodes[id]) || c.exits.includes(id)) continue;
+        const i = overlay.idx[id]; if (i == null || i < 0 || !SF[i] || !VIS[i]) continue;
+        ctx.beginPath(); ctx.arc(SX[i], SY[i], rad(i) + 4, 0, 6.2832); ctx.strokeStyle = 'rgba(242,167,75,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
+      }
+      for (const id of c.exits){
+        const i = overlay.idx[id]; if (i == null || i < 0 || !SF[i] || !VIS[i]) continue;
+        const sx = SX[i], sy = SY[i], ri = rad(i), n = nodes[id], col = CLS_COL[n.cls] || '#ffcf8a';
+        if (isF){
+          // chaîne sélectionnée : sorties en surbrillance
+          const ph2 = reduced ? 0.4 : (now % 1600) / 1600;
+          ctx.beginPath(); ctx.arc(sx, sy, ri + 7 + ph2 * 16, 0, 6.2832); ctx.strokeStyle = `rgba(255,207,138,${0.8 * (1 - ph2)})`; ctx.lineWidth = 2; ctx.stroke();
+          ctx.beginPath(); ctx.arc(sx, sy, ri + 3, 0, 6.2832); ctx.fillStyle = col; ctx.shadowColor = '#ffcf8a'; ctx.shadowBlur = 18; ctx.fill(); ctx.shadowBlur = 0;
+          ctx.beginPath(); ctx.arc(sx, sy, ri + 7, 0, 6.2832); ctx.strokeStyle = '#ffcf8a'; ctx.lineWidth = 2; ctx.stroke();
+          const txt = '▲ ' + n.name + '  ' + (CLS_LBL[n.cls] || n.cls || '');
+          ctx.font = font(700, 14); setLS(ctx, '.1em'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          const tw = ctx.measureText(txt).width;
+          ctx.fillStyle = 'rgba(4,8,16,.88)'; ctx.fillRect(sx + ri + 10, sy - 10, tw + 12, 20);
+          ctx.strokeStyle = 'rgba(255,207,138,.7)'; ctx.lineWidth = 1; ctx.strokeRect(sx + ri + 10.5, sy - 9.5, tw + 11, 19);
+          ctx.fillStyle = '#ffcf8a'; ctx.fillText(txt, sx + ri + 16, sy + 1); setLS(ctx, '0px');
+          continue;
+        }
+        ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#f2a74b'; ctx.lineWidth = 1.8; ctx.stroke();
+        if (FC) continue;
+        const txt = '▲ ' + n.name;
+        ctx.font = font(700, 12); setLS(ctx, '.08em'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(txt).width; room(sx + ri + 7, sy + 4, tw + 6, 16);
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.92)'; ctx.strokeText(txt, sx + ri + 8, sy + 12);
+        ctx.fillStyle = col; ctx.fillText(txt, sx + ri + 8, sy + 12); setLS(ctx, '0px');
+      }
+      ctx.font = mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      for (const [i, name, sys] of overlay.pilots){
+        if (!c.ids.includes(sys) || isJn(nodes[sys]) || i < 0 || !VIS[i]) continue;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#5ad6c6';
+        ctx.strokeText('▸ ' + name, SX[i] + rad(i) + 8, SY[i] - 12); ctx.fillText('▸ ' + name, SX[i] + rad(i) + 8, SY[i] - 12);
+      }
+      ctx.restore();
+    }
+  }
+  function setFocus(key){
+    focusKey = key; renderChainList(); kick(); draw();
+  }
+  let placedBoxes = [];
+
+  /* ---------- Liste des chaînes (choisir lesquelles afficher) ---------- */
+  const chBox = hud.querySelector('#gxChains'), chBody = hud.querySelector('#gxChBody'), chHead = hud.querySelector('#gxChHead');
+  function renderChainList(){
+    const cs = overlay.chains; chBox.hidden = !cs.length;
+    hud.querySelector('#gxChCount').textContent = cs.length ? `(${shownChains().length}/${cs.length})` : '';
+    if (!cs.length) return;
+    const sel = chainSel(), all = cs.every(c => sel.has(c.key));
+    const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
+    chBody.innerHTML = `<label class="gx-all"><input type="checkbox" data-all${all ? ' checked' : ''}> Show all chains</label>` + cs.map(c => `
+      <div class="gx-row${sel.has(c.key) ? ' on' : ''}${focusKey === c.key ? ' focus' : ''}">
+        <label><input type="checkbox" data-key="${esc(c.key)}"${sel.has(c.key) ? ' checked' : ''}><b>${c.hasMe ? '★ ' : ''}${c.kind === 'hub' ? esc(c.key) : 'CHAIN ' + esc(c.key)}</b>
+        <span>${c.kind === 'hub' ? (c.J.length - 1) + ' WH' : esc(c.name) + ' · ' + c.J.length + ' WH'} · ${c.exits.length} exit${c.exits.length > 1 ? 's' : ''}${c.exits.length ? ': ' + esc(c.exits.map(id => overlay.nodes[id].name).slice(0, 3).join(', ')) + (c.exits.length > 3 ? '…' : '') : ''}</span></label>
+        <button type="button" class="gx-go" data-go="${esc(c.key)}" title="Select this chain (highlight its exits) and fly to them" aria-label="Fly to ${esc(c.key)}">⌖</button>
+      </div>`).join('');
+  }
+  chBody.addEventListener('change', e => {
+    const x = e.target; if (x.type !== 'checkbox') return;
+    if (x.hasAttribute('data-all')) store.set({ chains: x.checked ? { all:true } : { keys:[] } });
+    else {
+      const s = chainSel(); x.checked ? s.add(x.dataset.key) : s.delete(x.dataset.key);
+      const all = overlay.chains.every(c => s.has(c.key));
+      store.set({ chains: all ? { all:true } : { keys:[...s] } });
+    }
+    renderChainList(); draw();
+  });
+  chBody.addEventListener('click', e => {
+    const b = e.target.closest('[data-go]'); if (!b) return;
+    const c = overlay.chains.find(c => c.key === b.dataset.go); if (!c) return;
+    const s = chainSel(); if (!s.has(c.key)){ s.add(c.key); store.set({ chains:{ keys:[...s] } }); }
+    setFocus(c.key);
+    const ii = (c.exits.length ? c.exits : c.J).map(id => overlay.idx[id]).filter(i => i >= 0);
+    if (!ii.length) return;
+    const xs = ii.map(i => X[i]), ys = ii.map(i => Y[i]);
+    const span = Math.max(300, Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * 1.4);
+    flyTo({ x:(Math.min(...xs) + Math.max(...xs)) / 2, y:(Math.min(...ys) + Math.max(...ys)) / 2 - 80, h:mode3d ? ii.reduce((s, i) => s + HH[i], 0) / ii.length : 0, k:Math.min(kFit * 14, Math.max(kFit * 2, (W * 0.55) / span)) });
+  });
+  chHead.addEventListener('click', () => {
+    const open = chHead.getAttribute('aria-expanded') !== 'true';
+    chHead.setAttribute('aria-expanded', String(open)); chBody.hidden = !open; store.set({ chOpen:open });
+  });
+  { const o = store.get().chOpen; if (o === false || (o == null && wrap.clientWidth < 720)){ chHead.setAttribute('aria-expanded', 'false'); chBody.hidden = true; } }
+
+  // Système le plus proche d'un point de l'écran (fonctionne en plat comme en relief)
+  function pick(sx, sy, maxPx){
+    for (const h of boxHits) if (h.i >= 0 && Math.abs(h.x - sx) <= h.w / 2 && Math.abs(h.y - sy) <= h.h / 2) return h.i;
+    let best = -1, bd = maxPx * maxPx;
+    for (let i = 0; i < N; i++){ if (!VIS[i]) continue; const dx = SX[i] - sx, dy = SY[i] - sy, d = dx * dx + dy * dy; if (d < bd){ bd = d; best = i; } }
+    return best;
+  }
+
+  /* ---------- Fiche d'un système ---------- */
+  const card = hud.querySelector('#gxCard');
+  function gateNeighbours(i){ const out = []; const g = G.g; for (let j = 0; j < g.length; j += 2){ if (g[j] === i) out.push(g[j + 1]); else if (g[j + 1] === i) out.push(g[j]); } return out; }
+  function showCard(i){
+    selected = i; draw();
+    if (i < 0){ card.hidden = true; return; }
+    const R = REGIONS[REG[i]], b = B(), nodes = (b && b.chain()) || {};
+    const inChainId = Object.keys(nodes).find(id => nodes[id] && chainIndex(nodes[id], id) === i);
+    const nb = gateNeighbours(i);
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+    card.innerHTML = `
+      <div class="gx-ch"><b>${esc(NAMES[i])}</b><span class="gx-sb" style="color:${COL[i]};border-color:${COL[i]}">${esc(secLabel(i))}</span><button type="button" class="gx-x" aria-label="Close">×</button></div>
+      <dl class="kv"><dt>Region</dt><dd>${esc(R.name)}</dd><dt>Gates</dt><dd>${R.wh ? 'None (wormhole space)' : nb.length + ' · ' + nb.slice(0, 6).map(n => `<button type="button" class="plink" data-gx="${n}">${esc(NAMES[n])}</button>`).join(', ') + (nb.length > 6 ? '…' : '')}</dd>
+      <dt>ID</dt><dd class="mono">${IDS[i]}</dd></dl>
+      <div class="row">${R.wh ? '' : '<button type="button" class="small primary" data-act="dest">Set destination</button>'}${inChainId ? '<button type="button" class="small" data-act="chain">Show in chain</button>' : ''}${ISWH[i] ? '' : '<button type="button" class="small" data-act="zoom">Zoom here</button>'}</div>`;
+    card.hidden = false;
+    card.querySelector('.gx-x').onclick = () => showCard(-1);
+    card.querySelectorAll('[data-gx]').forEach(x => x.onclick = () => focusIdx(Number(x.dataset.gx)));
+    const act = card.querySelector('[data-act="dest"]'); if (act) act.onclick = () => b && b.dest(String(IDS[i]));
+    const ch = card.querySelector('[data-act="chain"]'); if (ch) ch.onclick = () => { setOn(false); setTimeout(() => b && b.focus(inChainId), 60); };
+    const zb = card.querySelector('[data-act="zoom"]'); if (zb) zb.onclick = () => flyTo({ x:X[i], y:Y[i], h:mode3d ? HH[i] : 0, k:kFit * 22 });
+  }
+  function focusIdx(i, k){ if (i < 0 || i == null) return; showCard(i); if (ISWH[i]) return; flyTo({ x:X[i], y:Y[i], h:mode3d ? HH[i] : 0, k:k || Math.max(cam.k, kFit * 14) }); }
+
+  /* ---------- Recherche ---------- */
+  const find = hud.querySelector('.gx-find'), fin = hud.querySelector('#gxFind'), dl = hud.querySelector('#gxList');
+  fin.addEventListener('input', () => {
+    const q = fin.value.trim().toLowerCase(); dl.innerHTML = '';
+    if (q.length < 2) return;
+    let c = 0; for (let i = 0; i < N && c < 12; i++) if (NAMES[i].toLowerCase().startsWith(q)){ const o = document.createElement('option'); o.value = NAMES[i]; dl.appendChild(o); c++; }
+  });
+  find.addEventListener('submit', e => {
+    e.preventDefault();
+    const q = fin.value.trim().toLowerCase(); if (!q) return;
+    let i = byName.get(q); if (i == null) for (let j = 0; j < N; j++) if (NAMES[j].toLowerCase().startsWith(q)){ i = j; break; }
+    if (i == null){ const R = REGIONS.find(R => R.name.toLowerCase() === q || R.name.toLowerCase().replace(/\s/g, '') === q.replace(/\s/g, ''));
+      if (R){ flyTo({ x:R.x, y:R.y, h:mode3d ? R.h : 0, k:kFit * 6 }); return; }
+      B() && B().toast(`"${fin.value}" not found in New Eden.`, true); return; }
+    focusIdx(i, kFit * 13);
+  });
+  hud.querySelector('#gx3d').addEventListener('click', () => setMode(!mode3d));
+
+  /* ---------- Souris, tactile, clavier ---------- */
+  const ptrs = new Map(); let drag = null, pinch = null, moved = false;
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  let pdrag = null;   // glisser dans une case du panneau W-space
+  const caseAt = (x, y) => cases.find(cs => inR(x, y, cs.box)) || null;
+  function zoomCase(cs, f, sx, sy){
+    const v = cview(cs.key), k2 = Math.max(0.4, Math.min(6, v.k * f)), r = k2 / v.k;
+    // le point sous la souris reste en place
+    const ccx = cs.inner[0] + cs.inner[2] / 2, ccy = cs.inner[1] + cs.inner[3] / 2;
+    v.x = (sx - ccx) - (sx - ccx - v.x) * r; v.y = (sy - ccy) - (sy - ccy - v.y) * r; v.k = k2;
+    draw();
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (inR(e.offsetX, e.offsetY, activeRect())){
+      cv.setPointerCapture(e.pointerId); moved = false;
+      const cs = caseAt(e.offsetX, e.offsetY);
+      pdrag = { x:e.offsetX, y:e.offsetY, cs, btn: cs ? cs.btns.find(b => inR(e.offsetX, e.offsetY, b.r)) : null, v: cs ? { ...cview(cs.key) } : null };
+      if (cs && !pdrag.btn){
+        const h = boxHits.find(h => h.key === cs.ckey && Math.abs(h.x - e.offsetX) <= h.w / 2 && Math.abs(h.y - e.offsetY) <= h.h / 2);
+        if (h) pdrag.node = { id:h.id, ux:h.ux, uy:h.uy };
+      }
+      return;
+    }
+    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; anim = null;
+    if (ptrs.size === 1) drag = { x:e.offsetX, y:e.offsetY, cx:cam.x, cy:cam.y, yaw:cam.yaw, pitch:cam.pitch, pan:!mode3d || e.shiftKey || e.button === 2 };
+    if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = { d:Math.hypot(a[0] - b[0], a[1] - b[1]), k:cam.k }; drag = null; }
+    cv.classList.add('panning');
+  });
+  cv.addEventListener('pointermove', e => {
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
+    if (pdrag){
+      const dx = e.offsetX - pdrag.x, dy = e.offsetY - pdrag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      if (moved && pdrag.cs && pdrag.node){
+        // déplacement d'un système : écran → unités de la carte de chaîne, cadrage figé pendant le geste
+        const cs = pdrag.cs; frameLock[cs.key] = cs.frame;
+        const k = cs.frame.s0 * cview(cs.key).k || 1;
+        // toutes les positions actuelles de la chaîne sont figées à la première prise (le reste ne bouge plus tout seul)
+        const L = layoutCache[cs.ckey] = layoutCache[cs.ckey] || {};
+        if (!pdrag.frozen){ for (const h of boxHits) if (h.key === cs.ckey && !L[h.id]) L[h.id] = [h.ux, h.uy]; pdrag.frozen = true; }
+        L[pdrag.node.id] = [pdrag.node.ux + dx / k, pdrag.node.uy + dy / k];
+        cv.style.cursor = 'grabbing'; draw();
+      }
+      else if (moved && pdrag.cs && !pdrag.btn){ const v = cview(pdrag.cs.key); v.x = pdrag.v.x + dx; v.y = pdrag.v.y + dy; cv.style.cursor = 'grabbing'; draw(); }
+      return;
+    }
+    if (pinch && ptrs.size === 2){
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      zoomAround((pinch.k * d / pinch.d) / cam.k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = true; return;
+    }
+    if (drag){
+      const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      if (drag.pan){
+        // écran → monde, en tenant compte de la rotation et de l'inclinaison
+        const wx = -dx / cam.k, wy = -dy / (cam.k * Math.max(0.3, Math.sin(cam.pitch)));
+        const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
+        cam.x = drag.cx + wx * c + wy * s; cam.y = drag.cy - wx * s + wy * c;
+      } else {
+        cam.yaw = drag.yaw + dx * 0.006;
+        cam.pitch = Math.max(-TOP + 0.02, Math.min(TOP - 0.02, drag.pitch - dy * 0.005));   // jusqu'à la vue de dessous
+      }
+      draw(); tip.hidden = true; return;
+    }
+    // survol
+    const i = pick(e.offsetX, e.offsetY, 12);
+    if (i !== hover){ hover = i; draw(); }
+    if (i >= 0){
+      const R = REGIONS[REG[i]];
+      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>`;
+      tip.style.left = (e.offsetX + 14) + 'px'; tip.style.top = (e.offsetY + 14) + 'px'; tip.hidden = false; cv.style.cursor = 'pointer';
+    } else { tip.hidden = true; cv.style.cursor = ''; }
+  });
+  const up = e => {
+    if (pdrag){
+      const P = pdrag; pdrag = null; cv.style.cursor = '';
+      if (P.node && P.cs){ delete frameLock[P.cs.key]; if (moved){ saveLayout(); draw(); return; } }
+      if (moved || !P.cs) return;
+      if (P.btn){
+        const v = cview(P.cs.key), ccx = P.cs.inner[0] + P.cs.inner[2] / 2, ccy = P.cs.inner[1] + P.cs.inner[3] / 2;
+        if (P.btn.id === 'expand'){ setExpand(P.cs.ckey); return; }
+        if (P.btn.id === 'close'){ setExpand(null); return; }
+        if (P.btn.id === 'in') zoomCase(P.cs, 1.35, ccx, ccy);
+        else if (P.btn.id === 'out') zoomCase(P.cs, 1 / 1.35, ccx, ccy);
+        else if (v.k === 1 && !v.x && !v.y && layoutCache[P.cs.ckey]){ delete layoutCache[P.cs.ckey]; saveLayout(); draw(); }
+        else { v.k = 1; v.x = 0; v.y = 0; draw(); }
+        return;
+      }
+      const h = boxHits.find(h => h.key === P.cs.ckey && Math.abs(h.x - e.offsetX) <= h.w / 2 && Math.abs(h.y - e.offsetY) <= h.h / 2);
+      if (h){ if (h.i >= 0) showCard(h.i); setFocus(P.cs.ckey); return; }
+      setFocus(focusKey === P.cs.ckey ? null : P.cs.ckey);   // clic sur la case : sélectionne / désélectionne la chaîne
+      return;
+    }
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (ptrs.size === 0){
+      cv.classList.remove('panning');
+      if (drag && !moved){ const i = pick(e.offsetX, e.offsetY, 14); showCard(i); if (i < 0 && focusKey) setFocus(null); }
+      drag = null;
+    }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { if (hover >= 0){ hover = -1; draw(); } tip.hidden = true; });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (inR(e.offsetX, e.offsetY, activeRect())){
+      const dy = e.deltaY * (e.deltaMode ? 30 : 1), cs = caseAt(e.offsetX, e.offsetY);
+      if (e.shiftKey || !cs){ panelScroll += dy; draw(); return; }   // Maj + molette : fait défiler le panneau
+      zoomCase(cs, Math.pow(1.0022, -dy), e.offsetX, e.offsetY); return;   // molette : zoom dans la chaîne
+    }
+    zoomAround(Math.pow(1.0018, -e.deltaY * (e.deltaMode ? 30 : 1)), e.offsetX, e.offsetY);
+  }, { passive:false });
+  cv.addEventListener('dblclick', e => {
+    if (inR(e.offsetX, e.offsetY, activeRect())) return;
+    if (flat()){ const [wx, wy] = toWorld(e.offsetX, e.offsetY); flyTo({ x:wx, y:wy, k:cam.k * 2.5 }, 400); return; }
+    const i = pick(e.offsetX, e.offsetY, 40); if (i >= 0) flyTo({ x:X[i], y:Y[i], h:HH[i], k:cam.k * 2.5 }, 500); else zoomAround(2, W / 2, H / 2);
+  });
+  cv.addEventListener('keydown', e => {
+    if (mode3d && !e.shiftKey && /^Arrow/.test(e.key)){
+      e.preventDefault();
+      if (e.key === 'ArrowLeft') cam.yaw -= 0.08; if (e.key === 'ArrowRight') cam.yaw += 0.08;
+      if (e.key === 'ArrowUp') cam.pitch = Math.min(TOP - 0.02, cam.pitch + 0.06); if (e.key === 'ArrowDown') cam.pitch = Math.max(-TOP + 0.02, cam.pitch - 0.06);
+      draw(); return;
+    }
+    const step = 80 / cam.k;
+    const m = { ArrowLeft:[-step, 0], ArrowRight:[step, 0], ArrowUp:[0, -step], ArrowDown:[0, step] }[e.key];
+    if (m){ e.preventDefault(); const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); cam.x += m[0] * c + m[1] * s; cam.y += -m[0] * s + m[1] * c; draw(); return; }
+    if (e.key === '+' || e.key === '='){ zoomAround(1.3, W / 2, H / 2); e.preventDefault(); }
+    if (e.key === '-'){ zoomAround(1 / 1.3, W / 2, H / 2); e.preventDefault(); }
+    if (e.key === '0' || e.key === 'Home'){ flyTo(fitAll()); e.preventDefault(); }
+    if (e.key === '3'){ setMode(!mode3d); e.preventDefault(); }
+    if (e.key === 'Escape'){ if (expandKey){ setExpand(null); return; } showCard(-1); if (focusKey) setFocus(null); }
+  });
+
+  // Boutons de la barre et du HUD : en vue galaxie ils pilotent la galaxie
+  document.addEventListener('click', e => {
+    if (!on) return;
+    const t = e.target.closest('#zin,#zout,#btnCenter,#btnHere,#btnHome,#btnThera,#btnTurnur');
+    if (!t) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    const b = B();
+    if (t.id === 'zin') zoomAround(1.4, W / 2, H / 2);
+    else if (t.id === 'zout') zoomAround(1 / 1.4, W / 2, H / 2);
+    else if (t.id === 'btnCenter') { showCard(-1); flyTo(fitAll()); }
+    else if (t.id === 'btnHere'){ readOverlay(); if (overlay.me >= 0) focusIdx(overlay.me, kFit * 16); else b && b.toast('Your character\'s location is unknown: log in with EVE.', true); }
+    else if (t.id === 'btnHome'){ const h = b && b.home(); const i = h ? (byId.get(String(h.id)) ?? byName.get(String(h.name).toLowerCase())) : null; if (i != null) focusIdx(i, kFit * 16); else b && b.toast('Set your home system in Settings first.', true); }
+    else {
+      readOverlay();
+      const key = t.id === 'btnThera' ? 'THERA' : 'TURNUR', c = overlay.chains.find(c => c.key === key);
+      if (c){ const s = chainSel(); if (!s.has(key)){ s.add(key); store.set({ chains:{ keys:[...s] } }); renderChainList(); } }
+      focusIdx(byName.get(key.toLowerCase()), kFit * 16);
+    }
+  }, true);
+  // Changer de vue de chaîne (Plat / 3D) quitte la galaxie
+  document.getElementById('btnView')?.addEventListener('click', () => { if (on) setOn(false, true); }, true);
+
+  /* ---------- Taille et activation ---------- */
+  function resize(){
+    const r = wrap.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const first = !W; DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    const f = fitAll();
+    if (first){
+      // arrivée : légèrement plus loin, puis approche de la vue d'ensemble
+      Object.assign(cam, f); cam.k = reduced ? f.k : f.k * 0.55;
+      if (on && !reduced) flyTo(f, 1100);
+    }
+    draw();
+  }
+  new ResizeObserver(resize).observe(wrap);
+  let poll = 0;
+  function setOn(v, quiet){
+    on = v; wrap.classList.toggle('galaxy-on', on);
+    hud.hidden = legend.hidden = !on; tip.hidden = true;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '◈ Chain map' : '🌌 Galaxy';
+    store.set({ on });
+    clearInterval(poll);
+    if (on){
+      if (SHOW_NEBULA && !neb) buildNebula();
+      readOverlay(); resize(); kick();
+      poll = setInterval(() => { if (readOverlay()) kick(); }, 1500);
+    } else if (!quiet){ const b = B(); if (b) b.render(); }
+    if (!on){ cancelAnimationFrame(raf); raf = 0; }
+  }
+  btn.addEventListener('click', () => setOn(!on));
+  document.addEventListener('visibilitychange', kick);
+  document.addEventListener('keydown', e => { if (on && e.key === 'Escape' && expandKey && document.activeElement !== cv){ setExpand(null); } });
+  // Lecture seule pour les autres widgets (WH Residents) : système sélectionné dans la galaxie, vue active
+  window.AnoikisGalaxy = Object.freeze({
+    on: () => on,
+    selected: () => selected >= 0 ? { id:IDS[selected], name:NAMES[selected] } : null,
+    idOf: name => { const i = byName.get(String(name || '').toLowerCase()); return i == null ? null : IDS[i]; },
+    nameOf: id => { const i = byId.get(String(id)); return i == null ? null : NAMES[i]; },
+    regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; }
+  });
+  // Au départ : vue d'ensemble de New Eden (sauf si le joueur a choisi la chaîne la dernière fois), en 2D ou 3D selon le dernier choix
+  const saved = store.get();
+  if (saved.d3){ mode3d = true; const b3 = hud.querySelector('#gx3d'); b3.setAttribute('aria-pressed', 'true'); b3.textContent = '2D'; legend.querySelector('#gxHelp').textContent = 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom'; }
+  setOn(saved.on !== false);
+})();

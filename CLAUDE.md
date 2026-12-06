@@ -202,7 +202,14 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   et ne gère pas toutes les langues), ou Cloudflare Workers AI via le worker existant (10 000 « neurons » gratuits par jour ;
   Whisper possible pour la transcription à la place de Google).
 
+## Carte v3 en test : `/v3/` (06/12/2026)
+- Copie de l'aperçu « Anoikis Traveler · UI preview » (mapper v6.4 refait : docks de widgets, vue galaxie `galaxy.js`, widgets WH residents et route des assets).
+  Non liée depuis le site, `noindex`, exclue dans `robots.txt` : version de test du propriétaire.
+- Connexion EVE : `redirect_uri` = racine du site ; le `state` commence par `m3`, et `index.html` (racine) renvoie ces retours vers `v3/`.
+  `appUrl` = la page elle-même (barre d'adresse, liens de config). `site.json` est lu à la racine (`../site.json`) : même carte partagée que `/map/` et `/v2/`.
+- `?demo` lance la démo (`DEMO_ONLY`), comme `/map/`.
+
 ## En cours
-- Rien.
+- v3 : widgets plein écran Messagerie (dock en haut, à côté de View) et Planificateur de sauts (à côté de Navigation), le planificateur reprenant `v2/jump-planner/`.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

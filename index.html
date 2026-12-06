@@ -14,6 +14,7 @@
   else if (/^py/.test(q.get('state') || '')) location.replace('pay/' + location.search);            // the payee linking the wallet
   else if (/^ad/.test(q.get('state') || '')) location.replace('admin/' + location.search);          // the site owner's map list
   else if (/^ml/.test(q.get('state') || '')) location.replace('mail/' + location.search);           // EVE mail
+  else if (/^m3/.test(q.get('state') || '')) location.replace('v3/' + location.search);             // login started from the v3 mapper (test version)
   else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v2/?demo');               // the demo is the map's
   else if ((location.search && !(q.has('lang') && [...q.keys()].length === 1)) || /^#(config|a)=/.test(location.hash)) location.replace('map/' + location.search + location.hash);
 })();
