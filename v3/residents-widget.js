@@ -171,6 +171,34 @@
     list.sort((a, b) => b.r[10] - a.r[10] || b.r[8] - a.r[8]);
     showWhere(an + ' (alliance)', `<a href="https://zkillboard.com/alliance/${aid}/" target="_blank" rel="noopener">zKill</a>${ids.length} corps`, list);
   }
+  /* ---------- Liste des WH habités (likely / possible) avec certification directe ---------- */
+  let listMin = 2, listTerm = '';
+  function wListRows(){
+    const rows = [];
+    for (const sy in DATA.systems){ const rs = DATA.systems[sy]; let best = 0, top = rs[0]; for (const r of rs) if (r[10] > best){ best = r[10]; top = r; } if (best < listMin) continue; rows.push({ sy:Number(sy), best, top }); }
+    rows.sort((a, b) => b.best - a.best || b.top[8] - a.top[8]);
+    const t = listTerm.trim().toLowerCase();
+    return t ? rows.filter(r => sysName(r.sy).toLowerCase().includes(t) || String(r.top[1] || corpName(r.top[0])).toLowerCase().includes(t)) : rows;
+  }
+  function showList(){
+    current = { kind:'list' };
+    const draw = () => {
+      if (!current || current.kind !== 'list') return;
+      const ai = out.querySelector('.rw-lq'), keep = ai ? ai.value : listTerm, foc = ai && document.activeElement === ai;
+      const rows = wListRows(), shown = rows.slice(0, 400);
+      out.innerHTML = `<div class="rw-lh"><span class="rw-seg" role="group" aria-label="Rating"><button type="button" data-lm="2"${listMin === 2 ? ' class="on"' : ''}>Likely</button><button type="button" data-lm="1"${listMin === 1 ? ' class="on"' : ''}>+ Poss.</button></span><input class="rw-lq" placeholder="Filter…" spellcheck="false" aria-label="Filter the list" value="${esc(keep)}"></div>
+        <div class="rw-llist">${shown.map(r => `<div class="rw-lrow"><a href="#" class="rw-ls" data-sys="${r.sy}" title="Open ${esc(sysName(r.sy))}"><span class="bd ${CLS[r.best]}">${LABEL[r.best]}</span><b>${esc(sysName(r.sy))}</b><small>${esc(r.top[1] || corpName(r.top[0]))}</small></a>${certBtn(r.sy, 'corporation', r.top[0], r.top[1] || corpName(r.top[0]))}</div>`).join('') || '<div class="rw-v none"><b>Nothing matches</b></div>'}</div>
+        <p class="note">${rows.length} inhabited hole${rows.length > 1 ? 's' : ''}${rows.length > shown.length ? ` · first ${shown.length}` : ''}. “Certify” validates the top resident; open a hole for the others.</p>`;
+      out.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { listMin = Number(b.dataset.lm); draw(); });
+      out.querySelectorAll('[data-sys]').forEach(a => a.onclick = e => { e.preventDefault(); follow.checked = false; showSystem(Number(a.dataset.sys), sysName(a.dataset.sys)); });
+      bindCert(null, draw);
+      const lq = out.querySelector('.rw-lq'); if (lq){ lq.oninput = () => { listTerm = lq.value; draw(); }; if (foc){ lq.focus(); lq.setSelectionRange(lq.value.length, lq.value.length); } }
+      const missN = shown.map(r => r.sy).filter(id => !names.has(id)); if (missN.length) nameMany(missN).then(draw).catch(() => {});
+      const missA = [...new Set(shown.map(r => r.top[0]))].filter(id => !corpInfo.has(id)); if (missA.length) resolveAlliances(missA, draw);
+    };
+    draw();
+  }
+
   async function search(text){
     text = String(text || '').trim(); if (!text) return;
     try{ await loadData(); }catch(e){ return; }
@@ -211,15 +239,16 @@
     if (key === lastKey) return; lastKey = key;
     $('#rwSrc').textContent = t ? (t.from === 'you' ? '◉ you' : '◎ sel.') : '';
     $('#rwSrc').title = t ? (t.from === 'you' ? 'Showing the system you are in' : 'Showing the selected system') : '';
-    if (!t){ current = null; out.innerHTML = '<div class="rw-v none"><b>Select a wormhole</b><span>Click a J-system on the chain map or in the galaxy, or search above. With “Follow”, this panel shows who lives in the system you select (or the one you are in).</span></div>'; return; }
+    if (!t){ current = null; out.innerHTML = '<div class="rw-v none"><b>Select a wormhole</b><span>Click a J-system on the chain map or in the galaxy, or search above — or see the <a href="#" id="rwShowList">inhabited list</a> to certify residents directly.</span></div>'; const sl = $('#rwShowList'); if (sl) sl.onclick = async ev => { ev.preventDefault(); follow.checked = false; lastKey = ''; try{ await loadData(); showList(); }catch(e){} }; return; }
     try{ await loadData(); }catch(e){ return; }
     if (t.id) showSystem(t.id, t.name); else search(t.name);
   }
   $('#rwForm').addEventListener('submit', e => { e.preventDefault(); follow.checked = false; lastKey = ''; $('#rwSrc').textContent = ''; search(q.value); });
+  const listBtn = $('#rwListBtn'); if (listBtn) listBtn.addEventListener('click', async () => { follow.checked = false; lastKey = ''; $('#rwSrc').textContent = ''; try{ await loadData(); showList(); }catch(e){} });
   follow.addEventListener('change', () => { lastKey = '__'; tick(); });
   // se recharge quand le widget est déplié
   new MutationObserver(() => { lastKey = '__'; tick(); }).observe(box, { attributes:true, attributeFilter:['class', 'hidden'] });
-  addEventListener('storage', e => { if (e.key === KCERT && current && current.kind === 'sys') showSystem(current.id, current.name); });
+  addEventListener('storage', e => { if (e.key !== KCERT || !current) return; if (current.kind === 'sys') showSystem(current.id, current.name); else if (current.kind === 'list') showList(); });
   setInterval(tick, 900);
   tick();
 })();

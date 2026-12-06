@@ -710,6 +710,18 @@ header.hud a.discord svg{width:17px;height:17px}
 .rw-si{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px}
 .rw-si b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bd.ok{color:var(--ok);border-color:#24533a;background:rgba(95,214,138,.1)}
+.rw-lh{display:flex;gap:6px;align-items:center;margin:0 0 6px}
+.rw-lh .rw-lq{flex:1;min-width:0}
+.rw-seg{display:inline-flex;gap:2px;border:1px solid var(--line-hi);border-radius:4px;padding:2px;flex:none}
+.rw-seg button{border:0;background:none;color:var(--dim);font-size:11px;padding:3px 7px;border-radius:2px;width:auto;cursor:pointer}
+.rw-seg button.on{background:var(--accent);color:#1b1206}
+.rw-llist{display:grid;gap:3px;max-height:320px;overflow:auto}
+.rw-lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.rw-ls{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:5px 8px;background:rgba(10,17,30,.7);border:1px solid var(--line);border-radius:3px;text-decoration:none;color:var(--text);min-width:0}
+.rw-ls:hover{border-color:var(--line-hi);text-decoration:none}
+.rw-ls b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-ls small{font-family:var(--mono);color:var(--dim);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+#rwListBtn{width:auto;flex:none}
 #dockBottom [data-wid="residents"]{flex-grow:1.1}
 .rw-asof{margin:0;font-family:var(--mono);font-size:9.5px;color:var(--dim);line-height:1.5}
 /* ---------- Carte : cadre HUD ---------- */
@@ -1112,7 +1124,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the WH residents panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">08</span><h2>WH residents</h2><span class="w-meta" id="rwSrc"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the WH residents panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
           <form id="rwForm" class="rw-form" autocomplete="off"><input id="rwQ" placeholder="J-code, corporation or alliance" aria-label="Search a wormhole, a corporation or an alliance" spellcheck="false"><button type="submit">Go</button></form>
-          <label class="rw-follow"><input type="checkbox" id="rwFollow" checked> Follow the selected system (or yours)</label>
+          <div class="row" style="gap:8px;align-items:center"><label class="rw-follow" style="flex:1"><input type="checkbox" id="rwFollow" checked> Follow the selected system (or yours)</label><button type="button" id="rwListBtn" class="small">📋 Inhabited list</button></div>
           <div id="rwOut" aria-live="polite"></div>
           <p class="rw-asof"><span id="rwAsof"></span> · <a id="rwFull" href="wh-residents/" target="_blank" rel="noopener">Full page ↗</a></p>
         </div>
@@ -1148,7 +1160,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 <section class="widget fsw" id="fsJP" hidden aria-label="Jump planner">
   <div class="w-head"><span class="w-idx">13</span><h2>Jump planner</h2><a class="fs-out" href="../v2/jump-planner/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the jump planner" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
-  <iframe title="Jump planner" data-src="../v2/jump-planner/?v=20"></iframe>
+  <iframe title="Jump planner" data-src="../v2/jump-planner/?v=21"></iframe>
 </section>
 <section class="widget fsw" id="fsMail" hidden aria-label="Mail">
   <div class="w-head"><span class="w-idx">14</span><h2>Mail</h2><a class="fs-out" href="../mail/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the mail" title="Close (Esc)">✕</button></div>
@@ -4461,7 +4473,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 </script>
 <script src="galaxy-data.js"></script>
 <script src="galaxy.js?v=9"></script>
-<script src="residents-widget.js?v=2"></script>
+<script src="residents-widget.js?v=3"></script>
 <script src="asset-route-widget.js?v=3"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
