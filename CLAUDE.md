@@ -152,6 +152,10 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   `apple-touch-icon.png`, `favicon-64.png`, `badge-96.png` (monochrome, petite icône des notifications Android). Toutes en `?v=4`.
   Bouton « Installer l'appli » quand Chrome propose l'installation (`beforeinstallprompt`). Service worker : cache `dons-v4`.
 
+- Visites de l'onglet « Visites » : beacon `/hit` (`{lang, isNew}`, worker `petit-poucet-dons`, une fois par navigateur et par jour, clé `at.counted` ; `at.nocount` exclut le téléphone du propriétaire).
+  Avant le 07/12 il ne partait que du guide (`guide/index.html`) ; depuis que l'accueil et la v3 ne chargent plus `site-nav.js`, les visites avaient chuté.
+  Corrigé le 07/12 : `/visit.js` (`?v=1`, même clé et même beacon) est chargé par `index.html` (accueil) et `v3/index.html`, donc toute arrivée sur le site compte. Le guide garde son beacon intégré.
+
 ## Appli Android Dons ISK (TWA, 02/12/2026)
 - Projet Android Studio sur le PC du propriétaire : `Desktop\Android studio\DonsISK` (package `io.github.anoikistraveler.dons`,
   `androidbrowserhelper` 2.5.0, AGP 8.7.3, Gradle 8.9 avec la JVM 21). Ouvre `https://anoikis-traveler.github.io/dons/` en plein écran.
