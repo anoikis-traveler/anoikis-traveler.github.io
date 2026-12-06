@@ -255,7 +255,8 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).
 - **Follow me** (06/12/2026) : bouton `#btnFollow` dans le menu Navigation (vert quand actif, résumé « following you »), réglage `cfg.follow` (actif par défaut).
   Après chaque saut du pilote suivi (`arriveAt()` → `followTo()`), la chaîne sélectionne et centre son système (`focusSystem`) et la galaxie y va (`AnoikisGalaxy.follow`, k-space seulement : un WH est déjà dans le panneau W-space). `galaxy.js?v=8`.
-- **Signatures** (06/12/2026, `renderSigs()`) : chaque signature se modifie après l'import : groupe (`SIG_GROUPS`), type / code du trou (liste `#sgWhCodes` des codes connus), « Leads to · note », ✕ pour la retirer ;
+- **Signatures** (06/12/2026, `renderSigs()`) : chaque signature se modifie après l'import : groupe (`SIG_GROUPS`), type / code du trou (liste `#sgWhCodes` des codes connus), « Leads to · note », ✕ pour la retirer ; pour un trou de ver, durée de vie (`life` : > 1 jour, < 1 jour, < 4 h EOL, < 1 h ; `lifeT` = heure de la saisie, d'où « max … » restant)
+  et masse (`mass` : stable, reduced, critical), colorées comme sur les liens ;
   chaque modification réécrit `nodes/<id>/sigs`. Un nouvel import garde ces saisies (`importSigs` fusionne) et note l'heure du scan (`t`). « Unstable Wormhole » n'est pas recopié dans le type.
   Bouton ⛶ (`#sigBig`, `sigBig`) : le widget s'affiche en grand par-dessus la carte (classe `sig-big`, pas `big` qui est déjà une classe de texte) ; Échap ou ⛶ le referment. ⤢ (`#sigPop`) l'ouvre seulement vers le haut.
 - Widget Pilots : cliquer le nom d'un de tes autres personnages (alts suivis, ou perso connecté dans ce navigateur, `vaultChars()`) le fait suivre (`followChar()`, comme le menu `#charSel` : recharge la page sur ce perso) ; les autres noms centrent la carte sur leur système.
