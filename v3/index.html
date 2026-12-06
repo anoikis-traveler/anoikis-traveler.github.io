@@ -1046,7 +1046,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
     <div id="assetAlert" aria-live="polite" hidden></div>
     <div class="hint" id="volHint" hidden>Drag: rotate · Shift + drag: pan · Wheel: zoom</div>
     <div class="hudctl">
-      <div class="maptools"><button type="button" id="btnHubs" aria-pressed="false" title="Show or hide Thera, Turnur and their exits (always shown once connected to your chain)">🌀 Thera / Turnur</button><button type="button" id="btnAssets" aria-pressed="false" title="Show or hide the systems where your characters have assets">📦 Assets</button></div>
+      <div class="maptools"><button type="button" id="btnHubs" aria-pressed="false" title="Show or hide Thera, Turnur and their exits (always shown once connected to your chain)">🌀 Thera / Turnur</button><button type="button" id="btnAssets" aria-pressed="false" title="Show or hide the systems where your characters have assets">📦 Assets</button><button type="button" id="btnNearAssets" title="List your assets within a few jumps of the selected system (or yours)">📦 Nearby</button></div>
       <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div>
     </div>
   </div>
@@ -2787,9 +2787,7 @@ async function arriveAt(id, info){
   await moveChar(prev, id, info, tok ? tok.charName : (demoMode ? 'Demo' : ''));
   me.current = id; saveMe();
   followTo(id);
-  // Went through a wormhole: look for your assets within range
-  const l = prev != null ? linkBetween(prev, id) : null;
-  if (l && l.type !== 'gate' && tok && !demoMode) assetCheck(id);
+  // assets within range: on request only (button « 📦 Nearby »), no longer after each wormhole jump
 }
 /* ---------- Follow me : après chaque saut, la chaîne (2D/3D) et la galaxie se centrent sur le système du pilote suivi ---------- */
 const followOn = () => cfg.follow !== false;
@@ -2805,7 +2803,7 @@ function renderFollow(){
   b.setAttribute('aria-pressed', String(followOn()));
   const sum = $('#hmSum-nav'); if (sum) sum.textContent = followOn() ? 'following you · go to · add' : 'go to · add';
 }
-/* ---------- "Assets within range" window, after each wormhole jump ---------- */
+/* ---------- "Assets within range" window, on request (button « 📦 Nearby ») ---------- */
 let assetCheckN = 0;
 async function assetCheck(sysId, keepOpen){
   const run = ++assetCheckN, range = Math.max(0, Number(cfg.assetRange ?? 5));
@@ -3965,6 +3963,12 @@ $('#addForm').addEventListener('submit', async ev => {
 $('#btnDemo').addEventListener('click', startDemo);
 $('#btnThera').addEventListener('click', () => gotoHub('thera'));
 $('#btnAssets').addEventListener('click', toggleAssets);
+$('#btnNearAssets').addEventListener('click', () => {
+  if (!tok || demoMode){ toast('Log in with EVE to see your assets.', true); return; }
+  const sid = sel && sel.kind === 'node' && map.nodes[sel.id] ? sel.id : me.current;
+  if (sid == null){ toast('Select a system, or log in so your location is known.', true); return; }
+  toast('Looking for your assets nearby…'); assetCheck(sid, true);
+});
 $('#btnHubs').addEventListener('click', () => showHubs(!cfg.showHubs));
 $('#btnHubs').setAttribute('aria-pressed', String(!!cfg.showHubs));
 renderAssetsBtn();

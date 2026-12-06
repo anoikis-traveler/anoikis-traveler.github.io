@@ -262,6 +262,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   et masse (`mass` : stable, reduced, critical), colorées comme sur les liens, et taille max (`size` : S, M, L, XL) ;
   chaque modification réécrit `nodes/<id>/sigs`. Un nouvel import garde ces saisies (`importSigs` fusionne) et note l'heure du scan (`t`). « Unstable Wormhole » n'est pas recopié dans le type.
   Bouton ⛶ (`#sigBig`, `sigBig`) : le widget s'affiche en grand par-dessus la carte (classe `sig-big`, pas `big` qui est déjà une classe de texte) ; Échap ou ⛶ le referment. ⤢ (`#sigPop`) l'ouvre seulement vers le haut.
+- Fenêtre « Assets within N jumps » (`assetCheck()`, `#assetAlert`) : **sur demande seulement** (06/12/2026), bouton « 📦 Nearby » (`#btnNearAssets`, à côté de 📦 Assets) pour le système sélectionné, sinon le tien. Elle ne s'ouvre plus après chaque saut de trou.
 - Widget Pilots : cliquer le nom d'un de tes autres personnages (alts suivis, ou perso connecté dans ce navigateur, `vaultChars()`) le fait suivre (`followChar()`, comme le menu `#charSel` : recharge la page sur ce perso) ; les autres noms centrent la carte sur leur système.
 - Widget Pilots : le bouton de repli ferme tout le widget (classe `folded`), pas seulement la liste.
 - `.widget.folded .w-body{display:none!important}` : un widget replié cache tout son contenu, même si une règle propre au widget fixe `display` (cas de Top probers, `#probeCard .w-body{display:grid}`).
