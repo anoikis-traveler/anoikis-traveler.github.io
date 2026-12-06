@@ -159,7 +159,8 @@
   }
   async function sendWaypoints(list){
     const b = B(); if (!list.length) return;
-    if (b.demo() || STATE.data.demo){ toast(`Demo: ${list.length} waypoint${list.length > 1 ? 's' : ''} would be sent to EVE`); return; }
+    const showRoute = () => { try{ const g = window.AnoikisGalaxy; if (g && g.route) list.forEach((x, i) => g.route(x.id, i > 0)); }catch(e){} };   // la tournée, dessinée sur la galaxie
+    if (b.demo() || STATE.data.demo){ toast(`Demo: ${list.length} waypoint${list.length > 1 ? 's' : ''} would be sent to EVE`); showRoute(); return; }
     const c = b.chars().find(x => x.id === String(CFG.char)); if (!c){ toast('Choose a character logged in on the map', true); return; }
     if (!c.wp){ toast('Allow "Set destination" first: EVE login', true); b.loginAssets(c.id !== (b.chars()[0] || {}).id); return; }
     try{
@@ -168,6 +169,7 @@
         const q = new URLSearchParams({ destination_id:list[i].id, add_to_beginning:'false', clear_other_waypoints:String(i === 0) });
         await b.esi(c.id, `/ui/autopilot/waypoint/?${q}`, 'POST'); }
       toast(list.length > 1 ? `${list.length} waypoints sent to EVE` : `Destination set: ${list[0].label}`);
+      showRoute();
     }catch(e){ toast(e.message, true); }
   }
 

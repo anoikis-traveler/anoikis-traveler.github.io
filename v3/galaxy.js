@@ -76,6 +76,11 @@
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
     </div>
+    <div class="gx-route" id="gxRoute" hidden>
+      <div class="gx-rh"><b>▶ Route</b><span id="gxRtTxt"></span></div>
+      <div class="gx-rsub" id="gxRtSub"></div>
+      <div class="gx-rb"><button type="button" id="gxRtDim" aria-pressed="true" title="Dim the rest of the galaxy, or keep it as it is">◐ Dim galaxy</button><button type="button" id="gxRtFit" title="Fit the route on screen">⤢ Fit</button><button type="button" id="gxRtX" title="Hide the route">✕</button></div>
+    </div>
     <div class="gx-chains" id="gxChains" hidden>
       <button type="button" class="gx-chh" id="gxChHead" aria-expanded="true" aria-controls="gxChBody">Wormhole chains <span id="gxChCount"></span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="gx-chb" id="gxChBody"></div>
@@ -311,7 +316,7 @@
     if (anim) anim(now);
     draw(now);
     // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
-    if (on && (anim || (!reduced && (overlay.me >= 0 || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
   }
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
@@ -441,6 +446,8 @@
     }
 
     ctx.globalAlpha = 1;
+    // 9 bis. route envoyée au jeu (Set dest. / Add waypoint), galaxie estompée ou non
+    drawRoute(rad, room, z);
     // 10. chaînes wormhole affichées : panneau W-space, relié aux sorties k-space
     drawPanel(SHOWN, T, z, room, rad, FC);
     if (overlay.me >= 0 && SF[overlay.me] && !isJn(overlay.nodes[overlay.meId])){
@@ -1021,6 +1028,126 @@
       B() && B().toast(`"${fin.value}" not found in New Eden.`, true); return; }
     focusIdx(i, kFit * 13);
   });
+
+  /* ---------- Route envoyée au jeu (Set dest. / Add waypoint) ----------
+     Plus court chemin par les portes (comme le pilote automatique, préférence « Shorter »), depuis le système du pilote
+     ou depuis le dernier point de passage. Pilote en W-space : on passe d'abord par les trous de la carte jusqu'à une sortie.
+     La galaxie peut être estompée autour de la route (réglage gardé dans ce navigateur). */
+  let routeSt = null, dimOn = store.get().routeDim !== false, gAdj = null;
+  function gateAdj(){
+    if (gAdj) return gAdj;
+    gAdj = Array.from({ length:N }, () => []); const g = G.g;
+    for (let j = 0; j < g.length; j += 2){ gAdj[g[j]].push(g[j + 1]); gAdj[g[j + 1]].push(g[j]); }
+    return gAdj;
+  }
+  function idxOf(id){
+    if (id == null) return -1;
+    const i = byId.get(String(id)); if (i != null) return i;
+    const b = B(), n = b && b.chain() && b.chain()[id];
+    const j = n && n.name ? byName.get(plainName(n).toLowerCase()) ?? byName.get(String(n.name).toLowerCase()) : null;
+    return j == null ? -1 : j;
+  }
+  function bfsRoute(s, t, useWh){
+    const adj = gateAdj(), wh = new Map();
+    if (useWh){
+      const b = B(), L = (b && b.links()) || {};
+      for (const l of Object.values(L)){ if (!l || l.type === 'gate') continue; const a = idxOf(l.a), c = idxOf(l.b); if (a < 0 || c < 0) continue;
+        (wh.get(a) || wh.set(a, []).get(a)).push(c); (wh.get(c) || wh.set(c, []).get(c)).push(a); }
+    }
+    const prev = new Int32Array(N).fill(-2), viaWh = new Uint8Array(N), q = [s]; prev[s] = -1;
+    for (let h = 0; h < q.length; h++){
+      const u = q[h]; if (u === t) break;
+      for (const v of adj[u]) if (prev[v] === -2){ prev[v] = u; q.push(v); }
+      for (const v of (wh.get(u) || [])) if (prev[v] === -2){ prev[v] = u; viaWh[v] = 1; q.push(v); }
+    }
+    if (prev[t] === -2) return null;
+    const path = [], whs = []; for (let v = t; v !== -1; v = prev[v]){ path.push(v); whs.push(viaWh[v]); }
+    path.reverse(); whs.reverse(); return { path, wh:whs };
+  }
+  function setRoute(destId, add){
+    const b = B(); const t = idxOf(destId);
+    if (t < 0){ b && b.toast('This system is not on the galaxy map.', true); return; }
+    let s = -1;
+    if (add && routeSt) s = routeSt.path[routeSt.path.length - 1];
+    else { const c = b && (b.current() || (b.me() != null ? { id:String(b.me()) } : null)); s = c ? idxOf(c.id) : -1; }
+    if (s < 0){ b && b.toast('Your current system is unknown: the route cannot be drawn on the galaxy.', true); return; }
+    if (s === t && !(add && routeSt)){ routeSt = null; renderRouteCard(); draw(); return; }
+    const r = bfsRoute(s, t, !!ISWH[s]);
+    if (!r){ b && b.toast(`No stargate route to ${NAMES[t]}${ISWH[s] ? ' from your wormhole chain' : ''}.`, true); return; }
+    if (add && routeSt){ routeSt.path.push(...r.path.slice(1)); routeSt.wh.push(...r.wh.slice(1)); routeSt.wps.push(t); }
+    else routeSt = { path:r.path, wh:r.wh, wps:[t], start:s };
+    renderRouteCard();
+    if (!on) setOn(true);
+    fitRoute();
+  }
+  function clearRoute(){ routeSt = null; renderRouteCard(); draw(); }
+  function routeInfo(){
+    const P = routeSt.path; let gates = 0, ls = 0, ns = 0, whs = 0;
+    for (let k = 1; k < P.length; k++){ if (routeSt.wh[k]){ whs++; continue; } gates++; const v = P[k]; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
+    return { gates, ls, ns, whs };
+  }
+  function renderRouteCard(){
+    const box = hud.querySelector('#gxRoute');
+    if (!routeSt){ box.hidden = true; return; }
+    const P = routeSt.path, inf = routeInfo(), dest = routeSt.wps[routeSt.wps.length - 1];
+    box.hidden = false;
+    hud.querySelector('#gxRtTxt').textContent = `${NAMES[P[0]]} → ${NAMES[dest]}`;
+    const bits = [`${inf.gates} jump${inf.gates > 1 ? 's' : ''}`];
+    if (inf.whs) bits.push(`${inf.whs} by wormhole first`);
+    if (routeSt.wps.length > 1) bits.push(`${routeSt.wps.length - 1} waypoint${routeSt.wps.length > 2 ? 's' : ''}`);
+    hud.querySelector('#gxRtSub').innerHTML = bits.join(' · ') + (inf.ls || inf.ns ? ` · <span class="warn">⚠ ${[inf.ls ? inf.ls + ' low-sec' : '', inf.ns ? inf.ns + ' null-sec' : ''].filter(Boolean).join(', ')}</span>` : ' · <span class="ok">high-sec only</span>');
+    const d = hud.querySelector('#gxRtDim'); d.setAttribute('aria-pressed', String(dimOn)); d.textContent = dimOn ? '◐ Dim galaxy: on' : '◐ Dim galaxy: off';
+  }
+  function fitRoute(){
+    if (!routeSt) return;
+    const P = routeSt.path.filter(i => !ISWH[i]); if (!P.length) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, hs = 0;
+    for (const i of P){ x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); hs += HH[i]; }
+    const PR = panelRect(), aw = PR[2] && PR[1] < H * 0.4 ? PR[0] : W, ah = PR[2] && PR[1] >= H * 0.4 ? PR[1] : H;
+    const bw = Math.max(400, x1 - x0), bh = Math.max(400, y1 - y0);
+    const kk = Math.min((aw - 160) / bw, (ah - 200) / bh), cx = (x0 + x1) / 2 + (W / 2 - aw / 2) / kk, cy = (y0 + y1) / 2 + (H / 2 - ah / 2) / kk;
+    flyTo(mode3d ? { x:cx, y:cy, h:hs / P.length, k:kk } : { x:cx, y:cy, h:0, k:kk });
+  }
+  function drawRoute(rad, room, z){
+    if (!routeSt) return;
+    const P = routeSt.path, now = performance.now();
+    if (dimOn){ ctx.fillStyle = 'rgba(2,4,9,.74)'; ctx.fillRect(0, 0, W, H); }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const seg = (a, b) => { ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); };
+    const ok = (a, b) => !ISWH[a] && !ISWH[b] && SF[a] > 0 && SF[b] > 0;
+    // gaine sombre, trait doré, flux animé vers la destination
+    ctx.beginPath(); for (let k = 1; k < P.length; k++) if (!routeSt.wh[k] && ok(P[k - 1], P[k])) seg(P[k - 1], P[k]);
+    ctx.strokeStyle = 'rgba(2,4,8,.9)'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 3.2; ctx.shadowColor = '#ffb23f'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.setLineDash([4, 10]); ctx.lineDashOffset = reduced ? 0 : -((now / 30) % 14); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    // systèmes de la route, à leur couleur, par-dessus le voile
+    for (let k = 0; k < P.length; k++){
+      const i = P[k]; if (ISWH[i] || !SF[i]) continue;
+      const ri = Math.max(2.6, rad(i) + 1.6);
+      ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 1.6, 0, 6.2832); ctx.fillStyle = 'rgba(2,4,8,.95)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); ctx.fillStyle = SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))] ; ctx.fill();
+      if (routeSt.wh[k]){ ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 6, 0, 6.2832); ctx.strokeStyle = '#c07cff'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    // départ, points de passage et destination : toujours nommés ; les autres systèmes si la place le permet
+    const label = (i, txt, col, big) => {
+      if (ISWH[i] || !SF[i]) return;
+      ctx.font = big ? font(700, 14) : mono(10.5); setLS(ctx, big ? '.1em' : '0px'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(txt).width, x = SX[i] + rad(i) + 9, y = SY[i];
+      if (!big && !room(x - 2, y - 8, tw + 4, 16)) return;
+      if (big){ room(x - 4, y - 11, tw + 12, 22, true); ctx.fillStyle = 'rgba(4,8,16,.9)'; ctx.fillRect(x - 4, y - 11, tw + 12, 22); ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.strokeRect(x - 3.5, y - 10.5, tw + 11, 21); }
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.95)'; if (!big) ctx.strokeText(txt, x, y + 1);
+      ctx.fillStyle = col; ctx.fillText(txt, x + (big ? 2 : 0), y + 1); setLS(ctx, '0px');
+    };
+    const firstK = P.findIndex(i => !ISWH[i]);
+    if (firstK >= 0) label(P[firstK], (firstK > 0 ? '⇄ ' : '● ') + NAMES[P[firstK]], '#38c8ff', true);
+    routeSt.wps.forEach((w, n) => label(w, (n === routeSt.wps.length - 1 ? '◆ ' : '◇ ' + (n + 1) + ' · ') + NAMES[w], '#ffd36b', true));
+    if (P.length <= 60) for (const i of P) if (i !== P[firstK] && !routeSt.wps.includes(i)) label(i, NAMES[i] + ' ' + secRound(SEC[i]).toFixed(1), 'rgba(235,240,250,.95)', false);
+    ctx.restore();
+  }
+  hud.querySelector('#gxRtDim').addEventListener('click', () => { dimOn = !dimOn; store.set({ routeDim:dimOn }); renderRouteCard(); draw(); });
+  hud.querySelector('#gxRtFit').addEventListener('click', fitRoute);
+  hud.querySelector('#gxRtX').addEventListener('click', clearRoute);
   hud.querySelector('#gx3d').addEventListener('click', () => setMode(!mode3d));
   function setGrey(on){
     greyK = !!on; for (let i = 0; i < N; i++) COL[i] = colorOf(i);
@@ -1227,7 +1354,8 @@
     selected: () => selected >= 0 ? { id:IDS[selected], name:NAMES[selected] } : null,
     idOf: name => { const i = byName.get(String(name || '').toLowerCase()); return i == null ? null : IDS[i]; },
     nameOf: id => { const i = byId.get(String(id)); return i == null ? null : NAMES[i]; },
-    regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; }
+    regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; },
+    route: (id, add) => setRoute(id, add), clearRoute: () => clearRoute()
   });
   // Au départ : vue d'ensemble de New Eden (sauf si le joueur a choisi la chaîne la dernière fois), en 2D ou 3D selon le dernier choix
   const saved = store.get();

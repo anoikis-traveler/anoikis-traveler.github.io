@@ -841,6 +841,17 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 
 /* ---------- Widgets plein écran (planificateur de sauts, messagerie) : boutons dans la barre du haut ---------- */
 #gxSec{width:62px}
+/* carte de la route (Set dest.) dans la vue galaxie */
+.gx-route{background:rgba(6,11,20,.94);border:1px solid #6b5420;border-left:3px solid #ffd36b;padding:8px 10px;display:grid;gap:6px;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
+.gx-rh{display:flex;align-items:baseline;gap:8px;min-width:0}
+.gx-rh b{font-family:var(--display);font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#ffd36b;white-space:nowrap}
+.gx-rh span{font-family:var(--display);font-size:14px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gx-rsub{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+.gx-rsub .warn{color:var(--warn)} .gx-rsub .ok{color:var(--ok)}
+.gx-rb{display:flex;gap:5px}
+.gx-rb button{clip-path:none;padding:3px 8px;font-size:11px}
+.gx-rb #gxRtDim[aria-pressed="true"]{border-color:#ffd36b;color:#ffd36b}
+.gx-rb #gxRtX{margin-left:auto}
 .hgroup.fsg{justify-content:center}
 .fsbtn{display:inline-flex;align-items:center;gap:6px}
 .fsbtn[aria-pressed="true"]{background:linear-gradient(180deg,rgba(242,167,75,.28),rgba(242,167,75,.1));border-color:var(--accent);color:#fff;box-shadow:var(--glow-a)}
@@ -2105,7 +2116,7 @@ let tradeOpen = null, tradeAutoT = null;
 function renderTradeCard(){
   const box = $('#tradeBody'); if (!box) return;
   const origin = me.current != null && map.nodes[me.current] ? map.nodes[me.current].name : null;
-  const dests = HUB_TRADE(), wpOk = !!tok;
+  const dests = HUB_TRADE(), wpOk = !!tok || demoMode;
   const how = x => x ? `<span class="tr-how">${esc(x.how)}</span>` : '';
   box.innerHTML = `<div class="row tr-top"><button type="button" class="small" id="tradeCalc"${hubBusy || !origin ? ' disabled' : ''}>${hubBusy ? 'Calculating…' : 'Recalculate'}</button>
       <span class="note">${origin ? `From <b>${esc(origin)}</b>, by stargates, Thera or Turnur. Updated after each jump.` : 'Log in a character that is on the map.'}</span></div>
@@ -2511,7 +2522,8 @@ function wpHelp(){
 }
 async function setDestination(id, add){
   const n = map.nodes[id], name = (n && n.name) || nm(id);
-  if (!tok){ toast('Log in with EVE first.', true); return; }
+  const showRoute = () => { try{ window.AnoikisGalaxy && window.AnoikisGalaxy.route(id, !!add); }catch(e){} };
+  if (!tok){ if (demoMode){ showRoute(); toast(`Demo: route to ${name} shown on the galaxy (nothing sent to the game).`); return; } toast('Log in with EVE first.', true); return; }
   if (!isRealId(id)){ toast('This system cannot be sent to the game.', true); return; }
   if (!hasScope(tok, WP_SCOPE)){
     // Never loop: if we already went to CCP for this and still have no permission, the app on developers.eveonline.com lacks the scope
@@ -2529,6 +2541,7 @@ async function setDestination(id, add){
     if (r.status === 401 || r.status === 403){ cfg.wpOk = false; saveCfg(); toast('CCP refused: log in again to allow "Set destination".', true); return; }
     if (!r.ok) throw new Error('ESI ' + r.status);
     toast(add ? `Waypoint added in game: ${name} (${tok.charName}).` : `Destination set in game: ${name} (${tok.charName}).`);
+    showRoute();
   }catch(e){ toast('Could not set the destination: ' + e.message + '. Is the character in game?', true); }
 }
 async function tokenRequest(params){
@@ -3476,7 +3489,7 @@ function renderNodePanel(box){
     <h3>Autopilot (in game)</h3>
     <div class="row">${isJ(n.cls) || !isRealId(n.id)
       ? '<span class="note">Wormhole systems cannot be an in-game destination (the autopilot only follows stargates).</span>'
-      : `<button type="button" class="primary" id="nDest"${tok ? '' : ' disabled title="Log in with EVE first"'}>Set destination</button><button type="button" class="small" id="nWp"${tok ? '' : ' disabled'}>Add waypoint</button>`}</div>
+      : `<button type="button" class="primary" id="nDest"${tok || demoMode ? '' : ' disabled title="Log in with EVE first"'}>Set destination</button><button type="button" class="small" id="nWp"${tok || demoMode ? '' : ' disabled'}>Add waypoint</button>`}</div>
     <h3>Entry / exit</h3>
     <div class="row">${['enter', 'exit'].map(k => isMark(k, n.id)
       ? `<span class="exitbtn set${k === 'enter' ? ' enter' : ''}" style="padding:5px 10px;border:1px solid;border-radius:3px">Current ${MARKS[k].label}</span><button type="button" class="small" data-markclear="${k}">Remove ${MARKS[k].label}</button>`
@@ -4348,9 +4361,9 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=4"></script>
+<script src="galaxy.js?v=5"></script>
 <script src="residents-widget.js"></script>
-<script src="asset-route-widget.js"></script>
+<script src="asset-route-widget.js?v=2"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){
