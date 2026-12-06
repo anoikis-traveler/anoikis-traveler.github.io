@@ -3,6 +3,5 @@ Disallow: /admin/
 Disallow: /pay/
 Disallow: /v2/wallet/
 Disallow: /home/
-Disallow: /v3/
 
 Sitemap: https://anoikistraveler.com/sitemap.xml

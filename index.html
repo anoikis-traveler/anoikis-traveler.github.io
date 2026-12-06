@@ -14,226 +14,286 @@
   else if (/^py/.test(q.get('state') || '')) location.replace('pay/' + location.search);            // the payee linking the wallet
   else if (/^ad/.test(q.get('state') || '')) location.replace('admin/' + location.search);          // the site owner's map list
   else if (/^ml/.test(q.get('state') || '')) location.replace('mail/' + location.search);           // EVE mail
-  else if (/^m3/.test(q.get('state') || '')) location.replace('v3/' + location.search);             // login started from the v3 mapper (test version)
-  else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v2/?demo');               // the demo is the map's
+  else if (/^m3/.test(q.get('state') || '')) location.replace('v3/' + location.search);             // login started from the v3 mapper
+  else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v3/?demo');               // the demo is the map's (v3)
   else if ((location.search && !(q.has('lang') && [...q.keys()].length === 1)) || /^#(config|a)=/.test(location.hash)) location.replace('map/' + location.search + location.hash);
 })();
 </script>
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anoikis Traveler · EVE Online multitool</title>
-<meta name="description" content="Anoikis Traveler: free 3D maps of New Eden for EVE Online, with live characters, wormholes, Thera and Turnur, a fitting tool and a market appraisal.">
+<title>Anoikis Traveler · Live wormhole chain mapper for EVE Online</title>
+<meta name="description" content="Anoikis Traveler: a free, live wormhole chain mapper for EVE Online. 2D and 3D chain views, New Eden in 3D, Thera and Turnur, kill alarms, WH residents, jump planner and EVE mail.">
+<link rel="canonical" href="https://anoikistraveler.com/">
+<meta property="og:title" content="Anoikis Traveler · Live wormhole chain mapper">
+<meta property="og:description" content="Map your wormhole chain live, over New Eden in 3D. 100% free.">
+<meta property="og:image" content="https://anoikistraveler.com/img/home/galaxy.jpg">
+<meta property="og:url" content="https://anoikistraveler.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#03050b; --panel:rgba(14,20,36,.72); --line:rgba(80,104,150,.35); --text:#e2e8f3; --dim:#9aa6bd;
-  --accent:#f2a74b; --ok:#5fd68a; --wh:#8fb0ff;
-  --display:"Saira Condensed","Arial Narrow",sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --bg:#03050b; --panel:rgba(10,16,30,.78); --line:rgba(80,104,150,.32); --line-hi:#2c4468; --text:#e2e8f3; --dim:#9aa6bd;
+  --accent:#f2a74b; --hud:#38c8ff; --ok:#5fd68a;
+  --brand:"Orbitron","Saira Condensed",sans-serif; --display:"Saira Condensed","Arial Narrow",sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.55}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#sky{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;object-fit:cover;background:#03050b url(img/hero-poster.jpg) center/cover}
-.veil{position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(3,5,11,.88) 0%,rgba(3,5,11,.55) 34%,rgba(3,5,11,0) 60%),linear-gradient(0deg,rgba(3,5,11,.9) 0%,rgba(3,5,11,0) 38%)}
-.wrap{position:relative;z-index:2;min-height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:22px clamp(18px,4vw,56px)}
-.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.brand{font-family:var(--display);font-size:1.5rem;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.glow{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 50% 55% at 72% 30%,rgba(242,167,75,.13),transparent 70%),radial-gradient(ellipse 50% 50% at 0% 100%,rgba(56,200,255,.07),transparent 70%)}
+.page{position:relative;z-index:1}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(18px,4vw,40px)}
+
+/* barre du haut */
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 0}
+.brand{font-family:var(--brand);font-weight:800;font-size:1.05rem;letter-spacing:.22em;text-decoration:none;white-space:nowrap}
 .brand b{color:var(--accent)}
 .top .grow{flex:1}
-.status{font-family:var(--mono);font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:4px 9px;background:rgba(3,5,11,.5);white-space:nowrap}
-.status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dim);margin-right:6px;vertical-align:1px}
-.status.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .lang{display:inline-flex;gap:2px;border:1px solid var(--line);border-radius:3px;padding:2px;background:rgba(3,5,11,.5)}
 .lang button{font:600 11.5px var(--mono);background:none;border:0;color:var(--dim);padding:3px 7px;border-radius:2px;cursor:pointer}
-.lang button[aria-pressed="true"]{background:var(--accent,#f2a74b);color:#1b1206}
-.toplink{font-size:13px;color:var(--dim);text-decoration:none;border:1px solid var(--line);padding:5px 11px;border-radius:3px;background:rgba(3,5,11,.5)}
-.toplink:hover{color:var(--text);border-color:var(--dim)}
-.hero{align-self:center;max-width:620px;padding:40px 0}
-.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--wh)}
-h1{font-family:var(--display);font-weight:700;font-size:clamp(3rem,8vw,6.4rem);line-height:.9;letter-spacing:.03em;text-transform:uppercase;margin:12px 0 18px;text-shadow:0 4px 40px rgba(0,0,0,.6)}
-h1 b{color:var(--accent);display:block}
-.lead{font-size:1.12rem;line-height:1.55;color:#c8d1e2;max-width:520px;margin:0 0 26px}
-.cta{display:flex;gap:10px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:4px;border:1px solid var(--line);background:rgba(14,20,36,.7);backdrop-filter:blur(6px)}
-.btn:hover{border-color:var(--dim)}
-.btn.primary{background:var(--accent);color:#1a1205;border-color:var(--accent)}
-.btn.primary:hover{filter:brightness(1.08)}
-.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:10px}
-.tool{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px 16px 14px;backdrop-filter:blur(8px);transition:border-color .2s,transform .2s,background .2s}
-.tool:hover{border-color:rgba(242,167,75,.55);transform:translateY(-2px);background:rgba(20,28,48,.82)}
-.tool .ic{width:34px;height:34px;display:block;margin-bottom:10px}
-.tool h2{font-family:var(--display);font-size:1.35rem;letter-spacing:.06em;text-transform:uppercase;margin:0 0 4px}
-.tool p{margin:0;font-size:13px;line-height:1.45;color:var(--dim)}
-.tool ul.tl{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}.tool ul.tl a{font-size:12.5px;color:var(--accent);text-decoration:none;font-weight:600;letter-spacing:.03em}.tool ul.tl a:hover{text-decoration:underline}
-.tool .go{display:inline-block;margin-top:10px;font-size:12px;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
-.foot{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:22px;font-size:12px;color:var(--dim)}
-.foot a{color:var(--dim)}
-.foot a:hover{color:var(--text)}
-.motion{background:none;border:1px solid var(--line);color:var(--dim);font:inherit;font-size:12px;padding:3px 9px;border-radius:3px;cursor:pointer}
-/* --- futuristic HUD --- */
-.wrap::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:repeating-linear-gradient(0deg,rgba(140,170,255,.018) 0 1px,transparent 1px 3px)}
-.hud{position:fixed;inset:14px;pointer-events:none;z-index:1}
-.hud i{position:absolute;width:26px;height:26px;border-color:rgba(143,176,255,.35);border-style:solid;border-width:0}
-.hud i:nth-child(1){left:0;top:0;border-left-width:1.5px;border-top-width:1.5px}
-.hud i:nth-child(2){right:0;top:0;border-right-width:1.5px;border-top-width:1.5px}
-.hud i:nth-child(3){left:0;bottom:0;border-left-width:1.5px;border-bottom-width:1.5px}
-.hud i:nth-child(4){right:0;bottom:0;border-right-width:1.5px;border-bottom-width:1.5px}
-.readout{position:fixed;z-index:2;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(170,195,255,.55);pointer-events:none;line-height:1.7}
-.readout b{color:#cfd8ea;font-weight:500}
-#ro1{right:clamp(18px,4vw,56px);top:50%;text-align:right}
-#ro1::before{content:"";display:block;width:120px;height:1px;margin:0 0 8px auto;background:linear-gradient(90deg,transparent,rgba(143,176,255,.8))}
-.title{font-family:var(--display);font-weight:500;text-transform:uppercase;line-height:.9;margin:14px 0 20px;letter-spacing:.08em;font-size:clamp(3rem,7.2vw,6.4rem);white-space:nowrap}
-.title span{display:block;color:#eef2fa}
-.title span+span{color:var(--accent)}
-.title small{display:block;font-family:var(--mono);font-size:max(11px,.13em);font-weight:400;letter-spacing:.42em;color:var(--dim);margin-top:16px}
-.kicker::before{content:"";display:inline-block;width:28px;height:1px;background:var(--wh);vertical-align:middle;margin-right:10px}
-.tool{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
-.btn{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
-@media (max-width:900px){ #ro1{display:none} }
-@media (max-width:900px){ .tools{grid-template-columns:repeat(2,minmax(0,1fr))} .veil{background:linear-gradient(0deg,rgba(3,5,11,.92) 0%,rgba(3,5,11,.5) 60%,rgba(3,5,11,.3) 100%)} }
-@media (max-width:520px){ .tools{grid-template-columns:1fr} }
+.lang button[aria-pressed="true"]{background:var(--accent);color:#1b1206}
+.tlink{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--dim);text-decoration:none;border:1px solid var(--line);padding:6px 12px;border-radius:3px;background:rgba(3,5,11,.5)}
+.tlink:hover{color:var(--text);border-color:var(--dim)}
+.tlink svg{width:16px;height:16px}
+
+/* accroche */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:20px;min-height:min(82vh,760px);padding:20px 0 40px}
+.kicker{font-family:var(--mono);font-size:12.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--hud)}
+h1{font-family:var(--brand);font-weight:800;font-size:clamp(2.8rem,7.2vw,6rem);line-height:.98;letter-spacing:.05em;margin:14px 0 20px}
+h1 span{display:block}
+h1 .b{color:var(--accent);text-shadow:0 0 40px rgba(242,167,75,.4)}
+.lead{font-size:1.18rem;color:#c9d3e4;max-width:560px;margin:0 0 24px}
+.free{display:inline-flex;align-items:baseline;gap:10px;font-family:var(--brand);font-weight:800;font-size:1.35rem;letter-spacing:.1em;color:#06210f;background:var(--ok);padding:8px 18px;margin:0 0 26px;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));box-shadow:0 0 30px rgba(95,214,138,.35)}
+.free small{font-family:var(--body);font-weight:500;font-size:.85rem;letter-spacing:0}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:1.15rem;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;padding:12px 24px;border:1px solid var(--line-hi);background:rgba(10,17,32,.8);
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.btn:hover{border-color:var(--hud)}
+.btn.primary{background:linear-gradient(180deg,#ffbf6a,#e08f2c);color:#1a0f02;border-color:#ffcf8a}
+.btn.primary:hover{box-shadow:0 0 22px rgba(242,167,75,.5)}
+.face{position:relative;justify-self:center;width:min(460px,100%);aspect-ratio:640/680}
+.face video,.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  -webkit-mask-image:radial-gradient(ellipse 47% 49% at 47% 48%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 47% 49% at 47% 48%,#000 55%,transparent 100%)}
+
+/* titres de section */
+section{padding:56px 0}
+.sh{display:flex;align-items:baseline;gap:14px;margin:0 0 24px}
+.sh h2{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,3.4vw,2.4rem);letter-spacing:.1em;text-transform:uppercase;margin:0}
+.sh h2 b{color:var(--accent);font-weight:700}
+.sh::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-hi),transparent)}
+.intro{color:var(--dim);max-width:760px;margin:-10px 0 26px}
+
+/* fonctions */
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.feat{background:var(--panel);border:1px solid var(--line);padding:18px 18px 16px;position:relative;backdrop-filter:blur(6px);
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.feat::before{content:"";position:absolute;left:0;top:0;width:36px;height:2px;background:var(--hud)}
+.feat .ic{font-size:1.5rem;line-height:1}
+.feat h3{font-family:var(--display);font-weight:700;font-size:1.3rem;letter-spacing:.08em;text-transform:uppercase;margin:10px 0 6px;color:#eef3fb}
+.feat p{margin:0;color:#b9c4d6;font-size:.97rem}
+
+/* captures */
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);padding:8px}
+figure img{display:block;width:100%;height:auto;border:1px solid rgba(0,0,0,.6)}
+figcaption{font-size:.95rem;color:#c3cddd;padding:10px 6px 4px}
+figcaption b{font-family:var(--display);font-size:1.1rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-right:6px}
+
+/* gratuit */
+.band{background:linear-gradient(90deg,rgba(95,214,138,.1),rgba(10,16,30,.8));border:1px solid #24533a;padding:24px 26px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center}
+.band .big{font-family:var(--brand);font-weight:800;font-size:2rem;color:var(--ok);letter-spacing:.06em;white-space:nowrap}
+.band p{margin:0;color:#c9d3e4}
+.band p b{color:var(--ok)}
+
+footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 34px;font-size:13px;color:var(--dim);display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+footer a{color:var(--accent)}
+
+@media (max-width:980px){ .hero{grid-template-columns:1fr} .face{grid-row:1;width:min(320px,80%)} .feats{grid-template-columns:repeat(2,minmax(0,1fr))} .band{grid-template-columns:1fr} }
+@media (max-width:640px){ .feats,.shots{grid-template-columns:1fr} .top .hide-s{display:none} }
+@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=33"></script>
-<video id="sky" aria-hidden="true" muted playsinline preload="auto" poster="img/hero-poster.jpg"></video>
-<div class="veil"></div>
-<div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas><div class="glow" aria-hidden="true"></div>
+<div class="page">
 <div class="wrap">
-  <div class="top">
-        <span class="grow"></span>
-    <span class="status" id="tq" title="Tranquility server status"><i></i>Tranquility…</span>
-    <a class="toplink" href="guide/" data-t="guide">Guide</a>
-    <a class="toplink" href="dons/" data-t="support">Support us</a>
-    <span class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="fr">FR</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="es">ES</button></span>
+  <header class="top">
+    <a class="brand" href="/">ANOIKIS <b>TRAVELER</b></a>
+    <span class="grow"></span>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-l="en">EN</button><button type="button" data-l="fr">FR</button><button type="button" data-l="de">DE</button><button type="button" data-l="es">ES</button>
+    </div>
+    <a class="tlink hide-s" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg>Discord</a>
+    <a class="tlink" href="/v3/" data-i18n="top_open">Open the map</a>
+  </header>
+
+  <main>
+  <div class="hero">
+    <div>
+      <div class="kicker" data-i18n="kicker">EVE Online · wormhole mapper</div>
+      <h1><span>ANOIKIS</span><span class="b">TRAVELER</span></h1>
+      <p class="lead" data-i18n="lead">Map your wormhole chain live, over the whole of New Eden in 3D. Every jump is added on its own, your corp sees it at once.</p>
+      <div class="free">100% FREE <small data-i18n="free_sub">no subscription</small></div>
+      <div class="cta">
+        <a class="btn primary" href="/v3/" data-i18n="cta_open">Open the map</a>
+        <a class="btn" href="/v3/?demo" data-i18n="cta_demo">Watch the demo</a>
+      </div>
+    </div>
+    <div class="face" aria-hidden="true">
+      <video src="img/home/face.mp4" poster="img/home/face.jpg" muted loop playsinline autoplay preload="metadata"></video>
+    </div>
   </div>
 
-  <section class="hero">
-    <div class="kicker" data-t="kicker">EVE Online · multitool</div>
-    <h1 class="title"><span>Anoikis</span><span>Traveler</span><small data-t="small">Map · Haul · Trade · Build</small></h1>
-    <p class="lead" data-t="lead">Everything around the game: New Eden in 3D with your characters live, wormholes, a jump planner for capitals and jump freighters, trade routes, appraisal and contracts, a PI planner, fitting and mail. Free, no ads, one EVE login.</p>
-    <div class="cta">
-      <a class="btn primary" href="v2/" data-t="open">Open the map</a>
-      <a class="btn" href="v2/?demo" data-t="demo">Try the demo</a>
+  <section id="features">
+    <div class="sh"><h2 data-i18n-html="feat_h">What it <b>does</b></h2></div>
+    <div class="feats">
+      <article class="feat"><div class="ic" aria-hidden="true">⛓</div><h3 data-i18n="f1_t">Live chain mapper</h3><p data-i18n="f1_p">Every jump you make is added to the map automatically. Classic 2D view or 3D, hole types, mass and end of life, signatures pasted straight from the in-game scanner.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">🌌</div><h3 data-i18n="f2_t">New Eden in 3D</h3><p data-i18n="f2_p">Your wormhole chains drawn over the whole galaxy, with real system heights. Systems coloured by security or all grey, and a full-screen mode that folds every panel.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">🌀</div><h3 data-i18n="f3_t">Thera &amp; Turnur</h3><p data-i18n="f3_p">The EVE-Scout connections on your map: every exit with its hole type, size and time left, and how many jumps they save you to the trade hubs.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">⚠</div><h3 data-i18n="f4_t">Stay alive</h3><p data-i18n="f4_p">Kill alarms on your chain: recent kills glow, three kills in ten minutes sound the alarm. WH residents tells you who lives in the hole you are about to enter.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">➤</div><h3 data-i18n="f5_t">Set destination</h3><p data-i18n="f5_p">Send destinations and waypoints straight to your EVE client, and see the route on the galaxy. Routes to the trade hubs, and the shortest tour of your assets.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">⤳</div><h3 data-i18n="f6_t">Jump planner &amp; mail</h3><p data-i18n="f6_p">Capitals, jump freighters and black ops: fuel, fatigue and cheaper routes with a few high-sec gates. Read and send EVE mail for all your characters, without leaving the map.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">👥</div><h3 data-i18n="f7_t">Shared with your corp</h3><p data-i18n="f7_p">One map for your group, updated live for everyone. Invite pilots by character name, read-only or edit. Top probers ranks who opens the most holes.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">🔒</div><h3 data-i18n="f8_t">Your logins stay yours</h3><p data-i18n="f8_p">Log in with the official EVE login. Your tokens stay in your browser and only talk to CCP: the site keeps no copy of them.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">🧩</div><h3 data-i18n="f9_t">Your layout</h3><p data-i18n="f9_p">Every panel folds, moves and remembers its place. Change the map colours to your taste, in this browser only.</p></article>
     </div>
   </section>
 
-  <div>
-    <nav class="tools" aria-label="Tools">
-      <div class="tool">
-        <svg class="ic" viewBox="0 0 34 34" aria-hidden="true"><g fill="none" stroke="#8fb0ff" stroke-width="1.4"><path d="M6 24 14 10l9 6 6-9"/><path d="M14 10 12 27l11-11"/></g><g fill="#f2a74b"><circle cx="6" cy="24" r="2.4"/><circle cx="14" cy="10" r="2.4"/><circle cx="23" cy="16" r="2.4"/><circle cx="29" cy="7" r="2.4"/><circle cx="12" cy="27" r="2.4"/></g></svg>
-        <h2 data-t="t_map">Map & wormholes</h2><p data-t="p_map">Every region in 3D: your characters live, wormholes, Thera and Turnur, who lives in which hole.</p><ul class="tl"><li><a href="v2/" data-t="l_map">Map →</a></li><li><a href="v2/wh-residents/" data-t="l_wh">WH residents →</a></li></ul></div>
-      <div class="tool">
-        <svg class="ic" viewBox="0 0 34 34" aria-hidden="true"><path d="M5 26c6-1 9-8 12-13s7-8 12-8" fill="none" stroke="#8fb0ff" stroke-width="1.5" stroke-dasharray="3 3"/><g fill="#f2a74b"><circle cx="5" cy="26" r="2.6"/><circle cx="17" cy="13" r="2.4"/><circle cx="29" cy="5" r="2.6"/></g></svg>
-        <h2 data-t="t_haul">Hauling & jumps</h2><p data-t="p_haul">Jump routes for capitals, jump freighters and black ops with fuel and fatigue, and the route to gather your assets.</p><ul class="tl"><li><a href="v2/jump-planner/" data-t="l_jump">Jump planner →</a></li><li><a href="v2/asset-route/" data-t="l_route">Asset route →</a></li></ul></div>
-      <div class="tool">
-        <svg class="ic" viewBox="0 0 34 34" aria-hidden="true"><path d="M6 27h22" stroke="#8fb0ff" stroke-width="1.5"/><path d="M9 23v-6M15 23V11M21 23v-9M27 23V7" stroke="#f2a74b" stroke-width="3" stroke-linecap="round"/></svg>
-        <h2 data-t="t_trade">Trade</h2><p data-t="p_trade">Real values from the live order book in the five hubs, profitable routes between them, contracts worth taking.</p><ul class="tl"><li><a href="v2/appraisal/" data-t="l_appr">Appraisal →</a></li><li><a href="v2/trade-routes/" data-t="l_trade">Trade routes →</a></li><li><a href="v2/contracts/" data-t="l_contracts">Contracts →</a></li><li><a href="v2/max-buy/" data-t="l_maxbuy">Max buy price →</a></li><li><a href="v2/buy-to-reprocess/" data-t="l_buyrep">Buy to reprocess →</a></li></ul></div>
-      <div class="tool">
-        <svg class="ic" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 4 27 10v14L17 30 7 24V10z" fill="none" stroke="#8fb0ff" stroke-width="1.5"/><path d="M17 11v12M11 14l6 3 6-3" fill="none" stroke="#f2a74b" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <h2 data-t="t_build">Industry & pilots</h2><p data-t="p_build">Plan your planetary industry, build and check fits with the real EVE engine, read and send mail for all your characters.</p><ul class="tl"><li><a href="v2/pi-planner/" data-t="l_pi">PI planner →</a></li><li><a href="fitting/" data-t="l_fit">Fitting →</a></li><li><a href="mail/" data-t="l_mail">Mail →</a></li></ul></div>
-    </nav>
-    <div class="foot">
-      <span data-t="foot">Free up to 5 characters, no ads. Beyond that, 50 M ISK a week per block of 5 characters. Not affiliated with CCP Games. EVE Online © CCP hf.</span>
-      <button class="motion" id="motion" type="button" aria-pressed="false">Pause video</button>
+  <section id="screens">
+    <div class="sh"><h2 data-i18n-html="shots_h">See it <b>in action</b></h2></div>
+    <p class="intro" data-i18n="shots_intro">Screens from the demo map: nothing to install, it runs in your browser.</p>
+    <div class="shots">
+      <figure><img src="img/home/galaxy.jpg" width="1600" height="900" loading="lazy" alt="Galaxy view with a wormhole chain, Thera and Turnur exits linked to their systems"><figcaption><b data-i18n="s1_t">Galaxy</b><span data-i18n="s1_p">Your chain, Thera and Turnur, each exit linked to its system in New Eden.</span></figcaption></figure>
+      <figure><img src="img/home/chain.jpg" width="1600" height="900" loading="lazy" alt="Classic 2D chain map with a selected wormhole and its mass panel"><figcaption><b data-i18n="s2_t">2D chain</b><span data-i18n="s2_p">Click a hole: type, mass left, end of life and passes, shared with your corp.</span></figcaption></figure>
+      <figure><img src="img/home/route.jpg" width="1600" height="900" loading="lazy" alt="Route to Jita drawn on the dimmed galaxy"><figcaption><b data-i18n="s3_t">Route</b><span data-i18n="s3_p">Set destination: the route appears on the galaxy, the rest can be dimmed.</span></figcaption></figure>
+      <figure><img src="img/home/jumps.jpg" width="1600" height="900" loading="lazy" alt="Jump planner with a cheaper alternative route"><figcaption><b data-i18n="s4_t">Jump planner</b><span data-i18n="s4_p">Fewer isotopes with a few high-sec gates: Amarr to D-6WS1, 46 % saved.</span></figcaption></figure>
     </div>
-  </div>
+  </section>
+
+  <section>
+    <div class="band">
+      <div class="big">100% FREE</div>
+      <p data-i18n-html="free_p"><b>No subscription, no character limit.</b> If the map saves you time (or your pod), an ISK donation to <b>Sava Yesh</b> in game helps keep it running. Donating gives no extra access: everyone gets the same map.</p>
+      <a class="btn primary" href="/v3/" data-i18n="cta_open">Open the map</a>
+    </div>
+  </section>
+  </main>
+
+  <footer>
+    <span>© 2026 Sava Yesh · Anoikis Traveler · <a href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener">Discord</a></span>
+    <span data-i18n="legal">EVE Online and all related names and images are the property of CCP hf. Not affiliated with or endorsed by CCP.</span>
+  </footer>
 </div>
-<script src="js/finale.js"></script>
+</div>
+
 <script>
-(() => {
 'use strict';
-/* ---------- Tranquility status ---------- */
-
-/* ---------- Languages: the same choice as the guide (EN, FR, DE, ES) ---------- */
-const T = {
- en:{ guide:'Guide', support:'Support us', kicker:'EVE Online · wormhole multitool', small:'Map · Scan · Fit · Appraise',
-  lead:'3D maps of New Eden with your characters live, the wormholes and the Thera and Turnur network, a fitting tool and a market appraisal. One site, one look, one EVE login.',
-  open:'Open the map', demo:'Try the demo', t_map:'Map', go:'Open →',
-  p_map:'Every region in 3D at its real coordinates: your characters live, wormholes, Thera and Turnur, the route to fly.',
-  p_fit:'Build and check fits with the real EVE engine: DPS, tank, capacitor, with your own skills.',
-  p_appr:'Paste any item list and get its real value in Jita, Amarr, Dodixie, Rens or Hek.',
-  p_mail:'Read and send your EVE mail outside the game, for all your characters, with labels and mailing lists.',
-  foot:'Free up to 5 characters, no ads. Beyond that, 50 M ISK a week per block of 5 characters. Not affiliated with CCP Games. EVE Online © CCP hf.',
-  pause:'Pause video', play:'Play video', pilots:'pilots', offline:'offline' },
- fr:{ guide:'Guide', support:'Soutenir', kicker:'EVE Online · multitool wormhole', small:'Carte · Scan · Fit · Appraisal',
-  lead:'Les cartes 3D de New Eden avec vos personnages en direct, les wormholes et le réseau de Thera et Turnur, un outil de fitting et un appraisal de marché. Un site, un style, une seule connexion EVE.',
-  open:'Ouvrir la carte', demo:'Essayer la démo', t_map:'Carte', go:'Ouvrir →',
-  p_map:'Chaque région en 3D à ses vraies coordonnées : vos personnages en direct, les wormholes, Thera et Turnur, la route à suivre.',
-  p_fit:'Construisez et vérifiez vos fits avec le vrai moteur d\'EVE : DPS, tank, capaciteur, avec vos propres skills.',
-  p_appr:'Collez une liste d\'objets et obtenez sa vraie valeur à Jita, Amarr, Dodixie, Rens ou Hek.',
-  p_mail:'Lisez et envoyez vos mails EVE hors du jeu, pour tous vos personnages, avec labels et mailing lists.',
-  foot:'Gratuit jusqu\'à 5 personnages, sans publicité. Au-delà, 50 M ISK par semaine par tranche de 5 personnages. Non affilié à CCP Games. EVE Online © CCP hf.',
-  pause:'Mettre la vidéo en pause', play:'Lire la vidéo', pilots:'pilotes', offline:'hors ligne' },
- de:{ guide:'Anleitung', support:'Unterstützen', kicker:'EVE Online · Wurmloch-Multitool', small:'Karte · Scan · Fit · Schätzung',
-  lead:'3D-Karten von New Eden mit deinen Charakteren live, den Wurmlöchern und dem Netz von Thera und Turnur, ein Fitting-Werkzeug und eine Marktschätzung. Eine Seite, ein Stil, ein EVE-Login.',
-  open:'Karte öffnen', demo:'Demo ausprobieren', t_map:'Karte', go:'Öffnen →',
-  p_map:'Jede Region in 3D an ihren echten Koordinaten: deine Charaktere live, Wurmlöcher, Thera und Turnur, die zu fliegende Route.',
-  p_fit:'Fits mit der echten EVE-Engine bauen und prüfen: DPS, Tank, Kondensator, mit deinen eigenen Skills.',
-  p_appr:'Füge eine beliebige Itemliste ein und erhalte ihren echten Wert in Jita, Amarr, Dodixie, Rens oder Hek.',
-  p_mail:'Lies und sende deine EVE-Mails außerhalb des Spiels, für alle deine Charaktere, mit Labels und Mailinglisten.',
-  foot:'Kostenlos bis 5 Charaktere, ohne Werbung. Darüber 50 M ISK pro Woche je 5 Charaktere. Nicht mit CCP Games verbunden. EVE Online © CCP hf.',
-  pause:'Video anhalten', play:'Video abspielen', pilots:'Piloten', offline:'offline' },
- es:{ guide:'Guía', support:'Apoyar', kicker:'EVE Online · multiherramienta de agujeros', small:'Mapa · Scan · Fit · Tasación',
-  lead:'Mapas 3D de New Eden con tus personajes en directo, los agujeros de gusano y la red de Thera y Turnur, una herramienta de fitting y una tasación de mercado. Un sitio, un estilo, un solo inicio de sesión de EVE.',
-  open:'Abrir el mapa', demo:'Probar la demo', t_map:'Mapa', go:'Abrir →',
-  p_map:'Cada región en 3D en sus coordenadas reales: tus personajes en directo, agujeros, Thera y Turnur, la ruta a seguir.',
-  p_fit:'Crea y comprueba fits con el motor real de EVE: DPS, tanque, condensador, con tus propias skills.',
-  p_appr:'Pega cualquier lista de objetos y obtén su valor real en Jita, Amarr, Dodixie, Rens o Hek.',
-  p_mail:'Lee y envía tu correo de EVE fuera del juego, para todos tus personajes, con etiquetas y listas de correo.',
-  foot:'Gratis hasta 5 personajes, sin publicidad. Más allá, 50 M ISK por semana por cada bloque de 5 personajes. Sin relación con CCP Games. EVE Online © CCP hf.',
-  pause:'Pausar el vídeo', play:'Reproducir el vídeo', pilots:'pilotos', offline:'desconectado' } };
-/* the four themes of the home page and their tools (30/11/2026): override the first texts */
-Object.assign(T.en, {"kicker": "EVE Online · multitool", "small": "Map · Haul · Trade · Build", "lead": "Everything around the game: New Eden in 3D with your characters live, wormholes, a jump planner for capitals and jump freighters, trade routes, appraisal and contracts, a PI planner, fitting and mail. Free, no ads, one EVE login.", "t_map": "Map & wormholes", "p_map": "Every region in 3D: your characters live, wormholes, Thera and Turnur, who lives in which hole.", "t_haul": "Hauling & jumps", "p_haul": "Jump routes for capitals, jump freighters and black ops with fuel and fatigue, and the route to gather your assets.", "t_trade": "Trade", "p_trade": "Real values from the live order book in the five hubs, profitable routes between them, contracts worth taking.", "t_build": "Industry & pilots", "p_build": "Plan your planetary industry, build and check fits with the real EVE engine, read and send mail for all your characters.", "l_map": "Map →", "l_wh": "WH residents →", "l_jump": "Jump planner →", "l_route": "Asset route →", "l_appr": "Appraisal →", "l_trade": "Trade routes →", "l_contracts": "Contracts →", "l_maxbuy": "Max buy price →", "l_buyrep": "Buy to reprocess →", "l_pi": "PI planner →", "l_fit": "Fitting →", "l_mail": "Mail →"});
-Object.assign(T.fr, {"kicker": "EVE Online · multitool", "small": "Carte · Transport · Commerce · Industrie", "lead": "Tout ce qu'il faut autour du jeu : New Eden en 3D avec vos personnages en direct, les wormholes, un planificateur de sauts pour capitaux et jump freighters, des routes commerciales, l'estimation et les contrats, un planificateur de PI, le fitting et les mails. Gratuit, sans publicité, une seule connexion EVE.", "t_map": "Carte & wormholes", "p_map": "Chaque région en 3D : vos personnages en direct, les wormholes, Thera et Turnur, qui habite quel trou.", "t_haul": "Transport & sauts", "p_haul": "Routes de saut pour capitaux, jump freighters et black ops, avec isotopes et fatigue, et la tournée pour rassembler vos assets.", "t_trade": "Commerce", "p_trade": "Les vraies valeurs du carnet d'ordres dans les cinq hubs, les routes rentables entre eux, les contrats à saisir.", "t_build": "Industrie & pilotes", "p_build": "Planifiez votre industrie planétaire, construisez et vérifiez vos fits avec le vrai moteur d'EVE, lisez et envoyez vos mails pour tous vos personnages.", "l_map": "Carte →", "l_wh": "Habitants des WH →", "l_jump": "Planificateur de sauts →", "l_route": "Route des assets →", "l_appr": "Estimation →", "l_trade": "Routes commerciales →", "l_contracts": "Contrats →", "l_maxbuy": "Prix d'achat max →", "l_buyrep": "Acheter pour recycler →", "l_pi": "Planificateur de PI →", "l_fit": "Fitting →", "l_mail": "Mail →"});
-Object.assign(T.de, {"kicker": "EVE Online · Multitool", "small": "Karte · Transport · Handel · Industrie", "lead": "Alles rund ums Spiel: New Eden in 3D mit deinen Charakteren live, Wurmlöcher, ein Sprungplaner für Capitals und Jump Freighter, Handelsrouten, Schätzung und Verträge, ein PI-Planer, Fitting und Mail. Kostenlos, ohne Werbung, ein EVE-Login.", "t_map": "Karte & Wurmlöcher", "p_map": "Jede Region in 3D: deine Charaktere live, Wurmlöcher, Thera und Turnur, wer in welchem Loch wohnt.", "t_haul": "Transport & Sprünge", "p_haul": "Sprungrouten für Capitals, Jump Freighter und Black Ops mit Treibstoff und Ermüdung, und die Route zum Einsammeln deiner Besitztümer.", "t_trade": "Handel", "p_trade": "Echte Werte aus dem Live-Orderbuch der fünf Hubs, profitable Routen zwischen ihnen, lohnende Verträge.", "t_build": "Industrie & Piloten", "p_build": "Plane deine Planetenindustrie, baue und prüfe Fits mit der echten EVE-Engine, lies und sende Mails für alle deine Charaktere.", "l_map": "Karte →", "l_wh": "WH-Bewohner →", "l_jump": "Sprungplaner →", "l_route": "Besitzroute →", "l_appr": "Schätzung →", "l_trade": "Handelsrouten →", "l_contracts": "Verträge →", "l_maxbuy": "Max. Kaufpreis →", "l_buyrep": "Zum Wiederaufbereiten kaufen →", "l_pi": "PI-Planer →", "l_fit": "Fitting →", "l_mail": "Mail →"});
-Object.assign(T.es, {"kicker": "EVE Online · multiherramienta", "small": "Mapa · Transporte · Comercio · Industria", "lead": "Todo lo que necesitas alrededor del juego: New Eden en 3D con tus personajes en directo, agujeros de gusano, un planificador de saltos para capitales y jump freighters, rutas comerciales, tasación y contratos, un planificador de PI, fitting y correo. Gratis, sin publicidad, un solo inicio de sesión de EVE.", "t_map": "Mapa y agujeros", "p_map": "Cada región en 3D: tus personajes en directo, agujeros, Thera y Turnur, quién vive en cada agujero.", "t_haul": "Transporte y saltos", "p_haul": "Rutas de salto para capitales, jump freighters y black ops con combustible y fatiga, y la ruta para reunir tus activos.", "t_trade": "Comercio", "p_trade": "Valores reales del libro de órdenes en los cinco hubs, rutas rentables entre ellos, contratos que vale la pena tomar.", "t_build": "Industria y pilotos", "p_build": "Planifica tu industria planetaria, crea y comprueba fits con el motor real de EVE, lee y envía correo para todos tus personajes.", "l_map": "Mapa →", "l_wh": "Residentes de WH →", "l_jump": "Planificador de saltos →", "l_route": "Ruta de activos →", "l_appr": "Tasación →", "l_trade": "Rutas comerciales →", "l_contracts": "Contratos →", "l_maxbuy": "Precio máximo de compra →", "l_buyrep": "Comprar para reprocesar →", "l_pi": "Planificador de PI →", "l_fit": "Fitting →", "l_mail": "Correo →"});
-const LANGS = Object.keys(T);
-let lang = (() => {
-  const q = new URLSearchParams(location.search).get('lang'); if (LANGS.includes(q)) return q;
-  try{ const s = localStorage.getItem('at.lang'); if (LANGS.includes(s)) return s; }catch(e){}
-  for (const l of navigator.languages || [navigator.language || 'en']){ const c = String(l).slice(0, 2).toLowerCase(); if (LANGS.includes(c)) return c; }
-  return 'en'; })();
-let tqPlayers = null, tqOff = false;
-const tq = () => { const e = document.getElementById('tq'); if (tqPlayers != null) e.lastChild.textContent = `Tranquility · ${tqPlayers.toLocaleString(lang)} ${T[lang].pilots}`; else if (tqOff) e.lastChild.textContent = `Tranquility · ${T[lang].offline}`; };
+/* Textes en 4 langues : la clé est dans data-i18n (texte) ou data-i18n-html (avec <b>) ; l'anglais est dans la page */
+const T = { en:{}, fr:{}, de:{}, es:{} };
+Object.assign(T.fr, {
+  top_open:'Ouvrir la carte', kicker:'EVE Online · carte des wormholes',
+  lead:'Cartographiez votre chaîne de wormholes en direct, sur tout New Eden en 3D. Chaque saut s\'ajoute tout seul, votre corpo le voit aussitôt.',
+  free_sub:'sans abonnement', cta_open:'Ouvrir la carte', cta_demo:'Voir la démo',
+  feat_h:'Ce qu\'elle <b>fait</b>',
+  f1_t:'Carte de chaîne en direct', f1_p:'Chaque saut est ajouté automatiquement. Vue 2D classique ou 3D, types de trous, masse et fin de vie, signatures collées directement depuis le scanner du jeu.',
+  f2_t:'New Eden en 3D', f2_p:'Vos chaînes de wormholes dessinées sur toute la galaxie, avec la vraie hauteur des systèmes. Systèmes colorés selon leur sécurité ou tous gris, et un mode plein écran qui replie tous les panneaux.',
+  f3_t:'Thera et Turnur', f3_p:'Les connexions EVE-Scout sur votre carte : chaque sortie avec son type de trou, sa taille et son temps restant, et les sauts qu\'elles vous font gagner vers les hubs.',
+  f4_t:'Restez en vie', f4_p:'Alarmes de kills sur votre chaîne : les kills récents s\'allument, trois kills en dix minutes déclenchent l\'alarme. WH residents vous dit qui habite le trou où vous allez entrer.',
+  f5_t:'Set destination', f5_p:'Envoyez destinations et points de passage directement dans votre client EVE, et voyez la route sur la galaxie. Routes vers les hubs, et le plus court tour de vos assets.',
+  f6_t:'Planificateur de sauts et mail', f6_p:'Capitaux, jump freighters et black ops : carburant, fatigue, et routes moins chères avec quelques gates en high-sec. Lisez et envoyez vos mails EVE pour tous vos persos, sans quitter la carte.',
+  f7_t:'Partagée avec votre corpo', f7_p:'Une carte pour votre groupe, mise à jour en direct pour tous. Invitez des pilotes par nom de perso, en lecture ou en édition. Top probers classe ceux qui ouvrent le plus de trous.',
+  f8_t:'Vos connexions restent à vous', f8_p:'Connexion avec le login officiel d\'EVE. Vos jetons restent dans votre navigateur et ne parlent qu\'à CCP : le site n\'en garde aucune copie.',
+  f9_t:'Votre disposition', f9_p:'Chaque panneau se replie, se déplace et retient sa place. Changez les couleurs de la carte à votre goût, dans ce navigateur seulement.',
+  shots_h:'En <b>action</b>', shots_intro:'Écrans de la carte de démo : rien à installer, tout tourne dans votre navigateur.',
+  s1_t:'Galaxie', s1_p:'Votre chaîne, Thera et Turnur, chaque sortie reliée à son système dans New Eden.',
+  s2_t:'Chaîne 2D', s2_p:'Cliquez sur un trou : type, masse restante, fin de vie et passages, partagés avec votre corpo.',
+  s3_t:'Route', s3_p:'Set destination : la route apparaît sur la galaxie, le reste peut être estompé.',
+  s4_t:'Planificateur de sauts', s4_p:'Moins d\'isotopes avec quelques gates en high-sec : Amarr vers D-6WS1, 46 % économisés.',
+  free_p:'<b>Sans abonnement, sans limite de persos.</b> Si la carte vous fait gagner du temps (ou votre pod), un don en ISK à <b>Sava Yesh</b> dans le jeu aide à la faire vivre. Donner n\'ouvre aucun accès en plus : tout le monde a la même carte.',
+  legal:'EVE Online et tous les noms et images associés sont la propriété de CCP hf. Non affilié à CCP ni approuvé par CCP.'
+});
+Object.assign(T.de, {
+  top_open:'Karte öffnen', kicker:'EVE Online · Wurmloch-Karte',
+  lead:'Kartiere deine Wurmloch-Kette live, über ganz New Eden in 3D. Jeder Sprung wird von selbst eingetragen, deine Corp sieht ihn sofort.',
+  free_sub:'kein Abo', cta_open:'Karte öffnen', cta_demo:'Demo ansehen',
+  feat_h:'Was sie <b>kann</b>',
+  f1_t:'Live-Kettenkarte', f1_p:'Jeder Sprung wird automatisch eingetragen. Klassische 2D- oder 3D-Ansicht, Lochtypen, Masse und Lebensende, Signaturen direkt aus dem Scanner im Spiel eingefügt.',
+  f2_t:'New Eden in 3D', f2_p:'Deine Wurmloch-Ketten über der ganzen Galaxie, mit der echten Höhe der Systeme. Systeme nach Sicherheit gefärbt oder alle grau, und ein Vollbildmodus, der alle Fenster einklappt.',
+  f3_t:'Thera und Turnur', f3_p:'Die EVE-Scout-Verbindungen auf deiner Karte: jeder Ausgang mit Lochtyp, Größe und Restzeit, und wie viele Sprünge sie dir zu den Handelszentren sparen.',
+  f4_t:'Am Leben bleiben', f4_p:'Kill-Alarme in deiner Kette: frische Kills leuchten, drei Kills in zehn Minuten lösen den Alarm aus. WH residents zeigt, wer in dem Loch wohnt, in das du gleich fliegst.',
+  f5_t:'Ziel setzen', f5_p:'Ziele und Wegpunkte direkt an deinen EVE-Client senden und die Route auf der Galaxie sehen. Routen zu den Handelszentren und die kürzeste Tour durch deine Assets.',
+  f6_t:'Sprungplaner und Mail', f6_p:'Capitals, Jump Freighter und Black Ops: Treibstoff, Ermüdung und günstigere Routen mit ein paar High-Sec-Gates. EVE-Mails aller deiner Charaktere lesen und senden, ohne die Karte zu verlassen.',
+  f7_t:'Mit deiner Corp geteilt', f7_p:'Eine Karte für deine Gruppe, für alle live aktualisiert. Piloten per Charaktername einladen, nur lesen oder bearbeiten. Top probers zeigt, wer die meisten Löcher öffnet.',
+  f8_t:'Deine Logins bleiben deine', f8_p:'Anmeldung mit dem offiziellen EVE-Login. Deine Tokens bleiben in deinem Browser und sprechen nur mit CCP: die Seite speichert keine Kopie.',
+  f9_t:'Dein Layout', f9_p:'Jedes Fenster lässt sich einklappen, verschieben und merkt sich seinen Platz. Die Kartenfarben passt du nach deinem Geschmack an, nur in diesem Browser.',
+  shots_h:'In <b>Aktion</b>', shots_intro:'Bilder der Demo-Karte: nichts zu installieren, alles läuft im Browser.',
+  s1_t:'Galaxie', s1_p:'Deine Kette, Thera und Turnur, jeder Ausgang mit seinem System in New Eden verbunden.',
+  s2_t:'2D-Kette', s2_p:'Klick auf ein Loch: Typ, Restmasse, Lebensende und Durchflüge, mit deiner Corp geteilt.',
+  s3_t:'Route', s3_p:'Ziel setzen: die Route erscheint auf der Galaxie, der Rest lässt sich abdunkeln.',
+  s4_t:'Sprungplaner', s4_p:'Weniger Isotope mit ein paar High-Sec-Gates: Amarr nach D-6WS1, 46 % gespart.',
+  free_p:'<b>Kein Abo, keine Charaktergrenze.</b> Wenn dir die Karte Zeit (oder deine Kapsel) spart, hilft eine ISK-Spende an <b>Sava Yesh</b> im Spiel, sie am Laufen zu halten. Spenden gibt keinen zusätzlichen Zugang: alle bekommen dieselbe Karte.',
+  legal:'EVE Online und alle zugehörigen Namen und Bilder sind Eigentum von CCP hf. Nicht mit CCP verbunden und nicht von CCP unterstützt.'
+});
+Object.assign(T.es, {
+  top_open:'Abrir el mapa', kicker:'EVE Online · mapa de agujeros de gusano',
+  lead:'Mapea tu cadena de agujeros de gusano en directo, sobre todo New Eden en 3D. Cada salto se añade solo y tu corporación lo ve al instante.',
+  free_sub:'sin suscripción', cta_open:'Abrir el mapa', cta_demo:'Ver la demo',
+  feat_h:'Lo que <b>hace</b>',
+  f1_t:'Mapa de cadena en directo', f1_p:'Cada salto se añade automáticamente. Vista 2D clásica o 3D, tipos de agujero, masa y fin de vida, firmas pegadas directamente desde el escáner del juego.',
+  f2_t:'New Eden en 3D', f2_p:'Tus cadenas de agujeros dibujadas sobre toda la galaxia, con la altura real de los sistemas. Sistemas coloreados según su seguridad o todos grises, y un modo de pantalla completa que pliega todos los paneles.',
+  f3_t:'Thera y Turnur', f3_p:'Las conexiones de EVE-Scout en tu mapa: cada salida con su tipo de agujero, tamaño y tiempo restante, y los saltos que te ahorran hasta los centros comerciales.',
+  f4_t:'Sigue vivo', f4_p:'Alarmas de kills en tu cadena: los kills recientes brillan, tres kills en diez minutos disparan la alarma. WH residents te dice quién vive en el agujero en el que vas a entrar.',
+  f5_t:'Fijar destino', f5_p:'Envía destinos y puntos de ruta directamente a tu cliente de EVE y mira la ruta sobre la galaxia. Rutas a los centros comerciales y el recorrido más corto por tus assets.',
+  f6_t:'Planificador de saltos y correo', f6_p:'Capitales, jump freighters y black ops: combustible, fatiga y rutas más baratas con algunas puertas en high-sec. Lee y envía correo de EVE de todos tus personajes sin salir del mapa.',
+  f7_t:'Compartido con tu corporación', f7_p:'Un mapa para tu grupo, actualizado en directo para todos. Invita pilotos por nombre de personaje, solo lectura o edición. Top probers clasifica a quien abre más agujeros.',
+  f8_t:'Tus accesos son tuyos', f8_p:'Inicia sesión con el login oficial de EVE. Tus tokens se quedan en tu navegador y solo hablan con CCP: el sitio no guarda ninguna copia.',
+  f9_t:'Tu disposición', f9_p:'Cada panel se pliega, se mueve y recuerda su sitio. Cambia los colores del mapa a tu gusto, solo en este navegador.',
+  shots_h:'En <b>acción</b>', shots_intro:'Pantallas del mapa de demo: nada que instalar, todo funciona en tu navegador.',
+  s1_t:'Galaxia', s1_p:'Tu cadena, Thera y Turnur, cada salida unida a su sistema en New Eden.',
+  s2_t:'Cadena 2D', s2_p:'Haz clic en un agujero: tipo, masa restante, fin de vida y pasos, compartidos con tu corporación.',
+  s3_t:'Ruta', s3_p:'Fijar destino: la ruta aparece sobre la galaxia y el resto se puede atenuar.',
+  s4_t:'Planificador de saltos', s4_p:'Menos isótopos con algunas puertas en high-sec: de Amarr a D-6WS1, un 46 % de ahorro.',
+  free_p:'<b>Sin suscripción, sin límite de personajes.</b> Si el mapa te ahorra tiempo (o tu cápsula), una donación de ISK a <b>Sava Yesh</b> en el juego ayuda a mantenerlo. Donar no da acceso extra: todos tienen el mismo mapa.',
+  legal:'EVE Online y todos los nombres e imágenes relacionados son propiedad de CCP hf. No afiliado ni respaldado por CCP.'
+});
+// l'anglais : lu dans la page au chargement
+document.querySelectorAll('[data-i18n]').forEach(e => { T.en[e.dataset.i18n] = e.textContent; });
+document.querySelectorAll('[data-i18n-html]').forEach(e => { T.en[e.dataset.i18nHtml] = e.innerHTML; });
 function setLang(l){
-  lang = l; document.documentElement.lang = l;
+  if (!T[l]) l = 'en';
+  document.documentElement.lang = l;
+  document.querySelectorAll('[data-i18n]').forEach(e => { const v = T[l][e.dataset.i18n] ?? T.en[e.dataset.i18n]; if (v != null) e.textContent = v; });
+  document.querySelectorAll('[data-i18n-html]').forEach(e => { const v = T[l][e.dataset.i18nHtml] ?? T.en[e.dataset.i18nHtml]; if (v != null) e.innerHTML = v; });
+  document.querySelectorAll('.lang [data-l]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   try{ localStorage.setItem('at.lang', l); }catch(e){}
-  document.querySelectorAll('[data-t]').forEach(e => { const v = T[l][e.dataset.t]; if (v != null) e.textContent = v; });
-  document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
-  document.querySelectorAll('a[href^="guide/"]').forEach(a => a.href = `guide/?lang=${l}`);
-  tq(); if (typeof syncBtn === 'function') syncBtn();
 }
-document.querySelectorAll('.lang button').forEach(b => b.onclick = () => setLang(b.dataset.lang));
-fetch('https://esi.evetech.net/latest/status/?datasource=tranquility').then(r => r.ok ? r.json() : Promise.reject())
-  .then(s => { document.getElementById('tq').classList.add('on'); tqPlayers = s.players; tq(); })
-  .catch(() => { tqOff = true; tq(); });
+document.querySelectorAll('.lang [data-l]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.l)));
+{ let l = new URLSearchParams(location.search).get('lang'); try{ l = l || localStorage.getItem('at.lang'); }catch(e){}
+  l = l || (navigator.language || 'en').slice(0, 2).toLowerCase(); setLang(l); }
 
-/* ---------- Background: in-game footage (a ship in a wormhole nebula), muted, looping ---------- */
-const v = document.getElementById('sky');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-v.src = innerWidth > 1100 && !(navigator.connection && navigator.connection.saveData) ? 'img/hero.mp4?v=2' : 'img/hero-small.mp4?v=2';
-let paused = reduce;
-/* one cycle of the video, a fade into the final poster held 10 s, a fade into a new cycle (js/finale.js) */
-const fin = anoikisFinale({ video:v, root:'', fixed:true, z:1, isPaused:() => paused, box(){
-  const W = innerWidth, H = innerHeight, g = 18, r = e => document.querySelector(e).getBoundingClientRect();
-  const top = r('.top'), hero = r('.hero'), tools = r('.tools'), foot = r('.foot');
-  const txt = [...document.querySelectorAll('.hero > *')].map(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); });
-  const right = { l:Math.max(...txt.map(x => x.right)) + g * 2, t:top.bottom + g, r:W - g * 2, b:Math.min(tools.top, foot.top, H) - g };   // beside the hero text, above the cards
-  const above = { l:g, t:top.bottom + g, r:W - g, b:Math.min(...txt.map(x => x.top)) - g };                                                    // narrow screen: between the top bar and the text
-  const ok = x => x.r - x.l >= 260 && x.b - x.t >= 220;
-  return ok(right) ? right : ok(above) ? above : null;
-} });
-const mb = document.getElementById('motion');
-var syncBtn = () => { mb.textContent = paused ? T[lang].play : T[lang].pause; mb.setAttribute('aria-pressed', String(paused)); };
-const apply = () => { if (paused) v.pause(); else if (v.ended){ fin.resume(); } else if (fin.holding()){ } else v.play().catch(e => { if (e && e.name === 'AbortError') return; paused = true; syncBtn(); }); };   // AbortError: the poster paused it, not a refusal
-mb.onclick = () => { paused = !paused; syncBtn(); apply(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); else apply(); });
-syncBtn(); apply();
-setLang(lang);
+/* ciel : étoiles et liaisons, qui dérivent lentement */
+(() => {
+  const cv = document.getElementById('sky'), x = cv.getContext('2d'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, st = [], links = [];
+  function build(){
+    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    const n = Math.round(W * H / 4200);
+    st = Array.from({ length:n }, () => ({ x:Math.random() * W, y:Math.random() * H, r:Math.random() * 1.4 + .3, o:Math.random() * 6, c:Math.random() < .5 ? '#f2a74b' : (Math.random() < .5 ? '#ffffff' : '#9fc4ff'), v:Math.random() * .6 + .2 }));
+    links = []; for (let i = 0; i < st.length; i++){ let b = -1, d = 1e9; for (let j = 0; j < st.length; j++){ if (i === j) continue; const dd = (st[i].x - st[j].x) ** 2 + (st[i].y - st[j].y) ** 2; if (dd < d){ d = dd; b = j; } } if (d < 7000) links.push([i, b]); }
+  }
+  function draw(t){
+    x.clearRect(0, 0, W, H);
+    x.strokeStyle = 'rgba(242,167,75,.09)'; x.lineWidth = 1; x.beginPath();
+    for (const [a, b] of links){ x.moveTo(st[a].x, st[a].y); x.lineTo(st[b].x, st[b].y); } x.stroke();
+    for (const s of st){ x.globalAlpha = .3 + .6 * Math.abs(Math.sin(t / 2600 * s.v + s.o)); x.fillStyle = s.c; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+    if (!reduced) requestAnimationFrame(draw);
+  }
+  build(); addEventListener('resize', build); requestAnimationFrame(draw);
 })();
 </script>
 </body>

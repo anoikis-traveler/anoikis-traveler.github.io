@@ -58,13 +58,13 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - `tools/wh-residency/update.py` + `.github/workflows/wh-residents.yml` : le bot met à jour les données WH residents
   chaque lundi à 04:23 UTC (commits « WH residents: data update »). On ne modifie pas ces fichiers de données à la main.
 
-## Présentation du site (accueil et guide)
-- Le site ne doit pas passer pour un simple mapper de WH : l'accroche couvre tous les outils.
-- Accueil (`index.html`, textes `T` + `Object.assign` « four themes », clés `data-t`) : 4 cartes par thème, avec liens directs :
-  Carte & wormholes (Carte, Habitants des WH) · Transport & sauts (Planificateur de sauts, Route des assets) ·
-  Commerce (Estimation, Routes commerciales, Contrats, Prix d'achat max, Acheter pour recycler) · Industrie & pilotes (Planificateur de PI, Fitting, Mail).
-  Un nouvel outil = un lien dans le bon thème (4 langues) + l'accroche `lead` si c'est un outil majeur.
-- Guide : `hero_tag` / `hero_sub` (dernières définitions) présentent aussi l'ensemble des outils.
+## Page d'accueil (06/12/2026)
+- `index.html` (racine) présente **uniquement la v3** (`/v3/`), à la demande du propriétaire : rien sur les autres outils.
+  Script de redirection en tête de `<head>` (retours de connexion EVE par préfixe de `state`, `?demo` → `v3/?demo`, anciens liens `?…`/`#config=` → `map/`).
+- Pas de `site-nav.js` (sa bannière liste tous les outils). Langues en/fr/de/es : l'anglais est dans la page, `T.fr/de/es` (`data-i18n`, `data-i18n-html`), choix gardé dans `at.lang`.
+- Visage animé `img/home/face.mp4` (+ `face.jpg`), captures `img/home/galaxy.jpg`, `chain.jpg`, `route.jpg`, `jumps.jpg` (démo v3, 1600×900, encart pub masqué).
+- Ancienne page d'accueil (4 thèmes, tous les outils) supprimée ; les outils v2 restent en ligne à leurs adresses.
+- Une fonction ajoutée ou retirée de la v3 = mettre à jour les cartes de l'accueil (4 langues).
 
 ## Carte : la v2 partout (02/12/2026)
 - Le lien « Carte » de la bannière, l'accueil, le guide et la démo mènent à `/v2/`. `/regions/` (v1) renvoie vers `/v2/`
@@ -223,7 +223,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 
 ## Carte v3 en test : `/v3/` (06/12/2026)
 - Copie de l'aperçu « Anoikis Traveler · UI preview » (mapper v6.4 refait : docks de widgets, vue galaxie `galaxy.js`, widgets WH residents et route des assets).
-  Non liée depuis le site, `noindex`, exclue dans `robots.txt` : version de test du propriétaire.
+  Version principale depuis le 06/12/2026 : liée depuis l'accueil, indexée (dans `sitemap.xml`, plus de `noindex` ni d'exclusion dans `robots.txt`).
 - Connexion EVE : `redirect_uri` = racine du site ; le `state` commence par `m3`, et `index.html` (racine) renvoie ces retours vers `v3/`.
   `appUrl` = la page elle-même (barre d'adresse, liens de config). `site.json` est lu à la racine (`../site.json`) : même carte partagée que `/map/` et `/v2/`.
 - `?demo` lance la démo (`DEMO_ONLY`), comme `/map/`.
