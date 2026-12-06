@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WH residents · Anoikis Traveler</title>
+<meta name="description" content="EVE Online: which wormholes are inhabited, and by which corporation or alliance? A year of killmails, plus residents you certify.">
+<link rel="canonical" href="https://anoikistraveler.com/v3/wh-residents/">
+<style>
+:root{
+  --bg:#05080f; --panel:#0b1120; --panel2:#0e1526; --line:#1d2740; --line-hi:#2c3c5e;
+  --text:#e2e8f3; --dim:#8d9ab4; --accent:#f2a74b; --hud:#38c8ff; --ok:#5fd68a; --warn:#f2c14b; --bad:#ef5a5a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+h2{font-family:"Saira Condensed","Arial Narrow",sans-serif}
+main{max-width:1500px;margin:0 auto;padding:16px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:1.15rem;letter-spacing:.05em;text-transform:uppercase}
+label{font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:4px}
+input,select{background:var(--panel2);border:1px solid var(--line-hi);color:var(--text);border-radius:4px;padding:8px 10px;font:inherit;width:100%}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+button{font:inherit;cursor:pointer;background:var(--panel2);border:1px solid var(--line-hi);color:var(--text);border-radius:4px;padding:8px 12px}
+button:hover{border-color:var(--dim)}
+button.primary{background:linear-gradient(180deg,#ffbf6a,#e08f2c);color:#1a0f02;border-color:#ffcf8a;font-weight:600}
+button.primary:hover{box-shadow:0 0 14px rgba(242,167,75,.4)}
+button.small{padding:4px 8px;font-size:12px}
+button.on{background:var(--accent);color:#1b1206;border-color:var(--accent)}
+.hint{font-size:12px;color:var(--dim);margin:8px 0 0}
+.row{display:flex;gap:8px;align-items:center}
+.seg{display:inline-flex;gap:2px;border:1px solid var(--line-hi);border-radius:4px;padding:2px}
+.seg button{border:0;padding:4px 10px;font-size:12px;background:none;width:auto}
+.listhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.listhead #listQ{flex:1;min-width:160px}
+.meta{font-size:13px;color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font:500 10px "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:5px 7px;border-bottom:1px solid var(--line)}
+td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:hover td{background:rgba(56,200,255,.04)}
+.r{text-align:right}.num{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.bd{display:inline-block;padding:1px 7px;border-radius:3px;font-size:11.5px;border:1px solid var(--line);white-space:nowrap}
+.bd.lik{color:var(--ok);border-color:#24533a;background:rgba(95,214,138,.1)}
+.bd.pos{color:var(--warn);border-color:#5a4d1f;background:rgba(242,201,75,.08)}
+.bd.rec{color:var(--dim)}
+.verdict{display:flex;gap:10px;padding:10px 12px;border-radius:5px;border:1px solid var(--line);margin:0 0 10px}
+.verdict.good{border-color:#24533a;background:rgba(95,214,138,.08)}
+.verdict.fair{border-color:#5a4d1f;background:rgba(242,201,75,.06)}
+.verdict.bad{border-color:#5a2a2a;background:rgba(239,90,90,.06)}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cats span{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:3px;padding:2px 7px;font-size:12px;color:var(--dim)}
+.cats b{color:var(--text)}
+.empty{text-align:center;color:var(--dim);padding:40px 16px}
+.empty h3{font-family:"Saira Condensed",sans-serif;color:var(--text);margin:0 0 6px}
+#out{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-height:300px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0e1526;border:1px solid var(--line-hi);color:var(--text);padding:8px 14px;border-radius:5px;display:none;z-index:20}
+#toast.err{border-color:var(--bad);color:#ffd5d5}
+.ad-in{min-height:90px} .ad-ph{display:grid;place-items:center;height:90px;font:500 11px ui-monospace,monospace;color:var(--dim);border:1px dashed var(--line)}
+@media (max-width:860px){ main{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Search the database</h2>
+      <form id="f" autocomplete="off">
+        <label>A wormhole, a corporation or an alliance
+          <input id="q" placeholder="J123456, a corporation or an alliance name" spellcheck="false"></label>
+        <div class="row" style="margin-top:8px"><button type="submit" class="primary" style="flex:1">Search</button><button type="button" id="btnList" title="Back to the list of inhabited wormholes">◀ List</button></div>
+      </form>
+      <p class="hint">The ratings come from a year of killmails: a corporation that fights and loses ships in the same hole, on many days and months, with several pilots, most probably lives there. <b>Likely</b> and <b>possible</b> are clues, not proof.</p>
+    </section>
+    <section class="card">
+      <h2>Certify a resident</h2>
+      <form id="cf" autocomplete="off">
+        <label>Wormhole<input id="cSys" placeholder="J123456" spellcheck="false"></label>
+        <label style="margin-top:8px">Corporation or alliance (exact name)<input id="cWho" placeholder="Name as in EVE" spellcheck="false"></label>
+        <button type="submit" class="primary" style="margin-top:8px;width:100%">✓ Certify as resident</button>
+      </form>
+      <p class="hint">You know who lives there: it goes to the WH holders list of the map, shown as <b>verified</b>.</p>
+      <input id="certQ" type="search" placeholder="Search the certified list…" autocomplete="off" spellcheck="false" style="margin-top:8px;display:none" aria-label="Search the certified list">
+      <div id="certList" style="max-height:340px;overflow:auto"></div>
+    </section>
+    <aside data-ad="tool" aria-label="Advertisement" hidden style="text-align:center;margin-bottom:14px">
+      <span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px">Advertisement</span>
+      <div class="ad-in"></div></aside>
+  </div>
+  <div id="out" aria-live="polite"><p class="dim" style="padding:20px">Loading the inhabited wormholes…</p></div>
+</main>
+<div id="toast" role="status"></div>
+<script src="/ads.js?v=5"></script>
+<script src="wh.js?v=1"></script>
+</body>
+</html>
