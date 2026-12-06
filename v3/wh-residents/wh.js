@@ -207,6 +207,7 @@ async function go(q){
 
 /* ---------- Certify by hand: a wormhole and who lives there ---------- */
 function drawCertList(){
+  if (!$('#certList')) return;   // page v3 : la liste des certifiés est dans l'onglet ✓ Certified du tableau
   const q = lj(KCERT, []).filter(o => o.op === 'add'), h = lj(KHOLD, {}), rows = [];
   for (const o of q) rows.push({ sys:o.sys, sn:o.sn, ...o.h, t:o.t || 0 });
   for (const [sy, r] of Object.entries(h)){ const hs = Array.isArray(r.holders) && r.holders.length ? r.holders : r.holder ? [r.holder] : [];
@@ -221,7 +222,7 @@ function drawCertList(){
   box.querySelectorAll('[data-opensys]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.opensys); });
   box.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => { const [k, i, sy] = b.dataset.undo.split('|'); const r = live.find(x => x.sys === sy && String(x.id) === i && x.kind === k); setCert(sy, sname({ sys:sy, sn:r && r.sn }), k, Number(i), r ? r.name : '', false); drawCertList(); });
 }
-$('#certQ').oninput = drawCertList;
+if ($('#certQ')) $('#certQ').oninput = drawCertList;
 $('#cf').onsubmit = async e => {
   e.preventDefault();
   const sysQ = $('#cSys').value.trim().toUpperCase(), who = $('#cWho').value.trim(); if (!sysQ || !who) return toast('Give the wormhole and the name', true);
