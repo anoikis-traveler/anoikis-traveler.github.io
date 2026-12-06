@@ -339,7 +339,10 @@
   $('#arChar').onchange = e => { CFG.char = e.target.value; saveCfg(); fillChars(); };
   $('#arStart').value = CFG.start || '';
   seg('data-armode', CFG.mode, v => { CFG.mode = v; saveCfg(); replan(); });
-  seg('data-arsec', CFG.sec || 'hs', setSec);
+  // systèmes autorisés : niveaux cumulés (+ Null comprend le low-sec et le high-sec), donc tous les niveaux inclus sont allumés
+  { const LV = ['hs', 'ls', 'ns'], bs = [...box.querySelectorAll('[data-arsec]')];
+    const show = v => bs.forEach(b => b.setAttribute('aria-pressed', String(LV.indexOf(b.dataset.arsec) <= LV.indexOf(v))));
+    show(CFG.sec || 'hs'); bs.forEach(b => b.onclick = () => { show(b.dataset.arsec); setSec(b.dataset.arsec); }); }
   const radSync = () => { $('#arRad').disabled = !CFG.radOn; $('#arRadOn').checked = !!CFG.radOn; $('#arRad').value = CFG.rad; };
   const radChange = () => { CFG.radOn = $('#arRadOn').checked; CFG.rad = Math.max(1, Math.min(99, Number($('#arRad').value) || 10)); saveCfg(); radSync();
     if (STATE){ STATE.regions = regionList(STATE.data, STATE.start); drawRegions(); replan(); } };

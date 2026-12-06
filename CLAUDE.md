@@ -98,6 +98,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 
 ## Route des assets (`v2/asset-route/route.js`)
 - Option « Systèmes autorisés » (`CFG.sec` dans `route.cfg`) : `hs` high-sec seulement (défaut), `ls` + low-sec (sécu > 0), `ns` + null-sec.
+  Les boutons s'allument de façon cumulée (+ Null allume aussi High-sec et + Low), dans `route.js` comme dans le widget de la v3.
   L'espace wormhole est toujours exclu. `allowed()` remplace `isHS` pour les stations, les chemins (BFS, cache vidé à chaque changement) et le départ.
 - Volume par station et par système (ligne orange sous le nom du système, tuiles « Volume, hors vaisseaux » et « Vaisseaux ») :
   volumes emballés de `appraisal/data/types.json` ; les vaisseaux (catégorie Ship) sont comptés mais leur volume exclu, ainsi que les
@@ -165,7 +166,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
     si l'alliance qui tient la souveraineté change (pas à chaque saut dans la même souveraineté). Une seule phrase (`atVoice('travel', '', { region, sov })`).
   - Test : `?demo&voice=1&lang=fr` ; le pilote de démo entre dans J000900 (~45 s), puis 1DQ1-A (Delve, ~53 s), puis Jita (~68 s).
     Pour le cas WH, ajouter J000900 dans `localStorage` `whmap.reg.holders.demo`.
-- Versions : `site-nav.js?v=33` dans toutes les pages (charge `/v2/i18n.js?v=24`), `jp.js?v=19`, `app.js?v=5`, `route.js?v=5`, `trade.js?v=7`.
+- Versions : `site-nav.js?v=33` dans toutes les pages (charge `/v2/i18n.js?v=24`), `jp.js?v=19`, `app.js?v=5`, `route.js?v=6`, `trade.js?v=7`.
 
 ## Carte : « Follow me » en entrant dans un WH (04/12/2026)
 - Un WH qui n'est pas encore sur la carte n'a ni région ni chaîne : `onMove()` ne pouvait rien ouvrir, et le système ne changeant plus,
@@ -223,7 +224,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).
 - Widget Pilots : le bouton de repli ferme tout le widget (classe `folded`), pas seulement la liste.
 - **Route dans la galaxie** (06/12/2026) : après un Set dest. / Add waypoint réussi (`setDestination()` de `v3/index.html`, et la tournée de
-  `asset-route-widget.js?v=2`), `AnoikisGalaxy.route(id, add)` dessine le plus court chemin par les portes (`bfsRoute`, arêtes `G.g`) depuis le système
+  `asset-route-widget.js?v=3`), `AnoikisGalaxy.route(id, add)` dessine le plus court chemin par les portes (`bfsRoute`, arêtes `G.g`) depuis le système
   du pilote (ou le dernier point de passage). Pilote en W-space : les trous de la carte servent d'abord jusqu'à une sortie. Carte « ▶ Route » dans la galaxie :
   sauts, points de passage, low/null-sec traversés, bouton « Dim galaxy » (voile sur le reste de la galaxie, réglage `routeDim`), ⤢ Fit, ✕.
   En démo, les boutons Set dest. marchent et montrent la route sans rien envoyer au jeu.

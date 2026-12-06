@@ -328,8 +328,10 @@ function setup(){
   $('#ret').checked = !!CFG.ret;
   $('#go').onclick = run;
   document.querySelectorAll('[data-mode]').forEach(b => { const f = b.onclick; b.onclick = () => { f(); replan(); }; });
-  document.querySelectorAll('[data-sec]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.sec === (CFG.sec || 'hs')));
-    b.onclick = () => { document.querySelectorAll('[data-sec]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); setSec(b.dataset.sec); }; });
+  // niveaux cumulés : + Null comprend le low-sec et le high-sec, donc tous les niveaux inclus sont allumés
+  { const LV = ['hs', 'ls', 'ns'], bs = [...document.querySelectorAll('[data-sec]')];
+    const show = v => bs.forEach(b => b.setAttribute('aria-pressed', String(LV.indexOf(b.dataset.sec) <= LV.indexOf(v))));
+    show(CFG.sec || 'hs'); bs.forEach(b => b.onclick = () => { show(b.dataset.sec); setSec(b.dataset.sec); }); }
   $('#ret').onchange = replan;
   loadMap().then(fillSysList);
 }
