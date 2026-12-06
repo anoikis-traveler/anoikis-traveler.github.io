@@ -223,6 +223,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Aucune chaîne cochée dans « Wormhole chains » : le panneau ANOIKIS · W-SPACE n'est pas dessiné (`panelRect()` renvoie une largeur nulle, `drawPanel` s'arrête)
   et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).
 - Widget Pilots : le bouton de repli ferme tout le widget (classe `folded`), pas seulement la liste.
+- `.widget.folded .w-body{display:none!important}` : un widget replié cache tout son contenu, même si une règle propre au widget fixe `display` (cas de Top probers, `#probeCard .w-body{display:grid}`).
 - **Route dans la galaxie** (06/12/2026) : après un Set dest. / Add waypoint réussi (`setDestination()` de `v3/index.html`, et la tournée de
   `asset-route-widget.js?v=3`), `AnoikisGalaxy.route(id, add)` dessine le plus court chemin par les portes (`bfsRoute`, arêtes `G.g`) depuis le système
   du pilote (ou le dernier point de passage). Pilote en W-space : les trous de la carte servent d'abord jusqu'à une sortie. Carte « ▶ Route » dans la galaxie :

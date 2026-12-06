@@ -389,7 +389,7 @@ header.hud button.ico{width:30px;padding-left:0;padding-right:0;font-family:var(
 .w-fold{flex:none;width:24px;height:22px;padding:0;display:grid;place-items:center;border:1px solid var(--line);background:rgba(0,0,0,.3);font-size:11px}
 .w-fold .chev{transition:transform .2s;display:inline-block}
 .w-fold[aria-expanded="false"] .chev{transform:rotate(-90deg)}
-.widget.folded .w-body{display:none}
+.widget.folded .w-body{display:none!important}   /* plus fort que les règles par widget (ex. #probeCard .w-body{display:grid}) */
 .w-body{padding:11px 12px 12px;display:grid;gap:10px;min-width:0}
 #dockBottom .w-body{max-height:176px;padding-bottom:16px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line-hi) transparent}
 .widget.dragging{opacity:.92;box-shadow:0 0 0 1px var(--hud),0 0 26px rgba(56,200,255,.45);z-index:5}
