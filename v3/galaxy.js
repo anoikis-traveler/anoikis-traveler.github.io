@@ -298,7 +298,12 @@
   function chainSel(){
     const s = store.get().chains;
     if (s && s.all) return new Set(overlay.chains.map(c => c.key));
-    if (s && Array.isArray(s.keys)) return new Set(s.keys);
+    if (s && Array.isArray(s.keys)){
+      // Follow me : la chaîne où se trouve le pilote suivi est toujours affichée (un nouveau trou forme une nouvelle chaîne, pas encore cochée)
+      const set = new Set(s.keys), b = window.AnoikisBridge, mine = overlay.chains.find(c => c.hasMe);
+      if (mine && b && b.follow && b.follow()) set.add(mine.key);
+      return set;
+    }
     const mine = overlay.chains.find(c => c.hasMe) || overlay.chains[0];
     return new Set(mine ? [mine.key] : []);
   }

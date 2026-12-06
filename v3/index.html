@@ -2840,6 +2840,10 @@ function showAssetAlert(sysId, range, near, why){
 /* Ajoute le système, la connexion depuis le système précédent et une ligne de journal (si le droit de modifier le permet) */
 async function moveChar(prev, id, info, who){
   if (!canEdit()) return;
+  // entrée dans un WH depuis un système qui n'est pas sur la carte : on ajoute aussi ce système (la sortie), pour que le trou soit relié
+  if (prev != null && prev != id && !map.nodes[prev] && !map.nodes[id]){
+    try{ const d = info || await systemInfo(id); if (isJ(d.cls)) await ensureNode(prev, null); }catch(e){}
+  }
   await ensureNode(id, map.nodes[prev] ? prev : (map.nodes[me.current] ? me.current : null), info);
   if (prev != null && map.nodes[prev] && prev != id && !linkBetween(prev, id)){
     const gate = info ? !!info.gate : await gateConnected(prev, id);
@@ -4328,7 +4332,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
 /* Passerelle en lecture seule pour la vue galaxie (galaxy.js) */
 window.AnoikisBridge = Object.freeze({
   chain: () => map.nodes, links: () => map.links, pilots: () => activePilotsMap(), me: () => me.current,
-  home: () => cfg.home, focus: id => { if (cfg.view !== 'vol') center(); focusSystem(id); }, dest: id => setDestination(id),
+  follow: () => followOn(), home: () => cfg.home, focus: id => { if (cfg.view !== 'vol') center(); focusSystem(id); }, dest: id => setDestination(id),
   toast: (m, e) => toast(m, e), render: () => { render(); if (cfg.view !== 'vol') center(); },
   selected: () => (sel && sel.kind === 'node' && map.nodes[sel.id]) ? { id:String(sel.id), name:map.nodes[sel.id].name, cls:map.nodes[sel.id].cls } : null,
   current: () => (me.current && map.nodes[me.current]) ? { id:String(me.current), name:map.nodes[me.current].name, cls:map.nodes[me.current].cls } : null,
@@ -4442,7 +4446,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=8"></script>
+<script src="galaxy.js?v=9"></script>
 <script src="residents-widget.js"></script>
 <script src="asset-route-widget.js?v=3"></script>
 <script>
