@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* skin chosen in this browser, applied before the page paints (?skin=… to try one) */
+(function(){ try{ const q = new URLSearchParams(location.search).get('skin'); if (q != null) localStorage.setItem('anoikis.skin', q === 'default' ? '' : q);
+  const s = localStorage.getItem('anoikis.skin'); if (s) document.documentElement.dataset.skin = s; }catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anoikis Traveler · Map v3</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5.3.0/600.css">
@@ -899,6 +902,92 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 .fsw .w-head a.fs-out:hover{border-color:var(--hud);color:#fff}
 .fsw iframe{flex:1;min-height:0;width:100%;border:0;background:#05080f;display:block}
 #jpCard .jp-body{position:relative;padding:0}
+/* ---------- Skin picker ---------- */
+#skinMenu{position:fixed;z-index:80;min-width:230px;background:var(--panel-solid);border:1px solid var(--line-hi);box-shadow:0 10px 30px rgba(0,0,0,.6);padding:6px;display:grid;gap:4px}
+#skinMenu[hidden]{display:none}
+#skinMenu .sk-h{font-family:var(--mono);font-size:9.5px;letter-spacing:.26em;text-transform:uppercase;color:var(--dim);padding:4px 6px 2px}
+#skinMenu button{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;text-align:left;clip-path:none;padding:6px 8px;text-transform:none;letter-spacing:.02em}
+#skinMenu button i{height:26px;border:1px solid rgba(255,255,255,.18)}
+#skinMenu button b{display:block;font-family:var(--display);font-size:14px;letter-spacing:.1em;text-transform:uppercase}
+#skinMenu button small{display:block;font-family:var(--body);font-size:11px;color:var(--dim)}
+#skinMenu button[aria-checked="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+
+/* =====================================================================
+   SKIN « INDUSTRIAL » : acier brossé gris, rivets, bandes de danger, ambre
+   (html[data-skin="industrial"] ; la carte galaxie garde son fond spatial)
+   ===================================================================== */
+html[data-skin="industrial"]{
+  --bg:#16181b; --panel:linear-gradient(180deg,#34383d,#2a2d31); --panel-solid:#25282c; --panel-2:#2e3236; --line:#43484f; --line-hi:#6a7078;
+  --text:#eceef0; --dim:#a3a9b0; --accent:#ffb21e; --accent-2:#ffd27a; --hud:#d7dde3; --hud-dim:#6f7780;
+  --glow-a:0 0 0 transparent; --glow-h:0 0 0 transparent;
+  --brand:"Saira Condensed","Arial Narrow",sans-serif;
+  --metal:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(180deg,#3d4146 0%,#2c2f33 55%,#26292c 100%);
+  --hazard:repeating-linear-gradient(135deg,#ffb21e 0 8px,#1c1d1f 8px 16px);
+}
+html[data-skin="industrial"] body{background:#141618}
+html[data-skin="industrial"] body::before{background:
+  repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),
+  radial-gradient(ellipse 80% 60% at 50% 0%,rgba(255,255,255,.06),transparent 70%),linear-gradient(180deg,#1d2023,#121416)}
+html[data-skin="industrial"] body::after{display:none}
+/* boutons : plaques d'acier, coins droits */
+html[data-skin="industrial"] button{background:linear-gradient(180deg,#575c63,#3b3f45 52%,#33373c);border:1px solid #6e747c;border-top-color:#8a9098;border-bottom-color:#25282b;
+  color:#f1f3f5;clip-path:none;border-radius:2px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.5);text-shadow:0 1px 0 rgba(0,0,0,.6)}
+html[data-skin="industrial"] button:hover{border-color:var(--accent);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 1px rgba(255,178,30,.35)}
+html[data-skin="industrial"] button.primary{background:linear-gradient(180deg,#ffc94d,#f09a0c);color:#1b1305;border-color:#ffd77f;text-shadow:none}
+html[data-skin="industrial"] button[aria-pressed="true"]{background:linear-gradient(180deg,#2a2d31,#33373c);border-color:var(--accent);color:var(--accent-2);box-shadow:inset 0 2px 4px rgba(0,0,0,.55)}
+html[data-skin="industrial"] .plink{background:none;border:0;box-shadow:none;text-shadow:none}
+html[data-skin="industrial"] input,html[data-skin="industrial"] select,html[data-skin="industrial"] textarea{background:#1a1c1f;border:1px solid #555a61;border-top-color:#0e0f10;border-radius:2px;color:#eceef0;box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
+html[data-skin="industrial"] input:focus,html[data-skin="industrial"] select:focus,html[data-skin="industrial"] textarea:focus{border-color:var(--accent);box-shadow:inset 0 1px 3px rgba(0,0,0,.6),0 0 0 1px rgba(255,178,30,.4)}
+/* barre du haut : poutre d'acier avec bande de danger */
+html[data-skin="industrial"] header.hud{background:var(--metal);border-bottom:1px solid #0d0e0f;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.55)}
+html[data-skin="industrial"] header.hud::after{height:5px;bottom:-5px;background:var(--hazard);opacity:.9}
+html[data-skin="industrial"] .brand{background:linear-gradient(90deg,rgba(0,0,0,.25),transparent)}
+html[data-skin="industrial"] .brand svg{filter:grayscale(.3) drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+html[data-skin="industrial"] header.hud h1{letter-spacing:.3em;text-shadow:0 1px 0 #000}
+html[data-skin="industrial"] header.hud h1 b{text-shadow:0 1px 0 #000}
+html[data-skin="industrial"] .hgroup{border-left:1px solid #1d1f22;box-shadow:inset 1px 0 0 rgba(255,255,255,.06)}
+html[data-skin="industrial"] .hgroup>.hl::before{background:var(--accent);box-shadow:none;border-radius:50%}
+html[data-skin="industrial"] .ver{border-color:#6a7078;color:#d7dde3;background:#1d1f22}
+/* docks et rails */
+html[data-skin="industrial"] .dock{background:linear-gradient(180deg,#1f2124,#18191c)}
+html[data-skin="industrial"] .dock-rail{background:var(--hazard);color:#111;font-weight:700;opacity:.85}
+html[data-skin="industrial"] .dock-rail:hover{opacity:1;box-shadow:none}
+html[data-skin="industrial"] .dock-rail .rl{background:#ffb21e;padding:6px 0}
+/* widgets : plaques d'acier rivetées */
+html[data-skin="industrial"] .widget{background:var(--metal);border:1px solid #5c6168;border-top-color:#7c828a;border-bottom-color:#1c1e20;clip-path:none;border-radius:3px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 8px rgba(0,0,0,.5)}
+html[data-skin="industrial"] .widget::before,html[data-skin="industrial"] .widget::after{content:"";position:absolute;top:6px;width:6px;height:6px;border-radius:50%;transform:none;
+  background:radial-gradient(circle at 35% 35%,#c9ced4,#5d6268 60%,#2b2e31);box-shadow:0 1px 0 rgba(255,255,255,.15),inset 0 -1px 1px rgba(0,0,0,.5)}
+html[data-skin="industrial"] .widget::before{right:6px;left:auto}
+html[data-skin="industrial"] .widget::after{left:6px}
+html[data-skin="industrial"] .w-head{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(0,0,0,.15));border-bottom:1px solid #1d1f22;box-shadow:0 1px 0 rgba(255,255,255,.06);padding-left:16px}
+html[data-skin="industrial"] .w-head h2{color:#f4f5f6;text-shadow:0 1px 0 #000;letter-spacing:.2em}
+html[data-skin="industrial"] .w-idx{color:#111;background:var(--accent);border-color:#c98510;font-weight:600}
+html[data-skin="industrial"] .w-head .w-meta{color:var(--accent-2)}
+html[data-skin="industrial"] .w-fold{background:#1d1f22}
+html[data-skin="industrial"] .w-body h3{color:var(--accent)}
+html[data-skin="industrial"] .widget.dragging{box-shadow:0 0 0 2px var(--accent),0 10px 26px rgba(0,0,0,.7)}
+html[data-skin="industrial"] .kv dt{background:rgba(0,0,0,.2)}
+html[data-skin="industrial"] .kv dt,html[data-skin="industrial"] .kv dd,html[data-skin="industrial"] table td{border-bottom-color:rgba(0,0,0,.35)}
+html[data-skin="industrial"] table th{color:var(--accent)}
+html[data-skin="industrial"] .box{background:rgba(0,0,0,.28);border-left-color:var(--accent)}
+html[data-skin="industrial"] .chip{background:rgba(0,0,0,.25)}
+html[data-skin="industrial"] .prow:hover,html[data-skin="industrial"] .htable tr.clk:hover td,html[data-skin="industrial"] .htable tr.open td{background:rgba(255,178,30,.08)}
+html[data-skin="industrial"] .prow:hover{border-left-color:var(--accent)}
+html[data-skin="industrial"] .tabs button{background:none;border:0;border-bottom:2px solid transparent;box-shadow:none;text-shadow:none}
+html[data-skin="industrial"] .tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:linear-gradient(180deg,transparent,rgba(255,178,30,.1))}
+html[data-skin="industrial"] .empty::before{color:var(--accent)}
+html[data-skin="industrial"] .pilot img,html[data-skin="industrial"] .pilot .ph{border:2px solid #6a7078;box-shadow:inset 0 0 0 1px #000}
+html[data-skin="industrial"] .adzone{background:repeating-linear-gradient(135deg,rgba(255,255,255,.025) 0 6px,transparent 6px 12px),#1b1d20}
+/* carte de chaîne : tôle sombre ; galaxie : panneaux en acier */
+html[data-skin="industrial"] #mapwrap{background:radial-gradient(circle at 1px 1px,#3a3f45 1px,transparent 1.5px) 0 0/28px 28px,linear-gradient(180deg,#1c1e21,#141618)}
+html[data-skin="industrial"] .gx-chains,html[data-skin="industrial"] .gx-card,html[data-skin="industrial"] .gx-legend,html[data-skin="industrial"] .gx-tip{background:rgba(40,43,47,.95);border-color:#6a7078;clip-path:none;border-radius:3px}
+html[data-skin="industrial"] .gx-chh{background:linear-gradient(90deg,rgba(255,178,30,.15),transparent)}
+html[data-skin="industrial"] .fsw,html[data-skin="industrial"] #skinMenu,html[data-skin="industrial"] .modal .box{background:#25282c}
+html[data-skin="industrial"] #demoTour{background:rgba(37,40,44,.97);border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.6)}
+html[data-skin="industrial"] #toast{background:#2c2f33;border-color:var(--accent)}
+html[data-skin="industrial"] *{scrollbar-color:#6a7078 #1a1c1f}
+
 #demoTour{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:900;width:min(560px,calc(100vw - 24px));background:rgba(6,10,20,.94);border:1px solid #f2a74b;box-shadow:0 0 28px rgba(242,167,75,.3);padding:12px 14px 14px;overflow:hidden}
 #demoTour .dt-h{display:flex;align-items:center;gap:10px}
 #demoTour #dtTitle{font-family:var(--display,"Saira Condensed",sans-serif);font-size:1.25rem;letter-spacing:.1em;text-transform:uppercase;color:#f2a74b}
@@ -920,7 +1009,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
       <ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#f2a74b" stroke-width="1.6" transform="rotate(-28 20 20)"/>
       <circle cx="20" cy="20" r="7" fill="url(#lgG)"/><circle cx="20" cy="20" r="2.4" fill="#03050a"/></svg>
     <div class="bt">
-      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v6.4</span></h1>
+      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.0</span></h1>
       <span class="sync" id="syncState" title="Sharing status">Local map</span>
     </div>
   </div>
@@ -992,6 +1081,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
       <input id="fileImport" type="file" accept=".json,application/json" hidden>
       <a class="btn ico discord" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener" title="Join the Anoikis Traveler Discord" aria-label="Join the Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg></a>
       <button id="btnHelp" type="button" class="ico" title="Help" aria-label="Help">?</button>
+      <button id="btnSkin" type="button" class="ico lbl" title="Skin: change the look of the map" aria-label="Skin" aria-haspopup="true">🎨<span> Skin</span></button>
       <button id="btnAccess" type="button" class="ico lbl" title="Access &amp; admin: who can open your map, map owners" aria-label="Access and admin" hidden>👥<span> Access</span></button>
       <button id="btnSetup" type="button" class="ico lbl" title="Settings (site lock, database rules)" aria-label="Settings">⚙<span> Settings</span></button>
       <button id="btnClear" type="button" class="danger">Clear map</button>
@@ -1369,8 +1459,8 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '6.9';         // à augmenter à chaque mise à jour du fichier
-const APP_DATE = '20/11/2026';
+const APP_VERSION = '1.0';         // à augmenter à chaque mise à jour du fichier
+const APP_DATE = '07/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
 const SSO = 'https://login.eveonline.com/v2/oauth';
@@ -4889,6 +4979,36 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
       const dock = card.closest('.dock'); if (dock) new MutationObserver(load).observe(dock, { attributes:true, attributeFilter:['class'] });
     } }
   if (OPEN[o]){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); show(OPEN[o]); }
+})();
+</script>
+<script>
+/* Skins : l'apparence de la carte, gardée dans ce navigateur (localStorage anoikis.skin) ; ?skin=industrial pour essayer */
+(function(){
+  const SKINS = [
+    { id:'', name:'Command deck', desc:'Sci-fi · deep blue and cyan', sw:'linear-gradient(135deg,#070c16 0 55%,#38c8ff 55% 75%,#f2a74b 75%)' },
+    { id:'industrial', name:'Industrial', desc:'Brushed steel grey · amber', sw:'repeating-linear-gradient(135deg,#ffb21e 0 5px,#1c1d1f 5px 10px) right/30% 100% no-repeat,linear-gradient(180deg,#5a5f66,#2c2f33)' }
+  ];
+  const btn = document.getElementById('btnSkin'); if (!btn) return;
+  const cur = () => document.documentElement.dataset.skin || '';
+  function apply(id){
+    if (!SKINS.some(s => s.id === id)) id = '';
+    if (id) document.documentElement.dataset.skin = id; else delete document.documentElement.dataset.skin;
+    try{ localStorage.setItem('anoikis.skin', id); }catch(e){}
+    menu.querySelectorAll('[data-skin]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.skin === id)));
+  }
+  const menu = document.createElement('div'); menu.id = 'skinMenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
+  menu.innerHTML = '<div class="sk-h">Skin</div>' + SKINS.map(s => `<button type="button" role="menuitemradio" data-skin="${s.id}"><i style="background:${s.sw}"></i><span><b>${s.name}</b><small>${s.desc}</small></span></button>`).join('');
+  document.body.appendChild(menu);
+  menu.addEventListener('click', e => { const b = e.target.closest('[data-skin]'); if (b){ apply(b.dataset.skin); menu.hidden = true; } });
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!menu.hidden){ menu.hidden = true; return; }
+    const r = btn.getBoundingClientRect(); menu.hidden = false;
+    menu.style.top = (r.bottom + 6) + 'px'; menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)) + 'px';
+  });
+  document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; });
+  apply(cur());
 })();
 </script>
 </body>
