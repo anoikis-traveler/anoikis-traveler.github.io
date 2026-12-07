@@ -30,7 +30,7 @@
   const dotlan = i => 'https://evemaps.dotlan.net/system/' + encodeURIComponent(NAMES[i].replace(/ /g, '_'));
 
   /* ---------- Activité (ESI, dernière heure) ---------- */
-  let act = null, actAt = 0, loading = false, err = '';
+  let act = null, prev = null, actAt = 0, nextAt = 0, loadT = 0, loading = false, err = '';
   async function load(){
     if (loading) return; loading = true; err = ''; render();
     try{
@@ -39,9 +39,16 @@
       const kills = await k.json(), jumps = await j.json(), m = new Map();
       for (const x of kills) m.set(x.system_id, { ship:x.ship_kills | 0, pod:x.pod_kills | 0, npc:x.npc_kills | 0, jumps:0 });
       for (const x of jumps){ const o = m.get(x.system_id) || { ship:0, pod:0, npc:0, jumps:0 }; o.jumps = x.ship_jumps | 0; m.set(x.system_id, o); }
-      act = m; actAt = Date.parse(k.headers.get('Last-Modified') || '') || Date.now();
-    }catch(e){ err = 'CCP data unavailable, retrying soon.'; }
+      const at = Date.parse(k.headers.get('Last-Modified') || '') || Date.now();
+      if (act && at !== actAt) prev = act;   // nouvelle heure publiée : l'ancienne sert à la tendance ▲▼
+      act = m; actAt = at;
+      // prochaine relecture : juste après la prochaine publication de CCP (en-tête Expires), entre 2 et 20 min
+      const exps = [k, j].map(r => Date.parse(r.headers.get('Expires') || '') || 0).filter(x => x > Date.now());
+      const exp = exps.length ? Math.min(...exps) : 0;
+      nextAt = Date.now() + Math.min(20 * 60000, Math.max(2 * 60000, (exp ? exp - Date.now() : 10 * 60000) + 30000));
+    }catch(e){ err = 'CCP data unavailable, retrying soon.'; nextAt = Date.now() + 2 * 60000; }
     loading = false; render();
+    clearTimeout(loadT); loadT = setTimeout(load, Math.max(60000, nextAt - Date.now()));
   }
 
   /* ---------- Origine et distances ---------- */
@@ -100,6 +107,8 @@
 .act-row .f{grid-column:2 / 4;display:flex;gap:10px;font-family:var(--mono);font-size:10.5px;color:var(--dim)}
 .act-row .f span b{color:#eaf2ff;font-weight:500}
 .act-row .f .k b{color:#ff7a7a}.act-row .f .p b{color:#ffb27a}.act-row .f .r b{color:#9be37a}
+.act-row .tr{font-size:10px}.act-row .tr.up{color:#ff6b6b}.act-row .tr.dn{color:#5fd36a}
+.act-row .f u{text-decoration:none;color:#ff4d4d;font-weight:700;margin-left:2px}
 .act-bar{grid-column:2 / 4;height:3px;background:rgba(255,255,255,.05)}
 .act-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#ff5a5a)}`;
   document.head.appendChild(css);
@@ -107,6 +116,9 @@
   const rin = $('#actRange'), fin = $('#actFrom'), dl = $('#actSysList'), list = $('#actList'), stEl = $('#actSt');
   rin.value = st.range; fin.value = st.from;
   let lastSig = '';
+  // tendance par rapport à l'heure précédente publiée par CCP
+  const trend = r => { if (r.pv == null) return ''; const up = r.v > r.pv * 1.25 + 2, dn = r.v < r.pv * 0.75 - 2;
+    return up ? `<span class="tr up" title="More active than the previous hour (${Math.round(r.pv)} → ${Math.round(r.v)})">▲</span>` : dn ? `<span class="tr dn" title="Less active than the previous hour (${Math.round(r.pv)} → ${Math.round(r.v)})">▼</span>` : ''; };
   function render(){
     box.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === st.sort)));
     const o = origin(), meta = document.getElementById('actMeta');
@@ -116,18 +128,25 @@
     }
     if (!act){ stEl.textContent = err || 'Reading CCP activity data…'; list.innerHTML = ''; return; }
     const d = around(o.src, st.range), rows = [];
-    for (const [i, dist] of d){ if (isWh(i)) continue; const a = act.get(G.id[i]) || { ship:0, pod:0, npc:0, jumps:0 }; rows.push({ i, dist, a, v:val(a, st.sort) }); }
+    const gx = window.AnoikisGalaxy, live = new Map();
+    if (gx && gx.liveKills) for (const k of gx.liveKills(actAt)){ if (k.npc) continue; const o2 = live.get(k.sys) || { ship:0, pod:0 }; k.pod ? o2.pod++ : o2.ship++; live.set(k.sys, o2); }
+    for (const [i, dist] of d){ if (isWh(i)) continue;
+      const base = act.get(G.id[i]) || { ship:0, pod:0, npc:0, jumps:0 }, lv = live.get(G.id[i]) || { ship:0, pod:0 };
+      const a = { ship:base.ship + lv.ship, pod:base.pod + lv.pod, npc:base.npc, jumps:base.jumps, lship:lv.ship, lpod:lv.pod };
+      const pa = prev ? prev.get(G.id[i]) : null, pv = prev ? val(pa || { ship:0, pod:0, npc:0, jumps:0 }, st.sort) : null;
+      rows.push({ i, dist, a, v:val(a, st.sort), pv }); }
     rows.sort((x, y) => y.v - x.v || y.a.jumps - x.a.jumps || x.dist - y.dist);
     const top = rows.slice(0, 40), max = Math.max(1, top.length ? top[0].v : 1);
-    const t = new Date(actAt);
-    stEl.textContent = `${rows.length} systems within ${st.range} jump${st.range > 1 ? 's' : ''} of ${o.label} · data of ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` + (err ? ' · ' + err : '');
+    const hm = x => { const t = new Date(x); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); };
+    const liveOn = gx && gx.liveOn && gx.liveOn();
+    stEl.textContent = `${rows.length} systems within ${st.range} jump${st.range > 1 ? 's' : ''} of ${o.label} · CCP hour of ${hm(actAt)}` + (nextAt ? `, next ~${hm(nextAt)}` : '') + (liveOn ? ' · + live kills since' : ' · live kills off (☠ Live kills)') + (err ? ' · ' + err : '');
     if (meta) meta.textContent = rows.length ? NAMES[top[0].i] : '';
     list.innerHTML = top.map((r, n) => { const i = r.i, s = secR(G.sec[i]);
       return `<div class="act-row" data-i="${i}" title="Show ${esc(NAMES[i])} on the map">
         <span class="n">${n + 1}</span>
-        <span class="s"><b>${esc(NAMES[i])}</b><i style="color:${secCol(i)}">${s.toFixed(1)}</i><em>${r.dist ? r.dist + ' j' : 'here'} · ${esc(REGN[G.r[i]])}</em></span>
+        <span class="s"><b>${esc(NAMES[i])}</b>${trend(r)}<i style="color:${secCol(i)}">${s.toFixed(1)}</i><em>${r.dist ? r.dist + ' j' : 'here'} · ${esc(REGN[G.r[i]])}</em></span>
         <a href="${dotlan(i)}" target="_blank" rel="noopener" title="Open ${esc(NAMES[i])} on Dotlan">dotlan ↗</a>
-        <span class="f"><span class="k" title="Ships destroyed by players">⚔ <b>${r.a.ship}</b></span><span class="p" title="Pods destroyed">☠ <b>${r.a.pod}</b></span><span class="r" title="NPCs killed (ratting)">⚙ <b>${r.a.npc}</b></span><span title="Ship jumps">⇄ <b>${r.a.jumps}</b></span></span>
+        <span class="f"><span class="k" title="Ships destroyed by players (CCP hour + live from zKillboard)">⚔ <b>${r.a.ship}</b>${r.a.lship ? `<u>+${r.a.lship}</u>` : ''}</span><span class="p" title="Pods destroyed">☠ <b>${r.a.pod}</b>${r.a.lpod ? `<u>+${r.a.lpod}</u>` : ''}</span><span class="r" title="NPCs killed (ratting)">⚙ <b>${r.a.npc}</b></span><span title="Ship jumps">⇄ <b>${r.a.jumps}</b></span></span>
         <span class="act-bar"><i style="width:${Math.max(2, Math.round(r.v / max * 100))}%"></i></span>
       </div>`; }).join('') || '<span class="empty">No system in range.</span>';
   }
@@ -145,8 +164,8 @@
     if (g){ if (!g.on()) document.getElementById('btnGalaxy')?.click(); setTimeout(() => g.follow(G.id[i]), 80); }
     else if (b) b.toast(NAMES[i]);
   });
-  // la position du pilote change : on recalcule ; les données CCP sont relues toutes les 10 minutes
+  // la position du pilote change : on recalcule ; kills en direct ajoutés toutes les 30 s ; données CCP relues à chaque publication
   setInterval(() => { const b = window.AnoikisBridge, sig = b ? String(b.me()) + '|' + Object.keys(b.chain() || {}).length : ''; if (sig !== lastSig){ lastSig = sig; render(); } }, 4000);
-  setInterval(load, 10 * 60000);
+  setInterval(render, 30000);
   load();
 })();

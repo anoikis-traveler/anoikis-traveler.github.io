@@ -1580,9 +1580,9 @@
   renderLk();
   if (lkCfg.on) lkStart();
 
-  /* ---------- Alarmes intel (widget Intel alarm) : halo rouge clignotant, 3 minutes ---------- */
+  /* ---------- Alarmes intel (widget Intel alarm) : halo rouge clignotant, 2 minutes ---------- */
   const ALERTS = new Map();   // index -> { t, until }
-  function addAlert(id, ms){ const i = idxOf(id); if (i < 0) return; const t = Date.now(); ALERTS.set(i, { t, until:t + (ms || 180000) }); kick(); draw(); }
+  function addAlert(id, ms){ const i = idxOf(id); if (i < 0) return; const t = Date.now(); ALERTS.set(i, { t, until:t + (ms || 120000) }); kick(); draw(); }
   function drawAlerts(now, underPanel, rad){
     if (!ALERTS.size) return;
     const wall = Date.now();
@@ -1633,8 +1633,11 @@
     nameOf: id => { const i = byId.get(String(id)); return i == null ? null : NAMES[i]; },
     regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; },
     route: (id, add) => setRoute(id, add), clearRoute: () => clearRoute(),
-    // alarme intel : halo rouge clignotant sur le système (3 minutes par défaut)
+    // alarme intel : halo rouge clignotant sur le système (2 minutes par défaut)
     alert: (id, ms) => addAlert(id, ms),
+    // kills reçus en direct de zKillboard depuis une date (widget Activity) : { sys, t, npc, pod }
+    liveKills: since => LK.filter(k => k.t >= (since || 0)).map(k => ({ sys:Number(k.sys), t:k.t, npc:k.npc, pod:k.ty === 670 || k.ty === 33328 })),
+    liveOn: () => lkCfg.on,
     // Follow me : la caméra va sur le système du pilote (k-space ; un WH est déjà montré dans le panneau W-space)
     follow: id => { const i = idxOf(id); if (i < 0 || ISWH[i]) return; flyTo({ x:X[i], y:Y[i], h:mode3d ? HH[i] : 0, k:Math.max(cam.k, kFit * 6) }); }
   });
