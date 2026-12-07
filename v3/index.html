@@ -178,7 +178,7 @@ svg#vol.panning{cursor:grabbing}
 .halo{fill:none;stroke:#fff;stroke-width:2;opacity:.6}
 @media (prefers-reduced-motion:no-preference){.halo{animation:pulse 2s ease-out infinite}}
 @keyframes pulse{0%{opacity:.7;stroke-width:2}100%{opacity:0;stroke-width:14}}
-.who{font-family:var(--mono);font-size:11px;fill:#fff}
+.who{font-family:var(--mono);font-size:14px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#03050a;stroke-width:4px;stroke-linejoin:round;letter-spacing:.02em}   /* noms des joueurs : gros et lisibles */
 .who.other{fill:var(--drift)}
 .link{stroke-width:3;fill:none}
 .link-hit{stroke:transparent;stroke-width:16;fill:none;cursor:pointer}
@@ -202,7 +202,7 @@ svg#vol.panning{cursor:grabbing}
 .mpsub{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:7px 10px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--bad);text-align:left}
 .mpsub .chev{margin-left:auto;transition:transform .2s}
 .mpsub[aria-expanded="false"] .chev{transform:rotate(-90deg)}
-.who .live{fill:var(--ok)} .who .dead{fill:var(--bad)}
+.who .live{fill:#5dff9c} .who .dead{fill:var(--bad)}
 .mpanel .prow{padding:4px 6px}
 .legend{position:absolute;left:12px;bottom:12px;background:rgba(14,20,36,.92);border:1px solid var(--line);padding:8px 10px;font-size:11.5px;display:grid;gap:4px;border-radius:3px}
 .legend span{display:flex;align-items:center;gap:8px}
@@ -336,7 +336,6 @@ header.hud form input{width:150px;border-right:0}
 header.hud .login{flex:none;display:flex;align-items:center;padding:0 14px;border-left:1px solid var(--line);margin-left:auto}
 header.hud .login button{padding:8px 16px}
 
-
 .brand .bt{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
 .brand .ver{font-size:9.5px;padding:1px 5px;vertical-align:middle;letter-spacing:.05em;margin-left:4px}
 .brand .sync{font-size:10px;padding:2px 8px 2px 18px;border-color:var(--line);background:rgba(0,0,0,.35)}
@@ -444,7 +443,6 @@ table td{border-bottom-color:rgba(26,42,66,.7)}
 .credits a{color:var(--accent)}
 #getMapSide{margin:0;border:0;padding:0}
 
-
 /* ---------- Zone partenaire (bandeau du bas, permanente) ---------- */
 .adzone{flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:10px 14px;border-left:1px solid var(--line);
   background:repeating-linear-gradient(135deg,rgba(56,200,255,.025) 0 6px,transparent 6px 12px),rgba(3,6,12,.7);min-height:150px}
@@ -453,7 +451,6 @@ table td{border-bottom-color:rgba(26,42,66,.7)}
 .ad-ph{display:grid;place-items:center;gap:4px;text-align:center;font-family:var(--mono);font-size:10px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase}
 .ad-ph b{font-family:var(--display);font-size:14px;letter-spacing:.2em;color:var(--hud)}
 @media (max-width:1500px){.ad-slot{width:300px}}
-
 
 /* Access / Settings : nom en clair quand la place le permet */
 header.hud button.ico.lbl{width:auto;padding-left:8px;padding-right:9px}
@@ -478,7 +475,6 @@ header.hud a.discord svg{width:17px;height:17px}
 @keyframes dshine{0%,70%{left:-60%}100%{left:130%}}
 .discord-row:hover{box-shadow:0 0 28px rgba(88,101,242,.8),inset 0 1px 0 rgba(255,255,255,.3)}
 .discord-row:focus-visible{outline:2px solid #fff;outline-offset:2px}
-
 
 /* ---------- En-tête : menus repliables ---------- */
 .hmenu{position:relative;justify-content:center;padding:0}
@@ -763,7 +759,6 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 #lockMsg .lbox{border-radius:0;border-color:var(--accent);box-shadow:var(--glow-a);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
 #lockMsg a.btn{border-radius:0}
 
-
 /* ---------- Vue galaxie ---------- */
 #galaxy{position:absolute;inset:0;width:100%;height:100%;display:none;touch-action:none;cursor:grab;outline:none}
 #galaxy.panning{cursor:grabbing}
@@ -880,7 +875,6 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
   #toast{left:12px;right:12px}
 }
 
-
 /* ---------- Widgets plein écran (planificateur de sauts, messagerie) : boutons dans la barre du haut ---------- */
 #gxSec{width:62px}
 /* carte de la route (Set dest.) dans la vue galaxie */
@@ -904,6 +898,9 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 .fsw .w-head a.fs-out{font-family:var(--mono);font-size:11px;color:var(--hud);text-decoration:none;border:1px solid var(--line);padding:3px 8px}
 .fsw .w-head a.fs-out:hover{border-color:var(--hud);color:#fff}
 .fsw iframe{flex:1;min-height:0;width:100%;border:0;background:#05080f;display:block}
+#jpCard .jp-body{position:relative;padding:0}
+#jpCard iframe{display:block;width:100%;height:560px;border:0;background:#05080f}
+#jpCard .fs-load{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 .fsw .fs-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 </style>
 </head>
@@ -944,8 +941,8 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
   </div>
 
   <div class="hgroup fsg">
-    <span class="hl">Transport</span>
-    <div class="hb"><button type="button" class="fsbtn" id="btnJP" data-fs="fsJP" aria-pressed="false" title="Jump planner: capitals, jump freighters and black ops (full screen)">⤳ Jump planner</button></div>
+    <span class="hl">Market</span>
+    <div class="hb"><button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Appraisal: paste any item list, get Jita, Amarr, Dodixie, Rens or Hek values (full screen)">💰 Appraisal</button></div>
   </div>
 
   <div class="hgroup hmenu" data-menu="log">
@@ -1039,31 +1036,49 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
         </div>
       </section>
 
-      <section class="widget" data-wid="trade" id="tradeCard">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Trade hubs route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">11</span><h2>Trade hubs route</h2><span class="w-meta" id="tradeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Trade hubs route panel"><span class="chev">▾</span></button></div>
-        <div class="w-body"><div id="tradeBody"><span class="empty">Loading…</span></div></div>
-      </section>
-
-      <section class="widget" data-wid="assets">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Asset route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">10</span><h2>Asset route</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Asset route panel"><span class="chev">▾</span></button></div>
-        <div class="w-body ar">
-          <label class="f">Character<select id="arChar"></select></label>
-          <div class="ar-cs"><span id="arCharSt"></span><button type="button" class="small primary" id="arAllow" hidden>Allow assets access</button></div>
-          <label class="f">Start <span class="dim">(empty: where you are)</span><input id="arStart" list="arSysList" placeholder="e.g. Jita" autocomplete="off" spellcheck="false"></label>
-          <span class="ar-lbl">Route</span>
-          <div class="ar-seg" role="group" aria-label="Compute"><button type="button" data-armode="region">Region by region</button><button type="button" data-armode="all">All at once</button></div>
-          <label class="f">Region<select id="arRegion" aria-label="Region to visit"></select></label>
-          <span class="ar-lbl">Systems allowed</span>
-          <div class="ar-seg" role="group" aria-label="Systems allowed"><button type="button" data-arsec="hs" title="Stations and paths in high-sec only">High-sec</button><button type="button" data-arsec="ls" title="Also low-sec">+ Low</button><button type="button" data-arsec="ns" title="Also null-sec (never wormhole space)">+ Null</button></div>
-          <div class="ar-rad"><label><input type="checkbox" id="arRadOn"> Only within</label><input type="number" id="arRad" min="1" max="99" step="1" value="10" aria-label="Jumps around the start"><span>jumps of the start, any region</span></div>
-          <label class="ar-chk"><input type="checkbox" id="arRet"> Come back to the start</label>
-          <div class="row"><button type="button" class="primary" id="arGo">Read my assets &amp; route</button><span class="dim" id="arSt"></span></div>
-          <details id="arReg" class="ar-reg" hidden></details>
-          <div id="arOut" aria-live="polite"><p class="note">Every NPC station where the character has assets, in the systems allowed, and the shortest trip through them. Wormhole space is always left out.</p></div>
+      <section class="widget" data-wid="probers" id="probeCard">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Top probers panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">12</span><h2>Top probers</h2><span class="w-meta" id="probeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Top probers panel"><span class="chev">▾</span></button></div>
+        <div class="w-body">
+          <div class="ar-seg" role="group" aria-label="Period"><button type="button" data-pper="month">This month</button><button type="button" data-pper="last">Last month</button><button type="button" data-pper="all">All time</button></div>
+          <div id="probeBody"></div>
+          <p class="note">1 point to the first pilot who opens a wormhole on this map: the first jump through it, or the first to add the connection. Stargates and the Thera / Turnur connections published by EVE-Scout do not count.</p>
         </div>
       </section>
+
+      <section class="widget" data-wid="notes" id="notesCard">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Notes panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">16</span><h2>Notes</h2><span class="w-meta" id="notesMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Notes panel"><span class="chev">▾</span></button></div>
+        <div class="w-body">
+          <div class="nt-pick"><select id="ntSel" aria-label="Choose a saved note"></select><button type="button" class="small" id="ntNew" title="New note" aria-label="New note">＋</button><button type="button" class="small danger" id="ntDel" title="Delete this note" aria-label="Delete this note">🗑</button></div>
+          <input id="ntTitle" maxlength="60" placeholder="Title (optional)" aria-label="Note title" autocomplete="off">
+          <textarea id="ntText" rows="7" spellcheck="false" placeholder="Write anything: bookmarks, sig IDs, pilot names, fits…" aria-label="Note text"></textarea>
+          <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button></div>
+          <p class="note">Saved automatically in this browser, as you type.</p>
+        </div>
+      </section>
+
+      <section class="widget" data-wid="legend">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Legend panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">06</span><h2>Legend</h2><button type="button" class="w-set" id="btnColors" title="Map colours" aria-label="Map colours settings">⚙</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Legend panel"><span class="chev">▾</span></button></div>
+        <div class="w-body">
+          <div class="legend" aria-label="Legend">
+            <span><i style="border-color:var(--lk-fresh)"></i>Stable wormhole</span>
+            <span><i style="border-color:var(--lk-reduced);border-top-style:dashed"></i>Mass reduced</span>
+            <span><i style="border-color:var(--lk-critical);border-top-style:dotted"></i>Mass critical</span>
+            <span><i style="border-color:var(--eol)"></i>End of life (EOL)</span>
+            <span><i style="border-color:var(--lk-gate);border-top-style:dotted;border-top-width:2px"></i>Stargate</span>
+            <span><b class="ka" style="opacity:.6"></b>Recent kill (under 15 min)</span>
+            <span><b class="ka" style="box-shadow:0 0 8px var(--bad)"></b>Alarm: 3+ kills in 10 min</span>
+          </div>
+          <div class="legend lg-cls" id="lgCls" aria-label="System classes"></div>
+        </div>
+      </section>
+
+      <section class="widget" data-wid="selection" id="selWidget" hidden>
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Selection panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">03</span><h2>Selection</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Selection panel"><span class="chev">▾</span></button></div>
+        <div class="w-body"><div id="selBody" class="empty">Click a system or a connection on the map.</div></div>
+      </section>
+
     </div>
-    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the left panel"><span class="rl"><i>▸</i><span class="rt">Your map · Pilots</span></span></button>
+    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the left panel"><span class="rl"><i>▸</i><span class="rt">Pilots · Top probers · Notes · Legend</span></span></button>
   </aside>
 
   <!-- ===== CARTE ===== -->
@@ -1091,34 +1106,14 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
   <!-- ===== DOCK DROIT ===== -->
   <aside class="dock" id="dockRight" data-dock="right" aria-label="Right panel">
     <div class="dock-inner">
-      <section class="widget" data-wid="selection" id="selWidget" hidden>
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Selection panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">03</span><h2>Selection</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Selection panel"><span class="chev">▾</span></button></div>
-        <div class="w-body"><div id="selBody" class="empty">Click a system or a connection on the map.</div></div>
+      <section class="widget" data-wid="trade" id="tradeCard">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Trade hubs route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">11</span><h2>Trade hubs route</h2><span class="w-meta" id="tradeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Trade hubs route panel"><span class="chev">▾</span></button></div>
+        <div class="w-body"><div id="tradeBody"><span class="empty">Loading…</span></div></div>
       </section>
 
-      <section class="widget" data-wid="legend">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Legend panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">06</span><h2>Legend</h2><button type="button" class="w-set" id="btnColors" title="Map colours" aria-label="Map colours settings">⚙</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Legend panel"><span class="chev">▾</span></button></div>
-        <div class="w-body">
-          <div class="legend" aria-label="Legend">
-            <span><i style="border-color:var(--lk-fresh)"></i>Stable wormhole</span>
-            <span><i style="border-color:var(--lk-reduced);border-top-style:dashed"></i>Mass reduced</span>
-            <span><i style="border-color:var(--lk-critical);border-top-style:dotted"></i>Mass critical</span>
-            <span><i style="border-color:var(--eol)"></i>End of life (EOL)</span>
-            <span><i style="border-color:var(--lk-gate);border-top-style:dotted;border-top-width:2px"></i>Stargate</span>
-            <span><b class="ka" style="opacity:.6"></b>Recent kill (under 15 min)</span>
-            <span><b class="ka" style="box-shadow:0 0 8px var(--bad)"></b>Alarm: 3+ kills in 10 min</span>
-          </div>
-          <div class="legend lg-cls" id="lgCls" aria-label="System classes"></div>
-        </div>
-      </section>
-
-      <section class="widget" data-wid="probers" id="probeCard">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Top probers panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">12</span><h2>Top probers</h2><span class="w-meta" id="probeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Top probers panel"><span class="chev">▾</span></button></div>
-        <div class="w-body">
-          <div class="ar-seg" role="group" aria-label="Period"><button type="button" data-pper="month">This month</button><button type="button" data-pper="last">Last month</button><button type="button" data-pper="all">All time</button></div>
-          <div id="probeBody"></div>
-          <p class="note">1 point to the first pilot who opens a wormhole on this map: the first jump through it, or the first to add the connection. Stargates and the Thera / Turnur connections published by EVE-Scout do not count.</p>
-        </div>
+      <section class="widget" data-wid="jp" id="jpCard">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Jump planner panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">13</span><h2>Jump planner</h2><button type="button" class="w-set fsbtn" id="btnJP" data-fs="fsJP" aria-pressed="false" title="Open the jump planner full screen" aria-label="Open the jump planner full screen">⛶</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Jump planner panel"><span class="chev">▾</span></button></div>
+        <div class="w-body jp-body"><span class="fs-load">Loading…</span><iframe title="Jump planner" data-src="../v2/jump-planner/?v=21" loading="lazy"></iframe></div>
       </section>
 
       <section class="widget" data-wid="hubs" id="hubCard">
@@ -1132,18 +1127,28 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
           <p class="note">Connections published by EVE-Scout (Signal Cartel), refreshed every 5 minutes.</p>
         </div>
       </section>
-      <section class="widget" data-wid="notes" id="notesCard">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Notes panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">16</span><h2>Notes</h2><span class="w-meta" id="notesMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Notes panel"><span class="chev">▾</span></button></div>
-        <div class="w-body">
-          <div class="nt-pick"><select id="ntSel" aria-label="Choose a saved note"></select><button type="button" class="small" id="ntNew" title="New note" aria-label="New note">＋</button><button type="button" class="small danger" id="ntDel" title="Delete this note" aria-label="Delete this note">🗑</button></div>
-          <input id="ntTitle" maxlength="60" placeholder="Title (optional)" aria-label="Note title" autocomplete="off">
-          <textarea id="ntText" rows="7" spellcheck="false" placeholder="Write anything: bookmarks, sig IDs, pilot names, fits…" aria-label="Note text"></textarea>
-          <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button></div>
-          <p class="note">Saved automatically in this browser, as you type.</p>
+
+      <section class="widget" data-wid="assets">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Asset route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">10</span><h2>Asset route</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Asset route panel"><span class="chev">▾</span></button></div>
+        <div class="w-body ar">
+          <label class="f">Character<select id="arChar"></select></label>
+          <div class="ar-cs"><span id="arCharSt"></span><button type="button" class="small primary" id="arAllow" hidden>Allow assets access</button></div>
+          <label class="f">Start <span class="dim">(empty: where you are)</span><input id="arStart" list="arSysList" placeholder="e.g. Jita" autocomplete="off" spellcheck="false"></label>
+          <span class="ar-lbl">Route</span>
+          <div class="ar-seg" role="group" aria-label="Compute"><button type="button" data-armode="region">Region by region</button><button type="button" data-armode="all">All at once</button></div>
+          <label class="f">Region<select id="arRegion" aria-label="Region to visit"></select></label>
+          <span class="ar-lbl">Systems allowed</span>
+          <div class="ar-seg" role="group" aria-label="Systems allowed"><button type="button" data-arsec="hs" title="Stations and paths in high-sec only">High-sec</button><button type="button" data-arsec="ls" title="Also low-sec">+ Low</button><button type="button" data-arsec="ns" title="Also null-sec (never wormhole space)">+ Null</button></div>
+          <div class="ar-rad"><label><input type="checkbox" id="arRadOn"> Only within</label><input type="number" id="arRad" min="1" max="99" step="1" value="10" aria-label="Jumps around the start"><span>jumps of the start, any region</span></div>
+          <label class="ar-chk"><input type="checkbox" id="arRet"> Come back to the start</label>
+          <div class="row"><button type="button" class="primary" id="arGo">Read my assets &amp; route</button><span class="dim" id="arSt"></span></div>
+          <details id="arReg" class="ar-reg" hidden></details>
+          <div id="arOut" aria-live="polite"><p class="note">Every NPC station where the character has assets, in the systems allowed, and the shortest trip through them. Wormhole space is always left out.</p></div>
         </div>
       </section>
+
     </div>
-    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the right panel"><span class="rl"><i>▸</i><span class="rt">Selection · Legend · Thera &amp; Turnur · Notes</span></span></button>
+    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the right panel"><span class="rl"><i>▸</i><span class="rt">Trade hubs · Jump planner · Thera &amp; Turnur</span></span></button>
   </aside>
 
   <!-- ===== DOCK BAS ===== -->
@@ -1191,6 +1196,11 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
   <div class="w-head"><span class="w-idx">13</span><h2>Jump planner</h2><a class="fs-out" href="../v2/jump-planner/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the jump planner" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
   <iframe title="Jump planner" data-src="../v2/jump-planner/?v=21"></iframe>
+</section>
+<section class="widget fsw" id="fsAppraisal" hidden aria-label="Appraisal">
+  <div class="w-head"><span class="w-idx">18</span><h2>Appraisal</h2><a class="fs-out" href="appraisal/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the appraisal" title="Close (Esc)">✕</button></div>
+  <span class="fs-load">Loading…</span>
+  <iframe title="Appraisal" data-src="appraisal/?v=1"></iframe>
 </section>
 <section class="widget fsw" id="fsMail" hidden aria-label="Mail">
   <div class="w-head"><span class="w-idx">14</span><h2>Mail</h2><a class="fs-out" href="../mail/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the mail" title="Close (Esc)">✕</button></div>
@@ -1345,14 +1355,13 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-
 <script>
 (() => {
 'use strict';
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '6.6';          // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '6.7';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '20/11/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -3271,7 +3280,7 @@ function render(){
     if (ws && ws.eff){ const e = el('text', { x:NW - 10, y:54, 'text-anchor':'end', class:'eff' }, g); e.textContent = ws.eff.replace(' Star', '').replace('Cataclysmic Variable', 'Cataclysmic'); }
     else if (k && (k.ship_kills || k.pod_kills)){ const e = el('text', { x:NW - 10, y:54, 'text-anchor':'end', class:'act' }, g); e.textContent = `☠ ${k.ship_kills + k.pod_kills}/h`; }
     let labelY = -10;
-    if (here){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, mine, '▼ '); labelY -= 14; }
+    if (here){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, mine, '▼ '); labelY -= 18; }
     if (pilotsBySys[n.id]){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, pilotsBySys[n.id]); }
     g.addEventListener('pointerdown', ev => startDrag(ev, n));
     g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); select('node', n.id); } });
@@ -3287,7 +3296,6 @@ function render(){
   applyView();
   renderSel();
 }
-
 
 /* =========================================================
    Vue en volume : les chaînes partent en relief depuis un système racine
@@ -3473,7 +3481,7 @@ function renderVolume(){
     { const marks = ['enter', 'exit'].filter(k => isMark(k, it.id)); const mfs = Math.max(13, fs * 1.05);
       marks.forEach((k, mi) => { const mt = el('text', { x:p.x, y:p.y + rad + fs * 2 + 4 + mfs * (1.25 + mi * 1.25), 'text-anchor':'middle', class:'vmark mkpulse ' + k, 'font-size':mfs }, g); mt.textContent = MARKS[k].label; }); }
     if (mineV.length || pilotsBySys[it.id]){
-      const w = el('text', { x:p.x, y:p.y - rad - 8, 'text-anchor':'middle', class:'who', 'font-size':11 }, g);
+      const w = el('text', { x:p.x, y:p.y - rad - 8, 'text-anchor':'middle', class:'who', 'font-size':14 }, g);
       if (mineV.length) whoSpans(w, mineV, '▼ ');
       if (pilotsBySys[it.id]){ if (mineV.length){ const sp = document.createElementNS(svgNS, 'tspan'); sp.textContent = ' · '; w.appendChild(sp); } whoSpans(w, pilotsBySys[it.id]); }
     }
@@ -4625,6 +4633,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   let st = {};
   try{ st = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}
   st.order = st.order || {}; st.fold = st.fold || {}; st.dock = st.dock || {};
+  if (st.layout !== 2){ st.order = {}; st.layout = 2; }   // docks réorganisés (6.7) : l'ancien ordre mémorisé ne s'applique plus
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} };
   const stage = document.getElementById('stage');
   const docks = [...document.querySelectorAll('.dock')];
@@ -4709,7 +4718,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=12"></script>
+<script src="galaxy.js?v=13"></script>
 <script src="residents-widget.js?v=4"></script>
 <script src="asset-route-widget.js?v=3"></script>
 <script>
@@ -4800,7 +4809,16 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   document.querySelectorAll('.fsw .fs-x').forEach(x => x.addEventListener('click', () => show(null)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && btns.some(b => b.getAttribute('aria-pressed') === 'true') && !document.querySelector('.modal.open')) show(null); });
   const q = new URLSearchParams(location.search), o = q.get('open');
-  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI' };
+  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal' };
+  // Jump planner dans le dock droit : chargé quand le widget est ouvert (pas replié)
+  { const card = document.getElementById('jpCard'), f = card && card.querySelector('iframe');
+    if (f){
+      const load = () => { if (f.src || card.classList.contains('folded') || card.closest('.dock.collapsed')) return;
+        f.addEventListener('load', () => { fit(f); card.querySelector('.fs-load').hidden = true; });
+        f.src = f.dataset.src; const t = setInterval(() => { fit(f); if (f.contentDocument && f.contentDocument.readyState === 'complete') clearInterval(t); }, 30); };
+      load(); new MutationObserver(load).observe(card, { attributes:true, attributeFilter:['class'] });
+      const dock = card.closest('.dock'); if (dock) new MutationObserver(load).observe(dock, { attributes:true, attributeFilter:['class'] });
+    } }
   if (OPEN[o]){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); show(OPEN[o]); }
 })();
 </script>

@@ -508,23 +508,27 @@
       const p = reduced ? 0.5 : (now % 1800) / 1800;
       ctx.beginPath(); ctx.arc(sx, sy, ri + 6 + p * 22, 0, 6.2832); ctx.strokeStyle = `rgba(56,200,255,${0.9 * (1 - p)})`; ctx.lineWidth = 2; ctx.stroke();
       ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#38c8ff'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.font = font(700, 13); setLS(ctx, '.2em'); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#38c8ff';
+      ctx.font = font(700, 17); setLS(ctx, '.2em'); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,5,10,.95)'; ctx.fillStyle = '#38c8ff';
       ctx.textAlign = 'right'; keepText(() => { ctx.strokeText('YOU', sx - ri - 12, sy + 1); ctx.fillText('YOU', sx - ri - 12, sy + 1); }); ctx.textAlign = 'left'; setLS(ctx, '0px');
     }
     // 10b. autres pilotes (groupe et vos autres personnages) en k-space, partout sur la carte (en W-space : dans le cadre de la chaîne)
     { const by = new Map();
       for (const [i, name] of overlay.pilots){ if (i == null || i < 0 || !VIS[i] || !SF[i] || underPanel(i)) continue; (by.get(i) || by.set(i, []).get(i)).push(name); }
       if (by.size){
-        ctx.save(); ctx.font = mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        // noms des joueurs : gros, en gras, sur une étiquette sombre bordée de turquoise
+        ctx.save(); ctx.font = font(700, 16); setLS(ctx, '.04em'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         for (const [i, names] of by){
           const sx = SX[i], sy = SY[i], ri = rad(i);
-          ctx.beginPath(); ctx.arc(sx, sy, ri + 4, 0, 6.2832); ctx.strokeStyle = '#5ad6c6'; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#5affe0'; ctx.lineWidth = 2.5; ctx.stroke();
           const t = '▸ ' + (names.length > 3 ? names.slice(0, 3).join(', ') + ` +${names.length - 3}` : names.join(', '));
-          const ty = i === overlay.me ? sy + 16 : sy - 12;   // sous « YOU » si vous êtes dans le même système
-          ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#5ad6c6';
-          keepText(() => { ctx.strokeText(t, sx + ri + 8, ty); ctx.fillText(t, sx + ri + 8, ty); });
+          const ty = i === overlay.me ? sy + 20 : sy - 16;   // sous « YOU » si vous êtes dans le même système
+          const tx = sx + ri + 10, tw = ctx.measureText(t).width;
+          ctx.fillStyle = 'rgba(3,8,14,.88)'; ctx.fillRect(tx - 5, ty - 11, tw + 10, 22);
+          ctx.strokeStyle = 'rgba(90,255,224,.75)'; ctx.lineWidth = 1; ctx.strokeRect(tx - 4.5, ty - 10.5, tw + 9, 21);
+          ctx.fillStyle = '#5affe0';
+          keepText(() => ctx.fillText(t, tx, ty + 1));
         }
-        ctx.restore();
+        setLS(ctx, '0px'); ctx.restore();
       }
     }
     // 11. survol et sélection
@@ -885,7 +889,8 @@
         else if (sigs){ l3 = sigs + ' sig'; c3 = 'rgba(169,193,224,.9)'; }
         if (me && tags) l3 += '  ' + tags;
         if (noText && (me || pil.length)){ l3 = me ? '▼ YOU' : '▸ ' + pil.join(', '); }   // sans texte : seulement les joueurs
-        if (l3){ ctx.font = mono(8.5 * zf); ctx.fillStyle = c3; const t3 = fit(l3, inW); keepText(() => { if (!noText || me || pil.length) ctx.fillText(t3, rx + pad, ry + 37 * zf); }); }
+        // joueurs : plus gros et plus vifs
+        if (l3){ ctx.font = (me || pil.length) ? `700 ${10 * zf}px "IBM Plex Mono",ui-monospace,monospace` : mono(8.5 * zf); ctx.fillStyle = (!me && pil.length) ? '#5affe0' : c3; const t3 = fit(l3, inW); keepText(() => { if (!noText || me || pil.length) ctx.fillText(t3, rx + pad, ry + 37 * zf); }); }
         if (nodeIn(L, q.id)) boxHits.push({ x, y, w:cw, h:chh, i:chainIndex(n, q.id), key:c.key, id:q.id, ux:q.x, uy:q.y });
       }
       ctx.restore(); ctx.restore();
