@@ -295,6 +295,11 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   qui échange le code lui-même (`callback()`, PKCE dans `sessionStorage` `pi3.pkce`) et range le jeton dans `whmap.tok.<id>`. Depuis le cadre de la v3, la connexion part dans l'onglet (`window.top`)
   et `pi3.back` = `/v3/?open=pi` ramène à la carte, widget ouvert. Un changement de `pi.js` = incrémenter `pi.js?v=` dans la page **et** `pi-planner/?v=` dans `v3/index.html`.
   Le lien « ↗ New tab » de WH residents (qui pointait vers `/wh-residents/`, inexistant) mène maintenant à `v3/wh-residents/`.
+- **Persos du propriétaire du site** (07/12) : cloporte, Sava Yesh, Calimeroombrageux, le bourdon (`SITE_CHARS` = identifiants EVE dans `v3/index.html`,
+  `STATS_VIEWERS` + `isStaff()`/`siteStaff()` dans `anoikis-live`). Chacun a le panneau Access complet et les droits de propriétaire sur la carte du site
+  (invités, autres corporations `owners/*`, `access/<x>/<site>`, import), sans être invité. `accOwner()` = carte gérée dans le panneau.
+  Un perso ajouté ou retiré : changer les deux listes. Carte retenue **par onglet** (`sessionStorage` `whmap.tabMap`, `loadSlot()`), `?map=eve-…` ouvre une carte,
+  boutons « ↗ » (`#newTabBox`, `renderNewTab()`) sous « Choose the map to open » pour ces persos.
 - **Widget Notes** (07/12, dock de droite, `#notesCard`, n° 16) : pense-bête libre, plusieurs notes (liste déroulante `#ntSel` = le titre donné, sinon « Untitled · première ligne »), ＋ nouvelle note, 🗑 supprimer la note choisie
   (confirmation si la note n'est pas vide), ⧉ Copy (presse-papiers, sinon sélection + Ctrl+C). Sauvegarde à la frappe dans `localStorage` `anoikis.notes`
   (`{ list:[{id,title,text,t}], cur }` ; titre facultatif `#ntTitle`), synchro entre onglets (événement `storage`). Rien côté serveur. Script autonome juste avant « Docks et widgets » :

@@ -4208,10 +4208,10 @@ function handleConfigLink(){
 }
 
 /* ---------- Panneau Accès ---------- */
-/* Personnages du propriétaire du site : tous ont le panneau Access complet (même liste que v2/gate.js ;
-   le serveur anoikis-live les reconnaît aussi, par leur nom vérifié par la connexion EVE : variable SITE_CHARS). */
-const SITE_CHARS = ['cloporte', 'sava yesh', 'calimeroombrageux', 'le bourdon'];
-const isSiteChar = () => !!(SITE_LOCK && fb && (fb.uid === SITE_LOCK.owner || SITE_CHARS.includes(String(fb.name || '').trim().toLowerCase())));
+/* Personnages du propriétaire du site (identifiants EVE, comme STATS_VIEWERS du serveur anoikis-live) :
+   tous ont le panneau Access complet et les droits de propriétaire sur la carte du site (vérifiés par le serveur, isStaff). */
+const SITE_CHARS = ['eve-1199302756' /* cloporte */, 'eve-95517185' /* Sava Yesh */, 'eve-205216311' /* Calimeroombrageux */, 'eve-1578396053' /* le bourdon */];
+const isSiteChar = () => !!(SITE_LOCK && fb && (fb.uid === SITE_LOCK.owner || SITE_CHARS.includes(fb.uid)));
 /* Carte gérée dans le panneau : la sienne, ou celle du site quand un perso du propriétaire l'affiche */
 const accOwner = () => (isSiteChar() && slot.mapOwner === SITE_LOCK.owner) ? SITE_LOCK.owner : fb.uid;
 const aclLimit = () => SITE_LOCK && fb && accOwner() !== SITE_LOCK.owner && myOwnerRec ? 99999 : 0;   // site gratuit : pas de limite (le serveur accepte jusqu'à FREE_MAX = 100000)
