@@ -899,6 +899,14 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 .fsw .w-head a.fs-out:hover{border-color:var(--hud);color:#fff}
 .fsw iframe{flex:1;min-height:0;width:100%;border:0;background:#05080f;display:block}
 #jpCard .jp-body{position:relative;padding:0}
+#demoTour{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:900;width:min(560px,calc(100vw - 24px));background:rgba(6,10,20,.94);border:1px solid #f2a74b;box-shadow:0 0 28px rgba(242,167,75,.3);padding:12px 14px 14px;overflow:hidden}
+#demoTour .dt-h{display:flex;align-items:center;gap:10px}
+#demoTour #dtTitle{font-family:var(--display,"Saira Condensed",sans-serif);font-size:1.25rem;letter-spacing:.1em;text-transform:uppercase;color:#f2a74b}
+#demoTour #dtStep{flex:1;font:500 11px ui-monospace,monospace;color:#9aa6bd}
+#demoTour button{background:none;border:1px solid #2c4468;color:#e2e8f3;padding:2px 9px;cursor:pointer;font-size:14px}
+#demoTour button:hover{border-color:#f2a74b}
+#demoTour p{margin:6px 0 0;font-size:14px;line-height:1.45;color:#d5ddea}
+#demoTour #dtBar{position:absolute;left:0;bottom:0;height:3px;width:0;background:#f2a74b}
 #jpCard iframe{display:block;width:100%;height:560px;border:0;background:#05080f;overflow:hidden}
 #jpCard .fs-load{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 .fsw .fs-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
@@ -1361,7 +1369,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '6.8';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '6.9';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '20/11/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -1866,11 +1874,13 @@ const gateStore = store.get('whmap.gates', {});   // les routes par portes ne ch
 let gateSaveT = null;
 let routeFails = 0, esiPauseUntil = 0;
 async function routeJumps(origin, dest, pref){
+  if (demoMode) return null;   // demo systems carry made-up ids (d1, dt3…): nothing is asked to CCP in demo
+  if (!/^\d+$/.test(String(origin)) || !/^\d+$/.test(String(dest))) return null;
   if (String(origin) === String(dest)) return 0;
   const safe = pref === 'safe', nohub = pref === 'nohub';
   if (nohub && (String(origin) === String(HUB.turnur.id) || String(dest) === String(HUB.turnur.id))) return null;
   const jbc = jbConnections();   // your jump bridges, when turned on: CCP's route then uses them like gates
-  const tag = (safe ? 's:' : nohub ? 'n:' : '') + (jbc.length ? 'jb' + jbData.t + ':' : '');
+  const tag = (safe ? 's:' : nohub ? 'n:' : '') + (jbc.length ? 'jb' + (jbData && jbData.t) + ':' : '');
   const key = tag + origin + '>' + dest;
   if (key in gateStore) return gateStore[key];
   if (routeCache.has(key)) return routeCache.get(key);
@@ -2562,7 +2572,14 @@ const JB_TYPE = 35841;   // Ansiblex Jump Bridge
 let jbOn = cfg.showJb === true, jbBusy = false;
 let jbData = store.get('whmap.jb', null);   // { t, char, charName, list:[{ a, b, an, bn, label }] }
 const jbAllowed = t => hasScope(t, JB_SCOPE) && hasScope(t, ST_SCOPE);
-const jbList = () => (jbOn && jbData && Array.isArray(jbData.list)) ? jbData.list : [];
+// demo: a few sample bridges in Delve, never saved
+let demoJb = null;
+function demoJbList(){
+  if (!demoJb){ demoJb = [['1DQ1-A', 'T5ZI-S'], ['1DQ1-A', 'NOL-M9'], ['T5ZI-S', 'J5A-IX'], ['NOL-M9', '49-U6U'], ['8WA-Z6', 'PUIG-F'], ['YZ9-F6', 'KBP7-G'], ['MJXW-P', 'Q-HESZ'], ['3-DMQT', '8WA-Z6']]
+    .map(([an, bn]) => ({ a:sysIdByName(an), b:sysIdByName(bn), an, bn, label:'Demo bridge' })).filter(j => j.a && j.b); }
+  return demoJb;
+}
+const jbList = () => !jbOn ? [] : demoMode ? demoJbList() : (jbData && Array.isArray(jbData.list)) ? jbData.list : [];
 const jbConnections = () => jbList().flatMap(j => [{ from:j.a, to:j.b }, { from:j.b, to:j.a }]);
 function jbHelp(){
   toast('Jump bridges need two permissions in your EVE app: on developers.eveonline.com, tick esi-search.search_structures.v1 and esi-universe.read_structures.v1, save, then turn 🌉 JB on again.', true);
@@ -2622,7 +2639,7 @@ async function loadJumpBridges(force){
   finally{ jbBusy = false; jbChanged(); }
 }
 async function toggleJb(){
-  if (demoMode){ toast('Jump bridges need an EVE login (not available in demo).', true); return; }
+  if (demoMode){ jbOn = !jbOn; jbChanged(); return; }   // demo: sample bridges, nothing saved
   jbOn = !jbOn; cfg.showJb = jbOn; saveCfg(); jbChanged();
   if (!jbOn) return;
   if (!tok){ toast('Log in with EVE to load your jump bridges.', true); return; }
@@ -3076,7 +3093,7 @@ const DEMO = [
 function startDemo(){
   if (demoMode){ stopDemo(); return; }
   stopTracking();
-  savedBeforeDemo = { map, current:me.current, hubs:hubData };
+  savedBeforeDemo = { map, current:me.current, hubs:hubData, jb:jbOn }; jbOn = false;
   demoMode = true; streams.forEach(x => x.close()); streams = []; clearTimeout(reconnectT);
   map = emptyMap(); me.current = null; sel = null;
   setSync('', 'Demo');
@@ -3084,6 +3101,7 @@ function startDemo(){
   pilot.online = true; pilot.ship = 'Astero (demo)';
   map.pilots.demo2 = { name:'Corpmate (demo)', sys:'d1', ship:'Tengu', online:true, t:Date.now() };
   map.pilots.demo3 = { name:'Scout (demo)', sys:'d4', ship:'Buzzard', online:false, t:Date.now() };
+  map.pilots.demo4 = { name:'Hauler (demo)', sys:'d1', ship:'Viator', online:true, t:Date.now() };
   // Kills fictifs pour montrer l'aura (Ennur) et l'alarme (J163512)
   const nowD = Date.now();
   killFeed.d4 = [{ id:1, time:nowD - 6 * 60000, ship:'Heron' }];
@@ -3096,7 +3114,7 @@ function startDemo(){
       if (idx === 2 && ls[0]){ ls[0].mass = 'reduced'; ls[0].wh = 'D382'; }
       if (idx === 3 && ls[1]){ ls[1].eol = true; ls[1].eolAt = Date.now() - 50 * 60000; ls[1].wh = 'H296'; ls[1].size = 'XL'; }
       if (idx === 4 && map.nodes.d2){ map.nodes.d2.sigs = [{ id:'ABC-123', group:'Wormhole', type:'Unstable Wormhole', strength:'100.0%' }, { id:'XYZ-789', group:'Gas Site', type:'', strength:'12.4%' }]; map.nodes.d2.notes = 'Static D382 to C2. No structure.'; }
-      if (idx === 5) map.pilots.demo2.sys = 'd3';
+      if (idx === 5){ map.pilots.demo2.sys = 'd3'; map.pilots.demo4.sys = 'd5'; }
       // fin de la démo : un trou de ver de J201744 vers le k-space (Dodixie), pour montrer une sortie
       if (idx === DEMO.length - 1 && !map.nodes.d7){
         ensureNode('d7', 'd6', { name:'Dodixie', sec:0.9, region:'Sinq Laison', cls:'HS' }).then(() => {
@@ -3108,7 +3126,7 @@ function startDemo(){
       scheduleRender(); renderPilot();
     });
     i++;
-    if (i >= DEMO.length){ clearInterval(demoTimer); demoTimer = null; $('#pTrack').textContent = 'Demo finished'; }
+    if (i >= DEMO.length){ clearInterval(demoTimer); demoTimer = null; $('#pTrack').textContent = 'Demo finished'; tourT = setTimeout(startTour, 3000); }
   };
   step();
   demoTimer = setInterval(step, 2000);
@@ -3116,8 +3134,54 @@ function startDemo(){
   $('#pTrack').textContent = 'Demo running';
   $('#pName').textContent = 'Demo pilot';
 }
+/* Demo tour: after the chain is built, walks through the map's display options by pressing the real buttons */
+let tourT = null, tourI = -1;
+const tq = s => document.querySelector(s);
+const pressed = s => { const e = tq(s); return !!e && e.getAttribute('aria-pressed') === 'true'; };
+const galOn = v => { if (pressed('#btnGalaxy') !== v) tq('#btnGalaxy')?.click(); };
+const chainView = v => { galOn(false); if ((cfg.view === 'vol') !== (v === 'vol')) $('#btnView').click(); };
+const gal3d = v => { if (pressed('#gx3d') !== v) tq('#gx3d')?.click(); };
+const galGrey = v => { if (pressed('#gxSec') === v) tq('#gxSec')?.click(); };      // pressed = coloured by security
+const galText = v => { if (pressed('#gxTxt') !== v) tq('#gxTxt')?.click(); };      // pressed = text shown
+const galFit = () => tq('#btnCenter')?.click();
+const galGo = name => { const id = sysIdByName(name); if (id && window.AnoikisGalaxy) window.AnoikisGalaxy.follow(id); };
+const jbShow = v => { if (jbOn !== v) toggleJb(); };
+const TOUR = [
+  ['Chain map', 'Every jump is added on its own: hole types, mass, end of life. Recent kills glow, three kills in ten minutes sound the alarm.', () => { chainView('flat'); center(); }],
+  ['3D chain', 'The same chain in volume: drag to turn it around.', () => chainView('vol')],
+  ['Galaxy', 'Your chain over the whole of New Eden. Thera and Turnur exits are linked to their systems.', () => { galOn(true); gal3d(false); galText(true); galGrey(false); galFit(); }],
+  ['Relief', 'New Eden in 3D with the real height of every system (3D button).', () => gal3d(true)],
+  ['Colours', 'K-space coloured by security status, or all grey to let your chain stand out (SEC / GREY).', () => { gal3d(false); galGrey(true); }],
+  ['Jump bridges', 'The Ansiblex bridges your character can use, read from EVE in one click (🌉 JB). Drawn in green and used for every route.', () => { galGrey(false); jbShow(true); galGo('1DQ1-A'); }],
+  ['Pilots', 'Your corp mates and all your own characters, live on the galaxy, with big readable names.', () => { jbShow(false); galGo('Rens'); }],
+  ['Aa', 'One button hides every label on the map except the pilots\' names.', () => galText(false)],
+  ['Route', 'Out of the chain at Dodixie, set destination: the route to Jita is drawn on the galaxy, the rest can be dimmed.', () => { galText(true);
+    arriveAt('d7', { name:'Dodixie', sec:0.9, region:'Sinq Laison', cls:'HS' }).then(() => { scheduleRender(); renderPilot(); const id = sysIdByName('Jita'); if (id && window.AnoikisGalaxy && demoMode) window.AnoikisGalaxy.route(id); }); }],
+  ['Your tools', 'Panels fold and move to your taste. Appraisal, jump planner, PI planner and EVE mail open over the map in one click.', () => { if (window.AnoikisGalaxy) window.AnoikisGalaxy.clearRoute(); galFit(); }]
+];
+function tourBox(){
+  let b = $('#demoTour'); if (b) return b;
+  b = document.createElement('div'); b.id = 'demoTour'; b.setAttribute('role', 'status');
+  b.innerHTML = '<div class="dt-h"><b id="dtTitle"></b><span id="dtStep"></span><button type="button" id="dtNext" title="Next">›</button><button type="button" id="dtX" title="Stop the tour" aria-label="Stop the tour">✕</button></div><p id="dtText"></p><i id="dtBar"></i>';
+  document.body.appendChild(b);
+  $('#dtNext').addEventListener('click', () => tourStep(tourI + 1));
+  $('#dtX').addEventListener('click', stopTour);
+  return b;
+}
+function tourStep(n){
+  clearTimeout(tourT); if (!demoMode) return stopTour();
+  if (n >= TOUR.length){ stopTour(); toast('That\'s the tour. Open the map with your own EVE login to start your chain.'); return; }
+  tourI = n; const [t, p, fn] = TOUR[n], b = tourBox(); b.hidden = false;
+  $('#dtTitle').textContent = t; $('#dtStep').textContent = `${n + 1} / ${TOUR.length}`; $('#dtText').textContent = p;
+  const bar = $('#dtBar'); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = 'width 6.5s linear'; bar.style.width = '100%';
+  try{ fn(); }catch(e){}
+  tourT = setTimeout(() => tourStep(n + 1), 6500);
+}
+function startTour(){ tourStep(0); }
+function stopTour(){ clearTimeout(tourT); tourT = null; tourI = -1; const b = $('#demoTour'); if (b) b.hidden = true; }
 function stopDemo(){
-  clearInterval(demoTimer); demoTimer = null; demoMode = false;
+  clearInterval(demoTimer); demoTimer = null; stopTour(); demoMode = false;
+  if (savedBeforeDemo) jbOn = !!savedBeforeDemo.jb; jbChanged();
   ['d3', 'd4'].forEach(k => delete killFeed[k]); $('#killAlarm').innerHTML = '';
   if (savedBeforeDemo){ map = savedBeforeDemo.map; me.current = savedBeforeDemo.current; hubData = savedBeforeDemo.hubs || hubData; savedBeforeDemo = null; }
   hubCalc = {}; hubRoutes = null; renderHubCard();
