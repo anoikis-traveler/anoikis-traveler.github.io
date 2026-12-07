@@ -290,7 +290,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
   `at.mail.back` (sessionStorage) ; au retour, `mail/` renvoie vers `/v3/?open=mail`, qui rouvre le widget. `?open=jp` ouvre le planificateur.
 - **Widget Notes** (07/12, dock de droite, `#notesCard`, n° 16) : pense-bête libre, plusieurs notes (liste déroulante `#ntSel` « 1. première ligne »), ＋ nouvelle note, 🗑 supprimer la note choisie
   (confirmation si la note n'est pas vide), ⧉ Copy (presse-papiers, sinon sélection + Ctrl+C). Sauvegarde à la frappe dans `localStorage` `anoikis.notes`
-  (`{ list:[{id,text,t}], cur }`), synchro entre onglets (événement `storage`). Rien côté serveur. Script autonome juste avant « Docks et widgets » :
+  (`{ list:[{id,title,text,t}], cur }` ; titre facultatif `#ntTitle`, sinon la 1re ligne sert de nom), synchro entre onglets (événement `storage`). Rien côté serveur. Script autonome juste avant « Docks et widgets » :
   le script principal est une IIFE, donc `esc`/`toast` n'y sont pas accessibles (et `window.toast` est l'élément `#toast`) : le widget a les siens.
 
 ## En cours

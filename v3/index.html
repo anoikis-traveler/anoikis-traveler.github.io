@@ -590,6 +590,7 @@ header.hud a.discord svg{width:17px;height:17px}
 .nt-pick{display:flex;gap:4px;align-items:stretch;min-width:0}
 .nt-pick select{flex:1 1 0;width:0;min-width:0;font-family:var(--mono);font-size:12px;text-overflow:ellipsis}
 .nt-pick button{flex:none;clip-path:none;padding:3px 9px;font-size:13px;letter-spacing:0}
+#ntTitle{box-sizing:border-box;width:100%;font-family:var(--display);font-weight:600;letter-spacing:.04em;font-size:13.5px}
 #ntText{box-sizing:border-box;width:100%;max-width:100%;min-height:120px;resize:vertical;font-family:var(--mono);font-size:12.5px;line-height:1.45}
 .nt-bar{display:flex;gap:6px;flex-wrap:wrap}
 .nt-bar button{flex:1}
@@ -1124,6 +1125,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Notes panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">16</span><h2>Notes</h2><span class="w-meta" id="notesMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Notes panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
           <div class="nt-pick"><select id="ntSel" aria-label="Choose a saved note"></select><button type="button" class="small" id="ntNew" title="New note" aria-label="New note">＋</button><button type="button" class="small danger" id="ntDel" title="Delete this note" aria-label="Delete this note">🗑</button></div>
+          <input id="ntTitle" maxlength="60" placeholder="Title (optional)" aria-label="Note title" autocomplete="off">
           <textarea id="ntText" rows="7" spellcheck="false" placeholder="Write anything: bookmarks, sig IDs, pilot names, fits…" aria-label="Note text"></textarea>
           <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button></div>
           <p class="note">Saved automatically in this browser, as you type.</p>
@@ -4408,17 +4410,17 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
     clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6500 : 3000);
   };
-  const sel = $('ntSel'), ta = $('ntText'); if (!sel || !ta) return;
+  const sel = $('ntSel'), ta = $('ntText'), ti = $('ntTitle'); if (!sel || !ta || !ti) return;
   const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const load = () => { try{ const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.list) && d.list.length) return d; }catch(e){} const id = nid(); return { list:[{ id, text:'', t:Date.now() }], cur:id }; };
   let db = load(), saveT = null;
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ toast('Notes not saved: browser storage is full or blocked.', true); } };
   const cur = () => db.list.find(n => n.id === db.cur) || db.list[0];
-  const title = n => { const l = (n.text || '').split('\n').find(x => x.trim()); return l ? (l.trim().length > 34 ? l.trim().slice(0, 33) + '…' : l.trim()) : 'Empty note'; };
+  const title = n => { if ((n.title || '').trim()){ const t = n.title.trim(); return t.length > 34 ? t.slice(0, 33) + '…' : t; } const l = (n.text || '').split('\n').find(x => x.trim()); return l ? (l.trim().length > 34 ? l.trim().slice(0, 33) + '…' : l.trim()) : 'Empty note'; };
   function render(keepText){
     const c = cur(); db.cur = c.id;
     sel.innerHTML = db.list.map((n, i) => `<option value="${n.id}"${n.id === c.id ? ' selected' : ''}>${i + 1}. ${esc(title(n))}</option>`).join('');
-    if (!keepText && ta.value !== c.text) ta.value = c.text || '';
+    if (!keepText){ if (ta.value !== (c.text || '')) ta.value = c.text || ''; if (ti.value !== (c.title || '')) ti.value = c.title || ''; }
     $('notesMeta').textContent = db.list.length > 1 ? db.list.length + ' notes' : '';
   }
   sel.addEventListener('change', () => { db.cur = sel.value; save(); render(); ta.focus(); });
@@ -4427,10 +4429,16 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     clearTimeout(saveT); saveT = setTimeout(() => { save(); render(true); }, 250);
   });
   ta.addEventListener('blur', () => { clearTimeout(saveT); save(); render(true); });
-  $('ntNew').addEventListener('click', () => { const id = nid(); db.list.push({ id, text:'', t:Date.now() }); db.cur = id; save(); render(); ta.focus(); });
+  ti.addEventListener('input', () => {
+    const c = cur(); c.title = ti.value; c.t = Date.now();
+    clearTimeout(saveT); saveT = setTimeout(() => { save(); render(true); }, 250);
+  });
+  ti.addEventListener('blur', () => { clearTimeout(saveT); save(); render(true); });
+  ti.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); ta.focus(); } });
+  $('ntNew').addEventListener('click', () => { const id = nid(); db.list.push({ id, title:'', text:'', t:Date.now() }); db.cur = id; save(); render(); ti.focus(); });
   $('ntDel').addEventListener('click', () => {
     const c = cur();
-    if ((c.text || '').trim() && !confirm(`Delete the note "${title(c)}"?`)) return;
+    if (((c.text || '') + (c.title || '')).trim() && !confirm(`Delete the note "${title(c)}"?`)) return;
     const i = db.list.indexOf(c); db.list.splice(i, 1);
     if (!db.list.length) db.list.push({ id:nid(), text:'', t:Date.now() });
     db.cur = db.list[Math.max(0, i - 1)].id; save(); render(); toast('Note deleted');
@@ -4441,7 +4449,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     catch(e){ ta.focus(); ta.select(); try{ document.execCommand('copy'); toast('Note copied'); }catch(x){ toast('Copy failed: the text is selected, press Ctrl+C.', true); } }
   });
   // un autre onglet a modifié les notes
-  window.addEventListener('storage', e => { if (e.key !== KEY) return; const editing = document.activeElement === ta; db = load(); render(editing); });
+  window.addEventListener('storage', e => { if (e.key !== KEY) return; const editing = document.activeElement === ta || document.activeElement === ti; db = load(); render(editing); });
   render();
 })();
 </script>
