@@ -950,7 +950,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
       <ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#f2a74b" stroke-width="1.6" transform="rotate(-28 20 20)"/>
       <circle cx="20" cy="20" r="7" fill="url(#lgG)"/><circle cx="20" cy="20" r="2.4" fill="#03050a"/></svg>
     <div class="bt">
-      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.8</span></h1>
+      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.9</span></h1>
       <span class="sync" id="syncState" title="Sharing status">Local map</span>
     </div>
   </div>
@@ -1334,6 +1334,12 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
       <p class="note">Open another map in a new tab: this tab keeps its map, each tab remembers its own.</p>
       <div class="row" id="newTabList"></div>
     </div>
+    <div id="newMapBox" hidden>
+      <h3>Create a new map</h3>
+      <p class="note">Each of your characters can own its own separate map, next to the site map. Your other characters get access to it automatically (can edit, multi-char).</p>
+      <div class="row"><select id="newMapChar" aria-label="Character who will own the new map" style="flex:1;min-width:180px"></select><button type="button" class="primary" id="btnNewMap">＋ Create map</button></div>
+      <div id="newMapList" class="note"></div>
+    </div>
     <div id="aclBox">
       <h3>Players allowed on your map</h3>
       <form id="aclForm" class="row" autocomplete="off">
@@ -1409,7 +1415,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '1.8';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '1.9';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '07/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -1731,7 +1737,7 @@ async function connectShared(){
   setSync('', 'Connecting to sharing…');
   // Rôle sur la carte affichée
   myMulti = false;
-  if (slot.mapOwner === fb.uid || (isSiteChar() && slot.mapOwner === SITE_LOCK.owner)){ myRole = 'owner'; if (slot.mapOwner !== fb.uid){ mapOwnerName = SITE_LOCK.ownerName || ''; lockState = 'ok'; connectShared.retry = 0; } else { mapOwnerName = fb.name; lockState = 'ok'; connectShared.retry = 0; if (locked() && fb.uid !== SITE_LOCK.owner) remote('PUT', 'ownerName', fb.name); } }
+  if (slot.mapOwner === fb.uid || (isSiteChar() && slot.mapOwner === SITE_LOCK.owner)){ myRole = 'owner'; if (slot.mapOwner !== fb.uid){ mapOwnerName = SITE_LOCK.ownerName || ''; lockState = 'ok'; connectShared.retry = 0; } else { mapOwnerName = fb.name; lockState = 'ok'; connectShared.retry = 0; if (locked() && fb.uid !== SITE_LOCK.owner){ remote('PUT', 'ownerName', fb.name); if (isSiteChar()) shareWithMyChars().catch(() => {}); } } }
   else {
     try{
       const acl = await fbReq('GET', `maps/${slot.mapOwner}/acl/${fb.uid}`);
@@ -4429,6 +4435,68 @@ function handleConfigLink(){
    tous ont le panneau Access complet et les droits de propriétaire sur la carte du site (vérifiés par le serveur, isStaff). */
 const SITE_CHARS = ['eve-1199302756' /* cloporte */, 'eve-95517185' /* Sava Yesh */, 'eve-205216311' /* Calimeroombrageux */, 'eve-1578396053' /* le bourdon */];
 const isSiteChar = () => !!(SITE_LOCK && fb && (fb.uid === SITE_LOCK.owner || SITE_CHARS.includes(fb.uid)));
+const SITE_CHAR_NAMES = { 'eve-1199302756':'cloporte', 'eve-95517185':'Sava Yesh', 'eve-205216311':'Calimeroombrageux', 'eve-1578396053':'le bourdon' };
+/* Tous mes personnages : ceux du propriétaire du site + ceux connectés dans ce navigateur */
+function myChars(){
+  const m = new Map(SITE_CHARS.map(u => [u, SITE_CHAR_NAMES[u] || u]));
+  vaultChars().forEach(c => m.set('eve-' + c.charId, c.charName || m.get('eve-' + c.charId) || String(c.charId)));
+  if (fb) m.set(fb.uid, fb.name || m.get(fb.uid));
+  return m;
+}
+/* Nouvelle carte : chaque perso peut posséder sa propre carte (owners/<uid>), en plus de la carte du site */
+async function renderNewMap(){
+  const box = $('#newMapBox'); box.hidden = !isSiteChar(); if (box.hidden) return;
+  const chars = myChars(), st = new Map();
+  let all = null; try{ all = fb.uid === SITE_LOCK.owner ? (await fbReq('GET', 'owners') || {}) : null; }catch(e){}
+  await Promise.all([...chars.keys()].map(async u => {
+    if (u === SITE_LOCK.owner){ st.set(u, 'site'); return; }
+    if (all) { st.set(u, all[u] ? 'has' : 'none'); return; }
+    if (u === fb.uid){ st.set(u, isMapOwner ? 'has' : 'none'); return; }
+    try{ st.set(u, (await fbReq('GET', `owners/${u}`)) ? 'has' : 'none'); }catch(e){ st.set(u, 'none'); }
+  }));
+  const free = [...chars].filter(([u]) => st.get(u) === 'none');
+  const sel = $('#newMapChar');
+  sel.innerHTML = free.map(([u, n]) => `<option value="${esc(u)}"${u === fb.uid ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  sel.disabled = $('#btnNewMap').disabled = !free.length;
+  if (!free.length) sel.innerHTML = '<option>All your characters already have a map</option>';
+  const have = [...chars].filter(([u]) => st.get(u) !== 'none');
+  $('#newMapList').innerHTML = have.length ? 'Maps already created: ' + have.map(([u, n]) => `<b>${esc(n)}</b>${st.get(u) === 'site' ? ' (site map)' : ''}`).join(' · ') : '';
+}
+async function createMapFor(u, name){
+  const id = String(u).replace(/^eve-/, '');
+  let corp = '';
+  try{ const ch = await esi(`/characters/${id}/`); corp = (await esi(`/corporations/${ch.corporation_id}/`)).name || ''; }catch(e){}
+  const rec = { name, corp, max:50, t:Date.now() };
+  try{ await fbReq('PUT', `owners/${u}`, rec); }
+  catch(e){ toast(`The server refused: open Access with ${SITE_LOCK.ownerName || 'the site owner'} to create ${name}'s map.`, true); return; }
+  if (u === fb.uid){
+    myOwnerRec = rec; isMapOwner = true;
+    slot.mapOwner = fb.uid; saveCfg(); sel = null; lastSelKey = '';
+    await connectShared(); renderAll(); center();
+    toast(`Your new map is open: ${name}'s map. Your other characters have access to it.`);
+  } else toast(`${name}'s map is created. Open the site with ${name} once and choose "My map (${name})" in Access: your other characters then get access to it.`);
+  openAccess();
+}
+$('#btnNewMap').addEventListener('click', () => {
+  const s = $('#newMapChar'), u = s.value; if (!u || s.disabled) return;
+  createMapFor(u, s.options[s.selectedIndex].textContent);
+});
+/* Sur sa propre carte, un perso du propriétaire donne l'accès à tous ses autres persos */
+async function shareWithMyChars(){
+  const o = fb.uid, names = myChars();
+  const max = Math.max(2, Number((myOwnerRec || {}).max) || 10);
+  for (const u of new Set([SITE_LOCK.owner, ...SITE_CHARS])){
+    if (!u || u === o) continue;
+    try{
+      if (await fbReq('GET', `maps/${o}/acl/${u}`).catch(() => null)) continue;
+      const slots = await fbReq('GET', `maps/${o}/slots`).catch(() => null) || {};
+      let n = 0; for (let k = 1; k <= max - 1; k++) if (!slots[k]){ n = k; break; }
+      if (!n) break;
+      await fbReq('PATCH', `maps/${o}`, { [`acl/${u}`]:{ name:names.get(u) || u, role:'edit', multi:true, slot:n, t:Date.now() }, [`slots/${n}`]:u });
+      await fbReq('PUT', `access/${u}/${o}`, { name:fb.name, t:Date.now() });
+    }catch(e){}
+  }
+}
 /* Carte gérée dans le panneau : la sienne, ou celle du site quand un perso du propriétaire l'affiche */
 const accOwner = () => (isSiteChar() && slot.mapOwner === SITE_LOCK.owner) ? SITE_LOCK.owner : fb.uid;
 const aclLimit = () => SITE_LOCK && fb && accOwner() !== SITE_LOCK.owner && myOwnerRec ? 99999 : 0;   // site gratuit : pas de limite (le serveur accepte jusqu'à FREE_MAX = 100000)
@@ -4436,7 +4504,7 @@ async function loadOwners(){
   const box = $('#ownList');
   try{
     const o = await fbReq('GET', 'owners') || {};
-    const ids = Object.keys(o).sort((a, b) => String(o[a].name).localeCompare(String(o[b].name)));
+    const ids = Object.keys(o).filter(u => !SITE_CHARS.includes(u)).sort((a, b) => String(o[a].name).localeCompare(String(o[b].name)));
     if (!ids.length){ box.innerHTML = '<span class="empty">No other corporation has its own map yet.</span>'; return; }
     box.innerHTML = `<table><thead><tr><th>Map owner</th><th>Corporation</th><th></th></tr></thead><tbody>${ids.map(u => `
       <tr><td><b>${esc(o[u].name)}</b></td><td>${esc(o[u].corp || '–')}</td>
@@ -4475,6 +4543,7 @@ async function openAccess(){
   $('#aclBox').hidden = !mine;
   const lim = aclLimit();
   renderNewTab(sel);
+  renderNewMap().catch(() => {});
   $('#mapRoleNote').textContent = mine ? (sel.value === fb.uid ? 'You own this map.' : 'Site map: you manage it with all your characters.') + ' No limit on characters.' : (myRole === 'edit' ? 'You can edit this map.' : 'You have read-only access to this map.');
   $('#ownersBox').hidden = !isSiteChar();
   $('#liveStatsBox').hidden = !(liveMode() && isSiteChar()); if (!$('#liveStatsBox').hidden) loadLiveStats();
