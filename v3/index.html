@@ -950,7 +950,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
       <ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#f2a74b" stroke-width="1.6" transform="rotate(-28 20 20)"/>
       <circle cx="20" cy="20" r="7" fill="url(#lgG)"/><circle cx="20" cy="20" r="2.4" fill="#03050a"/></svg>
     <div class="bt">
-      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.9</span></h1>
+      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v2.0</span></h1>
       <span class="sync" id="syncState" title="Sharing status">Local map</span>
     </div>
   </div>
@@ -1330,6 +1330,10 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
     <h3>Displayed map</h3>
     <label class="f">Choose the map to open<select id="mapSel"></select></label>
     <p class="note" id="mapRoleNote"></p>
+    <form id="mapTitleForm" class="row" autocomplete="off" hidden>
+      <input id="mapTitle" maxlength="40" placeholder="Name this map (e.g. Home chain, Roam, Corp ops)" aria-label="Map name" style="flex:1;min-width:180px">
+      <button type="submit" class="small primary">Rename</button>
+    </form>
     <div id="newTabBox" hidden>
       <p class="note">Open another map in a new tab: this tab keeps its map, each tab remembers its own.</p>
       <div class="row" id="newTabList"></div>
@@ -1415,7 +1419,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '1.9';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '2.0';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '07/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -1530,7 +1534,7 @@ let zkill = {};
 function emptyMap(){ return { nodes:{}, links:{}, pilots:{}, log:{} }; }
 function normalize(m){
   m = m || {};
-  const out = { nodes:m.nodes || {}, links:m.links || {}, pilots:m.pilots || {}, log:m.log || {}, exit:m.exit || null, enter:m.enter || null, chainNames:m.chainNames || null, probe:m.probe || {}, dellog:m.dellog || {} };
+  const out = { nodes:m.nodes || {}, links:m.links || {}, pilots:m.pilots || {}, log:m.log || {}, exit:m.exit || null, enter:m.enter || null, chainNames:m.chainNames || null, probe:m.probe || {}, dellog:m.dellog || {}, title:typeof m.title === 'string' ? m.title : '' };
   if (Array.isArray(m.links)) { out.links = {}; m.links.forEach(l => { if (l) out.links[l.id] = l; }); }
   if (Array.isArray(m.log)) { out.log = {}; m.log.forEach((e, i) => { if (e) out.log['k' + i] = e; }); }
   for (const id in out.nodes){ const n = out.nodes[id]; n.sigs = arr(n.sigs); }
@@ -1719,7 +1723,7 @@ function patch(path, obj){
   remote('PATCH', path, obj);
 }
 function setSync(state, text){ const s = $('#syncState'); s.className = 'sync' + (state ? ' ' + state : ''); s.textContent = text; }
-const liveLabel = () => myRole === 'view' ? 'Read only · live' : (myRole === 'owner' ? 'Shared · live' : (mapOwnerName || 'an ally') + '\'s map · live');
+const liveLabel = () => map.title ? `${map.title}${myRole === 'view' ? ' · read only' : ''} · live` : myRole === 'view' ? 'Read only · live' : (myRole === 'owner' ? 'Shared · live' : (mapOwnerName || 'an ally') + '\'s map · live');
 let mapOwnerName = '';
 
 async function connectShared(){
@@ -1791,7 +1795,7 @@ async function connectShared(){
       }
       firstData = false;
       const d = data || {};
-      map.nodes = d.nodes || {}; map.links = d.links || {}; map.log = d.log || {}; map.exit = d.exit || null; map.enter = d.enter || null; map.chainNames = d.chainNames || null; map.probe = d.probe || {}; map.dellog = d.dellog || {};
+      map.nodes = d.nodes || {}; map.links = d.links || {}; map.log = d.log || {}; map.exit = d.exit || null; map.enter = d.enter || null; map.chainNames = d.chainNames || null; map.probe = d.probe || {}; map.dellog = d.dellog || {}; map.title = d.title || '';
     } else setAt(map, path.slice(1).split('/'), data);
     map = normalize(map);
   };
@@ -4539,7 +4543,14 @@ async function openAccess(){
     for (const owner in acc) sel.insertAdjacentHTML('beforeend', `<option value="${esc(owner)}">${esc(acc[owner] && acc[owner].name || owner)}'s map</option>`);
   }catch(e){}
   sel.value = slot.mapOwner || fb.uid;
+  // noms donnés aux cartes par leur propriétaire (maps/<o>/data/title)
+  await Promise.all([...sel.options].map(async o => {
+    const t = o.value === sel.value ? map.title : await fbReq('GET', `maps/${o.value}/data/title`).catch(() => '');
+    if (t && typeof t === 'string') o.textContent = `${t} · ${o.textContent.replace(/'s map$/, '')}`;
+  }));
   const mine = sel.value === fb.uid || (isSiteChar() && sel.value === SITE_LOCK.owner);
+  $('#mapTitleForm').hidden = !(mine && myRole === 'owner');
+  if (document.activeElement !== $('#mapTitle')) $('#mapTitle').value = map.title || '';
   $('#aclBox').hidden = !mine;
   const lim = aclLimit();
   renderNewTab(sel);
@@ -4590,6 +4601,14 @@ async function loadAcl(){
   }catch(e){ box.innerHTML = '<span class="badline">Cannot read the list: check the Firebase rules (Help).</span>'; }
 }
 $('#btnAccess').addEventListener('click', openAccess);
+$('#mapTitleForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const v = $('#mapTitle').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+  put('title', v || null);
+  if (shared()) setSync('on', liveLabel());
+  toast(v ? `Map renamed "${v}".` : 'Map name removed.');
+  openAccess();
+});
 $('#ownForm').addEventListener('submit', ev => { ev.preventDefault(); const n = $('#ownName').value.trim(); if (n) addOwner(n, Math.max(1, Math.min(50, Number($('#ownMax').value) || 10))); });
 $('#closeAccess').addEventListener('click', () => $('#access').classList.remove('open'));
 function renderDelLog(){
