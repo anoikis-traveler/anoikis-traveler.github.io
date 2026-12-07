@@ -1266,6 +1266,10 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
     <h3>Displayed map</h3>
     <label class="f">Choose the map to open<select id="mapSel"></select></label>
     <p class="note" id="mapRoleNote"></p>
+    <div id="newTabBox" hidden>
+      <p class="note">Open another map in a new tab: this tab keeps its map, each tab remembers its own.</p>
+      <div class="row" id="newTabList"></div>
+    </div>
     <div id="aclBox">
       <h3>Players allowed on your map</h3>
       <form id="aclForm" class="row" autocomplete="off">
@@ -1423,7 +1427,20 @@ let tok = tabChar && !DEMO_ONLY ? store.get(CK.tok + tabChar, null) : null;
 let me = (tabChar && store.get(CK.me + tabChar, null)) || { current:null };
 if (!me.alts) me.alts = {};
 let alts = (!DEMO_ONLY && tabChar && store.get(CK.alts + tabChar, null)) || [];   // personnages supplémentaires de ce personnage
-let slot = (tabChar && store.get(CK.slot + tabChar, null)) || { mapOwner:'' };
+/* Carte affichée : retenue par onglet (sessionStorage), pour garder deux cartes ouvertes côte à côte.
+   ?map=eve-123 ouvre directement cette carte dans l'onglet (boutons « ↗ » du panneau Access). */
+(function tabMapFromUrl(){
+  const q = new URLSearchParams(location.search), m = q.get('map');
+  if (!m) return;
+  if (/^eve-\d+$/.test(m)) sess.set('whmap.tabMap', JSON.stringify({ c:tabChar || null, m }));
+  q.delete('map'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+})();
+function loadSlot(charId){
+  const s = store.get(CK.slot + charId, null) || { mapOwner:'' };
+  try{ const t = JSON.parse(sess.get('whmap.tabMap') || 'null'); if (t && t.m && (!t.c || t.c === charId)) s.mapOwner = t.m; }catch(e){}
+  return s;
+}
+let slot = tabChar ? loadSlot(tabChar) : { mapOwner:'' };
 delete cfg.mapOwner;   // le choix de carte est maintenant propre à chaque personnage
 const altState = {};                          // état en direct par personnage supplémentaire
 let myMulti = false;                          // droit « multi-personnages » sur la carte affichée
@@ -1455,7 +1472,7 @@ function toast(msg, err){
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6500 : 3000);
 }
-function saveCfg(){ if (DEMO_ONLY) return; store.set(K.cfg, cfg); if (tok) store.set(CK.slot + tok.charId, slot); }
+function saveCfg(){ if (DEMO_ONLY) return; store.set(K.cfg, cfg); if (tok){ store.set(CK.slot + tok.charId, slot); sess.set('whmap.tabMap', JSON.stringify({ c:tok.charId, m:slot.mapOwner || '' })); } }
 function saveMe(){ if (tok) store.set(CK.me + tok.charId, me); }
 function saveTok(){ if (tok){ store.set(CK.tok + tok.charId, tok); } }
 
@@ -1650,7 +1667,7 @@ async function connectShared(){
   setSync('', 'Connecting to sharing…');
   // Rôle sur la carte affichée
   myMulti = false;
-  if (slot.mapOwner === fb.uid){ myRole = 'owner'; mapOwnerName = fb.name; lockState = 'ok'; connectShared.retry = 0; if (locked() && fb.uid !== SITE_LOCK.owner) remote('PUT', 'ownerName', fb.name); }
+  if (slot.mapOwner === fb.uid || (isSiteChar() && slot.mapOwner === SITE_LOCK.owner)){ myRole = 'owner'; if (slot.mapOwner !== fb.uid){ mapOwnerName = SITE_LOCK.ownerName || ''; lockState = 'ok'; connectShared.retry = 0; } else { mapOwnerName = fb.name; lockState = 'ok'; connectShared.retry = 0; if (locked() && fb.uid !== SITE_LOCK.owner) remote('PUT', 'ownerName', fb.name); } }
   else {
     try{
       const acl = await fbReq('GET', `maps/${slot.mapOwner}/acl/${fb.uid}`);
@@ -2579,6 +2596,7 @@ async function lockResolve(){
   myOwnerRec = fb.uid === SITE_LOCK.owner ? { max:0 } : await fbReq('GET', `owners/${fb.uid}`).catch(() => null);
   isMapOwner = !!myOwnerRec;
   myAccess = await fbReq('GET', `access/${fb.uid}`).catch(() => ({})) || {};
+  if (isSiteChar() && !myAccess[SITE_LOCK.owner]) myAccess[SITE_LOCK.owner] = { name:SITE_LOCK.ownerName || 'Site' };   // tous les persos du propriétaire ont la carte du site
   if (slot.mapOwner && (slot.mapOwner === fb.uid ? isMapOwner : myAccess[slot.mapOwner])) return slot.mapOwner;
   if (isMapOwner) return fb.uid;
   if (myAccess[SITE_LOCK.owner]) return SITE_LOCK.owner;
@@ -2696,7 +2714,7 @@ function switchTabChar(charId, newTok){
   fb = store.get(CK.fb + charId, null);
   me = store.get(CK.me + charId, null) || { current:null }; if (!me.alts) me.alts = {};
   alts = (store.get(CK.alts + charId, null) || []).filter(a => a.charId !== charId);
-  slot = store.get(CK.slot + charId, null) || { mapOwner:'' };
+  slot = loadSlot(charId);
   pilot.online = false; pilot.ship = ''; pilot.shipType = ''; lastOnlineCheck = 0; lastShipCheck = 0;
   for (const k in altState) delete altState[k];
 }
@@ -4116,7 +4134,7 @@ function refreshShareUi(){
 }
 function openSetup(){ if (DEMO_ONLY) return;
   // owner only: lock the site, and later re-copy the database rules after an update
-  const isSiteOwner = SITE_LOCK ? !!(fb && fb.uid === SITE_LOCK.owner) : !!(fb && cloudReady());
+  const isSiteOwner = SITE_LOCK ? isSiteChar() : !!(fb && cloudReady());
   $('#lockBox').hidden = !isSiteOwner;
   $('#lockTitle').textContent = SITE_LOCK ? '🔒 Site locked: database rules' : '🔒 Lock this site to my map';
   $('#btnLock').hidden = !!SITE_LOCK;
@@ -4190,7 +4208,13 @@ function handleConfigLink(){
 }
 
 /* ---------- Panneau Accès ---------- */
-const aclLimit = () => SITE_LOCK && fb && fb.uid !== SITE_LOCK.owner && myOwnerRec ? 99999 : 0;   // site gratuit : pas de limite (le serveur accepte jusqu'à FREE_MAX = 100000)
+/* Personnages du propriétaire du site : tous ont le panneau Access complet (même liste que v2/gate.js ;
+   le serveur anoikis-live les reconnaît aussi, par leur nom vérifié par la connexion EVE : variable SITE_CHARS). */
+const SITE_CHARS = ['cloporte', 'sava yesh', 'calimeroombrageux', 'le bourdon'];
+const isSiteChar = () => !!(SITE_LOCK && fb && (fb.uid === SITE_LOCK.owner || SITE_CHARS.includes(String(fb.name || '').trim().toLowerCase())));
+/* Carte gérée dans le panneau : la sienne, ou celle du site quand un perso du propriétaire l'affiche */
+const accOwner = () => (isSiteChar() && slot.mapOwner === SITE_LOCK.owner) ? SITE_LOCK.owner : fb.uid;
+const aclLimit = () => SITE_LOCK && fb && accOwner() !== SITE_LOCK.owner && myOwnerRec ? 99999 : 0;   // site gratuit : pas de limite (le serveur accepte jusqu'à FREE_MAX = 100000)
 async function loadOwners(){
   const box = $('#ownList');
   try{
@@ -4226,23 +4250,38 @@ async function openAccess(){
   sel.innerHTML = !SITE_LOCK || isMapOwner ? `<option value="${esc(fb.uid)}">My map (${esc(fb.name)})</option>` : '';
   try{
     const acc = await fbReq('GET', `access/${fb.uid}`) || {};
+    if (isSiteChar() && fb.uid !== SITE_LOCK.owner && !acc[SITE_LOCK.owner]) acc[SITE_LOCK.owner] = { name:SITE_LOCK.ownerName || 'Site' };
     for (const owner in acc) sel.insertAdjacentHTML('beforeend', `<option value="${esc(owner)}">${esc(acc[owner] && acc[owner].name || owner)}'s map</option>`);
   }catch(e){}
   sel.value = slot.mapOwner || fb.uid;
-  const mine = sel.value === fb.uid;
+  const mine = sel.value === fb.uid || (isSiteChar() && sel.value === SITE_LOCK.owner);
   $('#aclBox').hidden = !mine;
   const lim = aclLimit();
-  $('#mapRoleNote').textContent = mine ? 'You own this map.' + ' No limit on characters.' : (myRole === 'edit' ? 'You can edit this map.' : 'You have read-only access to this map.');
-  $('#ownersBox').hidden = !(SITE_LOCK && fb.uid === SITE_LOCK.owner && mine);
-  $('#liveStatsBox').hidden = !(liveMode() && SITE_LOCK && fb && fb.uid === SITE_LOCK.owner); if (!$('#liveStatsBox').hidden) loadLiveStats();
+  renderNewTab(sel);
+  $('#mapRoleNote').textContent = mine ? (sel.value === fb.uid ? 'You own this map.' : 'Site map: you manage it with all your characters.') + ' No limit on characters.' : (myRole === 'edit' ? 'You can edit this map.' : 'You have read-only access to this map.');
+  $('#ownersBox').hidden = !isSiteChar();
+  $('#liveStatsBox').hidden = !(liveMode() && isSiteChar()); if (!$('#liveStatsBox').hidden) loadLiveStats();
   $('#cfgLinkBox').hidden = !!SITE_LOCK;
-  if (mine){ $('#cfgLink').value = cfgLink(); loadAcl(); if (!$('#ownersBox').hidden) loadOwners(); }
+  if (mine){ $('#cfgLink').value = cfgLink(); loadAcl(); }
+  if (!$('#ownersBox').hidden) loadOwners();
   $('#delLogBox').hidden = !mine; if (mine) renderDelLog();
+}
+/* Boutons « ↗ » : ouvrir une autre carte dans un nouvel onglet (personnages du propriétaire du site, ou site non verrouillé) */
+function renderNewTab(sel){
+  const box = $('#newTabBox'), allowed = !SITE_LOCK || isSiteChar();
+  const cur = slot.mapOwner || (fb && fb.uid), opts = [...sel.options].filter(o => o.value && o.value !== cur);
+  box.hidden = !allowed || !opts.length;
+  if (box.hidden) return;
+  $('#newTabList').innerHTML = opts.map(o => `<button type="button" class="small" data-newtab="${esc(o.value)}">↗ ${esc(o.textContent)}</button>`).join('');
+  $('#newTabList').querySelectorAll('[data-newtab]').forEach(b => b.addEventListener('click', () => {
+    const u = new URL(location.origin + location.pathname); u.searchParams.set('map', b.dataset.newtab);
+    window.open(u.toString(), '_blank');
+  }));
 }
 async function loadAcl(){
   const box = $('#aclList');
   try{
-    const acl = await fbReq('GET', `maps/${fb.uid}/acl`) || {};
+    const acl = await fbReq('GET', `maps/${accOwner()}/acl`) || {};
     const ids = Object.keys(acl).sort((a, b) => String(acl[a].name).localeCompare(String(acl[b].name)));
     if (!ids.length){ box.innerHTML = '<span class="empty">Nobody else has access to your map yet.</span>'; return; }
     box.innerHTML = `<table><thead><tr><th>Character</th><th>Right</th><th title="Can track several of their characters at once">Multi-char</th><th></th></tr></thead><tbody>${ids.map(u => `
@@ -4251,15 +4290,15 @@ async function loadAcl(){
       <td><input type="checkbox" data-multi="${esc(u)}" aria-label="${esc(acl[u].name)} can track several characters"${acl[u].multi === true ? ' checked' : ''}></td>
       <td class="r"><button type="button" class="small danger" data-del="${esc(u)}">Remove</button></td></tr>`).join('')}</tbody></table>`;
     box.querySelectorAll('[data-role]').forEach(x => x.addEventListener('change', async () => {
-      try{ await fbReq('PUT', `maps/${fb.uid}/acl/${x.dataset.role}/role`, x.value); toast('Right updated'); }catch(e){ toast('Change refused by the database.', true); }
+      try{ await fbReq('PUT', `maps/${accOwner()}/acl/${x.dataset.role}/role`, x.value); toast('Right updated'); }catch(e){ toast('Change refused by the database.', true); }
     }));
     box.querySelectorAll('[data-multi]').forEach(x => x.addEventListener('change', async () => {
-      try{ await fbReq('PUT', `maps/${fb.uid}/acl/${x.dataset.multi}/multi`, x.checked ? true : null); toast(x.checked ? 'Multi-char allowed' : 'Multi-char removed'); }
+      try{ await fbReq('PUT', `maps/${accOwner()}/acl/${x.dataset.multi}/multi`, x.checked ? true : null); toast(x.checked ? 'Multi-char allowed' : 'Multi-char removed'); }
       catch(e){ x.checked = !x.checked; toast('Change refused by the database.', true); }
     }));
     box.querySelectorAll('[data-del]').forEach(x => x.addEventListener('click', async () => {
       const u = x.dataset.del;
-      try{ const cur = await fbReq('GET', `maps/${fb.uid}/acl/${u}`).catch(() => null); await fbReq('DELETE', `maps/${fb.uid}/acl/${u}`); if (cur && cur.slot) await fbReq('DELETE', `maps/${fb.uid}/slots/${cur.slot}`).catch(() => {}); await fbReq('DELETE', `access/${u}/${fb.uid}`); await fbReq('DELETE', `maps/${fb.uid}/pilots/${u}`).catch(() => {}); toast('Access removed'); loadAcl(); }
+      try{ const cur = await fbReq('GET', `maps/${accOwner()}/acl/${u}`).catch(() => null); await fbReq('DELETE', `maps/${accOwner()}/acl/${u}`); if (cur && cur.slot) await fbReq('DELETE', `maps/${accOwner()}/slots/${cur.slot}`).catch(() => {}); await fbReq('DELETE', `access/${u}/${accOwner()}`); await fbReq('DELETE', `maps/${accOwner()}/pilots/${u}`).catch(() => {}); toast('Access removed'); loadAcl(); }
       catch(e){ toast('Removal refused by the database.', true); }
     }));
   }catch(e){ box.innerHTML = '<span class="badline">Cannot read the list: check the Firebase rules (Help).</span>'; }
@@ -4313,22 +4352,22 @@ $('#aclForm').addEventListener('submit', async ev => {
     const c = j.characters && j.characters[0];
     if (!c){ toast(`Character "${name}" not found. Check the exact in-game spelling.`, true); return; }
     const uid = 'eve-' + c.id;
-    if (uid === fb.uid){ toast('That is your own character: you already have access.', true); return; }
+    if (uid === accOwner()){ toast('That character owns this map: it already has access.', true); return; }
     const rec = { name:c.name, role:$('#aclRole').value, t:Date.now() };
     const lim = aclLimit();
     if (lim){
       // limited map (other corps): each invited character takes one of the numbered places, checked by the database
-      const cur = await fbReq('GET', `maps/${fb.uid}/acl/${uid}`).catch(() => null);
+      const cur = await fbReq('GET', `maps/${accOwner()}/acl/${uid}`).catch(() => null);
       if (cur && cur.slot){ rec.slot = cur.slot; }
       else {
-        const slots = await fbReq('GET', `maps/${fb.uid}/slots`).catch(() => null) || {};
+        const slots = await fbReq('GET', `maps/${accOwner()}/slots`).catch(() => null) || {};
         let n = 0; for (let k = 1; k <= lim; k++) if (!slots[k]){ n = k; break; }
         if (!n){ toast(`Your map is limited to ${lim + 1} characters (you + ${lim}). Remove someone first.`, true); return; }
         rec.slot = n;
       }
-      await fbReq('PATCH', `maps/${fb.uid}`, { [`acl/${uid}`]:rec, [`slots/${rec.slot}`]:uid });
-    } else await fbReq('PUT', `maps/${fb.uid}/acl/${uid}`, rec);
-    await fbReq('PUT', `access/${uid}/${fb.uid}`, { name:fb.name, t:Date.now() });
+      await fbReq('PATCH', `maps/${accOwner()}`, { [`acl/${uid}`]:rec, [`slots/${rec.slot}`]:uid });
+    } else await fbReq('PUT', `maps/${accOwner()}/acl/${uid}`, rec);
+    await fbReq('PUT', `access/${uid}/${accOwner()}`, { name:accOwner() === fb.uid ? fb.name : (SITE_LOCK.ownerName || fb.name), t:Date.now() });
     $('#aclName').value = ''; toast(`${c.name} now has access to your map.`); loadAcl();
   }catch(e){ toast('Add refused: ' + (e.status ? 'check the Firebase rules.' : e.message), true); }
 });
