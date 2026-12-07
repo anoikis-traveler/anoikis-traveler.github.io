@@ -37,18 +37,19 @@
     const jb = (b.jumpBridges ? b.jumpBridges() : []) || [];
     // « Dans ta chaîne » = systèmes W-space de la carte seulement ; un système k-space resté sur la carte (ancien trajet) se mesure en sauts
     const idx = id => byId.get(String(id)) ?? (nodes[id] && nodes[id].name ? byName.get(String(nodes[id].name).toLowerCase()) : undefined);
-    chainSet = new Set(Object.keys(nodes).filter(id => nodes[id]).map(idx).filter(i => i != null && isWh(i)));
-    // sorties de la chaîne : systèmes k-space reliés par un trou de ver à un système W-space de la carte
-    const exits = new Set();
-    for (const l of Object.values((b.links && b.links()) || {})){ if (!l) continue; const a = idx(l.a), c = idx(l.b); if (a == null || c == null) continue;
-      if (isWh(a) && !isWh(c)) exits.add(c); if (isWh(c) && !isWh(a)) exits.add(a); }
-    let src = [];
-    if (mi != null && !isWh(mi)){ src = [mi]; originLbl = NAMES[mi]; }
-    else { src = [...exits]; originLbl = src.length ? 'your chain exits' : ''; }
-    const sig = src.join(',') + '|' + jb.length;
+    // Alarme personnelle : distances depuis MON personnage uniquement (pas depuis la chaîne partagée ni les autres pilotes de la carte).
+    // Les trous de ver de la carte servent seulement de chemin (depuis un W-space, on sort par la chaîne).
+    chainSet = new Set();
+    const whl = [];
+    for (const l of Object.values((b.links && b.links()) || {})){ if (!l) continue; const a = idx(l.a), c = idx(l.b); if (a != null && c != null && a !== c) whl.push([a, c]); }
+    const src = mi != null ? [mi] : [];
+    originLbl = mi != null ? NAMES[mi] : '';
+    const sig = src.join(',') + '|' + jb.length + '|' + whl.map(p => p.join('-')).join(',');
     if (sig === distSig) return dist;
     distSig = sig; dist = new Map();
-    const jba = new Map(); for (const j of jb){ const a = byId.get(String(j.a)), c = byId.get(String(j.b)); if (a == null || c == null) continue; (jba.get(a) || jba.set(a, []).get(a)).push(c); (jba.get(c) || jba.set(c, []).get(c)).push(a); }
+    const jba = new Map(), addE = (a, c) => { (jba.get(a) || jba.set(a, []).get(a)).push(c); (jba.get(c) || jba.set(c, []).get(c)).push(a); };
+    for (const j of jb){ const a = byId.get(String(j.a)), c = byId.get(String(j.b)); if (a != null && c != null) addE(a, c); }
+    for (const [a, c] of whl) addE(a, c);
     const q = []; for (const s of src){ dist.set(s, 0); q.push(s); }
     for (let h = 0; h < q.length; h++){ const u = q[h], du = dist.get(u); if (du >= 30) continue;
       for (const v of adj[u].concat(jba.get(u) || [])) if (!dist.has(v)){ dist.set(v, du + 1); q.push(v); } }
