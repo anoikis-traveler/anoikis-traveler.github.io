@@ -12,7 +12,7 @@
   const G = window.ANOIKIS_GALAXY, box = document.getElementById('intelWidget');
   if (!G || !box) return;
   const KEY = 'anoikis.intel.v1';
-  const st = Object.assign({ range:3, sound:true, chans:[] }, (() => { try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ return {}; } })());
+  const st = Object.assign({ range:3, sound:true, on:true, chans:[] }, (() => { try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ return {}; } })());
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const B = () => window.AnoikisBridge || null;
@@ -169,7 +169,7 @@
     for (const i of sys){ const inCh = chainSet.has(i), dd = inCh ? 0 : (d.has(i) ? d.get(i) : null); if (!best || (dd != null && (best.d == null || dd < best.d))) best = { i, d:dd, inCh }; }
     const r = { t, ch, who, text, sys, ships:findShips(text), i:best.i, d:best.d, inCh:best.inCh, clear, old, alarm: !clear && best.d != null && best.d <= st.range };
     reports.unshift(r); reports = reports.slice(0, 60);
-    if (r.alarm && !old && Date.now() - t < 5 * 60000) alarm(r);
+    if (r.alarm && !old && st.on && Date.now() - t < 5 * 60000) alarm(r);
     render();
   }
 
@@ -189,6 +189,7 @@
   let titleT = 0; const title0 = document.title;
   function alarm(r){
     lastAlarm = Date.now(); beep();
+    if (window.AnoikisGalaxy && window.AnoikisGalaxy.alert) window.AnoikisGalaxy.alert(G.id[r.i]);   // halo rouge clignotant sur la carte
     const where = r.inCh ? 'in your chain' : r.d === 0 ? 'in your system' : r.d + ' jump' + (r.d > 1 ? 's' : '');
     const b = B(); if (b) b.toast(`🚨 ${NAMES[r.i]} · ${where}${r.ships.length ? ' · ' + r.ships.join(', ') : ''} (${r.who})`, true);
     box.classList.add('intel-alarm'); setTimeout(() => box.classList.remove('intel-alarm'), 6000);
@@ -216,6 +217,9 @@
 .in-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
 .in-ctl label{display:flex;align-items:center;gap:5px}
 .in-ctl input[type=number]{width:3.6em;padding:2px 4px;text-align:center;font-family:var(--mono)}
+.in-tg[aria-pressed="true"]{border-color:#ff5a5a;background:rgba(255,60,60,.15)}
+#intelWidget.in-off .in-row.al{border-left-color:var(--line);background:rgba(255,255,255,.02)}
+#intelWidget.in-off .in-row.al .d{background:none;border-color:var(--line);color:inherit}
 .in-chans{display:flex;flex-wrap:wrap;gap:4px}
 .in-chans label{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;border:1px solid var(--line);padding:2px 7px;cursor:pointer}
 .in-chans label.on{border-color:var(--accent);color:#fff;background:rgba(242,167,75,.1)}
@@ -238,6 +242,15 @@
   const $ = s => box.querySelector(s);
   const rin = $('#inRange'), sin = $('#inSound');
   rin.value = st.range; sin.checked = st.sound;
+  /* Bouton 🔔 dans l'en-tête du widget : alarme activée / désactivée (la lecture de l'intel continue) */
+  const head = box.querySelector('.w-head'), fold = head.querySelector('.w-fold');
+  const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'w-set in-tg'; tg.id = 'inOn';
+  head.insertBefore(tg, fold);
+  const paintTg = () => { tg.textContent = st.on ? '🔔' : '🔕'; tg.setAttribute('aria-pressed', String(st.on));
+    tg.title = st.on ? 'Alarm on: click to turn it off (intel is still read)' : 'Alarm off: click to turn it on'; tg.setAttribute('aria-label', tg.title);
+    box.classList.toggle('in-off', !st.on); };
+  tg.addEventListener('click', e => { e.stopPropagation(); st.on = !st.on; unlockAudio(); save(); paintTg(); render(); });
+  paintTg();
   const status = t => { $('#inSt').textContent = t; };
   function renderSrc(){
     const s = $('#inSrc');
@@ -257,7 +270,7 @@
     renderSrc();
     distances();
     const meta = document.getElementById('intelMeta');
-    if (meta) meta.textContent = !timer ? 'off' : st.chans.length ? (Date.now() - lastAlarm < 120000 ? '🚨 ALARM' : '● ' + st.chans.length + ' chan') : 'no channel';
+    if (meta) meta.textContent = !st.on ? 'alarm off' : !timer ? 'off' : st.chans.length ? (Date.now() - lastAlarm < 120000 ? '🚨 ALARM' : '● ' + st.chans.length + ' chan') : 'no channel';
     if (timer && !st.chans.length) status('Tick the intel channels to watch.');
     else if (timer) status(originLbl ? `Distances from ${originLbl}.` : 'Your position is unknown: log in with EVE to get distances.');
     $('#inList').innerHTML = reports.map(r => {

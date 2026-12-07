@@ -359,7 +359,7 @@
     if (anim) anim(now);
     draw(now);
     // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
-    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || lkFresh() || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || ALERTS.size || lkFresh() || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
   }
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
@@ -525,6 +525,8 @@
     }
     // 10a. kills en direct (zKillboard), sous les noms des joueurs
     drawKills(now, underPanel, rad);
+    // 10a bis. alarmes intel : gros halo rouge clignotant sur le système annoncé
+    drawAlerts(now, underPanel, rad);
     // 10b. autres pilotes (groupe et vos autres personnages) en k-space, partout sur la carte (en W-space : dans le cadre de la chaîne)
     { const by = new Map();
       for (const [i, name] of overlay.pilots){ if (i == null || i < 0 || !VIS[i] || !SF[i] || underPanel(i)) continue; (by.get(i) || by.set(i, []).get(i)).push(name); }
@@ -1566,6 +1568,33 @@
   renderLk();
   if (lkCfg.on) lkStart();
 
+  /* ---------- Alarmes intel (widget Intel alarm) : halo rouge clignotant, 3 minutes ---------- */
+  const ALERTS = new Map();   // index -> { t, until }
+  function addAlert(id, ms){ const i = idxOf(id); if (i < 0) return; const t = Date.now(); ALERTS.set(i, { t, until:t + (ms || 180000) }); kick(); draw(); }
+  function drawAlerts(now, underPanel, rad){
+    if (!ALERTS.size) return;
+    const wall = Date.now();
+    ctx.save();
+    for (const [i, a] of ALERTS){
+      if (wall > a.until){ ALERTS.delete(i); continue; }
+      if (!SF[i] || ISWH[i] || underPanel(i)) continue;
+      const sx = SX[i], sy = SY[i], ri = rad(i);
+      const life = Math.max(0.4, 1 - (wall - a.t) / (a.until - a.t));          // s'atténue doucement jusqu'à la fin
+      const blink = reduced ? 1 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now / 160));  // clignotement rapide
+      const R = 75 + 30 * blink;
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
+      g.addColorStop(0, `rgba(255,40,40,${0.85 * blink * life})`); g.addColorStop(0.35, `rgba(255,25,25,${0.45 * blink * life})`); g.addColorStop(1, 'rgba(255,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, R, 0, 6.2832); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, ri + 10 + 7 * blink, 0, 6.2832); ctx.strokeStyle = `rgba(255,70,70,${0.6 + 0.4 * blink})`; ctx.lineWidth = 4; ctx.stroke();
+      if (!reduced){ const p = (now % 1200) / 1200; ctx.beginPath(); ctx.arc(sx, sy, ri + 12 + p * 85, 0, 6.2832); ctx.strokeStyle = `rgba(255,60,60,${0.8 * (1 - p) * life})`; ctx.lineWidth = 3; ctx.stroke(); }
+      ctx.font = font(700, 16); setLS(ctx, '.12em'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,5,10,.95)';
+      ctx.fillStyle = `rgba(255,90,90,${0.7 + 0.3 * blink})`;
+      keepText(() => { const s = '⚠ ' + NAMES[i].toUpperCase(); ctx.strokeText(s, sx, sy - ri - 18); ctx.fillText(s, sx, sy - ri - 18); });
+      setLS(ctx, '0px');
+    }
+    ctx.restore();
+  }
+
   let poll = 0;
   function setOn(v, quiet){
     on = v; wrap.classList.toggle('galaxy-on', on);
@@ -1592,6 +1621,8 @@
     nameOf: id => { const i = byId.get(String(id)); return i == null ? null : NAMES[i]; },
     regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; },
     route: (id, add) => setRoute(id, add), clearRoute: () => clearRoute(),
+    // alarme intel : halo rouge clignotant sur le système (3 minutes par défaut)
+    alert: (id, ms) => addAlert(id, ms),
     // Follow me : la caméra va sur le système du pilote (k-space ; un WH est déjà montré dans le panneau W-space)
     follow: id => { const i = idxOf(id); if (i < 0 || ISWH[i]) return; flyTo({ x:X[i], y:Y[i], h:mode3d ? HH[i] : 0, k:Math.max(cam.k, kFit * 6) }); }
   });
