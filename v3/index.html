@@ -4416,10 +4416,10 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   let db = load(), saveT = null;
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ toast('Notes not saved: browser storage is full or blocked.', true); } };
   const cur = () => db.list.find(n => n.id === db.cur) || db.list[0];
-  const title = n => { if ((n.title || '').trim()){ const t = n.title.trim(); return t.length > 34 ? t.slice(0, 33) + '…' : t; } const l = (n.text || '').split('\n').find(x => x.trim()); return l ? (l.trim().length > 34 ? l.trim().slice(0, 33) + '…' : l.trim()) : 'Empty note'; };
+  const title = n => { if ((n.title || '').trim()) return n.title.trim(); const l = (n.text || '').split('\n').find(x => x.trim()); return l ? 'Untitled · ' + (l.trim().length > 30 ? l.trim().slice(0, 29) + '…' : l.trim()) : 'Untitled note'; };
   function render(keepText){
     const c = cur(); db.cur = c.id;
-    sel.innerHTML = db.list.map((n, i) => `<option value="${n.id}"${n.id === c.id ? ' selected' : ''}>${i + 1}. ${esc(title(n))}</option>`).join('');
+    sel.innerHTML = db.list.map((n, i) => `<option value="${n.id}"${n.id === c.id ? ' selected' : ''}>${esc(title(n))}</option>`).join('');
     if (!keepText){ if (ta.value !== (c.text || '')) ta.value = c.text || ''; if (ti.value !== (c.title || '')) ti.value = c.title || ''; }
     $('notesMeta').textContent = db.list.length > 1 ? db.list.length + ' notes' : '';
   }
