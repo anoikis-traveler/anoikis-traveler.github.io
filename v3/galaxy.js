@@ -101,7 +101,7 @@
         <div class="gx-krange" role="group" aria-label="Range from your position" id="gxKRange"></div>
         <label class="gx-all"><input type="checkbox" id="gxKChain"> Always show kills in my chain (W-space too)</label>
         <label class="gx-all"><input type="checkbox" id="gxKNpc"> Include kills by NPCs</label>
-        <label class="gx-all gx-kwin">Count a kill for <input type="number" id="gxKWin" min="1" max="120" step="1" inputmode="numeric" aria-label="Minutes a kill stays on the map"> minutes</label>
+        <label class="gx-all gx-kwin">Show each kill on the map for <input type="number" id="gxKWin" min="1" max="120" step="1" inputmode="numeric" aria-label="Minutes a kill stays on the map"> minutes</label>
         <div class="gx-kst" id="gxKSt"></div>
         <div class="gx-klist" id="gxKList"></div>
       </div>
@@ -1389,7 +1389,7 @@
      Les kills dans les systèmes de la carte de chaîne (W-space compris) peuvent toujours être montrés,
      et sont transmis à la carte de chaîne (lueur, alarme). Réglages gardés dans ce navigateur. */
   const LK_URL = 'https://r2z2.zkillboard.com/ephemeral/';
-  const LK_KEEP = 120 * 60000, LK_FRESH = 3 * 60000;   // mémoire : 2 h au plus ; durée de prise en compte réglable (lkWin)
+  const LK_KEEP = 6 * 3600000, LK_FRESH = 3 * 60000;   // liste : 6 h gardées en permanence ; carte : chaque kill n'y reste que lkWin() minutes
   const LK_RANGES = [['0', 'System'], ['1', '1 j'], ['2', '2 j'], ['3', '3 j'], ['5', '5 j'], ['10', '10 j'], ['20', '20 j'], ['reg', 'Region'], ['all', 'All']];
   const lkCfg = Object.assign({ on:true, range:'5', chain:true, npc:false, win:10 }, store.get().lk || {});
   const lkWin = () => Math.max(1, Math.min(120, Math.round(Number(lkCfg.win) || 10))) * 60000;   // durée de prise en compte d'un kill (10 min par défaut)
@@ -1401,31 +1401,31 @@
   const seqNow = async () => { const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' }); if (!r.ok) throw new Error(r.status); return (await r.json()).sequence | 0; };
   async function lkStart(){
     if (lkRun) return; lkRun = true;
-    try{ lkSeq = Math.max(0, (await seqNow()) - 150); lkErr = ''; }   // au départ : les ~150 derniers kills publiés
-    catch(e){ lkRun = false; lkErr = 'zKillboard unreachable, retrying…'; renderLk(); clearTimeout(lkT); lkT = setTimeout(lkStart, 30000); return; }
+    try{ lkSeq = Math.max(0, (await seqNow()) - 60); lkErr = ''; }   // au départ : les ~60 derniers kills publiés
+    catch(e){ lkRun = false; const lim = String(e && e.message) === '429'; lkErr = lim ? 'zKillboard asks to slow down, retrying in a minute…' : 'zKillboard unreachable, retrying…'; renderLk(); clearTimeout(lkT); lkT = setTimeout(lkStart, lim ? 60000 : 30000); return; }
     lkStep();
   }
   function lkStop(){ lkRun = false; clearTimeout(lkT); }
   async function lkStep(){
     if (!lkRun) return;
-    let wait = 110;                               // ~9 lectures / s au plus, pour rattraper ; ensuite 1 lecture / 6 s en attente
+    let wait = 250;                               // 4 lectures / s au plus, pour rattraper (zKillboard limite les requêtes) ; ensuite 1 lecture / 6 s en attente
     try{
       const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
       if (r.ok){
         lkAdd(await r.json()); lkSeq++; lkErr = '';
         // onglet resté en veille longtemps : on saute au présent plutôt que de tout relire
-        if (++lkSteps % 100 === 0){ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 150; }
+        if (++lkSteps % 100 === 0){ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 60; }
       } else if (r.status === 404){
         const s = await seqNow();
         if (s >= lkSeq){ lkSeq++; } else wait = 6000;   // trou dans la numérotation, ou rien de neuf pour l'instant
-      } else if (r.status === 429) wait = 20000;
+      } else if (r.status === 429){ wait = 60000; lkErr = 'zKillboard asks to slow down, retrying in a minute…'; renderLk(); }
       else { lkSeq++; }
     }catch(e){ wait = 15000; lkErr = 'zKillboard unreachable, retrying…'; renderLk(); }
     if (lkRun){ clearTimeout(lkT); lkT = setTimeout(lkStep, wait); }
   }
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible' || !lkRun) return;
-    try{ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 150; }catch(e){}
+    try{ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 60; }catch(e){}
   });
   function lkAdd(j){
     const e = j && j.esi; if (!e || !j.killmail_id || lkSeen.has(j.killmail_id)) return;
@@ -1435,7 +1435,7 @@
     const i = byId.get(String(e.solar_system_id));
     const k = { id:j.killmail_id, sys:String(e.solar_system_id), i:i == null ? -1 : i, t, ty:e.victim ? e.victim.ship_type_id : 0, v:(j.zkb && j.zkb.totalValue) || 0, npc:!!(j.zkb && j.zkb.npc) };
     LK.push(k);
-    if (LK.length > 4000 || lkSteps % 50 === 0) LK = LK.filter(x => now - x.t < LK_KEEP).slice(-4000);
+    if (LK.length > 8000 || lkSteps % 50 === 0) LK = LK.filter(x => now - x.t < LK_KEEP).slice(-8000);
     if (lkSeen.size > 20000) lkSeen.clear();
     // kill dans un système de la carte de chaîne : la carte de chaîne l'affiche aussi (lueur, alarme)
     const b = B(); if (b && b.addKill && !(b.demo && b.demo())){ const nodes = b.chain() || {}; if (nodes[k.sys]) b.addKill(k.sys, { id:k.id, time:t, ty:k.ty }); }
@@ -1473,15 +1473,17 @@
     if (r === 'reg') return c.reg >= 0 && REG[k.i] === c.reg;
     const d = c.dist ? c.dist[k.i] : -1; return d >= 0 && d <= Number(r);
   }
-  let lkCache = { t:0, list:[], ctx:null }, lkDirtyT = 0;
+  let lkCache = { t:0, list:[], map:[], ctx:null }, lkDirtyT = 0;
   function lkMatched(){
     const now = Date.now();
     if (now - lkCache.t > 2000){
       const c = lkCtx();
-      lkCache = { t:now, ctx:c, list: lkCfg.on ? LK.filter(k => now - k.t < lkWin() && lkMatch(k, c)).sort((a, b) => b.t - a.t) : [] };
+      const all = lkCfg.on ? LK.filter(k => now - k.t < LK_KEEP && lkMatch(k, c)).sort((a, b) => b.t - a.t) : [];
+      lkCache = { t:now, ctx:c, list:all, map:all.filter(k => now - k.t < lkWin()) };
     }
-    return lkCache.list;
+    return lkCache.map;   // kills encore affichés sur la carte (durée réglable)
   }
+  const lkAll = () => { lkMatched(); return lkCache.list; };   // tous les kills reçus dans la portée (liste permanente)
   const lkFresh = () => lkCfg.on && on && lkMatched().some(k => Date.now() - k.t < LK_FRESH);
   function lkDirty(){ if (lkDirtyT) return; lkDirtyT = setTimeout(() => { lkDirtyT = 0; lkCache.t = 0; renderLk(); kick(); draw(); }, 400); }
   function drawKills(now, underPanel, rad){
@@ -1536,8 +1538,8 @@
     hud.querySelector('#gxKNpc').checked = lkCfg.npc;
     const wi = hud.querySelector('#gxKWin'); if (document.activeElement !== wi) wi.value = Math.round(lkWin() / 60000);
     hud.querySelectorAll('#gxKRange [data-r]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === lkCfg.range)));
-    const list = lkMatched(), c = lkCache.ctx || lkCtx(), now = Date.now();
-    hud.querySelector('#gxKCount').textContent = lkCfg.on ? `(${list.length} · ${Math.round(lkWin() / 60000)} min)` : '(off)';
+    const onMap = lkMatched(), list = lkAll(), c = lkCache.ctx || lkCtx(), now = Date.now();
+    hud.querySelector('#gxKCount').textContent = lkCfg.on ? `(${onMap.length} on map · ${list.length})` : '(off)';
     const st = hud.querySelector('#gxKSt');
     const needPos = !['all'].includes(lkCfg.range) && !c.dist && !(lkCfg.range === 'reg' && c.reg >= 0);
     st.textContent = !lkCfg.on ? 'Off.' : lkErr ? lkErr
@@ -1550,11 +1552,12 @@
       const i = k.i, inCh = c.chain.has(k.sys), d = c.dist && i >= 0 ? c.dist[i] : -1;
       const where = i >= 0 ? NAMES[i] : k.sys, fresh = now - k.t < LK_FRESH;
       const tag = inCh ? '⛓ chain' : (i >= 0 && ISWH[i]) ? (whClass(i) || 'W-space') : d >= 0 ? d + ' j' : (i >= 0 ? REGIONS[REG[i]].name : '');
-      return `<div class="gx-row gx-krow${fresh ? ' fresh' : ''}">
+      const gone = now - k.t >= lkWin();   // plus sur la carte, toujours dans la liste
+      return `<div class="gx-row gx-krow${fresh ? ' fresh' : ''}${gone ? ' gone' : ''}">
         <button type="button" class="gx-kgo" data-ki="${i}" title="Show ${lkEsc(where)} on the map"><b>${lkEsc(typeName[k.ty] || 'Ship')}</b>
         <span><i style="color:${i >= 0 ? COL[i] : 'inherit'}">${lkEsc(where)}</i> · ${lkEsc(tag)} · ${fmtAgo(now - k.t)} · ${fmtIsk(k.v)}</span></button>
         <a class="gx-go" href="https://zkillboard.com/kill/${k.id}/" target="_blank" rel="noopener" title="Open on zKillboard" aria-label="Open this kill on zKillboard">↗</a></div>`;
-    }).join('') : `<div class="gx-kst">${lkRun ? 'No kill in range in this time window yet.' : ''}</div>`;
+    }).join('') : `<div class="gx-kst">${lkRun ? 'No kill in range yet.' : ''}</div>`;
   }
   kBody.addEventListener('change', e => {
     const x = e.target;

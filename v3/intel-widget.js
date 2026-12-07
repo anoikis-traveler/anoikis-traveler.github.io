@@ -159,9 +159,17 @@
       }catch(e){}
     }
   }
+  /* Minuterie dans un Worker : Chrome ralentit fortement les minuteries d'un onglet en arrière-plan (jusqu'à 1 fois par minute),
+     pas celles d'un Worker ; l'intel est donc lue toutes les 1,5 s même quand EVE est au premier plan. */
+  function tick(fn, ms){
+    try{ const w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){ postMessage(0); }, ' + ms + ');'], { type:'text/javascript' }))); w.onmessage = fn; return w; }
+    catch(e){ const id = setInterval(fn, ms); return { terminate:() => clearInterval(id) }; }
+  }
+  let polling = false;
+  const pollOnce = async () => { if (polling) return; polling = true; try{ await poll(); } finally { polling = false; } };
   function start(){
-    clearInterval(timer); clearInterval(scanT);
-    timer = setInterval(poll, 1500); scanT = setInterval(() => scan(false), 30000);
+    if (timer) timer.terminate(); clearInterval(scanT);
+    timer = tick(pollOnce, 1500); scanT = setInterval(() => scan(false), 30000);
     status(''); render();
   }
   const LINE = /^\s*\[\s*(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s*\]\s*(.+?)\s>\s(.*)$/;
@@ -182,8 +190,11 @@
   /* ---------- Alarme ---------- */
   let actx = null;
   function unlockAudio(){ try{ actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); }catch(e){} }
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { capture:true, passive:true }));
+  const audioOk = () => !!actx && actx.state === 'running';
   function beep(){   // petite sirène : deux montées-descentes, ~1,4 s
     if (!st.sound || !actx) return;
+    if (actx.state === 'suspended') try{ actx.resume(); }catch(e){}
     const now = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
     o.type = 'triangle';
     o.frequency.setValueAtTime(620, now);
@@ -199,6 +210,10 @@
     const where = r.inCh ? 'in your chain' : r.d === 0 ? (originLbl === 'your chain exits' ? 'at your chain exit' : 'in your system') : r.d + ' jump' + (r.d > 1 ? 's' : '');
     const b = B(); if (b) b.toast(`🚨 ${NAMES[r.i]} · ${where}${r.ships.length ? ' · ' + r.ships.join(', ') : ''} (${r.who})`, true);
     box.classList.add('intel-alarm'); setTimeout(() => box.classList.remove('intel-alarm'), 6000);
+    if (st.notify && window.Notification && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())){
+      try{ const nt = new Notification(`🚨 ${NAMES[r.i]} · ${where}`, { body:(r.ships.length ? r.ships.join(', ') + ' · ' : '') + r.who + ': ' + r.text.slice(0, 120), tag:'anoikis-intel', renotify:true });
+        nt.onclick = () => { window.focus(); nt.close(); }; }catch(e){}
+    }
     clearInterval(titleT); let n = 0; titleT = setInterval(() => { document.title = (n++ % 2) ? title0 : `🚨 ${NAMES[r.i]} · ${where}`; if (n > 12){ clearInterval(titleT); document.title = title0; } }, 700);
   }
 
@@ -208,6 +223,7 @@
     <div class="in-ctl">
       <label>Alarm within <input type="number" id="inRange" min="0" max="30" step="1" inputmode="numeric" aria-label="Alarm distance in jumps"> jumps</label>
       <label class="in-chk"><input type="checkbox" id="inSound"> Siren</label>
+      <label class="in-chk" title="Windows notification when the browser is not the active window (shows over EVE)"><input type="checkbox" id="inNotify"> Notification</label>
       <button type="button" class="small" id="inTest" title="Play the alarm siren">🔊 Test</button>
     </div>
     <div class="in-chans" id="inChans"></div>
@@ -246,8 +262,9 @@
 .in-row .x{grid-column:2;font-size:11.5px;color:#c9d4e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
   document.head.appendChild(css);
   const $ = s => box.querySelector(s);
-  const rin = $('#inRange'), sin = $('#inSound');
-  rin.value = st.range; sin.checked = st.sound;
+  const rin = $('#inRange'), sin = $('#inSound'), nin = $('#inNotify');
+  rin.value = st.range; sin.checked = st.sound; nin.checked = !!st.notify && !!window.Notification && Notification.permission === 'granted';
+  if (!window.Notification) nin.parentElement.hidden = true;
   /* Bouton 🔔 dans l'en-tête du widget : alarme activée / désactivée (la lecture de l'intel continue) */
   const head = box.querySelector('.w-head'), fold = head.querySelector('.w-fold');
   const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'w-set in-tg'; tg.id = 'inOn';
@@ -278,7 +295,7 @@
     const meta = document.getElementById('intelMeta');
     if (meta) meta.textContent = !st.on ? 'alarm off' : !timer ? 'off' : st.chans.length ? (Date.now() - lastAlarm < 120000 ? '🚨 ALARM' : '● ' + st.chans.length + ' chan') : 'no channel';
     if (timer && !st.chans.length) status('Tick the intel channels to watch.');
-    else if (timer) status(originLbl ? `Distances from ${originLbl}.` : 'Your position is unknown: log in with EVE to get distances.');
+    else if (timer) status((originLbl ? `Distances from ${originLbl}.` : 'Your position is unknown: log in with EVE to get distances.') + (st.on && st.sound && !audioOk() ? ' · Click once anywhere on the page to allow the siren.' : ''));
     $('#inList').innerHTML = reports.map(r => {
       const dl = r.inCh ? 'chain' : r.d == null ? '?' : r.d === 0 ? (originLbl === 'your chain exits' ? 'exit' : 'here') : r.d + ' j';
       return `<div class="in-row${r.alarm ? ' al' : ''}${r.clear ? ' cl' : ''}${r.old ? ' old' : ''}">
@@ -297,6 +314,7 @@
     const x = e.target;
     if (x === rin){ const v = Math.round(Number(rin.value)); st.range = v >= 0 ? Math.min(30, v) : st.range; rin.value = st.range; reports.forEach(r => r.alarm = !r.clear && r.d != null && r.d <= st.range); }
     else if (x === sin){ st.sound = sin.checked; if (st.sound) unlockAudio(); }
+    else if (x === nin){ if (nin.checked && Notification.permission !== 'granted'){ Notification.requestPermission().then(pm => { st.notify = pm === 'granted'; nin.checked = st.notify; save(); render(); if (!st.notify) status('Notifications are blocked: allow them for this site in the browser (padlock left of the address).'); }); return; } st.notify = nin.checked; }
     else if (x.dataset.ch){ const ch = x.dataset.ch; st.chans = x.checked ? [...new Set([...st.chans, ch])] : st.chans.filter(c => c !== ch); renderChans(); }
     else return;
     save(); render();
