@@ -94,6 +94,17 @@
       <button type="button" class="gx-chh" id="gxChHead" aria-expanded="true" aria-controls="gxChBody">Wormhole chains <span id="gxChCount"></span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="gx-chb" id="gxChBody"></div>
     </div>
+    <div class="gx-chains gx-kills" id="gxKills">
+      <button type="button" class="gx-chh" id="gxKHead" aria-expanded="true" aria-controls="gxKBody">☠ Live kills <span id="gxKCount"></span><span class="chev" aria-hidden="true">▾</span></button>
+      <div class="gx-chb gx-kb" id="gxKBody">
+        <label class="gx-all"><input type="checkbox" id="gxKOn"> Show zKillboard kills live</label>
+        <div class="gx-krange" role="group" aria-label="Range from your position" id="gxKRange"></div>
+        <label class="gx-all"><input type="checkbox" id="gxKChain"> Always show kills in my chain (W-space too)</label>
+        <label class="gx-all"><input type="checkbox" id="gxKNpc"> Include kills by NPCs</label>
+        <div class="gx-kst" id="gxKSt"></div>
+        <div class="gx-klist" id="gxKList"></div>
+      </div>
+    </div>
     <div class="gx-card" id="gxCard" hidden></div>`;
   wrap.appendChild(hud);
   const legend = document.createElement('div');
@@ -347,7 +358,7 @@
     if (anim) anim(now);
     draw(now);
     // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
-    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || lkFresh() || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
   }
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
@@ -511,6 +522,8 @@
       ctx.font = font(700, 17); setLS(ctx, '.2em'); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,5,10,.95)'; ctx.fillStyle = '#38c8ff';
       ctx.textAlign = 'right'; keepText(() => { ctx.strokeText('YOU', sx - ri - 12, sy + 1); ctx.fillText('YOU', sx - ri - 12, sy + 1); }); ctx.textAlign = 'left'; setLS(ctx, '0px');
     }
+    // 10a. kills en direct (zKillboard), sous les noms des joueurs
+    drawKills(now, underPanel, rad);
     // 10b. autres pilotes (groupe et vos autres personnages) en k-space, partout sur la carte (en W-space : dans le cadre de la chaîne)
     { const by = new Map();
       for (const [i, name] of overlay.pilots){ if (i == null || i < 0 || !VIS[i] || !SF[i] || underPanel(i)) continue; (by.get(i) || by.set(i, []).get(i)).push(name); }
@@ -1367,6 +1380,188 @@
     draw();
   }
   new ResizeObserver(resize).observe(wrap);
+  /* ---------- Kills en direct : flux temps réel de zKillboard (R2Z2) ----------
+     Chaque kill publié sur zKillboard est lu une fois (fichiers numérotés), gardé une heure en mémoire,
+     puis filtré à l'affichage selon la portée choisie autour du pilote (systèmes, région ou tout New Eden).
+     Les kills dans les systèmes de la carte de chaîne (W-space compris) peuvent toujours être montrés,
+     et sont transmis à la carte de chaîne (lueur, alarme). Réglages gardés dans ce navigateur. */
+  const LK_URL = 'https://r2z2.zkillboard.com/ephemeral/';
+  const LK_KEEP = 60 * 60000, LK_FRESH = 3 * 60000;
+  const LK_RANGES = [['0', 'System'], ['1', '1 j'], ['2', '2 j'], ['3', '3 j'], ['5', '5 j'], ['10', '10 j'], ['20', '20 j'], ['reg', 'Region'], ['all', 'All']];
+  const lkCfg = Object.assign({ on:true, range:'5', chain:true, npc:false }, store.get().lk || {});
+  const lkSave = () => store.set({ lk:lkCfg });
+  let LK = [];                                   // { id, sys, i, t, ty, v, npc }
+  const lkSeen = new Set(), typeName = {};
+  let lkSeq = 0, lkT = 0, lkRun = false, lkErr = '', lkSteps = 0, tnBusy = false;
+  const lkEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const seqNow = async () => { const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' }); if (!r.ok) throw new Error(r.status); return (await r.json()).sequence | 0; };
+  async function lkStart(){
+    if (lkRun) return; lkRun = true;
+    try{ lkSeq = Math.max(0, (await seqNow()) - 150); lkErr = ''; }   // au départ : les ~150 derniers kills publiés
+    catch(e){ lkRun = false; lkErr = 'zKillboard unreachable, retrying…'; renderLk(); clearTimeout(lkT); lkT = setTimeout(lkStart, 30000); return; }
+    lkStep();
+  }
+  function lkStop(){ lkRun = false; clearTimeout(lkT); }
+  async function lkStep(){
+    if (!lkRun) return;
+    let wait = 110;                               // ~9 lectures / s au plus, pour rattraper ; ensuite 1 lecture / 6 s en attente
+    try{
+      const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
+      if (r.ok){
+        lkAdd(await r.json()); lkSeq++; lkErr = '';
+        // onglet resté en veille longtemps : on saute au présent plutôt que de tout relire
+        if (++lkSteps % 100 === 0){ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 150; }
+      } else if (r.status === 404){
+        const s = await seqNow();
+        if (s >= lkSeq){ lkSeq++; } else wait = 6000;   // trou dans la numérotation, ou rien de neuf pour l'instant
+      } else if (r.status === 429) wait = 20000;
+      else { lkSeq++; }
+    }catch(e){ wait = 15000; lkErr = 'zKillboard unreachable, retrying…'; renderLk(); }
+    if (lkRun){ clearTimeout(lkT); lkT = setTimeout(lkStep, wait); }
+  }
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !lkRun) return;
+    try{ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 150; }catch(e){}
+  });
+  function lkAdd(j){
+    const e = j && j.esi; if (!e || !j.killmail_id || lkSeen.has(j.killmail_id)) return;
+    lkSeen.add(j.killmail_id);
+    const t = Date.parse(e.killmail_time), now = Date.now();
+    if (!(now - t < LK_KEEP)) return;               // kill ancien publié en retard : ignoré
+    const i = byId.get(String(e.solar_system_id));
+    const k = { id:j.killmail_id, sys:String(e.solar_system_id), i:i == null ? -1 : i, t, ty:e.victim ? e.victim.ship_type_id : 0, v:(j.zkb && j.zkb.totalValue) || 0, npc:!!(j.zkb && j.zkb.npc) };
+    LK.push(k);
+    if (LK.length > 4000 || lkSteps % 50 === 0) LK = LK.filter(x => now - x.t < LK_KEEP).slice(-4000);
+    if (lkSeen.size > 20000) lkSeen.clear();
+    // kill dans un système de la carte de chaîne : la carte de chaîne l'affiche aussi (lueur, alarme)
+    const b = B(); if (b && b.addKill && !(b.demo && b.demo())){ const nodes = b.chain() || {}; if (nodes[k.sys]) b.addKill(k.sys, { id:k.id, time:t, ty:k.ty }); }
+    lkDirty();
+  }
+  /* Portée : distance en sauts depuis le pilote (portes + jump bridges affichés).
+     Pilote en W-space ou position inconnue : depuis les systèmes k-space de la carte de chaîne. */
+  let lkDistSig = '', lkDist = null;
+  function lkCtx(){
+    const b = B(), nodes = (b && b.chain()) || {}, meId = b ? b.me() : null;
+    const chain = new Set(Object.keys(nodes).filter(id => nodes[id]));
+    const mi = idxOf(meId);
+    let src = mi >= 0 && !ISWH[mi] ? [mi] : [];
+    if (!src.length) for (const id of chain){ const i = chainIndex(nodes[id], id); if (i >= 0 && !ISWH[i]) src.push(i); }
+    const sig = src.join(',') + '|' + JB.length;
+    if (sig !== lkDistSig){
+      lkDistSig = sig; const d = new Int16Array(N).fill(-1), adj = gateAdj(), q = [];
+      const jb = new Map(); for (const j of JB){ (jb.get(j.ia) || jb.set(j.ia, []).get(j.ia)).push(j.ib); (jb.get(j.ib) || jb.set(j.ib, []).get(j.ib)).push(j.ia); }
+      for (const s of src){ d[s] = 0; q.push(s); }
+      for (let h = 0; h < q.length; h++){ const u = q[h]; if (d[u] >= 40) continue;
+        for (const v of adj[u]) if (d[v] < 0){ d[v] = d[u] + 1; q.push(v); }
+        for (const v of (jb.get(u) || [])) if (d[v] < 0){ d[v] = d[u] + 1; q.push(v); } }
+      lkDist = src.length ? d : null;
+    }
+    return { chain, dist:lkDist, reg:mi >= 0 ? REG[mi] : (src.length ? REG[src[0]] : -1), mi, wh:mi >= 0 && !!ISWH[mi], fromChain:!(mi >= 0 && !ISWH[mi]) && src.length > 0 };
+  }
+  function lkMatch(k, c){
+    if (k.npc && !lkCfg.npc) return false;
+    if (lkCfg.chain && c.chain.has(k.sys)) return true;
+    const r = lkCfg.range;
+    if (r === 'all') return true;
+    if (k.i < 0) return false;
+    if (r === 'reg') return c.reg >= 0 && REG[k.i] === c.reg;
+    const d = c.dist ? c.dist[k.i] : -1; return d >= 0 && d <= Number(r);
+  }
+  let lkCache = { t:0, list:[], ctx:null }, lkDirtyT = 0;
+  function lkMatched(){
+    const now = Date.now();
+    if (now - lkCache.t > 2000){
+      const c = lkCtx();
+      lkCache = { t:now, ctx:c, list: lkCfg.on ? LK.filter(k => now - k.t < LK_KEEP && lkMatch(k, c)).sort((a, b) => b.t - a.t) : [] };
+    }
+    return lkCache.list;
+  }
+  const lkFresh = () => lkCfg.on && on && lkMatched().some(k => Date.now() - k.t < LK_FRESH);
+  function lkDirty(){ if (lkDirtyT) return; lkDirtyT = setTimeout(() => { lkDirtyT = 0; lkCache.t = 0; renderLk(); kick(); draw(); }, 400); }
+  function drawKills(now, underPanel, rad){
+    if (!lkCfg.on) return;
+    const by = new Map(), wall = Date.now();
+    for (const k of lkMatched()){ const i = k.i; if (i < 0 || !VIS[i] || !SF[i] || underPanel(i)) continue;
+      const o = by.get(i) || { n:0, t:0 }; o.n++; if (k.t > o.t) o.t = k.t; by.set(i, o); }
+    if (!by.size) return;
+    ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const far = cam.k / kFit < 4;   // vue d'ensemble : simples points rouges, sans croix ni compteur
+    for (const [i, o] of by){
+      const age = wall - o.t, a = Math.max(0.3, 1 - age / LK_KEEP), sx = SX[i], sy = SY[i];
+      if (far){
+        if (age < LK_FRESH && !reduced){ const p = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(sx, sy, 3 + p * 14, 0, 6.2832); ctx.strokeStyle = `rgba(255,60,60,${0.9 * (1 - p)})`; ctx.lineWidth = 1.5; ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(sx, sy, 2 + Math.min(3, Math.sqrt(o.n)), 0, 6.2832); ctx.fillStyle = `rgba(255,70,70,${a})`; ctx.fill();
+        continue;
+      }
+      const r = rad(i) + 4 + Math.min(6, o.n - 1);
+      if (age < LK_FRESH && !reduced){ const p = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(sx, sy, r + p * 26, 0, 6.2832); ctx.strokeStyle = `rgba(255,60,60,${0.9 * (1 - p)})`; ctx.lineWidth = 2; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.2832); ctx.fillStyle = `rgba(255,40,40,${0.2 * a})`; ctx.fill();
+      ctx.strokeStyle = `rgba(255,85,85,${a})`; ctx.lineWidth = 1.6; ctx.stroke();
+      const s = r * 0.5; ctx.beginPath(); ctx.moveTo(sx - s, sy - s); ctx.lineTo(sx + s, sy + s); ctx.moveTo(sx + s, sy - s); ctx.lineTo(sx - s, sy + s); ctx.stroke();
+      if (o.n > 1){ ctx.font = mono(10.5); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = `rgba(255,130,130,${a})`; ctx.strokeText('×' + o.n, sx + r + 3, sy - r + 2); ctx.fillText('×' + o.n, sx + r + 3, sy - r + 2); }
+    }
+    ctx.restore();
+  }
+  /* Menu (même style que « Wormhole chains ») */
+  const kHead = hud.querySelector('#gxKHead'), kBody = hud.querySelector('#gxKBody'), kList = hud.querySelector('#gxKList');
+  hud.querySelector('#gxKRange').innerHTML = LK_RANGES.map(([v, l]) => `<button type="button" data-r="${v}" aria-pressed="false" title="${v === 'all' ? 'Every kill in New Eden' : v === 'reg' ? 'Kills in your region' : v === '0' ? 'Kills in your system only' : 'Kills up to ' + v + ' jumps from you'}">${l}</button>`).join('');
+  const fmtIsk = v => v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + 'b' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e8 ? 0 : 1) + 'm' : Math.round(v / 1e3) + 'k';
+  const fmtAgo = ms => { const m = Math.floor(ms / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h'; };
+  async function lkNames(ids){
+    const need = [...new Set(ids)].filter(t => t && !(t in typeName)).slice(0, 500);
+    if (!need.length || tnBusy) return; tnBusy = true; need.forEach(t => typeName[t] = '');
+    try{ const r = await fetch('https://esi.evetech.net/latest/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need) });
+      if (r.ok) for (const o of await r.json()) typeName[o.id] = o.name; }catch(e){}
+    tnBusy = false; renderLk();
+  }
+  function renderLk(){
+    hud.querySelector('#gxKOn').checked = lkCfg.on;
+    hud.querySelector('#gxKChain').checked = lkCfg.chain;
+    hud.querySelector('#gxKNpc').checked = lkCfg.npc;
+    hud.querySelectorAll('#gxKRange [data-r]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === lkCfg.range)));
+    const list = lkMatched(), c = lkCache.ctx || lkCtx(), now = Date.now();
+    hud.querySelector('#gxKCount').textContent = lkCfg.on ? `(${list.length} · 1 h)` : '(off)';
+    const st = hud.querySelector('#gxKSt');
+    const needPos = !['all'].includes(lkCfg.range) && !c.dist && !(lkCfg.range === 'reg' && c.reg >= 0);
+    st.textContent = !lkCfg.on ? 'Off.' : lkErr ? lkErr
+      : needPos ? 'Your position is unknown: only your chain is shown. Log in with EVE, or pick All.'
+      : (c.fromChain ? 'From your chain exits' : c.mi >= 0 ? 'From ' + NAMES[c.mi] : '') + (lkRun ? ' · listening to zKillboard…' : '');
+    if (!lkCfg.on){ kList.innerHTML = ''; return; }
+    const rows = list.slice(0, 40);
+    lkNames(rows.map(k => k.ty));
+    kList.innerHTML = rows.length ? rows.map(k => {
+      const i = k.i, inCh = c.chain.has(k.sys), d = c.dist && i >= 0 ? c.dist[i] : -1;
+      const where = i >= 0 ? NAMES[i] : k.sys, fresh = now - k.t < LK_FRESH;
+      const tag = inCh ? '⛓ chain' : (i >= 0 && ISWH[i]) ? (whClass(i) || 'W-space') : d >= 0 ? d + ' j' : (i >= 0 ? REGIONS[REG[i]].name : '');
+      return `<div class="gx-row gx-krow${fresh ? ' fresh' : ''}">
+        <button type="button" class="gx-kgo" data-ki="${i}" title="Show ${lkEsc(where)} on the map"><b>${lkEsc(typeName[k.ty] || 'Ship')}</b>
+        <span><i style="color:${i >= 0 ? COL[i] : 'inherit'}">${lkEsc(where)}</i> · ${lkEsc(tag)} · ${fmtAgo(now - k.t)} · ${fmtIsk(k.v)}</span></button>
+        <a class="gx-go" href="https://zkillboard.com/kill/${k.id}/" target="_blank" rel="noopener" title="Open on zKillboard" aria-label="Open this kill on zKillboard">↗</a></div>`;
+    }).join('') : `<div class="gx-kst">${lkRun ? 'No kill in range for the last hour yet.' : ''}</div>`;
+  }
+  kBody.addEventListener('change', e => {
+    const x = e.target;
+    if (x.id === 'gxKOn'){ lkCfg.on = x.checked; lkCfg.on ? lkStart() : lkStop(); }
+    else if (x.id === 'gxKChain') lkCfg.chain = x.checked;
+    else if (x.id === 'gxKNpc') lkCfg.npc = x.checked;
+    else return;
+    lkSave(); lkCache.t = 0; renderLk(); kick(); draw();
+  });
+  kBody.addEventListener('click', e => {
+    const r = e.target.closest('[data-r]');
+    if (r){ lkCfg.range = r.dataset.r; lkSave(); lkCache.t = 0; renderLk(); draw(); return; }
+    const g = e.target.closest('[data-ki]');
+    if (g){ const i = Number(g.dataset.ki); if (i >= 0){ if (!on) setOn(true); focusIdx(i, kFit * 13); } }
+  });
+  kHead.addEventListener('click', () => {
+    const open = kHead.getAttribute('aria-expanded') !== 'true';
+    kHead.setAttribute('aria-expanded', String(open)); kBody.hidden = !open; store.set({ kOpen:open });
+  });
+  { const o = store.get().kOpen; if (o === false || (o == null && wrap.clientWidth < 720)){ kHead.setAttribute('aria-expanded', 'false'); kBody.hidden = true; } }
+  setInterval(() => { if (lkCfg.on){ lkCache.t = 0; renderLk(); if (on) draw(); } }, 30000);
+  renderLk();
+  if (lkCfg.on) lkStart();
+
   let poll = 0;
   function setOn(v, quiet){
     on = v; wrap.classList.toggle('galaxy-on', on);
