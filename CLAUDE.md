@@ -288,7 +288,7 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - **Certification WH residents → carte v3** (à faire) : la page de certification écrit dans la boîte `whmap.reg.holders.cert` (localStorage), que seule la v2 / `/map/` importe (`importCerts` → `holdAll()`/`saveHold`, marqueurs ⚑). La v3 n'a pas encore d'import ni d'affichage des holders certifiés : certifier depuis le widget ne marque pas (encore) la carte v3. À porter si besoin (importCerts + dessin des ⚑ dans la v3).
 - Mail dans le cadre : la page de connexion EVE refuse les cadres, donc `login()` de `mail/` charge la connexion dans l'onglet (`window.top`) et garde
   `at.mail.back` (sessionStorage) ; au retour, `mail/` renvoie vers `/v3/?open=mail`, qui rouvre le widget. `?open=jp` ouvre le planificateur.
-- **Widget Notes** (07/12, dock de droite, `#notesCard`, n° 16) : pense-bête libre, plusieurs notes (onglets « 1. première ligne »), ＋ New, ✕ Delete
+- **Widget Notes** (07/12, dock de droite, `#notesCard`, n° 16) : pense-bête libre, plusieurs notes (liste déroulante `#ntSel` « 1. première ligne »), ＋ nouvelle note, 🗑 supprimer la note choisie
   (confirmation si la note n'est pas vide), ⧉ Copy (presse-papiers, sinon sélection + Ctrl+C). Sauvegarde à la frappe dans `localStorage` `anoikis.notes`
   (`{ list:[{id,text,t}], cur }`), synchro entre onglets (événement `storage`). Rien côté serveur. Script autonome juste avant « Docks et widgets » :
   le script principal est une IIFE, donc `esc`/`toast` n'y sont pas accessibles (et `window.toast` est l'élément `#toast`) : le widget a les siens.

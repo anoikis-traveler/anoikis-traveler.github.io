@@ -586,9 +586,9 @@ header.hud a.discord svg{width:17px;height:17px}
 /* ---------- Widget Top probers ---------- */
 #probeCard .w-body{display:grid;gap:8px}
 /* Notes (pense-bête) */
-.nt-tabs{display:flex;flex-wrap:wrap;gap:4px}
-.nt-tabs button{clip-path:none;font-family:var(--mono);text-transform:none;letter-spacing:0;font-size:11.5px;padding:3px 8px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
-.nt-tabs button[aria-selected="true"]{color:#fff;border-color:var(--hud);box-shadow:inset 0 -2px 0 var(--hud)}
+.nt-pick{display:flex;gap:4px;align-items:stretch}
+.nt-pick select{flex:1;min-width:0;font-family:var(--mono);font-size:12px}
+.nt-pick button{flex:none;clip-path:none;padding:3px 9px;font-size:13px;letter-spacing:0}
 #ntText{min-height:120px;font-family:var(--mono);font-size:12.5px;line-height:1.45}
 .nt-bar{display:flex;gap:6px;flex-wrap:wrap}
 .nt-bar button{flex:1}
@@ -1122,9 +1122,9 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
       <section class="widget" data-wid="notes" id="notesCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Notes panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">16</span><h2>Notes</h2><span class="w-meta" id="notesMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Notes panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
-          <div class="nt-tabs" id="ntTabs" role="tablist" aria-label="Your notes"></div>
+          <div class="nt-pick"><select id="ntSel" aria-label="Choose a saved note"></select><button type="button" class="small" id="ntNew" title="New note" aria-label="New note">＋</button><button type="button" class="small danger" id="ntDel" title="Delete this note" aria-label="Delete this note">🗑</button></div>
           <textarea id="ntText" rows="7" spellcheck="false" placeholder="Write anything: bookmarks, sig IDs, pilot names, fits…" aria-label="Note text"></textarea>
-          <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button><button type="button" class="small" id="ntNew">＋ New</button><button type="button" class="small danger" id="ntDel">✕ Delete</button></div>
+          <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button></div>
           <p class="note">Saved automatically in this browser, as you type.</p>
         </div>
       </section>
@@ -4407,7 +4407,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
     clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6500 : 3000);
   };
-  const tabs = $('ntTabs'), ta = $('ntText'); if (!tabs || !ta) return;
+  const sel = $('ntSel'), ta = $('ntText'); if (!sel || !ta) return;
   const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const load = () => { try{ const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.list) && d.list.length) return d; }catch(e){} const id = nid(); return { list:[{ id, text:'', t:Date.now() }], cur:id }; };
   let db = load(), saveT = null;
@@ -4416,11 +4416,11 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const title = n => { const l = (n.text || '').split('\n').find(x => x.trim()); return l ? l.trim().slice(0, 40) : 'Empty note'; };
   function render(keepText){
     const c = cur(); db.cur = c.id;
-    tabs.innerHTML = db.list.map((n, i) => `<button type="button" role="tab" data-nt="${n.id}" aria-selected="${n.id === c.id}" title="${esc(title(n))}">${i + 1}. ${esc(title(n))}</button>`).join('');
+    sel.innerHTML = db.list.map((n, i) => `<option value="${n.id}"${n.id === c.id ? ' selected' : ''}>${i + 1}. ${esc(title(n))}</option>`).join('');
     if (!keepText && ta.value !== c.text) ta.value = c.text || '';
     $('notesMeta').textContent = db.list.length > 1 ? db.list.length + ' notes' : '';
   }
-  tabs.addEventListener('click', e => { const b = e.target.closest('[data-nt]'); if (!b) return; db.cur = b.dataset.nt; save(); render(); ta.focus(); });
+  sel.addEventListener('change', () => { db.cur = sel.value; save(); render(); ta.focus(); });
   ta.addEventListener('input', () => {
     const c = cur(); c.text = ta.value; c.t = Date.now();
     clearTimeout(saveT); saveT = setTimeout(() => { save(); render(true); }, 250);
