@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <script>/* skin chosen in this browser, applied before the page paints (?skin=… to try one) */
 (function(){ try{ const q = new URLSearchParams(location.search).get('skin'); if (q != null) localStorage.setItem('anoikis.skin', q === 'default' ? '' : q);
-  const s = localStorage.getItem('anoikis.skin'); if (s) document.documentElement.dataset.skin = s; }catch(e){} })();</script>
+  const s = localStorage.getItem('anoikis.skin'); if (s) document.documentElement.dataset.skin = s; }catch(e){} })();
+/* language of the texts that are translated (skins, demo tour): ?lang=, else the one picked on the home page, else the browser's */
+window.ANOIKIS_LANG = (function(){ let l = new URLSearchParams(location.search).get('lang'); try{ l = l || localStorage.getItem('at.lang'); }catch(e){}
+  l = String(l || navigator.language || 'en').slice(0, 2).toLowerCase(); return ['en', 'fr', 'de', 'es'].includes(l) ? l : 'en'; })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anoikis Traveler · Map v3</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5.3.0/600.css">
@@ -988,6 +991,297 @@ html[data-skin="industrial"] #demoTour{background:rgba(37,40,44,.97);border-colo
 html[data-skin="industrial"] #toast{background:#2c2f33;border-color:var(--accent)}
 html[data-skin="industrial"] *{scrollbar-color:#6a7078 #1a1c1f}
 
+/* =====================================================================
+   SKIN « HOLO » : futuriste, panneaux de verre holographique, néons cyan et magenta
+   ===================================================================== */
+html[data-skin="holo"]{
+  --bg:#02010a; --panel:linear-gradient(160deg,rgba(40,20,90,.32),rgba(4,30,60,.28)); --panel-solid:#0a0820; --panel-2:rgba(20,30,70,.5);
+  --line:rgba(120,140,255,.22); --line-hi:rgba(0,240,255,.45);
+  --text:#ecf4ff; --dim:#9aa4d6; --accent:#ff3df2; --accent-2:#ff9cf8; --hud:#00f0ff; --hud-dim:#1d6b8a;
+  --glow-a:0 0 14px rgba(255,61,242,.7); --glow-h:0 0 14px rgba(0,240,255,.6);
+  --brand:"Orbitron","Saira Condensed",sans-serif;
+  --holo:linear-gradient(90deg,#00f0ff,#7a5cff 50%,#ff3df2);
+}
+html[data-skin="holo"] body{background:#02010a}
+html[data-skin="holo"] body::before{background:
+  radial-gradient(1px 1px at 12% 18%,#9ff 50%,transparent 51%),radial-gradient(1px 1px at 78% 32%,#fff 50%,transparent 51%),
+  radial-gradient(1px 1px at 44% 72%,#f9f 50%,transparent 51%),radial-gradient(1.5px 1.5px at 88% 82%,#aff 50%,transparent 51%),
+  radial-gradient(ellipse 60% 50% at 85% 0%,rgba(255,61,242,.16),transparent 70%),
+  radial-gradient(ellipse 60% 60% at 0% 100%,rgba(0,240,255,.14),transparent 70%),
+  linear-gradient(rgba(0,240,255,.05) 1px,transparent 1px) 0 0/100% 46px,
+  linear-gradient(90deg,rgba(0,240,255,.05) 1px,transparent 1px) 0 0/46px 100%}
+html[data-skin="holo"] body::after{opacity:.5;background:repeating-linear-gradient(0deg,rgba(0,240,255,.03) 0 1px,transparent 1px 3px)}
+/* boutons : verre arrondi, contour néon */
+html[data-skin="holo"] button{background:rgba(10,20,50,.55);border:1px solid rgba(0,240,255,.4);color:#dffcff;clip-path:none;border-radius:20px;
+  box-shadow:inset 0 0 10px rgba(0,240,255,.12);backdrop-filter:blur(6px)}
+html[data-skin="holo"] button:hover{border-color:#00f0ff;color:#fff;box-shadow:0 0 12px rgba(0,240,255,.55),inset 0 0 12px rgba(0,240,255,.25)}
+html[data-skin="holo"] button.primary{background:linear-gradient(90deg,#00d9ff,#b44bff 55%,#ff3df2);color:#fff;border-color:transparent;text-shadow:0 0 6px rgba(0,0,0,.4);box-shadow:0 0 14px rgba(255,61,242,.45)}
+html[data-skin="holo"] button.primary:hover{box-shadow:0 0 22px rgba(255,61,242,.8)}
+html[data-skin="holo"] button[aria-pressed="true"]{background:linear-gradient(90deg,rgba(0,240,255,.25),rgba(255,61,242,.25));border-color:#ff3df2;color:#fff;box-shadow:0 0 12px rgba(255,61,242,.5)}
+html[data-skin="holo"] .plink{background:none;border:0;box-shadow:none;backdrop-filter:none}
+html[data-skin="holo"] input,html[data-skin="holo"] select,html[data-skin="holo"] textarea{background:rgba(5,10,30,.65);border:1px solid rgba(120,140,255,.35);border-radius:10px;color:#ecf4ff}
+html[data-skin="holo"] input:focus,html[data-skin="holo"] select:focus,html[data-skin="holo"] textarea:focus{border-color:#00f0ff;box-shadow:0 0 12px rgba(0,240,255,.45)}
+/* barre du haut : bandeau de verre, filet holographique */
+html[data-skin="holo"] header.hud{background:linear-gradient(180deg,rgba(14,10,40,.78),rgba(4,8,24,.7));backdrop-filter:blur(10px);border-bottom:0;box-shadow:0 10px 30px rgba(0,0,0,.55)}
+html[data-skin="holo"] header.hud::after{height:2px;background:var(--holo);box-shadow:0 0 12px rgba(0,240,255,.8),0 0 22px rgba(255,61,242,.5)}
+html[data-skin="holo"] .brand{background:none}
+html[data-skin="holo"] .brand svg{filter:drop-shadow(0 0 8px #00f0ff) hue-rotate(150deg)}
+html[data-skin="holo"] header.hud h1{text-shadow:0 0 10px rgba(0,240,255,.6)}
+html[data-skin="holo"] header.hud h1 b{color:#ff3df2;text-shadow:0 0 12px rgba(255,61,242,.9)}
+html[data-skin="holo"] .hgroup{border-left:1px solid rgba(0,240,255,.15)}
+html[data-skin="holo"] .hgroup>.hl{color:#8fe9ff}
+html[data-skin="holo"] .hgroup>.hl::before{background:#ff3df2;box-shadow:0 0 8px #ff3df2;border-radius:50%}
+html[data-skin="holo"] .ver{border-color:#ff3df2;color:#ff9cf8;border-radius:10px}
+/* docks : verre fumé */
+html[data-skin="holo"] .dock{background:linear-gradient(180deg,rgba(8,6,28,.72),rgba(2,4,16,.78));backdrop-filter:blur(8px)}
+html[data-skin="holo"] #dockLeft{border-right:1px solid rgba(0,240,255,.25)}
+html[data-skin="holo"] #dockRight{border-left:1px solid rgba(255,61,242,.25)}
+html[data-skin="holo"] .dock-rail{background:linear-gradient(180deg,rgba(0,240,255,.14),rgba(255,61,242,.14));color:#9ff}
+html[data-skin="holo"] .dock-rail:hover{box-shadow:inset 0 0 14px rgba(0,240,255,.5)}
+/* widgets : panneaux holographiques arrondis, bord néon dégradé */
+html[data-skin="holo"] .widget{background:var(--panel);border:1px solid rgba(0,240,255,.28);border-radius:14px;clip-path:none;backdrop-filter:blur(10px);
+  box-shadow:0 0 0 1px rgba(255,61,242,.08),0 8px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 30px rgba(0,240,255,.06)}
+html[data-skin="holo"] .widget::before{content:"";position:absolute;left:14px;right:14px;top:0;width:auto;height:1px;transform:none;background:var(--holo);box-shadow:0 0 10px rgba(0,240,255,.8)}
+html[data-skin="holo"] .widget::after{content:"";position:absolute;left:auto;right:12px;top:12px;width:6px;height:6px;border-radius:50%;background:#00f0ff;box-shadow:0 0 8px #00f0ff}
+html[data-skin="holo"] .w-head{background:linear-gradient(90deg,rgba(0,240,255,.1),rgba(255,61,242,.05) 60%,transparent);border-bottom:1px solid rgba(0,240,255,.16);border-radius:14px 14px 0 0;padding-right:24px}
+html[data-skin="holo"] .w-head h2{color:#f2fbff;text-shadow:0 0 8px rgba(0,240,255,.55)}
+html[data-skin="holo"] .w-idx{color:#ff9cf8;border-color:rgba(255,61,242,.6);border-radius:8px;box-shadow:0 0 6px rgba(255,61,242,.4)}
+html[data-skin="holo"] .w-head .w-meta{color:#7ff6ff}
+html[data-skin="holo"] .w-fold{border-radius:8px;background:rgba(0,0,0,.3)}
+html[data-skin="holo"] .w-grip{background:none;border:0;box-shadow:none;backdrop-filter:none}
+html[data-skin="holo"] .w-body h3{color:#7ff6ff}
+html[data-skin="holo"] .w-body h3::after{background:linear-gradient(90deg,rgba(255,61,242,.6),transparent)}
+html[data-skin="holo"] .widget.dragging{box-shadow:0 0 0 1px #ff3df2,0 0 30px rgba(255,61,242,.55)}
+html[data-skin="holo"] .kv{border-radius:10px;overflow:hidden}
+html[data-skin="holo"] .kv dt{background:rgba(0,240,255,.07)}
+html[data-skin="holo"] .box{background:rgba(5,10,30,.5);border-radius:10px;border-left:2px solid #ff3df2}
+html[data-skin="holo"] .chip,html[data-skin="holo"] .badge{border-radius:10px;background:rgba(0,240,255,.08)}
+html[data-skin="holo"] table th{color:#7ff6ff}
+html[data-skin="holo"] .prow{border-radius:8px}
+html[data-skin="holo"] .prow:hover,html[data-skin="holo"] .htable tr.clk:hover td,html[data-skin="holo"] .htable tr.open td{background:rgba(255,61,242,.08)}
+html[data-skin="holo"] .prow:hover{border-left-color:#ff3df2}
+html[data-skin="holo"] .tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;backdrop-filter:none}
+html[data-skin="holo"] .tabs button[aria-selected="true"]{color:#ff9cf8;border-bottom-color:#ff3df2;background:linear-gradient(180deg,transparent,rgba(255,61,242,.14))}
+html[data-skin="holo"] .empty::before{color:#ff3df2}
+html[data-skin="holo"] .pilot img,html[data-skin="holo"] .pilot .ph{border-radius:50%;border:2px solid #00f0ff;box-shadow:0 0 14px rgba(0,240,255,.7)}
+html[data-skin="holo"] .adzone{background:rgba(4,6,20,.6)}
+/* carte de chaîne : grille holographique ; panneaux de la galaxie en verre */
+html[data-skin="holo"] #mapwrap{background:linear-gradient(rgba(0,240,255,.07) 1px,transparent 1px) 0 0/100% 40px,linear-gradient(90deg,rgba(0,240,255,.07) 1px,transparent 1px) 0 0/40px 100%,radial-gradient(ellipse at 50% 40%,#0b0a2a,#02010a 75%)}
+html[data-skin="holo"] .gx-chains,html[data-skin="holo"] .gx-card,html[data-skin="holo"] .gx-legend,html[data-skin="holo"] .gx-tip{background:rgba(8,8,32,.72);border-color:rgba(0,240,255,.4);clip-path:none;border-radius:12px;backdrop-filter:blur(10px)}
+html[data-skin="holo"] .gx-chh{background:linear-gradient(90deg,rgba(255,61,242,.16),transparent);border-radius:12px 12px 0 0}
+html[data-skin="holo"] .fsw,html[data-skin="holo"] #skinMenu,html[data-skin="holo"] .modal .box{background:rgba(10,8,32,.94);border-radius:14px;backdrop-filter:blur(10px)}
+html[data-skin="holo"] #skinMenu{border-color:rgba(0,240,255,.4)}
+html[data-skin="holo"] #demoTour{background:rgba(10,8,32,.9);border-color:#ff3df2;border-radius:14px;box-shadow:0 0 30px rgba(255,61,242,.4);backdrop-filter:blur(10px)}
+html[data-skin="holo"] #demoTour #dtTitle{color:#ff9cf8}
+html[data-skin="holo"] #demoTour #dtBar{background:var(--holo)}
+html[data-skin="holo"] #toast{background:rgba(10,8,32,.92);border-color:#00f0ff;border-radius:12px}
+html[data-skin="holo"] *{scrollbar-color:rgba(0,240,255,.5) transparent}
+
+/* =====================================================================
+   SKIN « CANDY » (girly) : prune et rose bonbon, lavande, tout arrondi, paillettes et cœurs
+   ===================================================================== */
+html[data-skin="candy"]{
+  --bg:#1e0c22; --panel:linear-gradient(165deg,#3a1840,#2a1232); --panel-solid:#2a1232; --panel-2:#3a1840; --line:#5c2a5e; --line-hi:#a0518f;
+  --text:#fff0f8; --dim:#d9a9cf; --accent:#ff7eb6; --accent-2:#ffc2dc; --hud:#d4a8ff; --hud-dim:#7d4e9e;
+  --glow-a:0 0 12px rgba(255,126,182,.6); --glow-h:0 0 12px rgba(212,168,255,.5);
+  --brand:"Saira Condensed","Arial Narrow",sans-serif;
+}
+html[data-skin="candy"] body{background:#1e0c22}
+html[data-skin="candy"] body::before{background:
+  radial-gradient(1.5px 1.5px at 12% 18%,#ffd1ea 50%,transparent 51%),radial-gradient(1px 1px at 78% 32%,#fff 50%,transparent 51%),
+  radial-gradient(2px 2px at 44% 72%,#ffb3d9 50%,transparent 51%),radial-gradient(1.5px 1.5px at 88% 82%,#e6ccff 50%,transparent 51%),
+  radial-gradient(1px 1px at 23% 88%,#fff 50%,transparent 51%),radial-gradient(2px 2px at 62% 9%,#ffc2dc 50%,transparent 51%),
+  radial-gradient(ellipse 70% 55% at 80% 0%,rgba(255,126,182,.22),transparent 70%),radial-gradient(ellipse 60% 60% at 0% 100%,rgba(212,168,255,.2),transparent 70%),#1e0c22}
+html[data-skin="candy"] body::after{display:none}
+html[data-skin="candy"] button{background:linear-gradient(180deg,#5a2560,#45194b);border:1px solid #c0619f;color:#fff0f8;clip-path:none;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+html[data-skin="candy"] button:hover{border-color:#ff9ccb;box-shadow:0 0 12px rgba(255,126,182,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+html[data-skin="candy"] button.primary{background:linear-gradient(180deg,#ffa6cf,#ff6fae);color:#4a0c2c;border-color:#ffd1e6}
+html[data-skin="candy"] button[aria-pressed="true"]{background:linear-gradient(180deg,#ff8cc2,#d65ea0);color:#fff;border-color:#ffd1e6;box-shadow:0 0 12px rgba(255,126,182,.6)}
+html[data-skin="candy"] .plink{background:none;border:0;box-shadow:none}
+html[data-skin="candy"] input,html[data-skin="candy"] select,html[data-skin="candy"] textarea{background:#2a1030;border:1px solid #8c4a86;border-radius:12px;color:#fff0f8}
+html[data-skin="candy"] input:focus,html[data-skin="candy"] select:focus,html[data-skin="candy"] textarea:focus{border-color:#ff7eb6;box-shadow:0 0 10px rgba(255,126,182,.5)}
+html[data-skin="candy"] header.hud{background:linear-gradient(180deg,#4a1a4f,#2c1032);border-bottom:0;box-shadow:0 6px 22px rgba(0,0,0,.5)}
+html[data-skin="candy"] header.hud::after{height:3px;background:linear-gradient(90deg,#ff7eb6,#d4a8ff,#ffc2dc,#ff7eb6);box-shadow:0 0 10px rgba(255,126,182,.7)}
+html[data-skin="candy"] .brand{background:none}
+html[data-skin="candy"] .brand svg{filter:hue-rotate(290deg) drop-shadow(0 0 6px #ff7eb6)}
+html[data-skin="candy"] header.hud h1 b{color:#ff7eb6;text-shadow:0 0 12px rgba(255,126,182,.8)}
+html[data-skin="candy"] header.hud h1 b::after{content:" ♥";font-size:.8em}
+html[data-skin="candy"] .hgroup{border-left:1px solid rgba(255,126,182,.2)}
+html[data-skin="candy"] .hgroup>.hl{color:#e8b8dc}
+html[data-skin="candy"] .hgroup>.hl::before{content:"✦";width:auto;height:auto;background:none;box-shadow:none;color:#ff7eb6;font-size:9px}
+html[data-skin="candy"] .ver{border-color:#ff7eb6;color:#ffc2dc;border-radius:999px}
+html[data-skin="candy"] .dock{background:linear-gradient(180deg,#25102a,#1c0a20)}
+html[data-skin="candy"] .dock-rail{background:repeating-linear-gradient(180deg,rgba(255,126,182,.18) 0 6px,rgba(212,168,255,.12) 6px 12px);color:#ffc2dc}
+html[data-skin="candy"] .widget{background:var(--panel);border:1px solid #8c4a86;border-radius:18px;clip-path:none;box-shadow:0 6px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.1),0 0 0 3px rgba(255,126,182,.06)}
+html[data-skin="candy"] .widget::before{content:"♥";position:absolute;top:7px;right:12px;left:auto;width:auto;height:auto;background:none;transform:none;box-shadow:none;color:#ff7eb6;font-size:12px;text-shadow:0 0 8px rgba(255,126,182,.9);line-height:1}
+html[data-skin="candy"] .widget::after{content:"";position:absolute;left:18px;right:18px;top:0;width:auto;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#ff7eb6,#d4a8ff,transparent);box-shadow:none}
+html[data-skin="candy"] .w-head{background:linear-gradient(90deg,rgba(255,126,182,.14),transparent 70%);border-bottom:1px dashed rgba(255,126,182,.35);border-radius:18px 18px 0 0;padding-right:28px}
+html[data-skin="candy"] .w-head h2{color:#fff0f8;letter-spacing:.12em}
+html[data-skin="candy"] .w-idx{color:#4a0c2c;background:#ffb3d6;border-color:#ffd1e6;border-radius:999px;padding:1px 6px}
+html[data-skin="candy"] .w-head .w-meta{color:#ffc2dc}
+html[data-skin="candy"] .w-fold{border-radius:999px}
+html[data-skin="candy"] .w-grip{background:none;border:0;box-shadow:none}
+html[data-skin="candy"] .w-body h3{color:#d4a8ff}
+html[data-skin="candy"] .w-body h3::after{background:linear-gradient(90deg,rgba(255,126,182,.6),transparent)}
+html[data-skin="candy"] .kv{border-radius:12px;overflow:hidden}
+html[data-skin="candy"] .kv dt{background:rgba(255,126,182,.08)}
+html[data-skin="candy"] .box{background:rgba(0,0,0,.2);border-radius:12px;border-left:3px solid #ff7eb6}
+html[data-skin="candy"] .chip,html[data-skin="candy"] .badge{border-radius:999px;background:rgba(255,126,182,.12)}
+html[data-skin="candy"] table th{color:#ffb3d6}
+html[data-skin="candy"] .prow{border-radius:12px}
+html[data-skin="candy"] .prow:hover,html[data-skin="candy"] .htable tr.clk:hover td,html[data-skin="candy"] .htable tr.open td{background:rgba(255,126,182,.1)}
+html[data-skin="candy"] .prow:hover{border-left-color:#ff7eb6}
+html[data-skin="candy"] .tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none}
+html[data-skin="candy"] .tabs button[aria-selected="true"]{color:#ffc2dc;border-bottom-color:#ff7eb6;background:linear-gradient(180deg,transparent,rgba(255,126,182,.14))}
+html[data-skin="candy"] .empty::before{content:"♡ ";color:#ff7eb6}
+html[data-skin="candy"] .pilot img,html[data-skin="candy"] .pilot .ph{border-radius:50%;border:3px solid #ffb3d6;box-shadow:0 0 0 3px #7d4e9e,0 0 16px rgba(255,126,182,.6)}
+html[data-skin="candy"] #mapwrap{background:radial-gradient(circle at 1px 1px,#6a2d66 1.2px,transparent 1.6px) 0 0/26px 26px,radial-gradient(ellipse at 50% 30%,#2e1235,#170818 75%)}
+html[data-skin="candy"] .gx-chains,html[data-skin="candy"] .gx-card,html[data-skin="candy"] .gx-legend,html[data-skin="candy"] .gx-tip{background:rgba(42,18,50,.94);border-color:#a0518f;clip-path:none;border-radius:14px}
+html[data-skin="candy"] .gx-chh{background:linear-gradient(90deg,rgba(255,126,182,.18),transparent);border-radius:14px 14px 0 0}
+html[data-skin="candy"] .fsw,html[data-skin="candy"] #skinMenu,html[data-skin="candy"] .modal .box{background:#2a1232;border-radius:18px}
+html[data-skin="candy"] #demoTour{background:rgba(42,18,50,.96);border-color:#ff7eb6;border-radius:18px;box-shadow:0 0 26px rgba(255,126,182,.4)}
+html[data-skin="candy"] #toast{background:#3a1840;border-color:#ff7eb6;border-radius:14px}
+html[data-skin="candy"] *{scrollbar-color:#a0518f transparent}
+
+/* =====================================================================
+   SKIN « OUTLAW » (bad boy) : noir, rouge sang, chrome clouté, bords coupés à la hache
+   ===================================================================== */
+html[data-skin="outlaw"]{
+  --bg:#060505; --panel:linear-gradient(180deg,#171313,#0e0c0c); --panel-solid:#100d0d; --panel-2:#1a1515; --line:#2e2222; --line-hi:#5a1d22;
+  --text:#f2eaea; --dim:#a49494; --accent:#e3162b; --accent-2:#ff6b78; --hud:#c9c9c9; --hud-dim:#5c5c5c;
+  --glow-a:0 0 12px rgba(227,22,43,.6); --glow-h:0 0 10px rgba(255,255,255,.15);
+  --brand:"Saira Condensed","Arial Narrow",sans-serif;
+  --studs:radial-gradient(circle at 50% 40%,#f0f0f0,#8a8a8a 45%,#2a2a2a 75%,transparent 78%) 0 0/14px 6px repeat-x;
+  --scratch:repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 1px,transparent 1px 7px),repeating-linear-gradient(25deg,rgba(255,255,255,.012) 0 1px,transparent 1px 11px);
+}
+html[data-skin="outlaw"] body{background:#060505}
+html[data-skin="outlaw"] body::before{background:var(--scratch),radial-gradient(ellipse 60% 50% at 50% 0%,rgba(227,22,43,.12),transparent 70%),#060505}
+html[data-skin="outlaw"] body::after{opacity:.25}
+html[data-skin="outlaw"] button{background:linear-gradient(180deg,#1f1a1a,#0d0b0b);border:1px solid #4a1a1e;color:#f2eaea;font-weight:700;letter-spacing:.12em;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%);border-radius:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+html[data-skin="outlaw"] button:hover{border-color:#e3162b;color:#fff;box-shadow:inset 0 0 12px rgba(227,22,43,.35)}
+html[data-skin="outlaw"] button.primary{background:linear-gradient(180deg,#ff2a40,#b00d1e);color:#fff;border-color:#ff5a6a;text-shadow:0 1px 0 #000}
+html[data-skin="outlaw"] button[aria-pressed="true"]{background:#e3162b;color:#000;border-color:#ff5a6a;box-shadow:0 0 12px rgba(227,22,43,.6)}
+html[data-skin="outlaw"] .plink{background:none;border:0;box-shadow:none;clip-path:none}
+html[data-skin="outlaw"] input,html[data-skin="outlaw"] select,html[data-skin="outlaw"] textarea{background:#0a0808;border:1px solid #3a2626;border-radius:0;color:#f2eaea}
+html[data-skin="outlaw"] input:focus,html[data-skin="outlaw"] select:focus,html[data-skin="outlaw"] textarea:focus{border-color:#e3162b;box-shadow:0 0 8px rgba(227,22,43,.45)}
+html[data-skin="outlaw"] header.hud{background:var(--scratch),linear-gradient(180deg,#141010,#070606);border-bottom:1px solid #000;box-shadow:0 6px 22px rgba(0,0,0,.8)}
+html[data-skin="outlaw"] header.hud::after{height:4px;background:linear-gradient(90deg,transparent,#e3162b 15%,#e3162b 85%,transparent);box-shadow:0 0 14px rgba(227,22,43,.8)}
+html[data-skin="outlaw"] .brand{background:linear-gradient(90deg,rgba(227,22,43,.18),transparent)}
+html[data-skin="outlaw"] .brand svg{filter:grayscale(1) brightness(1.4) drop-shadow(0 0 6px rgba(227,22,43,.8))}
+html[data-skin="outlaw"] header.hud h1{letter-spacing:.32em;font-weight:800}
+html[data-skin="outlaw"] header.hud h1 b{color:#e3162b;text-shadow:0 0 12px rgba(227,22,43,.7)}
+html[data-skin="outlaw"] .hgroup{border-left:1px solid #241a1a}
+html[data-skin="outlaw"] .hgroup>.hl{color:#8f7f7f}
+html[data-skin="outlaw"] .hgroup>.hl::before{background:#e3162b;box-shadow:0 0 6px #e3162b;transform:rotate(45deg)}
+html[data-skin="outlaw"] .ver{border-color:#e3162b;color:#ff6b78;background:#000}
+html[data-skin="outlaw"] .dock{background:var(--scratch),linear-gradient(180deg,#0d0b0b,#080707)}
+html[data-skin="outlaw"] .dock-rail{background:repeating-linear-gradient(180deg,#e3162b 0 3px,#0a0808 3px 12px);color:#fff;opacity:.8}
+html[data-skin="outlaw"] .dock-rail:hover{opacity:1}
+html[data-skin="outlaw"] .widget{background:var(--scratch),var(--panel);border:1px solid #2e2222;border-left:3px solid #e3162b;border-radius:0;
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:0 6px 18px rgba(0,0,0,.7)}
+html[data-skin="outlaw"] .widget::before{content:"";position:absolute;top:3px;left:8px;right:22px;width:auto;height:6px;transform:none;background:var(--studs);box-shadow:none;opacity:.85}
+html[data-skin="outlaw"] .widget::after{content:"☠";position:absolute;left:auto;right:16px;bottom:6px;top:auto;width:auto;height:auto;background:none;box-shadow:none;color:rgba(227,22,43,.35);font-size:18px;line-height:1}
+html[data-skin="outlaw"] .w-head{background:linear-gradient(90deg,rgba(227,22,43,.14),transparent 60%);border-bottom:1px solid #2a1c1c;padding-top:11px}
+html[data-skin="outlaw"] .w-head h2{color:#fff;font-weight:800;letter-spacing:.22em;text-shadow:2px 2px 0 rgba(227,22,43,.35)}
+html[data-skin="outlaw"] .w-idx{color:#fff;background:#e3162b;border-color:#ff5a6a;font-weight:700}
+html[data-skin="outlaw"] .w-head .w-meta{color:#ff6b78}
+html[data-skin="outlaw"] .w-grip{background:none;border:0;box-shadow:none;clip-path:none}
+html[data-skin="outlaw"] .w-body h3{color:#e3162b}
+html[data-skin="outlaw"] .w-body h3::after{background:linear-gradient(90deg,#5a1d22,transparent)}
+html[data-skin="outlaw"] .kv dt{background:rgba(227,22,43,.06)}
+html[data-skin="outlaw"] .box{background:rgba(0,0,0,.4);border-left:2px solid #e3162b}
+html[data-skin="outlaw"] .chip{background:rgba(227,22,43,.08)}
+html[data-skin="outlaw"] table th{color:#ff6b78}
+html[data-skin="outlaw"] .prow:hover,html[data-skin="outlaw"] .htable tr.clk:hover td,html[data-skin="outlaw"] .htable tr.open td{background:rgba(227,22,43,.1)}
+html[data-skin="outlaw"] .prow:hover{border-left-color:#e3162b}
+html[data-skin="outlaw"] .tabs button{background:none;border:0;border-bottom:2px solid transparent;box-shadow:none;clip-path:none}
+html[data-skin="outlaw"] .tabs button[aria-selected="true"]{color:#fff;border-bottom-color:#e3162b;background:linear-gradient(180deg,transparent,rgba(227,22,43,.16))}
+html[data-skin="outlaw"] .empty::before{content:"✖ ";color:#e3162b}
+html[data-skin="outlaw"] .pilot img,html[data-skin="outlaw"] .pilot .ph{border:2px solid #e3162b;box-shadow:0 0 14px rgba(227,22,43,.55);filter:contrast(1.1)}
+html[data-skin="outlaw"] #mapwrap{background:radial-gradient(circle at 1px 1px,#2c1f1f 1px,transparent 1.5px) 0 0/28px 28px,radial-gradient(ellipse at 50% 30%,#120c0c,#050404 75%)}
+html[data-skin="outlaw"] .gx-chains,html[data-skin="outlaw"] .gx-card,html[data-skin="outlaw"] .gx-legend,html[data-skin="outlaw"] .gx-tip{background:rgba(14,11,11,.95);border-color:#5a1d22}
+html[data-skin="outlaw"] .gx-chh{background:linear-gradient(90deg,rgba(227,22,43,.2),transparent)}
+html[data-skin="outlaw"] .fsw,html[data-skin="outlaw"] #skinMenu,html[data-skin="outlaw"] .modal .box{background:#100d0d}
+html[data-skin="outlaw"] #demoTour{background:rgba(14,11,11,.97);border-color:#e3162b;box-shadow:0 0 24px rgba(227,22,43,.35)}
+html[data-skin="outlaw"] #demoTour #dtTitle{color:#ff6b78}
+html[data-skin="outlaw"] #demoTour #dtBar{background:#e3162b}
+html[data-skin="outlaw"] #toast{background:#141010;border-color:#e3162b}
+html[data-skin="outlaw"] *{scrollbar-color:#5a1d22 #0a0808}
+
+/* =====================================================================
+   SKIN « SPACE PIRATE » : coque sombre, laiton et or, cordage, pavillon à tête de mort, lueur turquoise
+   ===================================================================== */
+html[data-skin="pirate"]{
+  --bg:#05080a; --panel:linear-gradient(170deg,#2a1d14,#1a120d); --panel-solid:#1c140e; --panel-2:#2a1d14; --line:#4a3520; --line-hi:#9a7230;
+  --text:#f4e7c8; --dim:#c2ab82; --accent:#f0b93a; --accent-2:#ffe08a; --hud:#3fd6bd; --hud-dim:#1f6e62;
+  --glow-a:0 0 12px rgba(240,185,58,.55); --glow-h:0 0 12px rgba(63,214,189,.5);
+  --brand:"Saira Condensed","Arial Narrow",sans-serif;
+  --rope:repeating-linear-gradient(135deg,#c9973a 0 3px,#7a5520 3px 6px);
+  --brass:linear-gradient(180deg,#f3d27a,#b8862c 55%,#7a5520);
+  --wood:repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 2px,transparent 2px 9px),repeating-linear-gradient(90deg,rgba(255,220,160,.025) 0 1px,transparent 1px 5px);
+}
+html[data-skin="pirate"] body{background:#05080a}
+html[data-skin="pirate"] body::before{background:
+  radial-gradient(1px 1px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 78% 32%,#ffe9b8 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 44% 72%,#bff5ea 50%,transparent 51%),radial-gradient(1px 1px at 88% 82%,#fff 50%,transparent 51%),
+  radial-gradient(ellipse 70% 55% at 75% 0%,rgba(63,214,189,.12),transparent 70%),radial-gradient(ellipse 60% 60% at 5% 100%,rgba(240,185,58,.1),transparent 70%),#05080a}
+html[data-skin="pirate"] body::after{display:none}
+html[data-skin="pirate"] button{background:linear-gradient(180deg,#3a2817,#22170e);border:1px solid #9a7230;border-top-color:#d9a94a;color:#f4e7c8;clip-path:none;border-radius:4px;
+  box-shadow:inset 0 1px 0 rgba(255,224,138,.15),0 1px 2px rgba(0,0,0,.6);text-shadow:0 1px 0 #000}
+html[data-skin="pirate"] button:hover{border-color:#ffe08a;color:#fff;box-shadow:0 0 10px rgba(240,185,58,.45),inset 0 1px 0 rgba(255,224,138,.25)}
+html[data-skin="pirate"] button.primary{background:var(--brass);color:#2a1a05;border-color:#ffe9a8;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+html[data-skin="pirate"] button[aria-pressed="true"]{background:linear-gradient(180deg,#1b3d38,#0f2522);border-color:#3fd6bd;color:#bff5ea;box-shadow:0 0 10px rgba(63,214,189,.5)}
+html[data-skin="pirate"] .plink{background:none;border:0;box-shadow:none}
+html[data-skin="pirate"] input,html[data-skin="pirate"] select,html[data-skin="pirate"] textarea{background:#140e09;border:1px solid #6b4e25;border-radius:4px;color:#f4e7c8}
+html[data-skin="pirate"] input:focus,html[data-skin="pirate"] select:focus,html[data-skin="pirate"] textarea:focus{border-color:#f0b93a;box-shadow:0 0 8px rgba(240,185,58,.45)}
+html[data-skin="pirate"] header.hud{background:var(--wood),linear-gradient(180deg,#2e2016,#18110b);border-bottom:0;box-shadow:0 8px 24px rgba(0,0,0,.7)}
+html[data-skin="pirate"] header.hud::after{height:5px;bottom:-5px;background:var(--rope);box-shadow:0 2px 6px rgba(0,0,0,.6)}
+html[data-skin="pirate"] .brand{background:linear-gradient(90deg,rgba(240,185,58,.14),transparent)}
+html[data-skin="pirate"] .brand svg{filter:sepia(1) saturate(2) hue-rotate(-10deg) drop-shadow(0 0 6px rgba(240,185,58,.6))}
+html[data-skin="pirate"] header.hud h1 b{color:#f0b93a;text-shadow:0 0 10px rgba(240,185,58,.6)}
+html[data-skin="pirate"] header.hud h1 b::after{content:" ☠";color:#f4e7c8}
+html[data-skin="pirate"] .hgroup{border-left:1px solid rgba(154,114,48,.35)}
+html[data-skin="pirate"] .hgroup>.hl{color:#d9bf8c}
+html[data-skin="pirate"] .hgroup>.hl::before{background:#3fd6bd;box-shadow:0 0 6px #3fd6bd;border-radius:50%}
+html[data-skin="pirate"] .ver{border-color:#9a7230;color:#ffe08a;background:#140e09;border-radius:4px}
+html[data-skin="pirate"] .dock{background:linear-gradient(180deg,#0c0f12,#07090b)}
+html[data-skin="pirate"] .dock-rail{background:var(--rope);color:#140e09;font-weight:700;opacity:.85}
+html[data-skin="pirate"] .dock-rail:hover{opacity:1}
+html[data-skin="pirate"] .dock-rail .rl{background:#c9973a;padding:6px 0}
+html[data-skin="pirate"] .widget{background:var(--wood),var(--panel);border:2px solid #6b4e25;border-radius:6px;clip-path:none;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),inset 0 0 24px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.6)}
+html[data-skin="pirate"] .widget::before,html[data-skin="pirate"] .widget::after{content:"";position:absolute;top:-2px;width:16px;height:16px;transform:none;background:var(--brass);box-shadow:0 1px 2px rgba(0,0,0,.6)}
+html[data-skin="pirate"] .widget::before{right:-2px;left:auto;clip-path:polygon(0 0,100% 0,100% 100%)}
+html[data-skin="pirate"] .widget::after{left:-2px;clip-path:polygon(0 0,100% 0,0 100%)}
+html[data-skin="pirate"] .w-head{background:linear-gradient(90deg,rgba(240,185,58,.12),transparent 65%);border-bottom:1px solid #4a3520;box-shadow:0 1px 0 rgba(255,224,138,.06);padding-left:14px}
+html[data-skin="pirate"] .w-head h2{color:#f4e7c8;letter-spacing:.18em;text-shadow:0 1px 0 #000}
+html[data-skin="pirate"] .w-idx{color:#2a1a05;background:var(--brass);border-color:#ffe9a8;border-radius:50%;padding:2px 5px;font-weight:700}
+html[data-skin="pirate"] .w-head .w-meta{color:#3fd6bd}
+html[data-skin="pirate"] .w-grip{background:none;border:0;box-shadow:none}
+html[data-skin="pirate"] .w-body h3{color:#f0b93a}
+html[data-skin="pirate"] .w-body h3::after{background:linear-gradient(90deg,#9a7230,transparent)}
+html[data-skin="pirate"] .kv dt{background:rgba(240,185,58,.07)}
+html[data-skin="pirate"] .kv dt,html[data-skin="pirate"] .kv dd,html[data-skin="pirate"] table td{border-bottom-color:rgba(154,114,48,.25)}
+html[data-skin="pirate"] .box{background:rgba(0,0,0,.3);border-left:2px solid #f0b93a}
+html[data-skin="pirate"] .chip{background:rgba(240,185,58,.1)}
+html[data-skin="pirate"] table th{color:#f0b93a}
+html[data-skin="pirate"] .prow:hover,html[data-skin="pirate"] .htable tr.clk:hover td,html[data-skin="pirate"] .htable tr.open td{background:rgba(63,214,189,.08)}
+html[data-skin="pirate"] .prow:hover{border-left-color:#3fd6bd}
+html[data-skin="pirate"] .tabs button{background:none;border:0;border-bottom:2px solid transparent;box-shadow:none;text-shadow:none}
+html[data-skin="pirate"] .tabs button[aria-selected="true"]{color:#ffe08a;border-bottom-color:#f0b93a;background:linear-gradient(180deg,transparent,rgba(240,185,58,.14))}
+html[data-skin="pirate"] .empty::before{content:"⚓ ";color:#f0b93a}
+html[data-skin="pirate"] .pilot img,html[data-skin="pirate"] .pilot .ph{border:3px solid #b8862c;border-radius:50%;box-shadow:0 0 0 2px #3a2817,0 0 14px rgba(240,185,58,.45)}
+html[data-skin="pirate"] #mapwrap{background:radial-gradient(circle at 1px 1px,#1d3a36 1px,transparent 1.5px) 0 0/28px 28px,radial-gradient(ellipse at 50% 30%,#0b1416,#04070a 75%)}
+html[data-skin="pirate"] .gx-chains,html[data-skin="pirate"] .gx-card,html[data-skin="pirate"] .gx-legend,html[data-skin="pirate"] .gx-tip{background:rgba(28,20,14,.95);border-color:#9a7230;clip-path:none;border-radius:6px}
+html[data-skin="pirate"] .gx-chh{background:linear-gradient(90deg,rgba(240,185,58,.18),transparent)}
+html[data-skin="pirate"] .fsw,html[data-skin="pirate"] #skinMenu,html[data-skin="pirate"] .modal .box{background:#1c140e}
+html[data-skin="pirate"] #skinMenu{border-color:#9a7230}
+html[data-skin="pirate"] #demoTour{background:rgba(28,20,14,.97);border:2px solid #9a7230;border-radius:6px;box-shadow:0 0 24px rgba(240,185,58,.3)}
+html[data-skin="pirate"] #demoTour #dtBar{background:var(--rope)}
+html[data-skin="pirate"] #toast{background:#22170e;border-color:#f0b93a}
+html[data-skin="pirate"] *{scrollbar-color:#9a7230 #0c0f12}
+
 #demoTour{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:900;width:min(560px,calc(100vw - 24px));background:rgba(6,10,20,.94);border:1px solid #f2a74b;box-shadow:0 0 28px rgba(242,167,75,.3);padding:12px 14px 14px;overflow:hidden}
 #demoTour .dt-h{display:flex;align-items:center;gap:10px}
 #demoTour #dtTitle{font-family:var(--display,"Saira Condensed",sans-serif);font-size:1.25rem;letter-spacing:.1em;text-transform:uppercase;color:#f2a74b}
@@ -1009,7 +1303,7 @@ html[data-skin="industrial"] *{scrollbar-color:#6a7078 #1a1c1f}
       <ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#f2a74b" stroke-width="1.6" transform="rotate(-28 20 20)"/>
       <circle cx="20" cy="20" r="7" fill="url(#lgG)"/><circle cx="20" cy="20" r="2.4" fill="#03050a"/></svg>
     <div class="bt">
-      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.0</span></h1>
+      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.1</span></h1>
       <span class="sync" id="syncState" title="Sharing status">Local map</span>
     </div>
   </div>
@@ -1459,7 +1753,7 @@ html[data-skin="industrial"] *{scrollbar-color:#6a7078 #1a1c1f}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '1.0';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '1.1';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '07/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -3247,8 +3541,60 @@ const TOUR = [
   ['Aa', 'One button hides every label on the map except the pilots\' names.', () => galText(false)],
   ['Route', 'Out of the chain at Dodixie, set destination: the route to Jita is drawn on the galaxy, the rest can be dimmed.', () => { galText(true);
     arriveAt('d7', { name:'Dodixie', sec:0.9, region:'Sinq Laison', cls:'HS' }).then(() => { scheduleRender(); renderPilot(); const id = sysIdByName('Jita'); if (id && window.AnoikisGalaxy && demoMode) window.AnoikisGalaxy.route(id); }); }],
+  ['Skins', 'Pick the look you like with 🎨 Skin: it stays in your browser.', () => {
+    const S = window.AnoikisSkin; if (!S) return;
+    if (window.AnoikisGalaxy) window.AnoikisGalaxy.clearRoute(); galFit();
+    const L = S.list(); let k = 0;
+    const show = () => { const s = L[k % L.length]; S.preview(s.id); $('#dtText').textContent = tourTx().skin.replace('{name}', s.name).replace('{desc}', s.desc.toLowerCase()).replace('{i}', k % L.length + 1).replace('{n}', L.length); k++; };
+    show(); skinT = setInterval(show, 1700); }, 6 * 1700 + 400],
   ['Your tools', 'Panels fold and move to your taste. Appraisal, jump planner, PI planner and EVE mail open over the map in one click.', () => { if (window.AnoikisGalaxy) window.AnoikisGalaxy.clearRoute(); galFit(); }]
 ];
+/* tour texts in the other languages: [title, text] in the order of TOUR */
+const TOUR_TX = {
+  en:{ skin:'Pick the look you like with 🎨 Skin. Now showing: {name}, {desc} ({i}/{n}).', end:'That\'s the tour. Open the map with your own EVE login to start your chain.', next:'Next', stop:'Stop the tour' },
+  fr:{ steps:[
+      ['Carte de chaîne', 'Chaque saut s\'ajoute tout seul : type de trou, masse, fin de vie. Les kills récents s\'allument, trois kills en dix minutes déclenchent l\'alarme.'],
+      ['Chaîne en 3D', 'La même chaîne en volume : faites-la tourner en glissant.'],
+      ['Galaxie', 'Votre chaîne sur tout New Eden. Les sorties de Thera et Turnur sont reliées à leurs systèmes.'],
+      ['Relief', 'New Eden en 3D, avec la vraie hauteur de chaque système (bouton 3D).'],
+      ['Couleurs', 'Le k-space coloré selon la sécurité, ou tout en gris pour faire ressortir votre chaîne (SEC / GREY).'],
+      ['Jump bridges', 'Les Ansiblex que votre perso peut utiliser, lus dans EVE en un clic (🌉 JB). Dessinés en vert et utilisés pour chaque route.'],
+      ['Pilotes', 'Vos corpmates et tous vos persos, en direct sur la galaxie, avec de gros noms lisibles.'],
+      ['Aa', 'Un bouton cache tout le texte de la carte sauf les noms des pilotes.'],
+      ['Route', 'Sortie de la chaîne à Dodixie, set destination : la route vers Jita est tracée sur la galaxie, le reste peut être estompé.'],
+      ['Skins', 'Choisissez votre style avec 🎨 Skin : il reste dans votre navigateur.'],
+      ['Vos outils', 'Les panneaux se replient et se déplacent à votre goût. Appraisal, jump planner, planificateur PI et mails EVE s\'ouvrent sur la carte en un clic.'] ],
+    skin:'Choisissez votre style avec 🎨 Skin. Affichée : {name}, {desc} ({i}/{n}).', end:'C\'est la fin de la visite. Ouvrez la carte avec votre login EVE pour démarrer votre chaîne.', next:'Suivant', stop:'Arrêter la visite' },
+  de:{ steps:[
+      ['Kettenkarte', 'Jeder Sprung wird von selbst eingetragen: Lochtyp, Masse, Lebensende. Frische Kills leuchten, drei Kills in zehn Minuten lösen den Alarm aus.'],
+      ['3D-Kette', 'Dieselbe Kette räumlich: zum Drehen ziehen.'],
+      ['Galaxie', 'Deine Kette über ganz New Eden. Die Ausgänge von Thera und Turnur sind mit ihren Systemen verbunden.'],
+      ['Relief', 'New Eden in 3D mit der echten Höhe jedes Systems (Knopf 3D).'],
+      ['Farben', 'K-Space nach Sicherheitsstatus gefärbt oder ganz grau, damit deine Kette hervorsticht (SEC / GREY).'],
+      ['Jump Bridges', 'Die Ansiblex, die dein Charakter nutzen darf, mit einem Klick aus EVE gelesen (🌉 JB). Grün eingezeichnet und für jede Route genutzt.'],
+      ['Piloten', 'Deine Corp-Kollegen und alle deine Charaktere live auf der Galaxie, mit großen, gut lesbaren Namen.'],
+      ['Aa', 'Ein Knopf blendet alle Beschriftungen der Karte aus, außer den Namen der Piloten.'],
+      ['Route', 'Raus aus der Kette in Dodixie, Ziel setzen: die Route nach Jita erscheint auf der Galaxie, der Rest lässt sich abdunkeln.'],
+      ['Skins', 'Wähle deinen Look mit 🎨 Skin: er bleibt in deinem Browser.'],
+      ['Deine Werkzeuge', 'Fenster lassen sich einklappen und verschieben. Appraisal, Sprungplaner, PI-Planer und EVE-Mail öffnen sich mit einem Klick über der Karte.'] ],
+    skin:'Wähle deinen Look mit 🎨 Skin. Gerade: {name}, {desc} ({i}/{n}).', end:'Das war die Tour. Öffne die Karte mit deinem EVE-Login, um deine Kette zu starten.', next:'Weiter', stop:'Tour beenden' },
+  es:{ steps:[
+      ['Mapa de cadena', 'Cada salto se añade solo: tipo de agujero, masa, fin de vida. Los kills recientes brillan; tres kills en diez minutos disparan la alarma.'],
+      ['Cadena 3D', 'La misma cadena en volumen: arrastra para girarla.'],
+      ['Galaxia', 'Tu cadena sobre todo New Eden. Las salidas de Thera y Turnur están unidas a sus sistemas.'],
+      ['Relieve', 'New Eden en 3D con la altura real de cada sistema (botón 3D).'],
+      ['Colores', 'El k-space coloreado según la seguridad, o todo gris para que tu cadena destaque (SEC / GREY).'],
+      ['Jump bridges', 'Los Ansiblex que tu personaje puede usar, leídos de EVE con un clic (🌉 JB). Dibujados en verde y usados en cada ruta.'],
+      ['Pilotos', 'Tus compañeros de corporación y todos tus personajes, en directo sobre la galaxia, con nombres grandes y legibles.'],
+      ['Aa', 'Un botón oculta todos los textos del mapa salvo los nombres de los pilotos.'],
+      ['Ruta', 'Fuera de la cadena en Dodixie, fija el destino: la ruta a Jita aparece sobre la galaxia y el resto se puede atenuar.'],
+      ['Skins', 'Elige tu estilo con 🎨 Skin: se queda en tu navegador.'],
+      ['Tus herramientas', 'Los paneles se pliegan y se mueven a tu gusto. Appraisal, planificador de saltos, planificador de PI y correo de EVE se abren sobre el mapa con un clic.'] ],
+    skin:'Elige tu estilo con 🎨 Skin. Ahora: {name}, {desc} ({i}/{n}).', end:'Fin del recorrido. Abre el mapa con tu login de EVE para empezar tu cadena.', next:'Siguiente', stop:'Parar el recorrido' }
+};
+const tourTx = () => TOUR_TX[window.ANOIKIS_LANG] || TOUR_TX.en;
+let skinT = null;
+function skinBack(){ if (skinT){ clearInterval(skinT); skinT = null; if (window.AnoikisSkin) window.AnoikisSkin.restore(); } }
 function tourBox(){
   let b = $('#demoTour'); if (b) return b;
   b = document.createElement('div'); b.id = 'demoTour'; b.setAttribute('role', 'status');
@@ -3260,15 +3606,18 @@ function tourBox(){
 }
 function tourStep(n){
   clearTimeout(tourT); if (!demoMode) return stopTour();
-  if (n >= TOUR.length){ stopTour(); toast('That\'s the tour. Open the map with your own EVE login to start your chain.'); return; }
-  tourI = n; const [t, p, fn] = TOUR[n], b = tourBox(); b.hidden = false;
+  if (n >= TOUR.length){ stopTour(); toast(tourTx().end); return; }
+  skinBack();
+  const X = tourTx(), tl = X.steps && X.steps[n];
+  tourI = n; let [t, p, fn, ms = 6500] = TOUR[n]; if (tl){ t = tl[0]; p = tl[1]; } const b = tourBox(); b.hidden = false;
+  $('#dtNext').title = X.next; $('#dtX').title = X.stop; $('#dtX').setAttribute('aria-label', X.stop);
   $('#dtTitle').textContent = t; $('#dtStep').textContent = `${n + 1} / ${TOUR.length}`; $('#dtText').textContent = p;
-  const bar = $('#dtBar'); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = 'width 6.5s linear'; bar.style.width = '100%';
+  const bar = $('#dtBar'); bar.style.transition = 'none'; bar.style.width = '0'; void bar.offsetWidth; bar.style.transition = `width ${ms / 1000}s linear`; bar.style.width = '100%';
   try{ fn(); }catch(e){}
-  tourT = setTimeout(() => tourStep(n + 1), 6500);
+  tourT = setTimeout(() => tourStep(n + 1), ms);
 }
 function startTour(){ tourStep(0); }
-function stopTour(){ clearTimeout(tourT); tourT = null; tourI = -1; const b = $('#demoTour'); if (b) b.hidden = true; }
+function stopTour(){ clearTimeout(tourT); tourT = null; tourI = -1; skinBack(); const b = $('#demoTour'); if (b) b.hidden = true; }
 function stopDemo(){
   clearInterval(demoTimer); demoTimer = null; stopTour(); demoMode = false;
   if (savedBeforeDemo) jbOn = !!savedBeforeDemo.jb; jbChanged();
@@ -4986,14 +5335,32 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 (function(){
   const SKINS = [
     { id:'', name:'Command deck', desc:'Sci-fi · deep blue and cyan', sw:'linear-gradient(135deg,#070c16 0 55%,#38c8ff 55% 75%,#f2a74b 75%)' },
-    { id:'industrial', name:'Industrial', desc:'Brushed steel grey · amber', sw:'repeating-linear-gradient(135deg,#ffb21e 0 5px,#1c1d1f 5px 10px) right/30% 100% no-repeat,linear-gradient(180deg,#5a5f66,#2c2f33)' }
+    { id:'industrial', name:'Industrial', desc:'Brushed steel grey · amber', sw:'repeating-linear-gradient(135deg,#ffb21e 0 5px,#1c1d1f 5px 10px) right/30% 100% no-repeat,linear-gradient(180deg,#5a5f66,#2c2f33)' },
+    { id:'holo', name:'Holo', desc:'Futuristic · glass and neon', sw:'linear-gradient(90deg,#00f0ff,#7a5cff 50%,#ff3df2) 0 100%/100% 4px no-repeat,radial-gradient(ellipse at 30% 30%,#2a1a6a,#05031a)' },
+    { id:'candy', name:'Candy', desc:'Girly · pink, lavender and hearts', sw:'radial-gradient(circle at 70% 40%,#ff7eb6 0 5px,transparent 6px),linear-gradient(135deg,#ffc2dc,#d4a8ff 50%,#5a2560)' },
+    { id:'outlaw', name:'Outlaw', desc:'Bad boy · black, blood red, studs', sw:'linear-gradient(90deg,#e3162b 0 4px,transparent 4px),repeating-linear-gradient(115deg,rgba(255,255,255,.08) 0 1px,transparent 1px 5px),linear-gradient(180deg,#1f1a1a,#060505)' },
+    { id:'pirate', name:'Space pirate', desc:'Black hull, brass, gold and rope', sw:'repeating-linear-gradient(135deg,#c9973a 0 3px,#7a5520 3px 6px) 0 100%/100% 5px no-repeat,linear-gradient(170deg,#3a2817,#1a120d 60%,#05080a)' }
   ];
   const btn = document.getElementById('btnSkin'); if (!btn) return;
+  // translations: [name, description] by language (English is in SKINS)
+  const LG = window.ANOIKIS_LANG || 'en';
+  const TR = {
+    fr:{ '':['Command deck', 'Sci-fi · bleu nuit et cyan'], industrial:['Industrial', 'Acier brossé gris · ambre'], holo:['Holo', 'Futuriste · verre et néons'],
+         candy:['Candy', 'Girly · rose, lavande et cœurs'], outlaw:['Outlaw', 'Bad boy · noir, rouge sang, clous'], pirate:['Pirate de l\'espace', 'Coque noire, laiton, or et cordage'],
+         title:'Skin : changer le style de la carte' },
+    de:{ '':['Command deck', 'Sci-Fi · Nachtblau und Cyan'], industrial:['Industrial', 'Gebürsteter Stahl · Bernstein'], holo:['Holo', 'Futuristisch · Glas und Neon'],
+         candy:['Candy', 'Girly · Rosa, Lavendel und Herzen'], outlaw:['Outlaw', 'Bad Boy · Schwarz, Blutrot, Nieten'], pirate:['Weltraumpirat', 'Schwarzer Rumpf, Messing, Gold und Tau'],
+         title:'Skin: das Aussehen der Karte ändern' },
+    es:{ '':['Command deck', 'Ciencia ficción · azul noche y cian'], industrial:['Industrial', 'Acero cepillado gris · ámbar'], holo:['Holo', 'Futurista · cristal y neón'],
+         candy:['Candy', 'Girly · rosa, lavanda y corazones'], outlaw:['Outlaw', 'Chico malo · negro, rojo sangre, tachuelas'], pirate:['Pirata espacial', 'Casco negro, latón, oro y cuerda'],
+         title:'Skin: cambiar el estilo del mapa' }
+  }[LG];
+  if (TR){ SKINS.forEach(s => { const t = TR[s.id]; if (t){ s.name = t[0]; s.desc = t[1]; } }); btn.title = TR.title; }
   const cur = () => document.documentElement.dataset.skin || '';
-  function apply(id){
+  function apply(id, keep = true){
     if (!SKINS.some(s => s.id === id)) id = '';
     if (id) document.documentElement.dataset.skin = id; else delete document.documentElement.dataset.skin;
-    try{ localStorage.setItem('anoikis.skin', id); }catch(e){}
+    if (keep) try{ localStorage.setItem('anoikis.skin', id); }catch(e){}
     menu.querySelectorAll('[data-skin]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.skin === id)));
   }
   const menu = document.createElement('div'); menu.id = 'skinMenu'; menu.hidden = true; menu.setAttribute('role', 'menu');
@@ -5009,6 +5376,9 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; });
   apply(cur());
+  // for the demo tour: show each skin without saving it, then go back to the one the player chose
+  const saved = () => { try{ return localStorage.getItem('anoikis.skin') || ''; }catch(e){ return cur(); } };
+  window.AnoikisSkin = Object.freeze({ list:() => SKINS.map(s => ({ id:s.id, name:s.name, desc:s.desc })), preview:id => apply(id, false), restore:() => apply(saved(), false) });
 })();
 </script>
 </body>
