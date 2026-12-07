@@ -357,6 +357,7 @@ header.hud button.ico{width:30px;padding-left:0;padding-right:0;font-family:var(
 .dock-inner{flex:1;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px;scrollbar-width:thin;scrollbar-color:var(--line-hi) transparent}
 #dockLeft .dock-inner,#dockRight .dock-inner{overflow-x:hidden;overflow-y:auto}   /* pas de barre de défilement horizontale dans les docks latéraux */
 #dockLeft .widget,#dockRight .widget{max-width:100%;min-width:0}
+#dockLeft,#dockRight{overflow:hidden}   /* le dock lui-même ne défile jamais : seul .dock-inner défile (sinon la règle générique aside{overflow-y:auto} ajoute une barre horizontale) */
 #dockBottom .dock-inner{flex-direction:row;align-items:flex-start;overflow-x:auto;overflow-y:hidden;padding:8px 10px 10px}
 .dock.collapsed .dock-inner{display:none}
 
@@ -949,7 +950,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
       <ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#f2a74b" stroke-width="1.6" transform="rotate(-28 20 20)"/>
       <circle cx="20" cy="20" r="7" fill="url(#lgG)"/><circle cx="20" cy="20" r="2.4" fill="#03050a"/></svg>
     <div class="bt">
-      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.7</span></h1>
+      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v1.8</span></h1>
       <span class="sync" id="syncState" title="Sharing status">Local map</span>
     </div>
   </div>
@@ -1408,7 +1409,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '1.7';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '1.8';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '07/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
