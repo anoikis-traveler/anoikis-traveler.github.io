@@ -7,7 +7,8 @@
    anything else with parameters (?code=…, ?sys=…, #config=…) belongs to the mapper */
 (function(){
   const q = new URLSearchParams(location.search);
-  if (/^ap/.test(q.get('state') || '')) location.replace('v2/appraisal/' + location.search);   // login started from the Appraisal v2 (skills)
+  if (/^a3/.test(q.get('state') || '')) location.replace('v3/appraisal/' + location.search);   // login started from the Appraisal inside the v3 map
+  else if (/^ap/.test(q.get('state') || '')) location.replace('v2/appraisal/' + location.search);   // login started from the Appraisal v2 (skills)
   else if (/^rv/.test(q.get('state') || '')) location.replace('v2/' + location.search);                    // login started from the new map (v2, being rebuilt)
   else if (/^rg/.test(q.get('state') || '')) location.replace('regions/' + location.search);              // login started from the map
   else if (/^ps/.test(q.get('state') || '')) location.replace('private-stats/' + location.search);
