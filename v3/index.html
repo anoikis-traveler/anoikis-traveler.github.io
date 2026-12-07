@@ -811,6 +811,11 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 .gx-key{display:flex;align-items:center;gap:6px}
 .gx-key i{width:11px;height:11px;border-radius:50%;border:2px solid;display:block}
 .gx-key .k-chain{border-color:#f2a74b}.gx-key .k-me{border-color:#38c8ff;box-shadow:0 0 6px #38c8ff}
+.gx-key .k-jb{width:16px;height:0;border-radius:0;border:0;border-top:2px dashed #3ddc97}
+.gx-jb{flex:none;padding-left:8px;padding-right:8px;font-family:var(--brand);font-weight:800;letter-spacing:.08em;color:#3ddc97;border-color:rgba(61,220,151,.45);white-space:nowrap}
+.gx-jb[aria-pressed="true"]{background:linear-gradient(180deg,rgba(61,220,151,.22),rgba(61,220,151,.06));color:#fff;border-color:#3ddc97}
+.gx-jb.busy{opacity:.6;cursor:progress}
+.gx-jbr{background:none;border:0;padding:0 2px;color:#3ddc97;cursor:pointer;font-size:12px;clip-path:none}
 @media (max-width:860px){.gx-hud{left:12px;top:30px;width:calc(100% - 24px)}#mapwrap.galaxy-on{height:82vh}#mapwrap.galaxy-on .gx-legend,#mapwrap.galaxy-on .hudctl{display:none}#mapwrap.galaxy-on #killAlarm{left:8px;right:8px;width:auto;max-width:none;top:auto;bottom:8px;transform:none}#mapwrap.galaxy-on .kbanner{white-space:normal;font-size:12px;padding:6px 14px}}
 /* ---------- Fenêtres (réglages, accès, aide) ---------- */
 .modal{background:rgba(1,3,8,.82);backdrop-filter:blur(3px)}
@@ -1346,7 +1351,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '6.4';            // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '6.5';           // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '20/11/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -1355,6 +1360,7 @@ const SCOPES = 'esi-location.read_location.v1 esi-location.read_online.v1 esi-lo
 const WP_SCOPE = 'esi-ui.write_waypoint.v1';
 const AS_SCOPE = 'esi-assets.read_assets.v1', ST_SCOPE = 'esi-universe.read_structures.v1';
 const OPT_SCOPES = [WP_SCOPE, AS_SCOPE, ST_SCOPE];   // optional: login falls back without them if the EVE app lacks them
+const JB_SCOPE = 'esi-search.search_structures.v1';   // jump bridges: asked only once the player turns them on (see loadJumpBridges)
 const DATA_URL = 'https://raw.githubusercontent.com/wanderer-industries/wanderer/main/priv/repo/data/';
 const K = { cfg:'whmap.cfg', tok:'whmap.tok', map:'whmap.map', pkce:'whmap.pkce', me:'whmap.me', data:'whmap.data2', fb:'whmap.fb', alts:'whmap.alts' };
 const NW = 156, NH = 62;
@@ -1853,7 +1859,8 @@ async function routeJumps(origin, dest, pref){
   if (String(origin) === String(dest)) return 0;
   const safe = pref === 'safe', nohub = pref === 'nohub';
   if (nohub && (String(origin) === String(HUB.turnur.id) || String(dest) === String(HUB.turnur.id))) return null;
-  const tag = safe ? 's:' : nohub ? 'n:' : '';
+  const jbc = jbConnections();   // your jump bridges, when turned on: CCP's route then uses them like gates
+  const tag = (safe ? 's:' : nohub ? 'n:' : '') + (jbc.length ? 'jb' + jbData.t + ':' : '');
   const key = tag + origin + '>' + dest;
   if (key in gateStore) return gateStore[key];
   if (routeCache.has(key)) return routeCache.get(key);
@@ -1863,6 +1870,7 @@ async function routeJumps(origin, dest, pref){
     if (attempt) await new Promise(res => setTimeout(res, 1000 * attempt));
     try{
       const body = { preference:safe ? 'Safer' : 'Shorter' }; if (nohub) body.avoid_systems = [HUB.turnur.id];
+      if (jbc.length) body.connections = jbc;
       const r = await fetch(`${ESI_ROOT}/route/${origin}/${dest}`, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Compatibility-Date':'2025-09-30' }, body:JSON.stringify(body) });
       const remain = Number(r.headers.get('X-ESI-Error-Limit-Remain'));
       if (r.status === 420 || (remain && remain < 20)) esiPauseUntil = Date.now() + 60000;   // CCP is about to block us: stop for a minute
@@ -1875,7 +1883,8 @@ async function routeJumps(origin, dest, pref){
   const n = Array.isArray(ids) ? Math.max(0, ids.length - 1) : null;
   if (n == null){ routeFails++; return null; }   // a failure is never remembered: next calculation asks again
   routeCache.set(key, n);
-  if (n != null){ gateStore[key] = n; gateStore[tag + dest + '>' + origin] = n; clearTimeout(gateSaveT); gateSaveT = setTimeout(() => store.set('whmap.gates', gateStore), 1000); }
+  // jump bridges change: only gate-only routes are kept for good
+  if (n != null && !jbc.length){ gateStore[key] = n; gateStore[tag + dest + '>' + origin] = n; clearTimeout(gateSaveT); gateSaveT = setTimeout(() => store.set('whmap.gates', gateStore), 1000); }
   return n;
 }
 /* Lance des calculs en parallèle (6 à la fois) pour ne pas saturer ESI */
@@ -2424,7 +2433,7 @@ function renderKillAlarms(){
    ========================================================= */
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 function jwt(t){ try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }catch(e){ return {}; } }
-async function login(asAlt, askWp){
+async function login(asAlt, askWp, askJb){
   if (!cfg.clientId){ openSetup(); toast('Enter your EVE application Client ID first.', true); return; }
   if (location.protocol === 'file:'){ toast('Open the map from its online address (or http://localhost) to log in.', true); return; }
   if (!window.crypto || !crypto.subtle){ toast('This browser blocks login: use an https address or http://localhost.', true); return; }
@@ -2436,10 +2445,13 @@ async function login(asAlt, askWp){
   // the scope is not enabled in the EVE app), this one goes without it so the player is never stuck.
   let lastWp = 0; try{ lastWp = Number(localStorage.getItem('whmap.loginWp') || 0); }catch(e){}
   const failedWp = lastWp && Date.now() - lastWp < 30 * 60e3;
-  const withWp = askWp || !failedWp;
+  const withWp = askWp || askJb || !failedWp;
   if (withWp){ try{ localStorage.setItem('whmap.loginWp', String(Date.now())); }catch(e){} }
   else toast('Logging in without the optional permissions (Set destination, assets): enable them in your EVE app on developers.eveonline.com.', true);
-  const p = new URLSearchParams({ response_type:'code', redirect_uri:callbackUrl, client_id:cfg.clientId, scope:SCOPES + (withWp ? ' ' + OPT_SCOPES.join(' ') : ''), code_challenge:challenge, code_challenge_method:'S256', state });
+  // Jump bridges: their permission is only asked once the player turned them on, so an EVE app without it never blocks login
+  const withJb = withWp && (askJb || cfg.wantJb === true);
+  try{ if (askJb) sessionStorage.setItem('whmap.jbAsk', String(Date.now())); else sessionStorage.removeItem('whmap.jbAsk'); }catch(e){}
+  const p = new URLSearchParams({ response_type:'code', redirect_uri:callbackUrl, client_id:cfg.clientId, scope:SCOPES + (withWp ? ' ' + OPT_SCOPES.join(' ') : '') + (withJb ? ' ' + JB_SCOPE : ''), code_challenge:challenge, code_challenge_method:'S256', state });
   location.href = `${SSO}/authorize/?${p}`;
 }
 /* ---------- Set destination in game (ESI autopilot waypoint) ---------- */
@@ -2532,6 +2544,88 @@ async function toggleAssets(){
   const total = Object.values(assetData).reduce((s, d) => s + Object.keys((d && d.bySys) || {}).length, 0);
   if (missing.length) toast(`No permission to read assets for ${missing.join(', ')}: tick esi-assets.read_assets.v1 and esi-universe.read_structures.v1 in your EVE app, then Log out and log in again.`, true);
   else toast(`Assets found in ${total} system${total > 1 ? 's' : ''}. Only systems on the map show a 📦 badge.`);
+}
+/* ---------- Jump bridges (Ansiblex) your character can use, read from ESI ----------
+   CCP's structure search returns the structures the character has docking rights on; every Ansiblex is
+   named "FROM » TO - label". Kept in this browser only (never shared), refreshed once a day. */
+const JB_TYPE = 35841;   // Ansiblex Jump Bridge
+let jbOn = cfg.showJb === true, jbBusy = false;
+let jbData = store.get('whmap.jb', null);   // { t, char, charName, list:[{ a, b, an, bn, label }] }
+const jbAllowed = t => hasScope(t, JB_SCOPE) && hasScope(t, ST_SCOPE);
+const jbList = () => (jbOn && jbData && Array.isArray(jbData.list)) ? jbData.list : [];
+const jbConnections = () => jbList().flatMap(j => [{ from:j.a, to:j.b }, { from:j.b, to:j.a }]);
+function jbHelp(){
+  toast('Jump bridges need two permissions in your EVE app: on developers.eveonline.com, tick esi-search.search_structures.v1 and esi-universe.read_structures.v1, save, then turn 🌉 JB on again.', true);
+}
+function renderJbBtn(){
+  const b = $('#btnJb'); if (!b) return;
+  const n = jbList().length;
+  b.setAttribute('aria-pressed', String(jbOn));
+  b.textContent = jbBusy ? '🌉 …' : '🌉 JB' + (jbOn && n ? ' ' + n : '');
+  b.title = jbOn ? `Jump bridges shown and used for routes${jbData && jbData.t ? ` (${n}, read ${new Date(jbData.t).toLocaleString()} by ${jbData.charName || '?'})` : ''}. Click to hide.`
+                 : 'Show the jump bridges (Ansiblex) your character can use, and use them for routes';
+  b.classList.toggle('busy', jbBusy);
+}
+function jbChanged(){ renderJbBtn(); routeCache.clear(); window.dispatchEvent(new Event('anoikis:jb')); }
+let galByName = null;
+function sysIdByName(name){
+  if (!galByName){
+    const G = window.ANOIKIS_GALAXY; galByName = new Map();
+    if (G) G.n.split('|').forEach((x, i) => galByName.set(x.toLowerCase(), G.id[i]));
+  }
+  return galByName.get(String(name || '').trim().toLowerCase()) || null;
+}
+async function loadJumpBridges(force){
+  if (demoMode || jbBusy || !tok) return;
+  if (!force && jbData && jbData.char === tok.charId && Date.now() - jbData.t < 24 * 3600e3){ jbChanged(); return; }
+  if (!jbAllowed(tok)){ if (force) jbHelp(); return; }
+  jbBusy = true; renderJbBtn(); window.dispatchEvent(new Event('anoikis:jb'));
+  try{
+    await ensureToken();
+    const auth = { Accept:'application/json', Authorization:'Bearer ' + tok.access_token };
+    const q = new URLSearchParams({ categories:'structure', search:' » ', strict:'false' });
+    const r = await fetch(`${ESI}/characters/${tok.charId}/search/?${q}`, { headers:auth, cache:'no-store' });
+    if (r.status === 401 || r.status === 403){ jbHelp(); return; }
+    if (!r.ok) throw new Error('ESI ' + r.status);
+    const ids = ((await r.json()) || {}).structure || [];
+    const pairs = new Map();
+    await pool(ids.slice(0, 3000).map(sid => async () => {
+      try{
+        const s = await fetch(`${ESI}/universe/structures/${sid}/`, { headers:auth, cache:'no-store' });
+        if (!s.ok) return;
+        const j = await s.json();
+        if (j.type_id && Number(j.type_id) !== JB_TYPE) return;
+        const m = /^(.+?)\s+»\s+(.+?)(?:\s+-\s+(.*))?$/.exec(String(j.name || '').trim()); if (!m) return;
+        const a = Number(j.solar_system_id) || sysIdByName(m[1]), b = sysIdByName(m[2]);
+        if (!a || !b || a === b) return;
+        const key = Math.min(a, b) + '-' + Math.max(a, b);
+        if (!pairs.has(key)) pairs.set(key, { a, b, an:m[1].trim(), bn:m[2].trim(), label:(m[3] || '').trim() });
+      }catch(e){}
+    }), 6);
+    jbData = { t:Date.now(), char:tok.charId, charName:tok.charName, list:[...pairs.values()] };
+    store.set('whmap.jb', jbData);
+    try{ localStorage.removeItem('whmap.jbTried'); }catch(e){}
+    const n = jbData.list.length;
+    toast(n ? `${n} jump bridge${n > 1 ? 's' : ''} found for ${tok.charName}. Shown on the 🌌 Galaxy map and used for routes.`
+            : `No jump bridge found for ${tok.charName}: the character needs docking rights on your alliance's Ansiblex.`, !n);
+  }catch(e){ toast('Could not load jump bridges: ' + (e.message || e), true); }
+  finally{ jbBusy = false; jbChanged(); }
+}
+async function toggleJb(){
+  if (demoMode){ toast('Jump bridges need an EVE login (not available in demo).', true); return; }
+  jbOn = !jbOn; cfg.showJb = jbOn; saveCfg(); jbChanged();
+  if (!jbOn) return;
+  if (!tok){ toast('Log in with EVE to load your jump bridges.', true); return; }
+  if (!jbAllowed(tok)){
+    // Never loop: if we already went to CCP for this and still have no permission, the EVE app lacks the scope
+    let tried = 0; try{ tried = Number(localStorage.getItem('whmap.jbTried') || 0); }catch(e){}
+    if (Date.now() - tried < 15 * 60e3){ jbHelp(); return; }
+    try{ localStorage.setItem('whmap.jbTried', String(Date.now())); }catch(e){}
+    toast('One-time step: CCP will ask you to allow structure search, to find your jump bridges. Redirecting…');
+    setTimeout(() => login(false, true, true), 1500); return;
+  }
+  toast('Loading your jump bridges…');
+  await loadJumpBridges(false);
 }
 function getMapHtml(){
   return `<h4>🗺️ Want your own map?</h4><ol>
@@ -2639,9 +2733,12 @@ async function tokenRequest(params){
 }
 async function handleCallback(){
   const q = new URLSearchParams(location.search);
+  let jbAsk = 0; try{ jbAsk = Number(sessionStorage.getItem('whmap.jbAsk') || 0); sessionStorage.removeItem('whmap.jbAsk'); }catch(e){}
+  jbAsk = jbAsk && Date.now() - jbAsk < 10 * 60e3;
   if (q.get('error')){
     history.replaceState(null, '', appUrl);
-    if (/scope/i.test(q.get('error') + ' ' + (q.get('error_description') || ''))){ cfg.wpOk = false; delete cfg.wantWaypoint; saveCfg(); try{ sessionStorage.removeItem('whmap.pendDest'); }catch(e){} toast('CCP refused the "Set destination" permission: in your app on developers.eveonline.com, tick esi-ui.write_waypoint.v1, then try again.', true); }
+    if (jbAsk && /scope/i.test(q.get('error') + ' ' + (q.get('error_description') || ''))){ delete cfg.wantJb; jbOn = false; cfg.showJb = false; saveCfg(); renderJbBtn(); jbHelp(); }
+    else if (/scope/i.test(q.get('error') + ' ' + (q.get('error_description') || ''))){ cfg.wpOk = false; delete cfg.wantWaypoint; saveCfg(); try{ sessionStorage.removeItem('whmap.pendDest'); }catch(e){} toast('CCP refused the "Set destination" permission: in your app on developers.eveonline.com, tick esi-ui.write_waypoint.v1, then try again.', true); }
     else toast('Login cancelled by CCP (' + q.get('error') + ').', true);
     return;
   }
@@ -2663,6 +2760,10 @@ async function handleCallback(){
     try{ localStorage.removeItem('whmap.loginWp'); localStorage.removeItem('whmap.wpTried'); }catch(e){}
     let pend = null; try{ pend = JSON.parse(sessionStorage.getItem('whmap.pendDest') || 'null'); sessionStorage.removeItem('whmap.pendDest'); }catch(e){}
     if (pend && Date.now() - pend.t < 10 * 60e3){ if (hasScope(tok, WP_SCOPE)) setTimeout(() => setDestination(pend.id, pend.add), 1500); else setTimeout(wpHelp, 1500); }
+    if (jbAsk && !saved.alt){
+      if (jbAllowed(tok)){ cfg.wantJb = true; saveCfg(); setTimeout(() => loadJumpBridges(true), 1500); }
+      else { delete cfg.wantJb; jbOn = false; cfg.showJb = false; saveCfg(); renderJbBtn(); setTimeout(jbHelp, 1500); }
+    }
   }
   catch(e){ toast(e.message, true); }
 }
@@ -4422,10 +4523,18 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
   if (location.protocol === 'file:') toast('Demo mode works anywhere. For EVE login, open the map from its online address (see Help).', true);
   if (tok && cfg.clientId) startTracking();
   else if (!cfg.clientId && location.protocol !== 'file:') openSetup();
+  if (tok && jbOn) setTimeout(() => loadJumpBridges(false), 3000);
 })();
 /* Passerelle en lecture seule pour la vue galaxie (galaxy.js) */
 window.AnoikisBridge = Object.freeze({
-  chain: () => map.nodes, links: () => map.links, pilots: () => activePilotsMap(), me: () => me.current,
+  chain: () => map.nodes, links: () => map.links, me: () => me.current,
+  // pilots with the map open (others and their tracked characters) + your own tracked characters; you are drawn apart ("YOU")
+  pilots: () => {
+    const o = {};
+    for (const p of activePilots()) if (p.live && p.sys != null) o[p.id] = { name:p.name, sys:p.sys };
+    if (tok && canMulti()) for (const a of myAltsInfo()) if (a.sys != null) o['alt' + a.charId] = { name:a.name, sys:a.sys };
+    return o;
+  },
   follow: () => followOn(), home: () => cfg.home, focus: id => { if (cfg.view !== 'vol') center(); focusSystem(id); }, dest: id => setDestination(id),
   toast: (m, e) => toast(m, e), render: () => { render(); if (cfg.view !== 'vol') center(); },
   selected: () => (sel && sel.kind === 'node' && map.nodes[sel.id]) ? { id:String(sel.id), name:map.nodes[sel.id].name, cls:map.nodes[sel.id].cls } : null,
@@ -4441,6 +4550,9 @@ window.AnoikisBridge = Object.freeze({
     if (!r.ok) throw new Error((r.status === 401 || r.status === 403 ? 'Refused by CCP' : 'ESI') + ' (' + r.status + ')');
     return r;
   },
+  jumpBridges: () => jbList().map(j => ({ ...j })),
+  jbState: () => ({ on:jbOn, busy:jbBusy, n:jbList().length, t:jbData ? jbData.t : 0, by:jbData ? jbData.charName : '' }),
+  toggleJb: () => toggleJb(), reloadJb: () => loadJumpBridges(true), renderJb: () => renderJbBtn(),
   loginAssets: asAlt => login(asAlt === true, true)
 });
 function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(map.pilots || {})) if (p && p.online !== false) o[k] = p; return o; }
@@ -4596,7 +4708,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=10"></script>
+<script src="galaxy.js?v=11"></script>
 <script src="residents-widget.js?v=4"></script>
 <script src="asset-route-widget.js?v=3"></script>
 <script>

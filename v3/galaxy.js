@@ -75,6 +75,7 @@
       <form class="gx-find" autocomplete="off"><input id="gxFind" placeholder="Find a system…" aria-label="Find a system in New Eden" list="gxList"><button type="submit">Go</button><datalist id="gxList"></datalist></form>
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
+      <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
     </div>
     <div class="gx-route" id="gxRoute" hidden>
       <div class="gx-rh"><b>▶ Route</b><span id="gxRtTxt"></span></div>
@@ -91,9 +92,25 @@
   legend.className = 'gx-legend'; legend.hidden = true;
   legend.innerHTML = `<span class="gx-sec">${SEC_COL.slice().reverse().map((c, i) => `<i style="background:${c}" title="${(1 - i / 10).toFixed(1)}"></i>`).join('')}</span><span class="gx-lbl"><b>1.0</b> security <b>0.0</b></span>
     <span class="gx-key"><i class="k-chain"></i>Your chain</span><span class="gx-key"><i class="k-me"></i>You</span>
+    <span class="gx-key" id="gxJbKey" hidden><i class="k-jb"></i><span id="gxJbTxt">Jump bridges</span><button type="button" class="gx-jbr" id="gxJbReload" title="Read your jump bridges again from EVE" aria-label="Reload jump bridges">⟳</button></span>
     <span class="gx-help" id="gxHelp">Drag: pan · Wheel: zoom</span>`;
   wrap.appendChild(legend);
   const tip = document.createElement('div'); tip.className = 'gx-tip'; tip.hidden = true; wrap.appendChild(tip);
+
+  /* ---------- Jump bridges (lus par la carte via ESI : window.AnoikisBridge.jumpBridges) ---------- */
+  let JB = [];   // [{ a, b, ia, ib, an, bn, label }] avec les index de la galaxie
+  function readJb(){
+    const b = B(), list = (b && b.jumpBridges) ? b.jumpBridges() : [];
+    JB = list.map(j => ({ ...j, ia:byId.get(String(j.a)), ib:byId.get(String(j.b)) })).filter(j => j.ia != null && j.ib != null);
+    const st = (b && b.jbState) ? b.jbState() : { on:false };
+    legend.querySelector('#gxJbKey').hidden = !st.on;
+    legend.querySelector('#gxJbTxt').textContent = st.busy ? 'Jump bridges: reading…' : `Jump bridges · ${JB.length}`;
+    if (b && b.renderJb) b.renderJb();
+  }
+  const jbOf = i => JB.filter(j => j.ia === i || j.ib === i).map(j => j.ia === i ? j.ib : j.ia);
+  hud.querySelector('#btnJb').addEventListener('click', () => { const b = B(); if (b && b.toggleJb) b.toggleJb(); });
+  legend.querySelector('#gxJbReload').addEventListener('click', () => { const b = B(); if (b && b.reloadJb) b.reloadJb(); });
+  window.addEventListener('anoikis:jb', () => { readJb(); if (selected >= 0 && !card.hidden) showCard(selected); else draw(); });
 
   // Bouton de vue dans la barre du haut
   const viewHb = document.getElementById('btnView')?.parentElement;
@@ -378,6 +395,26 @@
     ctx.beginPath(); ctx.strokeStyle = `rgba(242,167,75,${Math.min(0.5, 0.2 + z * 0.02)})`;
     for (let j = 0; j < cross.length; j += 2){ ctx.moveTo(SX[cross[j]], SY[cross[j]]); ctx.lineTo(SX[cross[j + 1]], SY[cross[j + 1]]); }
     ctx.stroke();
+    // 3b. jump bridges : arcs verts en pointillé (courbés pour ne pas se confondre avec les portails)
+    if (JB.length){
+      ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = Math.max(1.1, Math.min(2.4, 0.4 * z + 0.8));
+      ctx.strokeStyle = `rgba(61,220,151,${Math.min(0.95, 0.55 + z * 0.03)})`; ctx.beginPath();
+      const ends = [];
+      for (const j of JB){
+        const a = j.ia, b = j.ib;
+        if (!SF[a] || !SF[b]) continue;
+        const ax = SX[a], ay = SY[a], bx = SX[b], by = SY[b];
+        if (Math.max(ax, bx) < -40 || Math.min(ax, bx) > W + 40 || Math.max(ay, by) < -40 || Math.min(ay, by) > H + 40) continue;
+        const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
+        ctx.moveTo(ax, ay); ctx.quadraticCurveTo(mx - dy * 0.18, my + dx * 0.18, bx, by);
+        ends.push(a, b);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#3ddc97'; ctx.beginPath();
+      const er = Math.max(1.6, Math.min(3.5, 0.4 * z + 1));
+      for (const i of ends){ ctx.moveTo(SX[i] + er, SY[i]); ctx.arc(SX[i], SY[i], er, 0, 6.2832); }
+      ctx.fill(); ctx.restore();
+    }
 
     // 4. en relief : tiges vers le plan pour les sorties des chaînes affichées et la sélection
     const SHOWN = shownChains();
@@ -465,6 +502,22 @@
       ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#38c8ff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.font = font(700, 13); setLS(ctx, '.2em'); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#38c8ff';
       ctx.textAlign = 'right'; ctx.strokeText('YOU', sx - ri - 12, sy + 1); ctx.fillText('YOU', sx - ri - 12, sy + 1); ctx.textAlign = 'left'; setLS(ctx, '0px');
+    }
+    // 10b. autres pilotes (groupe et vos autres personnages) en k-space, partout sur la carte (en W-space : dans le cadre de la chaîne)
+    { const by = new Map();
+      for (const [i, name] of overlay.pilots){ if (i == null || i < 0 || !VIS[i] || !SF[i] || underPanel(i)) continue; (by.get(i) || by.set(i, []).get(i)).push(name); }
+      if (by.size){
+        ctx.save(); ctx.font = mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        for (const [i, names] of by){
+          const sx = SX[i], sy = SY[i], ri = rad(i);
+          ctx.beginPath(); ctx.arc(sx, sy, ri + 4, 0, 6.2832); ctx.strokeStyle = '#5ad6c6'; ctx.lineWidth = 1.5; ctx.stroke();
+          const t = '▸ ' + (names.length > 3 ? names.slice(0, 3).join(', ') + ` +${names.length - 3}` : names.join(', '));
+          const ty = i === overlay.me ? sy + 16 : sy - 12;   // sous « YOU » si vous êtes dans le même système
+          ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#5ad6c6';
+          ctx.strokeText(t, sx + ri + 8, ty); ctx.fillText(t, sx + ri + 8, ty);
+        }
+        ctx.restore();
+      }
     }
     // 11. survol et sélection
     for (const [i, c] of [[selected, '#ffcf8a'], [hover, '#ffffff']]){
@@ -886,12 +939,6 @@
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.92)'; ctx.strokeText(txt, sx + ri + 8, sy + 12);
         ctx.fillStyle = col; ctx.fillText(txt, sx + ri + 8, sy + 12); setLS(ctx, '0px');
       }
-      ctx.font = mono(10.5); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      for (const [i, name, sys] of overlay.pilots){
-        if (!c.ids.includes(sys) || isJn(nodes[sys]) || i < 0 || !VIS[i]) continue;
-        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#5ad6c6';
-        ctx.strokeText('▸ ' + name, SX[i] + rad(i) + 8, SY[i] - 12); ctx.fillText('▸ ' + name, SX[i] + rad(i) + 8, SY[i] - 12);
-      }
       ctx.restore();
     }
   }
@@ -963,11 +1010,12 @@
     if (i < 0){ card.hidden = true; return; }
     const R = REGIONS[REG[i]], b = B(), nodes = (b && b.chain()) || {};
     const inChainId = Object.keys(nodes).find(id => nodes[id] && chainIndex(nodes[id], id) === i);
-    const nb = gateNeighbours(i);
+    const nb = gateNeighbours(i), jb = jbOf(i);
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+    const jbRow = jb.length ? `<dt>Bridge</dt><dd>${jb.map(n => `<button type="button" class="plink" data-gx="${n}">🌉 ${esc(NAMES[n])}</button>`).join(', ')}</dd>` : '';
     card.innerHTML = `
       <div class="gx-ch"><b>${esc(NAMES[i])}</b><span class="gx-sb" style="color:${COL[i]};border-color:${COL[i]}">${esc(secLabel(i))}</span><button type="button" class="gx-x" aria-label="Close">×</button></div>
-      <dl class="kv"><dt>Region</dt><dd>${esc(R.name)}</dd><dt>Gates</dt><dd>${R.wh ? 'None (wormhole space)' : nb.length + ' · ' + nb.slice(0, 6).map(n => `<button type="button" class="plink" data-gx="${n}">${esc(NAMES[n])}</button>`).join(', ') + (nb.length > 6 ? '…' : '')}</dd>
+      <dl class="kv"><dt>Region</dt><dd>${esc(R.name)}</dd><dt>Gates</dt><dd>${R.wh ? 'None (wormhole space)' : nb.length + ' · ' + nb.slice(0, 6).map(n => `<button type="button" class="plink" data-gx="${n}">${esc(NAMES[n])}</button>`).join(', ') + (nb.length > 6 ? '…' : '')}</dd>${jbRow}
       <dt>ID</dt><dd class="mono">${IDS[i]}</dd></dl>
       <div class="row">${R.wh ? '' : '<button type="button" class="small primary" data-act="dest">Set destination</button>'}${inChainId ? '<button type="button" class="small" data-act="chain">Show in chain</button>' : ''}${ISWH[i] ? '' : '<button type="button" class="small" data-act="zoom">Zoom here</button>'}</div>`;
     card.hidden = false;
@@ -1306,7 +1354,7 @@
     clearInterval(poll);
     if (on){
       if (SHOW_NEBULA && !neb) buildNebula();
-      readOverlay(); resize(); kick();
+      readOverlay(); readJb(); resize(); kick();
       poll = setInterval(() => { if (readOverlay()) kick(); }, 1500);
     } else if (!quiet){ const b = B(); if (b) b.render(); }
     if (!on){ cancelAnimationFrame(raf); raf = 0; }
