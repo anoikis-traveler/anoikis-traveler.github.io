@@ -585,6 +585,13 @@ header.hud a.discord svg{width:17px;height:17px}
 .dl-t td{font-size:12px}
 /* ---------- Widget Top probers ---------- */
 #probeCard .w-body{display:grid;gap:8px}
+/* Notes (pense-bête) */
+.nt-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.nt-tabs button{clip-path:none;font-family:var(--mono);text-transform:none;letter-spacing:0;font-size:11.5px;padding:3px 8px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+.nt-tabs button[aria-selected="true"]{color:#fff;border-color:var(--hud);box-shadow:inset 0 -2px 0 var(--hud)}
+#ntText{min-height:120px;font-family:var(--mono);font-size:12.5px;line-height:1.45}
+.nt-bar{display:flex;gap:6px;flex-wrap:wrap}
+.nt-bar button{flex:1}
 .pb-list{display:grid;gap:3px}
 .pb-row{display:grid;grid-template-columns:26px minmax(0,1fr) 70px 28px;gap:6px;align-items:center;padding:3px 6px;border:1px solid var(--line);background:rgba(10,17,30,.6);font-size:12.5px}
 .pb-row.me{border-color:var(--accent);background:rgba(242,167,75,.08)}
@@ -1112,8 +1119,17 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
           <p class="note">Connections published by EVE-Scout (Signal Cartel), refreshed every 5 minutes.</p>
         </div>
       </section>
+      <section class="widget" data-wid="notes" id="notesCard">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Notes panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">16</span><h2>Notes</h2><span class="w-meta" id="notesMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Notes panel"><span class="chev">▾</span></button></div>
+        <div class="w-body">
+          <div class="nt-tabs" id="ntTabs" role="tablist" aria-label="Your notes"></div>
+          <textarea id="ntText" rows="7" spellcheck="false" placeholder="Write anything: bookmarks, sig IDs, pilot names, fits…" aria-label="Note text"></textarea>
+          <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button><button type="button" class="small" id="ntNew">＋ New</button><button type="button" class="small danger" id="ntDel">✕ Delete</button></div>
+          <p class="note">Saved automatically in this browser, as you type.</p>
+        </div>
+      </section>
     </div>
-    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the right panel"><span class="rl"><i>▸</i><span class="rt">Selection · Legend · Thera &amp; Turnur</span></span></button>
+    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the right panel"><span class="rl"><i>▸</i><span class="rt">Selection · Legend · Thera &amp; Turnur · Notes</span></span></button>
   </aside>
 
   <!-- ===== DOCK BAS ===== -->
@@ -4376,6 +4392,56 @@ window.AnoikisBridge = Object.freeze({
   loginAssets: asAlt => login(asAlt === true, true)
 });
 function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(map.pilots || {})) if (p && p.online !== false) o[k] = p; return o; }
+})();
+</script>
+<script>
+/* =========================================================
+   Widget Notes : pense-bête libre, plusieurs notes, gardées
+   dans le navigateur (localStorage anoikis.notes), synchro entre onglets.
+   ========================================================= */
+(function(){
+  const KEY = 'anoikis.notes', $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const toast = (msg, err) => {   // même rendu que toast() de la carte (enfermé dans son script)
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6500 : 3000);
+  };
+  const tabs = $('ntTabs'), ta = $('ntText'); if (!tabs || !ta) return;
+  const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const load = () => { try{ const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.list) && d.list.length) return d; }catch(e){} const id = nid(); return { list:[{ id, text:'', t:Date.now() }], cur:id }; };
+  let db = load(), saveT = null;
+  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ toast('Notes not saved: browser storage is full or blocked.', true); } };
+  const cur = () => db.list.find(n => n.id === db.cur) || db.list[0];
+  const title = n => { const l = (n.text || '').split('\n').find(x => x.trim()); return l ? l.trim().slice(0, 40) : 'Empty note'; };
+  function render(keepText){
+    const c = cur(); db.cur = c.id;
+    tabs.innerHTML = db.list.map((n, i) => `<button type="button" role="tab" data-nt="${n.id}" aria-selected="${n.id === c.id}" title="${esc(title(n))}">${i + 1}. ${esc(title(n))}</button>`).join('');
+    if (!keepText && ta.value !== c.text) ta.value = c.text || '';
+    $('notesMeta').textContent = db.list.length > 1 ? db.list.length + ' notes' : '';
+  }
+  tabs.addEventListener('click', e => { const b = e.target.closest('[data-nt]'); if (!b) return; db.cur = b.dataset.nt; save(); render(); ta.focus(); });
+  ta.addEventListener('input', () => {
+    const c = cur(); c.text = ta.value; c.t = Date.now();
+    clearTimeout(saveT); saveT = setTimeout(() => { save(); render(true); }, 250);
+  });
+  ta.addEventListener('blur', () => { clearTimeout(saveT); save(); render(true); });
+  $('ntNew').addEventListener('click', () => { const id = nid(); db.list.push({ id, text:'', t:Date.now() }); db.cur = id; save(); render(); ta.focus(); });
+  $('ntDel').addEventListener('click', () => {
+    const c = cur();
+    if ((c.text || '').trim() && !confirm(`Delete the note "${title(c)}"?`)) return;
+    const i = db.list.indexOf(c); db.list.splice(i, 1);
+    if (!db.list.length) db.list.push({ id:nid(), text:'', t:Date.now() });
+    db.cur = db.list[Math.max(0, i - 1)].id; save(); render(); toast('Note deleted');
+  });
+  $('ntCopy').addEventListener('click', async () => {
+    const t = ta.value; if (!t.trim()){ toast('This note is empty.', true); return; }
+    try{ await navigator.clipboard.writeText(t); toast('Note copied'); }
+    catch(e){ ta.focus(); ta.select(); try{ document.execCommand('copy'); toast('Note copied'); }catch(x){ toast('Copy failed: the text is selected, press Ctrl+C.', true); } }
+  });
+  // un autre onglet a modifié les notes
+  window.addEventListener('storage', e => { if (e.key !== KEY) return; const editing = document.activeElement === ta; db = load(); render(editing); });
+  render();
 })();
 </script>
 <script>
