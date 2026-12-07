@@ -899,7 +899,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 .fsw .w-head a.fs-out:hover{border-color:var(--hud);color:#fff}
 .fsw iframe{flex:1;min-height:0;width:100%;border:0;background:#05080f;display:block}
 #jpCard .jp-body{position:relative;padding:0}
-#jpCard iframe{display:block;width:100%;height:560px;border:0;background:#05080f}
+#jpCard iframe{display:block;width:100%;height:560px;border:0;background:#05080f;overflow:hidden}
 #jpCard .fs-load{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 .fsw .fs-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 </style>
@@ -1200,7 +1200,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 <section class="widget fsw" id="fsAppraisal" hidden aria-label="Appraisal">
   <div class="w-head"><span class="w-idx">18</span><h2>Appraisal</h2><a class="fs-out" href="appraisal/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the appraisal" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
-  <iframe title="Appraisal" data-src="appraisal/?v=1"></iframe>
+  <iframe title="Appraisal" data-src="appraisal/?v=2"></iframe>
 </section>
 <section class="widget fsw" id="fsMail" hidden aria-label="Mail">
   <div class="w-head"><span class="w-idx">14</span><h2>Mail</h2><a class="fs-out" href="../mail/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the mail" title="Close (Esc)">✕</button></div>
@@ -1361,7 +1361,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '6.7';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '6.8';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '20/11/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -4790,7 +4790,12 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const sizeHdr = () => root.style.setProperty('--hdrh', hdr.getBoundingClientRect().height + 'px');
   sizeHdr(); addEventListener('resize', sizeHdr); if (window.ResizeObserver) new ResizeObserver(sizeHdr).observe(hdr);
   const EMBED_CSS = '#sitebar{display:none!important}:root{--sbh:0px!important}html,body{background:#05080f}';
-  const fit = f => { try{ const d = f.contentDocument; if (!d || d.getElementById('v3embed')) return; const st = d.createElement('style'); st.id = 'v3embed'; st.textContent = EMBED_CSS; (d.head || d.documentElement).appendChild(st); }catch(e){} };
+  const fit = (f, more) => { try{ const d = f.contentDocument; if (!d || d.getElementById('v3embed')) return; const st = d.createElement('style'); st.id = 'v3embed'; st.textContent = EMBED_CSS + (more || ''); (d.head || d.documentElement).appendChild(st); }catch(e){} };
+  // Jump planner dans le dock : une seule colonne, pas d'ascenseur dans la page, l'iframe prend la hauteur du contenu
+  const DOCK_CSS = 'html,body{overflow:hidden!important;min-height:0!important}main{grid-template-columns:minmax(0,1fr)!important;max-width:none!important;padding:10px!important}.left{position:static!important;max-height:none!important;overflow:visible!important}';
+  const autoH = f => { try{ const d = f.contentDocument, m = d && d.querySelector('main'); if (!m || f._autoH) return; f._autoH = 1;
+    const set = () => { const h = Math.ceil(m.getBoundingClientRect().bottom + 12); if (h > 50 && Math.abs(h - f.offsetHeight) > 2) f.style.height = h + 'px'; };
+    set(); if (f.contentWindow.ResizeObserver) new f.contentWindow.ResizeObserver(set).observe(m); else setInterval(set, 500); }catch(e){} };
   const btns = [...document.querySelectorAll('.fsbtn[data-fs]')];
   function show(id){
     btns.forEach(b => {
@@ -4814,8 +4819,8 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   { const card = document.getElementById('jpCard'), f = card && card.querySelector('iframe');
     if (f){
       const load = () => { if (f.src || card.classList.contains('folded') || card.closest('.dock.collapsed')) return;
-        f.addEventListener('load', () => { fit(f); card.querySelector('.fs-load').hidden = true; });
-        f.src = f.dataset.src; const t = setInterval(() => { fit(f); if (f.contentDocument && f.contentDocument.readyState === 'complete') clearInterval(t); }, 30); };
+        f.addEventListener('load', () => { fit(f, DOCK_CSS); autoH(f); card.querySelector('.fs-load').hidden = true; });
+        f.src = f.dataset.src; const t = setInterval(() => { fit(f, DOCK_CSS); if (f.contentDocument && f.contentDocument.readyState === 'complete') clearInterval(t); }, 30); };
       load(); new MutationObserver(load).observe(card, { attributes:true, attributeFilter:['class'] });
       const dock = card.closest('.dock'); if (dock) new MutationObserver(load).observe(dock, { attributes:true, attributeFilter:['class'] });
     } }
