@@ -299,9 +299,10 @@
     const s = store.get().chains;
     if (s && s.all) return new Set(overlay.chains.map(c => c.key));
     if (s && Array.isArray(s.keys)){
-      // Follow me : la chaîne où se trouve le pilote suivi est toujours affichée (un nouveau trou forme une nouvelle chaîne, pas encore cochée)
+      // Follow me : la chaîne où se trouve le pilote suivi (★) est affichée d'office (un nouveau trou forme une nouvelle chaîne, pas encore cochée),
+      // sauf si on l'a décochée soi-même (skipMe = sa clé) ; dès que le pilote passe dans une autre chaîne, celle-ci s'affiche à nouveau d'office
       const set = new Set(s.keys), b = window.AnoikisBridge, mine = overlay.chains.find(c => c.hasMe);
-      if (mine && b && b.follow && b.follow()) set.add(mine.key);
+      if (mine && b && b.follow && b.follow() && s.skipMe !== mine.key) set.add(mine.key);
       return set;
     }
     const mine = overlay.chains.find(c => c.hasMe) || overlay.chains[0];
@@ -909,7 +910,7 @@
     const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
     chBody.innerHTML = `<label class="gx-all"><input type="checkbox" data-all${all ? ' checked' : ''}> Show all chains</label>` + cs.map(c => `
       <div class="gx-row${sel.has(c.key) ? ' on' : ''}${focusKey === c.key ? ' focus' : ''}">
-        <label><input type="checkbox" data-key="${esc(c.key)}"${sel.has(c.key) ? ' checked' : ''}><b>${c.hasMe ? '★ ' : ''}${c.kind === 'hub' ? esc(c.key) : 'CHAIN ' + esc(c.key)}</b>
+        <label${c.hasMe ? ' title="★ Your followed character is in this chain"' : ''}><input type="checkbox" data-key="${esc(c.key)}"${sel.has(c.key) ? ' checked' : ''}><b>${c.hasMe ? '★ ' : ''}${c.kind === 'hub' ? esc(c.key) : 'CHAIN ' + esc(c.key)}</b>
         <span>${c.kind === 'hub' ? (c.J.length - 1) + ' WH' : esc(c.name) + ' · ' + c.J.length + ' WH'} · ${c.exits.length} exit${c.exits.length > 1 ? 's' : ''}${c.exits.length ? ': ' + esc(c.exits.map(id => overlay.nodes[id].name).slice(0, 3).join(', ')) + (c.exits.length > 3 ? '…' : '') : ''}</span></label>
         <button type="button" class="gx-go" data-go="${esc(c.key)}" title="Select this chain (highlight its exits) and fly to them" aria-label="Fly to ${esc(c.key)}">⌖</button>
       </div>`).join('');
@@ -917,11 +918,14 @@
   chBody.addEventListener('change', e => {
     const x = e.target; if (x.type !== 'checkbox') return;
     const had = shownChains().length > 0;
-    if (x.hasAttribute('data-all')) store.set({ chains: x.checked ? { all:true } : { keys:[] } });
+    const mine = overlay.chains.find(c => c.hasMe);
+    if (x.hasAttribute('data-all')) store.set({ chains: x.checked ? { all:true } : { keys:[], skipMe:mine ? mine.key : null } });
     else {
       const s = chainSel(); x.checked ? s.add(x.dataset.key) : s.delete(x.dataset.key);
       const all = overlay.chains.every(c => s.has(c.key));
-      store.set({ chains: all ? { all:true } : { keys:[...s] } });
+      const prev = (store.get().chains || {}).skipMe || null;
+      const skipMe = mine && x.dataset.key === mine.key ? (x.checked ? null : mine.key) : (prev && (!mine || prev === mine.key) ? prev : null);
+      store.set({ chains: all ? { all:true } : { keys:[...s], skipMe } });
     }
     renderChainList(); draw();
     if (had !== shownChains().length > 0) flyTo(fitAll());   // le panneau W-space apparaît ou disparaît : la galaxie se recadre
@@ -929,7 +933,7 @@
   chBody.addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return;
     const c = overlay.chains.find(c => c.key === b.dataset.go); if (!c) return;
-    const s = chainSel(); if (!s.has(c.key)){ s.add(c.key); store.set({ chains:{ keys:[...s] } }); }
+    const s = chainSel(); if (!s.has(c.key)){ s.add(c.key); const prev = (store.get().chains || {}).skipMe || null; store.set({ chains:{ keys:[...s], skipMe:prev === c.key ? null : prev } }); }
     setFocus(c.key);
     const ii = (c.exits.length ? c.exits : c.J).map(id => overlay.idx[id]).filter(i => i >= 0);
     if (!ii.length) return;

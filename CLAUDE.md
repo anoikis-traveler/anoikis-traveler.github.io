@@ -259,9 +259,11 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - Aucune chaîne cochée dans « Wormhole chains » : le panneau ANOIKIS · W-SPACE n'est pas dessiné (`panelRect()` renvoie une largeur nulle, `drawPanel` s'arrête)
   et la galaxie se recadre sur toute la largeur (`flyTo(fitAll())` quand le panneau apparaît ou disparaît).
 - **Follow me** (06/12/2026) : bouton `#btnFollow` dans le menu Navigation (vert quand actif, résumé « following you »), réglage `cfg.follow` (actif par défaut).
-  Après chaque saut du pilote suivi (`arriveAt()` → `followTo()`), la chaîne sélectionne et centre son système (`focusSystem`) et la galaxie y va (`AnoikisGalaxy.follow`, k-space seulement : un WH est déjà dans le panneau W-space). `galaxy.js?v=9`.
+  Après chaque saut du pilote suivi (`arriveAt()` → `followTo()`), la chaîne sélectionne et centre son système (`focusSystem`) et la galaxie y va (`AnoikisGalaxy.follow`, k-space seulement : un WH est déjà dans le panneau W-space). `galaxy.js?v=10`.
   Avec Follow me, la chaîne où est le pilote suivi est toujours affichée dans le panneau W-space (`chainSel()` l'ajoute aux chaînes cochées ; `AnoikisBridge.follow()`) :
   un trou ouvert depuis le k-space forme une nouvelle chaîne, qui n'était donc cochée nulle part (bug du 06/12).
+  ★ devant une chaîne = celle où est le pilote suivi. La décocher la masque quand même (07/12) : `chains.skipMe` = sa clé, Follow me ne la remet plus ;
+  une autre chaîne avec ★ (le pilote a changé de chaîne) s'affiche de nouveau d'office. `galaxy.js?v=10`.
   `moveChar()` : en entrant dans un WH depuis un système absent de la carte, ce système (la sortie) est ajouté aussi, avec le lien.
 - **Signatures** (06/12/2026, `renderSigs()`) : chaque signature se modifie après l'import : groupe (`SIG_GROUPS`), type / code du trou (liste `#sgWhCodes` des codes connus), « Leads to · note », ✕ pour la retirer ; pour un trou de ver, durée de vie (`life` : > 1 jour, < 1 jour, < 4 h EOL, < 1 h ; `lifeT` = heure de la saisie, d'où « max … » restant)
   et masse (`mass` : stable, reduced, critical), colorées comme sur les liens, et taille max (`size` : S, M, L, XL) ;
