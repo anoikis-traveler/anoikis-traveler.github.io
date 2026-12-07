@@ -811,6 +811,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 .gx-key{display:flex;align-items:center;gap:6px}
 .gx-key i{width:11px;height:11px;border-radius:50%;border:2px solid;display:block}
 .gx-key .k-chain{border-color:#f2a74b}.gx-key .k-me{border-color:#38c8ff;box-shadow:0 0 6px #38c8ff}
+.gx-top{flex-wrap:wrap}.gx-top .gx-find{flex:1 1 100%}   /* recherche sur sa ligne, boutons (3D, SEC, JB, Aa) dessous */
 .gx-key .k-jb{width:16px;height:0;border-radius:0;border:0;border-top:2px dashed #3ddc97}
 .gx-jb{flex:none;padding-left:8px;padding-right:8px;font-family:var(--brand);font-weight:800;letter-spacing:.08em;color:#3ddc97;border-color:rgba(61,220,151,.45);white-space:nowrap}
 .gx-jb[aria-pressed="true"]{background:linear-gradient(180deg,rgba(61,220,151,.22),rgba(61,220,151,.06));color:#fff;border-color:#3ddc97}
@@ -1351,7 +1352,7 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '6.5';           // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '6.6';          // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '20/11/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -4708,7 +4709,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=11"></script>
+<script src="galaxy.js?v=12"></script>
 <script src="residents-widget.js?v=4"></script>
 <script src="asset-route-widget.js?v=3"></script>
 <script>

@@ -67,6 +67,13 @@
   cv.setAttribute('aria-label', 'Map of New Eden: every system at its real position. Drag to pan (or rotate in 3D), wheel or pinch to zoom.');
   wrap.insertBefore(cv, wrap.querySelector('#killAlarm'));
   const ctx = cv.getContext('2d');
+  /* Bouton « Aa » : carte sans texte. Tout le texte dessiné passe par fillText / strokeText ;
+     quand il est coupé, seuls les noms des joueurs (et les boutons du cadre) restent, via keepText(). */
+  let noText = false, keepOn = 0;
+  { const f = ctx.fillText.bind(ctx), s = ctx.strokeText.bind(ctx);
+    ctx.fillText = (...a) => { if (!noText || keepOn) f(...a); };
+    ctx.strokeText = (...a) => { if (!noText || keepOn) s(...a); }; }
+  const keepText = fn => { keepOn++; try{ fn(); } finally{ keepOn--; } };
 
   const hud = document.createElement('div');
   hud.className = 'gx-hud'; hud.hidden = true;
@@ -76,6 +83,7 @@
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
+      <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide all text on the map except player names">Aa</button>
     </div>
     <div class="gx-route" id="gxRoute" hidden>
       <div class="gx-rh"><b>▶ Route</b><span id="gxRtTxt"></span></div>
@@ -501,7 +509,7 @@
       ctx.beginPath(); ctx.arc(sx, sy, ri + 6 + p * 22, 0, 6.2832); ctx.strokeStyle = `rgba(56,200,255,${0.9 * (1 - p)})`; ctx.lineWidth = 2; ctx.stroke();
       ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#38c8ff'; ctx.lineWidth = 2; ctx.stroke();
       ctx.font = font(700, 13); setLS(ctx, '.2em'); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#38c8ff';
-      ctx.textAlign = 'right'; ctx.strokeText('YOU', sx - ri - 12, sy + 1); ctx.fillText('YOU', sx - ri - 12, sy + 1); ctx.textAlign = 'left'; setLS(ctx, '0px');
+      ctx.textAlign = 'right'; keepText(() => { ctx.strokeText('YOU', sx - ri - 12, sy + 1); ctx.fillText('YOU', sx - ri - 12, sy + 1); }); ctx.textAlign = 'left'; setLS(ctx, '0px');
     }
     // 10b. autres pilotes (groupe et vos autres personnages) en k-space, partout sur la carte (en W-space : dans le cadre de la chaîne)
     { const by = new Map();
@@ -514,7 +522,7 @@
           const t = '▸ ' + (names.length > 3 ? names.slice(0, 3).join(', ') + ` +${names.length - 3}` : names.join(', '));
           const ty = i === overlay.me ? sy + 16 : sy - 12;   // sous « YOU » si vous êtes dans le même système
           ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#5ad6c6';
-          ctx.strokeText(t, sx + ri + 8, ty); ctx.fillText(t, sx + ri + 8, ty);
+          keepText(() => { ctx.strokeText(t, sx + ri + 8, ty); ctx.fillText(t, sx + ri + 8, ty); });
         }
         ctx.restore();
       }
@@ -817,7 +825,7 @@
       for (const b of btns){
         ctx.fillStyle = 'rgba(3,6,12,.85)'; ctx.fillRect(...b.r); ctx.strokeStyle = 'rgba(56,200,255,.45)'; ctx.lineWidth = 1; ctx.strokeRect(b.r[0] + 0.5, b.r[1] + 0.5, b.r[2] - 1, b.r[3] - 1);
         ctx.font = mono(12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#38c8ff'; setLS(ctx, '0px');
-        ctx.fillText(b.lbl, b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2 + 1);
+        keepText(() => ctx.fillText(b.lbl, b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2 + 1));   // boutons : toujours lisibles
       }
       ctx.textAlign = 'left';
       // pied : sorties
@@ -876,7 +884,8 @@
         else if (c.exits.includes(q.id)){ l3 = '▲ EXIT · K-SPACE'; c3 = '#f2a74b'; }
         else if (sigs){ l3 = sigs + ' sig'; c3 = 'rgba(169,193,224,.9)'; }
         if (me && tags) l3 += '  ' + tags;
-        if (l3){ ctx.font = mono(8.5 * zf); ctx.fillStyle = c3; ctx.fillText(fit(l3, inW), rx + pad, ry + 37 * zf); }
+        if (noText && (me || pil.length)){ l3 = me ? '▼ YOU' : '▸ ' + pil.join(', '); }   // sans texte : seulement les joueurs
+        if (l3){ ctx.font = mono(8.5 * zf); ctx.fillStyle = c3; const t3 = fit(l3, inW); keepText(() => { if (!noText || me || pil.length) ctx.fillText(t3, rx + pad, ry + 37 * zf); }); }
         if (nodeIn(L, q.id)) boxHits.push({ x, y, w:cw, h:chh, i:chainIndex(n, q.id), key:c.key, id:q.id, ux:q.x, uy:q.y });
       }
       ctx.restore(); ctx.restore();
@@ -1173,6 +1182,15 @@
   }
   hud.querySelector('#gxSec').addEventListener('click', () => setGrey(!greyK));
   if (store.get().grey) setGrey(true);
+  function setNoText(on){
+    noText = !!on;
+    const b = hud.querySelector('#gxTxt'); b.setAttribute('aria-pressed', String(!noText));
+    b.style.textDecoration = noText ? 'line-through' : '';
+    b.title = noText ? 'Text hidden (only player names shown): click to show all text' : 'Hide all text on the map except player names';
+    store.set({ noText }); kick(); draw();
+  }
+  hud.querySelector('#gxTxt').addEventListener('click', () => setNoText(!noText));
+  if (store.get().noText) setNoText(true);
 
   /* ---------- Souris, tactile, clavier ---------- */
   const ptrs = new Map(); let drag = null, pinch = null, moved = false;
