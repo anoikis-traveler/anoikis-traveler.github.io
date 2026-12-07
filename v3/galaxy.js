@@ -101,6 +101,7 @@
         <div class="gx-krange" role="group" aria-label="Range from your position" id="gxKRange"></div>
         <label class="gx-all"><input type="checkbox" id="gxKChain"> Always show kills in my chain (W-space too)</label>
         <label class="gx-all"><input type="checkbox" id="gxKNpc"> Include kills by NPCs</label>
+        <label class="gx-all gx-kwin">Count a kill for <input type="number" id="gxKWin" min="1" max="120" step="1" inputmode="numeric" aria-label="Minutes a kill stays on the map"> minutes</label>
         <div class="gx-kst" id="gxKSt"></div>
         <div class="gx-klist" id="gxKList"></div>
       </div>
@@ -1386,9 +1387,10 @@
      Les kills dans les systèmes de la carte de chaîne (W-space compris) peuvent toujours être montrés,
      et sont transmis à la carte de chaîne (lueur, alarme). Réglages gardés dans ce navigateur. */
   const LK_URL = 'https://r2z2.zkillboard.com/ephemeral/';
-  const LK_KEEP = 60 * 60000, LK_FRESH = 3 * 60000;
+  const LK_KEEP = 120 * 60000, LK_FRESH = 3 * 60000;   // mémoire : 2 h au plus ; durée de prise en compte réglable (lkWin)
   const LK_RANGES = [['0', 'System'], ['1', '1 j'], ['2', '2 j'], ['3', '3 j'], ['5', '5 j'], ['10', '10 j'], ['20', '20 j'], ['reg', 'Region'], ['all', 'All']];
-  const lkCfg = Object.assign({ on:true, range:'5', chain:true, npc:false }, store.get().lk || {});
+  const lkCfg = Object.assign({ on:true, range:'5', chain:true, npc:false, win:10 }, store.get().lk || {});
+  const lkWin = () => Math.max(1, Math.min(120, Math.round(Number(lkCfg.win) || 10))) * 60000;   // durée de prise en compte d'un kill (10 min par défaut)
   const lkSave = () => store.set({ lk:lkCfg });
   let LK = [];                                   // { id, sys, i, t, ty, v, npc }
   const lkSeen = new Set(), typeName = {};
@@ -1472,7 +1474,7 @@
     const now = Date.now();
     if (now - lkCache.t > 2000){
       const c = lkCtx();
-      lkCache = { t:now, ctx:c, list: lkCfg.on ? LK.filter(k => now - k.t < LK_KEEP && lkMatch(k, c)).sort((a, b) => b.t - a.t) : [] };
+      lkCache = { t:now, ctx:c, list: lkCfg.on ? LK.filter(k => now - k.t < lkWin() && lkMatch(k, c)).sort((a, b) => b.t - a.t) : [] };
     }
     return lkCache.list;
   }
@@ -1487,13 +1489,13 @@
     ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     const far = cam.k / kFit < 4;   // vue d'ensemble : simples points rouges, sans croix ni compteur
     for (const [i, o] of by){
-      const age = wall - o.t, a = Math.max(0.3, 1 - age / LK_KEEP), sx = SX[i], sy = SY[i];
+      const age = wall - o.t, a = Math.max(0.35, 1 - age / lkWin()), sx = SX[i], sy = SY[i], grow = Math.sqrt(o.n - 1);   // plusieurs kills dans le même système : le point grossit
       if (far){
-        if (age < LK_FRESH && !reduced){ const p = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(sx, sy, 3 + p * 14, 0, 6.2832); ctx.strokeStyle = `rgba(255,60,60,${0.9 * (1 - p)})`; ctx.lineWidth = 1.5; ctx.stroke(); }
-        ctx.beginPath(); ctx.arc(sx, sy, 2 + Math.min(3, Math.sqrt(o.n)), 0, 6.2832); ctx.fillStyle = `rgba(255,70,70,${a})`; ctx.fill();
+        if (age < LK_FRESH && !reduced){ const p = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(sx, sy, 3 + grow * 2.6 + p * 14, 0, 6.2832); ctx.strokeStyle = `rgba(255,60,60,${0.9 * (1 - p)})`; ctx.lineWidth = 1.5; ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(sx, sy, 2.5 + Math.min(12, grow * 2.6), 0, 6.2832); ctx.fillStyle = `rgba(255,70,70,${a})`; ctx.fill();
         continue;
       }
-      const r = rad(i) + 4 + Math.min(6, o.n - 1);
+      const r = rad(i) + 4 + Math.min(20, grow * 4);
       if (age < LK_FRESH && !reduced){ const p = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(sx, sy, r + p * 26, 0, 6.2832); ctx.strokeStyle = `rgba(255,60,60,${0.9 * (1 - p)})`; ctx.lineWidth = 2; ctx.stroke(); }
       ctx.beginPath(); ctx.arc(sx, sy, r, 0, 6.2832); ctx.fillStyle = `rgba(255,40,40,${0.2 * a})`; ctx.fill();
       ctx.strokeStyle = `rgba(255,85,85,${a})`; ctx.lineWidth = 1.6; ctx.stroke();
@@ -1518,9 +1520,10 @@
     hud.querySelector('#gxKOn').checked = lkCfg.on;
     hud.querySelector('#gxKChain').checked = lkCfg.chain;
     hud.querySelector('#gxKNpc').checked = lkCfg.npc;
+    const wi = hud.querySelector('#gxKWin'); if (document.activeElement !== wi) wi.value = Math.round(lkWin() / 60000);
     hud.querySelectorAll('#gxKRange [data-r]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === lkCfg.range)));
     const list = lkMatched(), c = lkCache.ctx || lkCtx(), now = Date.now();
-    hud.querySelector('#gxKCount').textContent = lkCfg.on ? `(${list.length} · 1 h)` : '(off)';
+    hud.querySelector('#gxKCount').textContent = lkCfg.on ? `(${list.length} · ${Math.round(lkWin() / 60000)} min)` : '(off)';
     const st = hud.querySelector('#gxKSt');
     const needPos = !['all'].includes(lkCfg.range) && !c.dist && !(lkCfg.range === 'reg' && c.reg >= 0);
     st.textContent = !lkCfg.on ? 'Off.' : lkErr ? lkErr
@@ -1537,13 +1540,14 @@
         <button type="button" class="gx-kgo" data-ki="${i}" title="Show ${lkEsc(where)} on the map"><b>${lkEsc(typeName[k.ty] || 'Ship')}</b>
         <span><i style="color:${i >= 0 ? COL[i] : 'inherit'}">${lkEsc(where)}</i> · ${lkEsc(tag)} · ${fmtAgo(now - k.t)} · ${fmtIsk(k.v)}</span></button>
         <a class="gx-go" href="https://zkillboard.com/kill/${k.id}/" target="_blank" rel="noopener" title="Open on zKillboard" aria-label="Open this kill on zKillboard">↗</a></div>`;
-    }).join('') : `<div class="gx-kst">${lkRun ? 'No kill in range for the last hour yet.' : ''}</div>`;
+    }).join('') : `<div class="gx-kst">${lkRun ? 'No kill in range in this time window yet.' : ''}</div>`;
   }
   kBody.addEventListener('change', e => {
     const x = e.target;
     if (x.id === 'gxKOn'){ lkCfg.on = x.checked; lkCfg.on ? lkStart() : lkStop(); }
     else if (x.id === 'gxKChain') lkCfg.chain = x.checked;
     else if (x.id === 'gxKNpc') lkCfg.npc = x.checked;
+    else if (x.id === 'gxKWin'){ const v = Math.round(Number(x.value)); if (!(v >= 1)){ x.value = Math.round(lkWin() / 60000); return; } lkCfg.win = Math.min(120, v); x.value = lkCfg.win; }
     else return;
     lkSave(); lkCache.t = 0; renderLk(); kick(); draw();
   });
