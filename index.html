@@ -25,7 +25,7 @@
 <meta name="google-adsense-account" content="ca-pub-9320427071067417">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9320427071067417" crossorigin="anonymous"></script>
 <title>Anoikis Traveler · Live wormhole chain mapper for EVE Online</title>
-<meta name="description" content="Anoikis Traveler: a free, live wormhole chain mapper for EVE Online. 2D and 3D chain views, New Eden in 3D, Thera and Turnur, kill alarms, WH residents, jump planner, PI planner and EVE mail.">
+<meta name="description" content="Anoikis Traveler: a free, live wormhole chain mapper for EVE Online. 2D and 3D chain views, New Eden in 3D, Thera and Turnur, jump bridges, kill alarms, WH residents, jump planner, appraisal, PI planner and EVE mail.">
 <link rel="canonical" href="https://anoikistraveler.com/">
 <meta property="og:title" content="Anoikis Traveler · Live wormhole chain mapper">
 <meta property="og:description" content="Map your wormhole chain live, over New Eden in 3D. 100% free.">
@@ -102,6 +102,9 @@ section{padding:56px 0}
 .feat .ic{font-size:1.5rem;line-height:1}
 .feat h3{font-family:var(--display);font-weight:700;font-size:1.3rem;letter-spacing:.08em;text-transform:uppercase;margin:10px 0 6px;color:#eef3fb}
 .feat p{margin:0;color:#b9c4d6;font-size:.97rem}
+.feat.new{border-color:rgba(242,167,75,.45)}
+.feat.new::before{background:var(--accent)}
+.feat .tag{position:absolute;top:14px;right:18px;font:600 10.5px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#1b1206;background:var(--accent);padding:2px 7px}
 
 /* captures */
 .shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
@@ -163,6 +166,9 @@ footer a{color:var(--accent)}
   <section id="features">
     <div class="sh"><h2 data-i18n-html="feat_h">What it <b>does</b></h2></div>
     <div class="feats">
+      <article class="feat new"><span class="tag" data-i18n="new_tag">New</span><div class="ic" aria-hidden="true">🌉</div><h3 data-i18n="f10_t">Jump bridges</h3><p data-i18n="f10_p">The Ansiblex jump bridges your character can use, read from EVE in one click. Drawn on the galaxy, and taken into account in every route the map plans for you.</p></article>
+      <article class="feat new"><span class="tag" data-i18n="new_tag">New</span><div class="ic" aria-hidden="true">👁</div><h3 data-i18n="f11_t">Your fleet at a glance</h3><p data-i18n="f11_p">Your corp mates and all your own characters shown live on the galaxy, with big, readable names. One button (Aa) hides every other label to keep only the pilots.</p></article>
+      <article class="feat new"><span class="tag" data-i18n="new_tag">New</span><div class="ic" aria-hidden="true">💰</div><h3 data-i18n="f12_t">Appraisal built in</h3><p data-i18n="f12_p">Paste any item list (cargo, contract, fit, killmail) and get its value at Jita, Amarr, Dodixie, Rens or Hek from the live order book, without leaving the map.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">⛓</div><h3 data-i18n="f1_t">Live chain mapper</h3><p data-i18n="f1_p">Every jump you make is added to the map automatically. Classic 2D view or 3D, hole types, mass and end of life, signatures pasted straight from the in-game scanner.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">🌌</div><h3 data-i18n="f2_t">New Eden in 3D</h3><p data-i18n="f2_p">Your wormhole chains drawn over the whole galaxy, with real system heights. Systems coloured by security or all grey, and a full-screen mode that folds every panel.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">🌀</div><h3 data-i18n="f3_t">Thera &amp; Turnur</h3><p data-i18n="f3_p">The EVE-Scout connections on your map: every exit with its hole type, size and time left, and how many jumps they save you to the trade hubs.</p></article>
@@ -222,6 +228,10 @@ Object.assign(T.fr, {
   f7_t:'Partagée avec votre corpo', f7_p:'Une carte pour votre groupe, mise à jour en direct pour tous. Invitez des pilotes par nom de perso, en lecture ou en édition. Top probers classe ceux qui ouvrent le plus de trous.',
   f8_t:'Vos connexions restent à vous', f8_p:'Connexion avec le login officiel d\'EVE. Vos jetons restent dans votre navigateur et ne parlent qu\'à CCP : le site n\'en garde aucune copie.',
   f9_t:'Votre disposition', f9_p:'Chaque panneau se replie, se déplace et retient sa place. Changez les couleurs de la carte à votre goût et gardez des notes libres à copier en un clic, dans ce navigateur seulement.',
+  new_tag:'Nouveau',
+  f10_t:'Jump bridges', f10_p:'Les jump bridges Ansiblex que votre perso peut utiliser, lus dans EVE en un clic. Dessinés sur la galaxie et pris en compte dans chaque route calculée par la carte.',
+  f11_t:'Votre flotte d\'un coup d\'œil', f11_p:'Vos corpmates et tous vos persos affichés en direct sur la galaxie, avec des noms gros et lisibles. Un bouton (Aa) cache tout le reste du texte pour ne garder que les pilotes.',
+  f12_t:'Appraisal intégré', f12_p:'Collez n\'importe quelle liste d\'objets (cargo, contrat, fit, killmail) et obtenez sa valeur à Jita, Amarr, Dodixie, Rens ou Hek d\'après le carnet d\'ordres en direct, sans quitter la carte.',
   shots_h:'En <b>action</b>', shots_intro:'Écrans de la carte de démo : rien à installer, tout tourne dans votre navigateur.',
   s1_t:'Galaxie', s1_p:'Votre chaîne, Thera et Turnur, chaque sortie reliée à son système dans New Eden.',
   s2_t:'Chaîne 2D', s2_p:'Cliquez sur un trou : type, masse restante, fin de vie et passages, partagés avec votre corpo.',
@@ -244,6 +254,10 @@ Object.assign(T.de, {
   f7_t:'Mit deiner Corp geteilt', f7_p:'Eine Karte für deine Gruppe, für alle live aktualisiert. Piloten per Charaktername einladen, nur lesen oder bearbeiten. Top probers zeigt, wer die meisten Löcher öffnet.',
   f8_t:'Deine Logins bleiben deine', f8_p:'Anmeldung mit dem offiziellen EVE-Login. Deine Tokens bleiben in deinem Browser und sprechen nur mit CCP: die Seite speichert keine Kopie.',
   f9_t:'Dein Layout', f9_p:'Jedes Fenster lässt sich einklappen, verschieben und merkt sich seinen Platz. Die Kartenfarben passt du nach deinem Geschmack an, und freie Notizen kopierst du mit einem Klick, nur in diesem Browser.',
+  new_tag:'Neu',
+  f10_t:'Jump Bridges', f10_p:'Die Ansiblex-Jump-Bridges, die dein Charakter nutzen darf, mit einem Klick aus EVE gelesen. Auf der Galaxie eingezeichnet und in jeder Route berücksichtigt, die die Karte für dich plant.',
+  f11_t:'Deine Flotte auf einen Blick', f11_p:'Deine Corp-Kollegen und alle deine eigenen Charaktere live auf der Galaxie, mit großen, gut lesbaren Namen. Ein Knopf (Aa) blendet alle anderen Beschriftungen aus und lässt nur die Piloten stehen.',
+  f12_t:'Appraisal eingebaut', f12_p:'Füge eine beliebige Item-Liste ein (Fracht, Vertrag, Fit, Killmail) und erhalte ihren Wert in Jita, Amarr, Dodixie, Rens oder Hek aus dem Live-Orderbuch, ohne die Karte zu verlassen.',
   shots_h:'In <b>Aktion</b>', shots_intro:'Bilder der Demo-Karte: nichts zu installieren, alles läuft im Browser.',
   s1_t:'Galaxie', s1_p:'Deine Kette, Thera und Turnur, jeder Ausgang mit seinem System in New Eden verbunden.',
   s2_t:'2D-Kette', s2_p:'Klick auf ein Loch: Typ, Restmasse, Lebensende und Durchflüge, mit deiner Corp geteilt.',
@@ -266,6 +280,10 @@ Object.assign(T.es, {
   f7_t:'Compartido con tu corporación', f7_p:'Un mapa para tu grupo, actualizado en directo para todos. Invita pilotos por nombre de personaje, solo lectura o edición. Top probers clasifica a quien abre más agujeros.',
   f8_t:'Tus accesos son tuyos', f8_p:'Inicia sesión con el login oficial de EVE. Tus tokens se quedan en tu navegador y solo hablan con CCP: el sitio no guarda ninguna copia.',
   f9_t:'Tu disposición', f9_p:'Cada panel se pliega, se mueve y recuerda su sitio. Cambia los colores del mapa a tu gusto y guarda notas libres que copias con un clic, solo en este navegador.',
+  new_tag:'Nuevo',
+  f10_t:'Jump bridges', f10_p:'Los jump bridges Ansiblex que tu personaje puede usar, leídos de EVE con un clic. Dibujados sobre la galaxia y tenidos en cuenta en cada ruta que el mapa calcula para ti.',
+  f11_t:'Tu flota de un vistazo', f11_p:'Tus compañeros de corporación y todos tus personajes, en directo sobre la galaxia, con nombres grandes y legibles. Un botón (Aa) oculta el resto de textos para dejar solo a los pilotos.',
+  f12_t:'Appraisal integrado', f12_p:'Pega cualquier lista de objetos (bodega, contrato, fit, killmail) y obtén su valor en Jita, Amarr, Dodixie, Rens o Hek según el libro de órdenes en directo, sin salir del mapa.',
   shots_h:'En <b>acción</b>', shots_intro:'Pantallas del mapa de demo: nada que instalar, todo funciona en tu navegador.',
   s1_t:'Galaxia', s1_p:'Tu cadena, Thera y Turnur, cada salida unida a su sistema en New Eden.',
   s2_t:'Cadena 2D', s2_p:'Haz clic en un agujero: tipo, masa restante, fin de vida y pasos, compartidos con tu corporación.',
