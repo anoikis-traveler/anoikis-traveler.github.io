@@ -15,6 +15,7 @@
   else if (/^ad/.test(q.get('state') || '')) location.replace('admin/' + location.search);          // the site owner's map list
   else if (/^ml/.test(q.get('state') || '')) location.replace('mail/' + location.search);           // EVE mail
   else if (/^m3/.test(q.get('state') || '')) location.replace('v3/' + location.search);             // login started from the v3 mapper
+  else if (/^p3/.test(q.get('state') || '')) location.replace('v3/pi-planner/' + location.search);   // login started from the v3 PI planner
   else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v3/?demo');               // the demo is the map's (v3)
   else if ((location.search && !(q.has('lang') && [...q.keys()].length === 1)) || /^#(config|a)=/.test(location.hash)) location.replace('map/' + location.search + location.hash);
 })();
@@ -23,7 +24,7 @@
 <meta name="google-adsense-account" content="ca-pub-9320427071067417">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9320427071067417" crossorigin="anonymous"></script>
 <title>Anoikis Traveler · Live wormhole chain mapper for EVE Online</title>
-<meta name="description" content="Anoikis Traveler: a free, live wormhole chain mapper for EVE Online. 2D and 3D chain views, New Eden in 3D, Thera and Turnur, kill alarms, WH residents, jump planner and EVE mail.">
+<meta name="description" content="Anoikis Traveler: a free, live wormhole chain mapper for EVE Online. 2D and 3D chain views, New Eden in 3D, Thera and Turnur, kill alarms, WH residents, jump planner, PI planner and EVE mail.">
 <link rel="canonical" href="https://anoikistraveler.com/">
 <meta property="og:title" content="Anoikis Traveler · Live wormhole chain mapper">
 <meta property="og:description" content="Map your wormhole chain live, over New Eden in 3D. 100% free.">
@@ -166,7 +167,7 @@ footer a{color:var(--accent)}
       <article class="feat"><div class="ic" aria-hidden="true">🌀</div><h3 data-i18n="f3_t">Thera &amp; Turnur</h3><p data-i18n="f3_p">The EVE-Scout connections on your map: every exit with its hole type, size and time left, and how many jumps they save you to the trade hubs.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">⚠</div><h3 data-i18n="f4_t">Stay alive</h3><p data-i18n="f4_p">Kill alarms on your chain: recent kills glow, three kills in ten minutes sound the alarm. WH residents tells you who lives in the hole you are about to enter.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">➤</div><h3 data-i18n="f5_t">Set destination</h3><p data-i18n="f5_p">Send destinations and waypoints straight to your EVE client, and see the route on the galaxy. Routes to the trade hubs, and the shortest tour of your assets.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">⤳</div><h3 data-i18n="f6_t">Jump planner &amp; mail</h3><p data-i18n="f6_p">Capitals, jump freighters and black ops: fuel, fatigue and cheaper routes with a few high-sec gates. Read and send EVE mail for all your characters, without leaving the map.</p></article>
+      <article class="feat"><div class="ic" aria-hidden="true">⤳</div><h3 data-i18n="f6_t">Jump planner, PI &amp; mail</h3><p data-i18n="f6_p">Capitals, jump freighters and black ops: fuel, fatigue and cheaper routes with a few high-sec gates. A PI planner for production chains and your colonies' extractors. Read and send EVE mail for all your characters, without leaving the map.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">👥</div><h3 data-i18n="f7_t">Shared with your corp</h3><p data-i18n="f7_p">One map for your group, updated live for everyone. Invite pilots by character name, read-only or edit. Top probers ranks who opens the most holes.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">🔒</div><h3 data-i18n="f8_t">Your logins stay yours</h3><p data-i18n="f8_p">Log in with the official EVE login. Your tokens stay in your browser and only talk to CCP: the site keeps no copy of them.</p></article>
       <article class="feat"><div class="ic" aria-hidden="true">🧩</div><h3 data-i18n="f9_t">Your layout</h3><p data-i18n="f9_p">Every panel folds, moves and remembers its place. Change the map colours to your taste, and keep free notes you can copy in one click, in this browser only.</p></article>
@@ -216,7 +217,7 @@ Object.assign(T.fr, {
   f3_t:'Thera et Turnur', f3_p:'Les connexions EVE-Scout sur votre carte : chaque sortie avec son type de trou, sa taille et son temps restant, et les sauts qu\'elles vous font gagner vers les hubs.',
   f4_t:'Restez en vie', f4_p:'Alarmes de kills sur votre chaîne : les kills récents s\'allument, trois kills en dix minutes déclenchent l\'alarme. WH residents vous dit qui habite le trou où vous allez entrer.',
   f5_t:'Set destination', f5_p:'Envoyez destinations et points de passage directement dans votre client EVE, et voyez la route sur la galaxie. Routes vers les hubs, et le plus court tour de vos assets.',
-  f6_t:'Planificateur de sauts et mail', f6_p:'Capitaux, jump freighters et black ops : carburant, fatigue, et routes moins chères avec quelques gates en high-sec. Lisez et envoyez vos mails EVE pour tous vos persos, sans quitter la carte.',
+  f6_t:'Sauts, PI et mail', f6_p:'Capitaux, jump freighters et black ops : carburant, fatigue, et routes moins chères avec quelques gates en high-sec. Un planificateur PI pour les chaînes de production et les extracteurs de vos colonies. Lisez et envoyez vos mails EVE pour tous vos persos, sans quitter la carte.',
   f7_t:'Partagée avec votre corpo', f7_p:'Une carte pour votre groupe, mise à jour en direct pour tous. Invitez des pilotes par nom de perso, en lecture ou en édition. Top probers classe ceux qui ouvrent le plus de trous.',
   f8_t:'Vos connexions restent à vous', f8_p:'Connexion avec le login officiel d\'EVE. Vos jetons restent dans votre navigateur et ne parlent qu\'à CCP : le site n\'en garde aucune copie.',
   f9_t:'Votre disposition', f9_p:'Chaque panneau se replie, se déplace et retient sa place. Changez les couleurs de la carte à votre goût et gardez des notes libres à copier en un clic, dans ce navigateur seulement.',
@@ -238,7 +239,7 @@ Object.assign(T.de, {
   f3_t:'Thera und Turnur', f3_p:'Die EVE-Scout-Verbindungen auf deiner Karte: jeder Ausgang mit Lochtyp, Größe und Restzeit, und wie viele Sprünge sie dir zu den Handelszentren sparen.',
   f4_t:'Am Leben bleiben', f4_p:'Kill-Alarme in deiner Kette: frische Kills leuchten, drei Kills in zehn Minuten lösen den Alarm aus. WH residents zeigt, wer in dem Loch wohnt, in das du gleich fliegst.',
   f5_t:'Ziel setzen', f5_p:'Ziele und Wegpunkte direkt an deinen EVE-Client senden und die Route auf der Galaxie sehen. Routen zu den Handelszentren und die kürzeste Tour durch deine Assets.',
-  f6_t:'Sprungplaner und Mail', f6_p:'Capitals, Jump Freighter und Black Ops: Treibstoff, Ermüdung und günstigere Routen mit ein paar High-Sec-Gates. EVE-Mails aller deiner Charaktere lesen und senden, ohne die Karte zu verlassen.',
+  f6_t:'Sprungplaner, PI und Mail', f6_p:'Capitals, Jump Freighter und Black Ops: Treibstoff, Ermüdung und günstigere Routen mit ein paar High-Sec-Gates. Ein PI-Planer für Produktionsketten und die Extraktoren deiner Kolonien. EVE-Mails aller deiner Charaktere lesen und senden, ohne die Karte zu verlassen.',
   f7_t:'Mit deiner Corp geteilt', f7_p:'Eine Karte für deine Gruppe, für alle live aktualisiert. Piloten per Charaktername einladen, nur lesen oder bearbeiten. Top probers zeigt, wer die meisten Löcher öffnet.',
   f8_t:'Deine Logins bleiben deine', f8_p:'Anmeldung mit dem offiziellen EVE-Login. Deine Tokens bleiben in deinem Browser und sprechen nur mit CCP: die Seite speichert keine Kopie.',
   f9_t:'Dein Layout', f9_p:'Jedes Fenster lässt sich einklappen, verschieben und merkt sich seinen Platz. Die Kartenfarben passt du nach deinem Geschmack an, und freie Notizen kopierst du mit einem Klick, nur in diesem Browser.',
@@ -260,7 +261,7 @@ Object.assign(T.es, {
   f3_t:'Thera y Turnur', f3_p:'Las conexiones de EVE-Scout en tu mapa: cada salida con su tipo de agujero, tamaño y tiempo restante, y los saltos que te ahorran hasta los centros comerciales.',
   f4_t:'Sigue vivo', f4_p:'Alarmas de kills en tu cadena: los kills recientes brillan, tres kills en diez minutos disparan la alarma. WH residents te dice quién vive en el agujero en el que vas a entrar.',
   f5_t:'Fijar destino', f5_p:'Envía destinos y puntos de ruta directamente a tu cliente de EVE y mira la ruta sobre la galaxia. Rutas a los centros comerciales y el recorrido más corto por tus assets.',
-  f6_t:'Planificador de saltos y correo', f6_p:'Capitales, jump freighters y black ops: combustible, fatiga y rutas más baratas con algunas puertas en high-sec. Lee y envía correo de EVE de todos tus personajes sin salir del mapa.',
+  f6_t:'Saltos, PI y correo', f6_p:'Capitales, jump freighters y black ops: combustible, fatiga y rutas más baratas con algunas puertas en high-sec. Un planificador de PI para las cadenas de producción y los extractores de tus colonias. Lee y envía correo de EVE de todos tus personajes sin salir del mapa.',
   f7_t:'Compartido con tu corporación', f7_p:'Un mapa para tu grupo, actualizado en directo para todos. Invita pilotos por nombre de personaje, solo lectura o edición. Top probers clasifica a quien abre más agujeros.',
   f8_t:'Tus accesos son tuyos', f8_p:'Inicia sesión con el login oficial de EVE. Tus tokens se quedan en tu navegador y solo hablan con CCP: el sitio no guarda ninguna copia.',
   f9_t:'Tu disposición', f9_p:'Cada panel se pliega, se mueve y recuerda su sitio. Cambia los colores del mapa a tu gusto y guarda notas libres que copias con un clic, solo en este navegador.',

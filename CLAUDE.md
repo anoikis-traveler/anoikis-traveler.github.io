@@ -288,6 +288,13 @@ Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par Git
 - **Certification WH residents → carte v3** (à faire) : la page de certification écrit dans la boîte `whmap.reg.holders.cert` (localStorage), que seule la v2 / `/map/` importe (`importCerts` → `holdAll()`/`saveHold`, marqueurs ⚑). La v3 n'a pas encore d'import ni d'affichage des holders certifiés : certifier depuis le widget ne marque pas (encore) la carte v3. À porter si besoin (importCerts + dessin des ⚑ dans la v3).
 - Mail dans le cadre : la page de connexion EVE refuse les cadres, donc `login()` de `mail/` charge la connexion dans l'onglet (`window.top`) et garde
   `at.mail.back` (sessionStorage) ; au retour, `mail/` renvoie vers `/v3/?open=mail`, qui rouvre le widget. `?open=jp` ouvre le planificateur.
+- **Planificateur PI v3** (07/12) : page native `v3/pi-planner/` (`index.html` au style v3, `pi.js?v=1` et `pi.json` copiés de `v2/pi-planner/`), **aucun lien vers la v2**.
+  4 onglets comme la v2 (chaîne de production, où construire, mes colonies, bibliothèque ; mêmes clés `localStorage` `pi.*`, donc mêmes réglages et même bibliothèque que la v2). Pub `tool`.
+  Widget plein écran : groupe « Industry » de la barre du haut, bouton `#btnPI` → `#fsPI` (n° 17, cadre `pi-planner/?v=1`), `?open=pi` l'ouvre (table `OPEN`).
+  Connexion EVE (« Give access to my colonies », scope `esi-planets.manage_planets.v1`) : `state` commençant par `p3`, renvoyé par `index.html` (racine) vers `v3/pi-planner/`,
+  qui échange le code lui-même (`callback()`, PKCE dans `sessionStorage` `pi3.pkce`) et range le jeton dans `whmap.tok.<id>`. Depuis le cadre de la v3, la connexion part dans l'onglet (`window.top`)
+  et `pi3.back` = `/v3/?open=pi` ramène à la carte, widget ouvert. Un changement de `pi.js` = incrémenter `pi.js?v=` dans la page **et** `pi-planner/?v=` dans `v3/index.html`.
+  Le lien « ↗ New tab » de WH residents (qui pointait vers `/wh-residents/`, inexistant) mène maintenant à `v3/wh-residents/`.
 - **Widget Notes** (07/12, dock de droite, `#notesCard`, n° 16) : pense-bête libre, plusieurs notes (liste déroulante `#ntSel` = le titre donné, sinon « Untitled · première ligne »), ＋ nouvelle note, 🗑 supprimer la note choisie
   (confirmation si la note n'est pas vide), ⧉ Copy (presse-papiers, sinon sélection + Ctrl+C). Sauvegarde à la frappe dans `localStorage` `anoikis.notes`
   (`{ list:[{id,title,text,t}], cur }` ; titre facultatif `#ntTitle`), synchro entre onglets (événement `storage`). Rien côté serveur. Script autonome juste avant « Docks et widgets » :

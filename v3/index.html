@@ -968,6 +968,11 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
     <div class="hb"><button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">👥 WH residents</button></div>
   </div>
 
+  <div class="hgroup fsg">
+    <span class="hl">Industry</span>
+    <div class="hb"><button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">🪐 PI planner</button></div>
+  </div>
+
   <div class="hgroup grow"></div>
 
   <div class="hgroup">
@@ -1187,9 +1192,14 @@ svg#vol{background:radial-gradient(ellipse at 50% 60%,rgba(18,30,58,.75) 0%,tran
   <iframe title="Mail" data-src="../mail/?v=3"></iframe>
 </section>
 <section class="widget fsw" id="fsResidents" hidden aria-label="WH residents">
-  <div class="w-head"><span class="w-idx">15</span><h2>WH residents</h2><a class="fs-out" href="../wh-residents/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close WH residents" title="Close (Esc)">✕</button></div>
+  <div class="w-head"><span class="w-idx">15</span><h2>WH residents</h2><a class="fs-out" href="wh-residents/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close WH residents" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
   <iframe title="WH residents" data-src="wh-residents/?v=3"></iframe>
+</section>
+<section class="widget fsw" id="fsPI" hidden aria-label="PI planner">
+  <div class="w-head"><span class="w-idx">17</span><h2>PI planner</h2><a class="fs-out" href="pi-planner/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the PI planner" title="Close (Esc)">✕</button></div>
+  <span class="fs-load">Loading…</span>
+  <iframe title="PI planner" data-src="pi-planner/?v=1"></iframe>
 </section>
 
 <!-- Réglages -->
@@ -4638,7 +4648,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   document.querySelectorAll('.fsw .fs-x').forEach(x => x.addEventListener('click', () => show(null)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && btns.some(b => b.getAttribute('aria-pressed') === 'true') && !document.querySelector('.modal.open')) show(null); });
   const q = new URLSearchParams(location.search), o = q.get('open');
-  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents' };
+  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI' };
   if (OPEN[o]){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); show(OPEN[o]); }
 })();
 </script>
