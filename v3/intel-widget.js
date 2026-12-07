@@ -35,10 +35,16 @@
     const b = B(); if (!b) return dist;
     const nodes = b.chain() || {}, me = b.me(), mi = me != null ? byId.get(String(me)) : undefined;
     const jb = (b.jumpBridges ? b.jumpBridges() : []) || [];
-    chainSet = new Set(Object.keys(nodes).filter(id => nodes[id]).map(id => byId.get(String(id)) ?? (nodes[id].name ? byName.get(String(nodes[id].name).toLowerCase()) : undefined)).filter(i => i != null));
+    // « Dans ta chaîne » = systèmes W-space de la carte seulement ; un système k-space resté sur la carte (ancien trajet) se mesure en sauts
+    const idx = id => byId.get(String(id)) ?? (nodes[id] && nodes[id].name ? byName.get(String(nodes[id].name).toLowerCase()) : undefined);
+    chainSet = new Set(Object.keys(nodes).filter(id => nodes[id]).map(idx).filter(i => i != null && isWh(i)));
+    // sorties de la chaîne : systèmes k-space reliés par un trou de ver à un système W-space de la carte
+    const exits = new Set();
+    for (const l of Object.values((b.links && b.links()) || {})){ if (!l) continue; const a = idx(l.a), c = idx(l.b); if (a == null || c == null) continue;
+      if (isWh(a) && !isWh(c)) exits.add(c); if (isWh(c) && !isWh(a)) exits.add(a); }
     let src = [];
     if (mi != null && !isWh(mi)){ src = [mi]; originLbl = NAMES[mi]; }
-    else { src = [...chainSet].filter(i => !isWh(i)); originLbl = src.length ? 'your chain exits' : ''; }
+    else { src = [...exits]; originLbl = src.length ? 'your chain exits' : ''; }
     const sig = src.join(',') + '|' + jb.length;
     if (sig === distSig) return dist;
     distSig = sig; dist = new Map();
@@ -190,7 +196,7 @@
   function alarm(r){
     lastAlarm = Date.now(); beep();
     if (window.AnoikisGalaxy && window.AnoikisGalaxy.alert) window.AnoikisGalaxy.alert(G.id[r.i]);   // halo rouge clignotant sur la carte
-    const where = r.inCh ? 'in your chain' : r.d === 0 ? 'in your system' : r.d + ' jump' + (r.d > 1 ? 's' : '');
+    const where = r.inCh ? 'in your chain' : r.d === 0 ? (originLbl === 'your chain exits' ? 'at your chain exit' : 'in your system') : r.d + ' jump' + (r.d > 1 ? 's' : '');
     const b = B(); if (b) b.toast(`🚨 ${NAMES[r.i]} · ${where}${r.ships.length ? ' · ' + r.ships.join(', ') : ''} (${r.who})`, true);
     box.classList.add('intel-alarm'); setTimeout(() => box.classList.remove('intel-alarm'), 6000);
     clearInterval(titleT); let n = 0; titleT = setInterval(() => { document.title = (n++ % 2) ? title0 : `🚨 ${NAMES[r.i]} · ${where}`; if (n > 12){ clearInterval(titleT); document.title = title0; } }, 700);
@@ -274,7 +280,7 @@
     if (timer && !st.chans.length) status('Tick the intel channels to watch.');
     else if (timer) status(originLbl ? `Distances from ${originLbl}.` : 'Your position is unknown: log in with EVE to get distances.');
     $('#inList').innerHTML = reports.map(r => {
-      const dl = r.inCh ? 'chain' : r.d == null ? '?' : r.d === 0 ? 'here' : r.d + ' j';
+      const dl = r.inCh ? 'chain' : r.d == null ? '?' : r.d === 0 ? (originLbl === 'your chain exits' ? 'exit' : 'here') : r.d + ' j';
       return `<div class="in-row${r.alarm ? ' al' : ''}${r.clear ? ' cl' : ''}${r.old ? ' old' : ''}">
         <span class="d">${dl}</span>
         <span class="m"><b data-i="${r.i}" style="color:${secCol(r.i)}">${esc(NAMES[r.i])}</b>${r.sys.length > 1 ? `<small>+${r.sys.length - 1}</small>` : ''}${r.ships.length ? `<span class="sh">${r.ships.map(esc).join(', ')}</span>` : ''}<small>${esc(r.ch)} · ${esc(r.who)} · ${ago(r.t)}</small></span>

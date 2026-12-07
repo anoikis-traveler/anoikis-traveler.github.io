@@ -1046,7 +1046,7 @@
     card.innerHTML = `
       <div class="gx-ch"><b>${esc(NAMES[i])}</b><span class="gx-sb" style="color:${COL[i]};border-color:${COL[i]}">${esc(secLabel(i))}</span><button type="button" class="gx-x" aria-label="Close">×</button></div>
       <dl class="kv"><dt>Region</dt><dd>${esc(R.name)}</dd><dt>Gates</dt><dd>${R.wh ? 'None (wormhole space)' : nb.length + ' · ' + nb.slice(0, 6).map(n => `<button type="button" class="plink" data-gx="${n}">${esc(NAMES[n])}</button>`).join(', ') + (nb.length > 6 ? '…' : '')}</dd>${jbRow}
-      <dt>ID</dt><dd class="mono">${IDS[i]}</dd></dl>
+      <dt>ID</dt><dd class="mono">${IDS[i]}</dd></dl>${killsHtml(i, 12, true)}
       <div class="row">${R.wh ? '' : '<button type="button" class="small primary" data-act="dest">Set destination</button>'}${inChainId ? '<button type="button" class="small" data-act="chain">Show in chain</button>' : ''}${ISWH[i] ? '' : '<button type="button" class="small" data-act="zoom">Zoom here</button>'}</div>`;
     card.hidden = false;
     card.querySelector('.gx-x').onclick = () => showCard(-1);
@@ -1282,7 +1282,7 @@
     if (i !== hover){ hover = i; draw(); }
     if (i >= 0){
       const R = REGIONS[REG[i]];
-      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>`;
+      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + killsHtml(i, 6);
       tip.style.left = (e.offsetX + 14) + 'px'; tip.style.top = (e.offsetY + 14) + 'px'; tip.hidden = false; cv.style.cursor = 'pointer';
     } else { tip.hidden = true; cv.style.cursor = ''; }
   });
@@ -1446,10 +1446,12 @@
   let lkDistSig = '', lkDist = null;
   function lkCtx(){
     const b = B(), nodes = (b && b.chain()) || {}, meId = b ? b.me() : null;
-    const chain = new Set(Object.keys(nodes).filter(id => nodes[id]));
+    // chaînes wormhole réelles (systèmes W-space + leurs sorties k-space) ; un système k-space resté seul sur la carte n'en fait pas partie
+    const chs = buildChains(nodes, (b && b.links && b.links()) || {}, meId).filter(c => c.kind === 'chain');
+    const chain = new Set(chs.flatMap(c => [...c.J, ...c.exits].map(String)));
     const mi = idxOf(meId);
     let src = mi >= 0 && !ISWH[mi] ? [mi] : [];
-    if (!src.length) for (const id of chain){ const i = chainIndex(nodes[id], id); if (i >= 0 && !ISWH[i]) src.push(i); }
+    if (!src.length) for (const c of chs) for (const id of c.exits){ const i = chainIndex(nodes[id], id); if (i >= 0 && !ISWH[i] && !src.includes(i)) src.push(i); }
     const sig = src.join(',') + '|' + JB.length;
     if (sig !== lkDistSig){
       lkDistSig = sig; const d = new Int16Array(N).fill(-1), adj = gateAdj(), q = [];
@@ -1505,6 +1507,16 @@
       if (o.n > 1){ ctx.font = mono(10.5); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = `rgba(255,130,130,${a})`; ctx.strokeText('×' + o.n, sx + r + 3, sy - r + 2); ctx.fillText('×' + o.n, sx + r + 3, sy - r + 2); }
     }
     ctx.restore();
+  }
+  /* Kills d'un système (survol et fiche) : vaisseau, valeur, ancienneté ; liens zKillboard dans la fiche */
+  function killsHtml(i, max, links){
+    if (!lkCfg.on) return '';
+    const ks = lkMatched().filter(k => k.i === i); if (!ks.length) return '';
+    lkNames(ks.map(k => k.ty));
+    const now = Date.now(), tot = ks.reduce((s, k) => s + k.v, 0);
+    const row = k => { const n = lkEsc(typeName[k.ty] || 'Ship'), m = `${fmtIsk(k.v)} · ${fmtAgo(now - k.t)}${k.npc ? ' · NPC' : ''}`;
+      return links ? `<a href="https://zkillboard.com/kill/${k.id}/" target="_blank" rel="noopener">${n} <i>${m}</i> ↗</a>` : `<div>${n} <i>${m}</i></div>`; };
+    return `<div class="gx-tk"><em>☠ ${ks.length} kill${ks.length > 1 ? 's' : ''} · ${fmtIsk(tot)} ISK · last ${fmtAgo(now - ks[0].t)} ago</em>${ks.slice(0, max).map(row).join('')}${ks.length > max ? `<div><i>+${ks.length - max} more</i></div>` : ''}</div>`;
   }
   /* Menu (même style que « Wormhole chains ») */
   const kHead = hud.querySelector('#gxKHead'), kBody = hud.querySelector('#gxKBody'), kList = hud.querySelector('#gxKList');
