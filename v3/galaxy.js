@@ -58,6 +58,7 @@
   }
   kx /= kn; ky /= kn; kh /= kn;
   const ISWH = new Uint8Array(N); for (let i = 0; i < N; i++) ISWH[i] = REGIONS[REG[i]].wh ? 1 : 0;
+  const theraIndex = byName.get('thera');
   let kMinX = Infinity, kMaxX = -Infinity, kMinY = Infinity, kMaxY = -Infinity;
   for (let i = 0; i < N; i++) if (!ISWH[i]){ kMinX = Math.min(kMinX, X[i]); kMaxX = Math.max(kMaxX, X[i]); kMinY = Math.min(kMinY, Y[i]); kMaxY = Math.max(kMaxY, Y[i]); }
 
@@ -155,13 +156,16 @@
   const flat = () => cam.ps < 0.001 && Math.abs(cam.pitch - TOP) < 0.001 && Math.abs(cam.yaw) < 0.001;
   const toWorld = (sx, sy) => [(sx - W / 2) / cam.k + cam.x, (sy - H / 2) / cam.k + cam.y];   // vue plate uniquement
   const clampK = k => Math.max(kFit * 0.5, Math.min(kFit * 90, k));
+  // Repère galactique de Thera, au nord de New Eden et en relief au-dessus du plan.
+  const theraPosition = () => [(kMinX + kMaxX) / 2, kMinY - 420, kh + 420];
   function fitAll(){
     const P = panelRect(), side = P[1] > H * 0.4 ? 'bottom' : 'right';
     const aw = side === 'right' ? P[0] : W, ah = side === 'right' ? H : P[1];   // place libre pour le k-space
-    const pad = 60, bw = kMaxX - kMinX, bh = kMaxY - kMinY + 300;
-    kFit = Math.min((aw - pad * 2) / bw, (ah - pad * 2) / bh);
-    // décalage : le centre du k-space va au centre de la place libre, pas au centre de l'écran
-    const cx = (kMinX + kMaxX) / 2 + (W / 2 - aw / 2) / kFit, cy = (kMinY + kMaxY) / 2 + (H / 2 - ah / 2) / kFit;
+    const overview = !P[2], x0 = overview ? minX : kMinX, x1 = overview ? maxX : kMaxX;
+    const y0 = Math.min(overview ? minY : kMinY, theraPosition()[1]), y1 = overview ? maxY : kMaxY;
+    const pad = 60;
+    kFit = Math.min(Math.max(1, aw - pad * 2) / (x1 - x0), Math.max(1, ah - pad * 2) / (y1 - y0 + 300));
+    const cx = (x0 + x1) / 2 + (W / 2 - aw / 2) / kFit, cy = (y0 + y1) / 2 + (H / 2 - ah / 2) / kFit;
     return mode3d ? { x:cx, y:cy + 200, h:kh, k:kFit * 1.05, pitch:P3, ps:1, yaw:-0.3 }
                   : { x:cx, y:cy + 40, h:0, k:kFit, pitch:TOP, ps:0, yaw:0 };
   }
@@ -312,7 +316,7 @@
     if (b && b.saveChainNames && canonNames(obj) !== canonNames(shared)) b.saveChainNames(obj);
     return all;
   }
-  function chainEntrances(chains, idx){
+  function chainEntrances(chains, idx, nodes){
     const entrances = new Map(), counted = new Set();
     for (const chain of chains){
       const exits = new Set(chain.exits);
@@ -325,7 +329,9 @@
         const index = idx[system];
         if (index == null || index < 0 || ISWH[index]) continue;
         counted.add(link);
-        entrances.set(index, (entrances.get(index) || 0) + 1);
+        const destination = system === a ? b : a;
+        if (!entrances.has(index)) entrances.set(index, []);
+        entrances.get(index).push(nodes[destination].cls);
       }
     }
     return entrances;
@@ -341,7 +347,7 @@
     const ps = [];
     for (const p of Object.values(pilots)){ if (!p || p.sys == null) continue; const i = idx[p.sys] ?? chainIndex(nodes[p.sys], p.sys); ps.push([i, p.name || '', String(p.sys)]); }
     const chains = nameChains(buildChains(nodes, links, meId));
-    overlay = { chain, idx, me: meId != null ? (idx[meId] ?? chainIndex(nodes[meId], meId)) : -1, meId: meId != null ? String(meId) : null, pilots:ps, nodes, chains, entrances:chainEntrances(chains, idx), sig };
+    overlay = { chain, idx, me: meId != null ? (idx[meId] ?? chainIndex(nodes[meId], meId)) : -1, meId: meId != null ? String(meId) : null, pilots:ps, nodes, chains, entrances:chainEntrances(chains, idx, nodes), sig };
     renderChainList();
     return true;
   }
@@ -405,10 +411,16 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const k = cam.k, z = k / kFit, T = t3();
+    const SHOWN = shownChains(), overview = !SHOWN.length;
+    const hubs = (overview ? overlay.chains : SHOWN).filter(c => c.kind === 'hub');
+    const hubExits = new Set(hubs.flatMap(c => c.links
+      .filter(l => l.type !== 'gate')
+      .map(l => overlay.idx[String(l.a) === c.hubId ? l.b : l.a])));
+    const showThera = overview || hubs.some(c => c.key === 'THERA');
     // Projection de tous les systèmes une fois par image
     for (let i = 0; i < N; i++){
-      const p = proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
-      VIS[i] = !ISWH[i] && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
+      const p = i === theraIndex ? proj(...theraPosition()) : proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
+      VIS[i] = (i === theraIndex ? showThera : !ISWH[i] || overview || hubExits.has(i)) && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
     }
     const placed = []; placedBoxes = [];
     // les panneaux posés sur la carte sont réservés : aucun nom ni étiquette ne s'y cache
@@ -474,7 +486,6 @@
     }
 
     // 4. en relief : tiges vers le plan pour les sorties des chaînes affichées et la sélection
-    const SHOWN = shownChains();
     if (T > 0.05){
       ctx.save(); ctx.setLineDash([2, 3]); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(242,167,75,${0.55 * T})`;
       const stems = new Set([selected, overlay.me]);
@@ -484,9 +495,14 @@
       ctx.stroke(); ctx.restore();
     }
 
+    if (!expandedChain()) drawHubLinks(hubs, FC);
+
     // 6. systèmes (par paquets de couleur ; taille selon la profondeur en relief)
     const r = Math.max(0.9, Math.min(4.2, 0.55 * z + 0.5));
-    const rad = i => T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
+    const rad = i => {
+      const base = T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
+      return ISWH[i] ? Math.max(1.6, base * 1.35) : base;
+    };
     const buckets = new Map();
     for (let i = 0; i < N; i++){ if (!VIS[i]) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
     for (const [c, list] of buckets){
@@ -498,12 +514,12 @@
     // 7. hubs commerciaux et Thera / Turnur (prioritaires pour la place)
     ctx.font = font(700, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; setLS(ctx, '.12em');
     for (const i of HUB_IDX){
-      if (!VIS[i] || ISWH[i]) continue;
+      if (!VIS[i]) continue;
       const sx = SX[i], sy = SY[i], ri = rad(i);
-      ctx.strokeStyle = 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
+      ctx.strokeStyle = i === theraIndex ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
       const tw = ctx.measureText(NAMES[i]).width + 14;
-      if (z <= 7 && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
+      if ((z <= 7 || i === theraIndex) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = i === theraIndex ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
     }
     setLS(ctx, '0px');
     // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
@@ -511,7 +527,7 @@
     if (ra > 0.02){
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const R of REG_ORDER){
-        if (R.wh) continue;
+        if (R.wh && (!overview || /^G-R/.test(R.name))) continue;
         const p = proj(R.x, R.y, R.h); if (!p[2]) continue;
         const sx = p[0], sy = p[1]; if (sx < -200 || sx > W + 200 || sy < -50 || sy > H + 50) continue;
         const fs = R.wh ? 10 : Math.max(10, Math.min(20, (9 + z * 1.6) * (1 + (p[2] - 1) * T * 0.6)));
@@ -519,7 +535,7 @@
         const t = R.wh ? R.name : R.name.toUpperCase();
         const tw = ctx.measureText(t).width + 6; if (!room(sx - tw / 2, sy - fs * 0.6, tw, fs * 1.2)) continue;
         ctx.lineWidth = 3; ctx.strokeStyle = `rgba(3,5,10,${0.85 * ra})`;
-        ctx.fillStyle = R.wh ? `rgba(125,140,166,${0.8 * ra})` : `rgba(219,230,245,${0.85 * ra})`;
+        ctx.fillStyle = R.wh ? hexA(WH_COL[WH_CLASS[R.name[0]]] || '#9aa6b8', 0.9 * ra) : `rgba(219,230,245,${0.85 * ra})`;
         ctx.strokeText(t, sx, sy); ctx.fillText(t, sx, sy);
       }
       setLS(ctx, '0px');
@@ -534,7 +550,7 @@
       for (let i = 0; i < N; i++) if (VIS[i]) order.push(i);
       const done = new Set();
       for (const i of order){
-        if (done.has(i) || !VIS[i]) continue; done.add(i);
+        if (done.has(i) || !VIS[i] || i === theraIndex) continue; done.add(i);
         const ri = rad(i), sx = SX[i] + ((i === selected || i === hover) ? 15 : 0), sy = SY[i];
         ctx.font = mono(fs); const tw = ctx.measureText(NAMES[i]).width;
         const h = withSec ? fs + 11 : fs + 2;
@@ -606,6 +622,31 @@
 
   /* Couleurs des liaisons vers le k-space : une par trou de ver, bien distinctes */
   const LINK_PAL = ['#ff9f1c', '#2ec4ff', '#ff4d9d', '#7bff6b', '#c77dff', '#ffd60a', '#00f5d4', '#ff6b6b', '#4d96ff', '#f15bb5'];
+  function drawHubLinks(hubs, focused){
+    ctx.save(); ctx.lineCap = 'round';
+    for (const c of hubs){
+      const start = overlay.idx[c.hubId];
+      if (start == null || !SF[start]) continue;
+      ctx.globalAlpha = focused && focused !== c ? 0.12 : 1;
+      const drawn = new Set();
+      for (const link of c.links){
+        if (link.type === 'gate') continue;
+        const id = String(link.a) === c.hubId ? link.b : link.a;
+        const end = overlay.idx[id];
+        if (end == null || end === start || !SF[end] || drawn.has(end)) continue;
+        drawn.add(end);
+        const ax = SX[start], ay = SY[start], bx = SX[end], by = SY[end];
+        const dx = bx - ax, dy = by - ay;
+        const col = CLS_COL[overlay.nodes[id].cls] || colorOf(end);
+        ctx.beginPath(); ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo((ax + bx) / 2 - dy * 0.22, (ay + by) / 2 + dx * 0.22, bx, by);
+        ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, 6.2832); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   function badge(x, y, n, col, r){
     ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = col; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(2,4,8,.95)'; ctx.stroke();
@@ -649,31 +690,32 @@
   const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
   function drawChainEntrances(now, underPanel, rad){
     ctx.save();
-    for (const [index, count] of overlay.entrances){
+    for (const [index, classes] of overlay.entrances){
       if (!VIS[index] || underPanel(index)) continue;
+      const count = classes.length;
       const sx = SX[index], sy = SY[index];
-      const distance = Math.max(rad(index) + 13, count * 2.7);
+      const distance = Math.max(rad(index) + 16, count * 3.2);
       const phase = reduced ? 0.6 : (1 + Math.sin(now / 310 + index * 0.43)) / 2;
       for (let n = 0; n < count; n++){
         const angle = -Math.PI / 4 + n * 2 * Math.PI / count;
         const x = sx + Math.cos(angle) * distance, y = sy + Math.sin(angle) * distance;
-        const dot = 3.5 + phase * 2.4;
+        const dot = 4.5 + phase * 2.4, col = CLS_COL[classes[n]] || '#77f9e3';
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(x, y);
         ctx.lineWidth = 2;
-        ctx.strokeStyle = '#77f9e3';
+        ctx.strokeStyle = col;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(x, y, dot + 3, 0, 2 * Math.PI);
         ctx.fillStyle = '#0a1922';
         ctx.fill();
-        ctx.strokeStyle = '#77f9e3';
+        ctx.strokeStyle = col;
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(x, y, dot, 0, 2 * Math.PI);
-        ctx.fillStyle = '#d6fff5';
+        ctx.fillStyle = col;
         ctx.fill();
       }
     }
@@ -753,52 +795,35 @@
     const nodeIn = (L, id) => L.pos[id] && inR(L.pos[id][0], L.pos[id][1], L.inner) && L.pos[id][1] >= viewTop && L.pos[id][1] <= viewTop + viewH;
 
     // --- liens vers les sorties : une couleur et un numéro par trou de ver, repris partout (case, bord, courbe, arrivée)
-    const stubs = [], exitMark = {}, later = [], hubNums = {};   // étiquettes : dessinées après toutes les courbes
+    const stubs = [], exitMark = {}, later = [];   // étiquettes : dessinées après toutes les courbes
     let num = 0;
     const fewLinks = lay.reduce((s, L) => s + L.c.links.length, 0) <= 8;   // peu de liaisons : toutes les étiquettes sont affichées
     ctx.save(); ctx.lineCap = 'round';
     for (const L of lay){
       if (EX) break;
       const { c, pos } = L, fade = FC && FC !== c ? 0.1 : 1;
-      const links = c.links.slice();
-      if (c.kind === 'hub' && c.hubK) links.push({ a:c.hubId, b:c.hubId, self:true, type:'gate' });   // Turnur : relié à sa vraie position
+      if (c.kind === 'hub') continue;
+      const links = c.links;
       // liens à tracer pour cette chaîne (et combien partent de chaque système, pour les décaler)
       const todo = [], perJ = {};
       for (const l of links){
         const a = String(l.a), b = String(l.b);
         let jid, kid;
-        if (l.self){ jid = a; kid = a; }
-        else if (pos[a] && !pos[b] && !isJn(nodes[b])){ jid = a; kid = b; }
+        if (pos[a] && !pos[b] && !isJn(nodes[b])){ jid = a; kid = b; }
         else if (pos[b] && !pos[a] && !isJn(nodes[a])){ jid = b; kid = a; }
         else continue;
         const ki = overlay.idx[kid]; if (ki == null || ki < 0 || !SF[ki]) continue;
         todo.push({ l, jid, kid, ki }); perJ[jid] = (perJ[jid] || 0) + 1;
       }
       const seenJ = {};
-      /* Thera / Turnur : les ports se répartissent sur la hauteur de la case, chacun à la hauteur de sa sortie
-         dans la galaxie (ils glissent quand la carte bouge), sans se chevaucher */
-      let spreadY = null;
-      if (c.kind === 'hub' && todo.length){
-        const top = Math.max(L.box[1] + 30, viewTop) + 10, bot = Math.min(L.box[1] + L.box[3] - 8, viewTop + viewH) - 10;
-        const it = todo.map((t, k) => ({ k, y:Math.max(top, Math.min(bot, SY[t.ki])) })).sort((a, b) => a.y - b.y);
-        const gy = it.length > 1 ? Math.min(20, Math.max(6, (bot - top) / (it.length - 1))) : 20;
-        for (let k = 1; k < it.length; k++) it[k].y = Math.max(it[k].y, it[k - 1].y + gy);
-        if (it[it.length - 1].y > bot){ it[it.length - 1].y = bot; for (let k = it.length - 2; k >= 0; k--) it[k].y = Math.min(it[k].y, it[k + 1].y - gy); }
-        spreadY = {}; for (const q of it) spreadY[q.k] = q.y;
-        hubNums[c.key] = {};
-      }
-      for (const [ti, { l, jid, kid, ki }] of todo.entries()){
+      for (const { l, jid, ki } of todo){
         num++;
-        const col = l.self ? '#ffcf8a' : LINK_PAL[(num - 1) % LINK_PAL.length];
-        if (spreadY) hubNums[c.key][kid] = { num, col };
+        const col = LINK_PAL[(num - 1) % LINK_PAL.length];
         const jn = nodes[jid], hi = hover >= 0 && chainIndex(jn, jid) === hover, strong = hi || FC === c;
-        // départ : bord gauche de la carte du système (décalé s'il a plusieurs sorties)
-        const ins = !spreadY && nodeIn(L, jid), kk = seenJ[jid] = (seenJ[jid] || 0) + 1, off = (kk - 1 - (perJ[jid] - 1) / 2) * 11 * L.z;
-        const yRaw = ins ? pos[jid][1] + off : pos[jid][1];
-        const y1 = spreadY ? spreadY[ti] : ins ? yRaw : Math.max(Math.max(L.inner[1], viewTop), Math.min(Math.min(L.inner[1] + L.inner[3], viewTop + viewH), yRaw));
-        const x1 = spreadY ? px - 2 : ins ? Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2) : L.inner[0];
-        // Thera / Turnur : le trait part de la carte du système (si elle est visible dans la case) jusqu'à son port
-        const from = spreadY && nodeIn(L, jid) ? [Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2), pos[jid][1]] : null;
+        const ins = nodeIn(L, jid), kk = seenJ[jid] = (seenJ[jid] || 0) + 1, off = (kk - 1 - (perJ[jid] - 1) / 2) * 11 * L.z;
+        const yRaw = pos[jid][1];
+        const y1 = ins ? yRaw + off : Math.max(Math.max(L.inner[1], viewTop), Math.min(Math.min(L.inner[1] + L.inner[3], viewTop + viewH), yRaw));
+        const x1 = ins ? Math.max(L.inner[0], pos[jid][0] - CW * L.z / 2) : L.inner[0];
         if (!L.visible && !ins) continue;
         const x2 = SX[ki], y2 = SY[ki], ex = px - 2, c1x = ex - 90, c2x = x2 + (ex - x2) * 0.35;
         const path = () => { ctx.beginPath(); ctx.moveTo(ex, y1); ctx.bezierCurveTo(c1x, y1, c2x, y2, x2, y2); };
@@ -808,13 +833,13 @@
         // trait couleur
         path(); ctx.strokeStyle = col; ctx.lineWidth = strong ? 3.6 : 2.6; ctx.shadowColor = col; ctx.shadowBlur = strong ? 16 : 9; ctx.stroke(); ctx.shadowBlur = 0;
         // flux animé du système W-space vers la sortie
-        if (!l.self){
+        {
           path(); ctx.setLineDash([5, 13]); ctx.lineDashOffset = reduced ? 0 : -((now / 28) % 18); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = strong ? 2.2 : 1.6; ctx.stroke();
           ctx.setLineDash([]); ctx.lineDashOffset = 0;
-        } else { path(); ctx.setLineDash([3, 6]); ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.setLineDash([]); }
+        }
         const bz = u => { const m = 1 - u; return [m*m*m*ex + 3*m*m*u*c1x + 3*m*u*u*c2x + u*u*u*x2, m*m*m*y1 + 3*m*m*u*y1 + 3*m*u*u*y2 + u*u*u*y2]; };
         const ri = rad(ki) + 7;
-        if (!l.self){
+        {
           // flèche d'arrivée
           const [ax, ay] = bz(0.92), ang = Math.atan2(y2 - ay, x2 - ax), tx = x2 - Math.cos(ang) * ri, ty = y2 - Math.sin(ang) * ri;
           ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - Math.cos(ang - 0.5) * 12, ty - Math.sin(ang - 0.5) * 12); ctx.lineTo(tx - Math.cos(ang + 0.5) * 12, ty - Math.sin(ang + 0.5) * 12); ctx.closePath();
@@ -840,7 +865,7 @@
           (exitMark[ki] = exitMark[ki] || []).push({ num, col, fade });
         }
         ctx.globalAlpha = 1;
-        stubs.push({ x1, y1, ex, col, fade, hi, num, self:!!l.self, ins, from, ckey:c.key });
+        stubs.push({ x1, y1, ex, col, fade, hi, num, ins });
       }
     }
     // étiquettes des liaisons, au-dessus de toutes les courbes
@@ -891,7 +916,7 @@
       ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = (s.hi ? 7 : 5.5) * lw; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(s.ex, s.y1); ctx.strokeStyle = s.col; ctx.lineWidth = (s.hi ? 3.4 : 2.4) * lw; ctx.stroke();
     };
-    for (const s of stubs) if (!s.from) stubLine(s, s.x1, s.y1, 1);
+    for (const s of stubs) stubLine(s, s.x1, s.y1, 1);
     ctx.globalAlpha = 1; ctx.setLineDash([]);
 
     for (const L of lay){
@@ -926,8 +951,6 @@
       if (foot !== full) foot = foot.slice(0, -1) + '…';
       ctx.fillText(foot, bx + 12, by + bh - 6);
       setLS(ctx, '0px');
-      // Thera / Turnur : éventail de traits fins, de la carte du système jusqu'à chaque port (sous les cartes, sur le fond de la case)
-      if (c.kind === 'hub'){ for (const s of stubs) if (s.from && s.ckey === c.key) stubLine(s, s.from[0], s.from[1], 0.6); ctx.globalAlpha = fade; }
       // contenu de la chaîne : découpé à la case, zoomable et déplaçable
       ctx.save(); ctx.beginPath(); ctx.rect(...inner); ctx.clip();
       for (const l of c.links){
@@ -982,13 +1005,12 @@
       }
       ctx.restore(); ctx.restore();
     }
-    for (const s of stubs){ if (!s.self && s.ins){ ctx.globalAlpha = s.fade; badge(s.x1, s.y1, s.num, s.col, 7.5); ctx.globalAlpha = 1; } }
+    for (const s of stubs){ if (s.ins){ ctx.globalAlpha = s.fade; badge(s.x1, s.y1, s.num, s.col, 7.5); ctx.globalAlpha = 1; } }
     ctx.restore(); ctx.save();
     for (const s of stubs){
       if (s.y1 < viewTop || s.y1 > viewTop + viewH) continue;
       ctx.globalAlpha = s.fade;
-      if (s.self){ ctx.beginPath(); ctx.arc(s.ex + 2, s.y1, 5, 0, 6.2832); ctx.fillStyle = s.col; ctx.fill(); }
-      else badge(s.ex + 2, s.y1, s.num, s.col, s.hi ? 10 : 9);   // port numéroté sur le bord du panneau
+      badge(s.ex + 2, s.y1, s.num, s.col, s.hi ? 10 : 9);   // port numéroté sur le bord du panneau
       ctx.globalAlpha = 1;
     }
     // indicateur de défilement
@@ -1091,6 +1113,7 @@
     const c = overlay.chains.find(c => c.key === b.dataset.go); if (!c) return;
     showChain(c.key);
     setFocus(c.key);
+    if (c.kind === 'hub'){ flyTo(fitAll()); return; }
     const ii = (c.exits.length ? c.exits : c.J).map(id => overlay.idx[id]).filter(i => i >= 0);
     if (!ii.length) return;
     const xs = ii.map(i => X[i]), ys = ii.map(i => Y[i]);
@@ -1442,7 +1465,8 @@
       readOverlay();
       const key = t.id === 'btnThera' ? 'THERA' : 'TURNUR', c = overlay.chains.find(c => c.key === key);
       if (c){ showChain(key); renderChainList(); }
-      focusIdx(byName.get(key.toLowerCase()), kFit * 16);
+      showCard(byName.get(key.toLowerCase()) ?? -1);
+      flyTo(fitAll());
     }
   }, true);
   // Changer de vue de chaîne (Plat / 3D) quitte la galaxie
