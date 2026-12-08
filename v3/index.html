@@ -536,7 +536,6 @@ header.hud a.discord svg{width:17px;height:17px}
 #btnFollow[aria-pressed="false"]{opacity:.75}
 .hm-pop form{display:flex}
 .hm-pop form input{flex:1;width:auto}
-[data-menu="view"] .hm-pop{flex-direction:row;flex-wrap:wrap}
 [data-menu="log"] .hm-pop{width:380px}
 [data-menu="log"] #log{max-height:min(60vh,420px)}
 /* ---------- Widget Signatures ---------- */
@@ -1085,14 +1084,13 @@ body::after{bottom:var(--ads-clearance,0px)}
     </div>
   </div>
 
-  <div class="hgroup hmenu" data-menu="view">
-    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-view"><span class="hl">View</span><span class="hm-sum" id="hmSum-view"></span><span class="chev" aria-hidden="true">▾</span></button>
-    <div class="hm-pop" id="hm-view" hidden>
-      <button id="btnView" type="button" aria-pressed="false">Vue volume</button>
-      <button id="btnCenter" type="button">Recenter</button>
-      <button id="btnDemo" type="button">Demo mode</button>
+  <div class="hgroup" role="group" aria-label="View">
+    <div class="hb">
+      <button id="btnGalaxy" type="button" aria-pressed="false" title="Toggle the New Eden galaxy view">GALAXY</button>
+      <button id="btnCenter" type="button">RECENTER</button>
     </div>
   </div>
+  <button id="btnView" type="button" hidden aria-pressed="false">3D view</button>
 
 
 
@@ -1504,7 +1502,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       </ol>
       <p class="note"><a href="../guide/" style="color:var(--accent)">Full guide &amp; tutorial (EN · FR · DE · ES)</a><br>© 2026 Sava Yesh · Anoikis Traveler · All rights reserved, copying or redistribution not allowed.<br>EVE Online and all related names and images are the property of CCP hf. This tool is not affiliated with or endorsed by CCP.</p>
     </div>
-    <div class="row"><button type="button" id="closeHelp">Close</button></div>
+    <div class="row"><button type="button" id="btnDemo">Demo mode</button><button type="button" id="closeHelp">Close</button></div>
   </div>
 </div>
 
@@ -5448,6 +5446,7 @@ window.addEventListener('storage', e => {
 /* Aide */
 $('#btnHelp').addEventListener('click', () => $('#help').classList.add('open'));
 $('#closeHelp').addEventListener('click', () => $('#help').classList.remove('open'));
+$('#help').addEventListener('click', event => { if (event.target.closest('#btnDemo')) $('#help').classList.remove('open'); });
 document.querySelectorAll('#help [role=tab]').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('#help [role=tab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
   document.querySelectorAll('#help .tabpane').forEach(p => p.hidden = p.id !== b.dataset.tab);
@@ -5788,7 +5787,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=22-roll10"></script>
+<script src="galaxy.js?v=23-roll10"></script>
 <script src="residents-widget.js?v=4"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=6"></script>
@@ -5808,11 +5807,6 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   });
   document.addEventListener('click', e => { if (!e.target.closest('.hmenu')) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  // résumé du menu View : la vue en cours
-  const vs = document.getElementById('hmSum-view');
-  const sync = () => { const g = document.getElementById('btnGalaxy'), v = document.getElementById('btnView');
-    vs.textContent = g && g.getAttribute('aria-pressed') === 'true' ? 'Galaxy' : v && v.getAttribute('aria-pressed') === 'true' ? 'Chain · 3D' : 'Chain · flat'; };
-  setInterval(sync, 700); sync();
 })();
 </script>
 <script>

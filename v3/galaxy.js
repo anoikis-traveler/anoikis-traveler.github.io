@@ -132,12 +132,7 @@
   legend.querySelector('#gxJbReload').addEventListener('click', () => { const b = B(); if (b && b.reloadJb) b.reloadJb(); });
   window.addEventListener('anoikis:jb', () => { readJb(); if (selected >= 0 && !card.hidden) showCard(selected); else draw(); });
 
-  // Bouton de vue dans la barre du haut
-  const viewHb = document.getElementById('btnView')?.parentElement;
-  const btn = document.createElement('button');
-  btn.type = 'button'; btn.id = 'btnGalaxy'; btn.setAttribute('aria-pressed', 'false');
-  btn.title = 'Switch between the whole New Eden map and your chain map';
-  if (viewHb) viewHb.insertBefore(btn, viewHb.firstChild);
+  const btn = document.getElementById('btnGalaxy');
 
   /* ---------- Caméra (une seule : la 2D est la 3D vue du dessus, sans perspective) ---------- */
   const TOP = Math.PI / 2, P3 = 0.95, DIST = 9000;
@@ -1646,7 +1641,6 @@
     on = v; wrap.classList.toggle('galaxy-on', on);
     hud.hidden = legend.hidden = !on; tip.hidden = true;
     btn.setAttribute('aria-pressed', String(on));
-    btn.textContent = on ? '◈ Chain map' : '🌌 Galaxy';
     store.set({ on });
     clearInterval(poll);
     if (on){
