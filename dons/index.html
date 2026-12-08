@@ -48,9 +48,9 @@ main{max-width:560px;margin:auto;padding:0 16px calc(24px + env(safe-area-inset-
 .ib.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 
 /* tabs */
-.tabs{position:sticky;top:var(--sbh,0px);z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 0 calc(8px);margin:0 -16px 6px;padding-left:16px;padding-right:16px;
+.tabs{position:sticky;top:var(--sbh,0px);z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 0 calc(8px);margin:0 -16px 6px;padding-left:16px;padding-right:16px;
   background:linear-gradient(180deg,rgba(3,5,11,.96) 70%,rgba(3,5,11,0));backdrop-filter:blur(6px)}
-.tabs button{border-radius:99px;padding:8px 4px;font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);background:var(--panel2)}
+.tabs button{border-radius:99px;padding:8px 4px;font:600 clamp(9px,2.45vw,13px) var(--display);letter-spacing:.025em;text-transform:uppercase;color:var(--dim);background:var(--panel2)}
 .tabs button[aria-selected="true"]{background:var(--gold);color:#1b1206;border-color:var(--gold)}
 .tabs .dot{display:inline-block;min-width:16px;padding:0 4px;margin-left:3px;border-radius:99px;background:var(--bad);color:#fff;font:700 10px/16px var(--mono)}
 
@@ -167,12 +167,12 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <button role="tab" data-tab="over" aria-selected="true">Aperçu</button>
       <button role="tab" data-tab="dons" aria-selected="false">Dons</button>
       <button role="tab" data-tab="maps" aria-selected="false">Cartes</button>
+      <button role="tab" data-tab="demandes" aria-selected="false">Demandes</button>
       <button role="tab" data-tab="visits" aria-selected="false">Visites</button>
     </nav>
 
     <section data-panel="over">
       <div id="overview"></div>
-      <div class="card" id="demandes" hidden></div>
     </section>
 
     <section data-panel="dons" hidden>
@@ -197,6 +197,10 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <div class="card" id="cartes" hidden></div>
       <div class="card" id="mapsPaid" hidden></div>
       <div class="card" id="mapsList" hidden></div>
+    </section>
+
+    <section data-panel="demandes" hidden>
+      <div class="card" id="demandes"></div>
     </section>
 
     <section data-panel="visits" hidden>
@@ -277,12 +281,39 @@ function idbSet(k, v){ return new Promise(res => { const o = indexedDB.open('don
 
 /* ---------- Data from the server (unchanged endpoints) ---------- */
 let data = null, stats = null, subs = null;
+let webRequests = null, webRequestsError = '', requestsWorker = null;
+async function requestApi(body){
+  if (!requestsWorker){
+    const config = await fetch('../site.json', { cache:'no-store' });
+    if (!config.ok) throw new Error('Configuration des cartes indisponible.');
+    requestsWorker = (await config.json()).live;
+  }
+  if (!requestsWorker) throw new Error('Serveur des cartes indisponible.');
+  const response = await fetch(new URL('/map-requests', requestsWorker), {
+    method:'POST', cache:'no-store',
+    headers:{ Authorization:'Bearer ' + dev.appKey, 'Content-Type':'application/json' },
+    body:JSON.stringify(body)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || ('Erreur ' + response.status));
+  return result;
+}
+async function refreshRequests(){
+  if (!dev) return;
+  try{
+    const response = await requestApi({ action:'list' });
+    webRequests = response.requests;
+    webRequestsError = '';
+  }catch(e){ webRequests = null; webRequestsError = e.message; }
+  renderRequests();
+}
 async function refreshList(){
   if (!dev) return;
   try{ stats = await api('/stats?key=' + encodeURIComponent(dev.appKey)); }catch(e){ stats = null; }
   try{ subs = await api('/subs?key=' + encodeURIComponent(dev.appKey)); }catch(e){ subs = null; }
   try{ data = await api('/donations?key=' + encodeURIComponent(dev.appKey)); store.set('dons.cache', { data, stats, subs, at:Date.now() }); }
   catch(e){ if (/Unknown device/.test(e.message)){ dev = null; store.set('dons.dev', null); } err(e.message); }
+  await refreshRequests();
 }
 // last figures kept on the phone: the app shows them at once, even offline, then refreshes
 (() => { const c = store.get('dons.cache', null); if (c && dev){ data = c.data; stats = c.stats; subs = c.subs; } })();
@@ -348,11 +379,11 @@ function visitFigures(){
 }
 
 /* ---------- Screen ---------- */
-let TAB = ['over', 'dons', 'maps', 'visits'].includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('dons.tab', 'over'), FILTER = 'all', MAPQ = '';
+let TAB = ['over', 'dons', 'maps', 'demandes', 'visits'].includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('dons.tab', 'over'), FILTER = 'all', MAPQ = '';
 function showTab(t){ TAB = t; store.set('dons.tab', t);
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t); }
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { showTab(b.dataset.tab); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'demandes') refreshRequests(); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
 
 function render(){
   const waitingNotif = !!sessionStorage.getItem('dons.refresh');
@@ -369,7 +400,7 @@ function render(){
   $('#heroSum').innerHTML = `<b>${isk(D.s30)} ISK</b>reçus ces 30 derniers jours`;
   const ago = data.lastCheck ? Math.round((Date.now() - data.lastCheck) / 60000) : null;
   $('#status').innerHTML = `${ago == null ? 'Pas encore vérifié' : ago < 1 ? 'Vérifié à l\'instant' : `Vérifié il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`} · <span class="pill${Notification.permission === 'granted' ? '' : ' off'}">${Notification.permission === 'granted' ? 'notifications actives' : 'notifications coupées'}</span>${data.lastError ? `<br><span class="bad">${esc(data.lastError)}</span>` : ''}`;
-  $('#demandes').hidden = true;   // map requests by mail: kept, but hidden as before (maps are created by the players themselves)
+  renderRequests();
   renderOverview(D, M, V); renderDons(D); renderMaps(M, D); renderVisits(V);
   showTab(TAB);
 }
@@ -475,32 +506,44 @@ function renderVisits(V){
       <div class="legend"><span style="--c:var(--ok)">Nouveaux ${Math.round(V.fresh / V.s30 * 100)} %</span><span style="--c:var(--wh)">Déjà venus ${100 - Math.round(V.fresh / V.s30 * 100)} %</span></div>` : ''}`;
   more.hidden = false;
 }
-/* ---------- Map requests (kept, hidden as before) ---------- */
+
+/* ---------- Demandes envoyées depuis le site ---------- */
 function renderRequests(){
-  const box = $('#demandes'), rq = data.requests || [];
-  const pending = rq.filter(r => r.status === 'pending'), done = rq.filter(r => r.status !== 'pending').slice(0, 5);
-  let h = `<h3>🗺️ Demandes de carte${pending.length ? ` <span class="pill wait">${pending.length} en attente</span>` : ''}</h3>`;
-  if (!data.mailRead) h += `<p class="note">Pour recevoir les demandes envoyées par mail à ${esc(data.name || dev.name)}, reconnectez-vous une fois pour autoriser la lecture des mails.</p><button class="primary" data-relog>Se reconnecter avec EVE</button>`;
-  else {
-    if (!data.firebase) h += `<p class="note bad">Serveur : variables Firebase manquantes, la validation ne marchera pas encore.</p>`;
-    h += pending.length ? pending.map(r => `<div class="req"><div class="nm">${esc(r.name)}</div><div class="co">${esc(r.corp || 'Corporation inconnue')} · ${when(r.date)}</div><div class="co">Objet : « ${esc(r.subject)} »</div>
-      <div class="row"><button class="ok" data-ok="${r.mailId}">Valider</button><button class="no" data-no="${r.mailId}">Refuser</button></div></div>`).join('')
-      : '<p class="note">Aucune demande en attente.</p>';
-    if (done.length) h += '<div style="margin-top:8px">' + done.map(r => `<div class="hist"><span>${esc(r.name)} <small>${esc(r.corp)}</small></span><span>${r.status === 'approved' ? '✅ validée' + (r.mailed ? ' · mail envoyé' : '') : r.status === 'already' ? 'déjà propriétaire' : '❌ refusée'}</span></div>`).join('') + '</div>';
-    if (!data.mailSend) h += '<p class="note">La réponse automatique par mail est coupée : reconnectez-vous pour l\'autoriser.</p>';
-  }
-  box.innerHTML = h; box.hidden = false;
+  const box = $('#demandes');
+  const pending = (webRequests || []).filter(r => r.status === 'pending');
+  const done = (webRequests || []).filter(r => r.status !== 'pending');
+  const types = { character:'Personnage', corporation:'Corporation', alliance:'Alliance' };
+  const tab = document.querySelector('[data-tab="demandes"]');
+  tab.textContent = pending.length ? 'Demandes (' + pending.length + ')' : 'Demandes';
+  const subject = row => esc(types[row.type]) + ' · ' + esc(row.entityName || ('ID EVE ' + row.subject));
+  box.innerHTML = `<h3>Demandes de carte</h3>${
+    webRequestsError ? '<p class="note bad">' + esc(webRequestsError) + '</p>'
+      : webRequests === null ? '<p class="note">Chargement…</p>'
+      : pending.length ? pending.map(row => `<div class="req">
+        <div class="nm">${esc(row.name || row.character)}</div>
+        <div class="co">${subject(row)} · ${esc(row.character)} · ${when(row.submitted)}</div>
+        ${row.message ? '<p>' + esc(row.message) + '</p>' : ''}
+        <div class="row"><button class="ok" type="button" data-action="approve" data-id="${esc(row.id)}" data-owner="${esc(row.owner)}">Valider</button>
+        <button class="no" type="button" data-action="refuse" data-id="${esc(row.id)}" data-owner="${esc(row.owner)}">Refuser</button></div>
+        </div>`).join('')
+      : '<p class="note">Aucune demande en attente.</p>'
+  }${done.length ? '<h3>Demandes traitées</h3>' + done.map(row => `<div class="hist"><span>${esc(row.name || row.character)} <small>${subject(row)}</small></span><span>${row.status === 'approved' ? 'Validée' : 'Refusée'}</span></div>`).join('') : ''}`;
 }
-$('#demandes').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.hasAttribute('data-relog')) return login();
-  const id = b.dataset.ok || b.dataset.no; if (!id) return;
-  const r = (data.requests || []).find(x => String(x.mailId) === id);
-  const approve = !!b.dataset.ok;
-  if (approve && !confirm(`Donner une carte à ${r ? r.name : 'ce pilote'} ?`)) return;
-  err(''); b.disabled = true;
-  try{ const j = await api('/decide', { appKey:dev.appKey, mailId:Number(id), action:approve ? 'approve' : 'refuse' }); if (j.request && j.request.mailError) err(j.request.mailError); await refreshList(); render(); }
-  catch(x){ err(x.message); b.disabled = false; }
+$('#demandes').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button || button.disabled) return;
+  const row = button.closest('.req');
+  const label = row.querySelector('.nm').textContent;
+  if (!confirm((button.dataset.action === 'approve' ? 'Valider' : 'Refuser') + ' la demande de « ' + label + ' » ?')) return;
+  for (const control of row.querySelectorAll('button')) control.disabled = true;
+  err('');
+  try{
+    await requestApi({ action:button.dataset.action, id:button.dataset.id, owner:button.dataset.owner });
+    await refreshRequests();
+  }catch(e){
+    err(e.message);
+    for (const control of row.querySelectorAll('button')) control.disabled = false;
+  }
 });
 /* ---------- Install on Android (Chrome's install prompt) ---------- */
 let installEvt = null;
@@ -522,7 +565,8 @@ try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   await handleCallback();
   await refreshList(); render();
-  if (location.hash === '#demandes' && !$('#demandes').hidden) $('#demandes').scrollIntoView();
+  if (location.hash === '#demandes') showTab('demandes');
+  setInterval(() => { if (!document.hidden && dev) refreshRequests(); }, 45000);
 })();
 </script>
 </body>
