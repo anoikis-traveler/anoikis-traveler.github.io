@@ -320,7 +320,7 @@
   function readOverlay(){
     const b = B(); if (!b) return false;
     const nodes = b.chain() || {}, links = b.links() || {}, pilots = b.pilots() || {}, meId = b.me();
-    const sig = JSON.stringify([Object.keys(nodes).length, Object.values(links).map(l => l && [l.a, l.b, l.mass, l.eol, l.type]), meId, Object.values(pilots).map(p => p && p.sys),
+    const sig = JSON.stringify([b.overviewScope?.() || null, Object.keys(nodes).length, Object.values(links).map(l => l && [l.a, l.b, l.mass, l.eol, l.type]), meId, Object.values(pilots).map(p => p && p.sys),
       Object.values(nodes).map(n => n && [n.x, n.y, n.cls]), canonNames(b.chainNames ? b.chainNames() : null)]);
     if (sig === overlay.sig) return false;
     const idx = {}; const chain = [];
@@ -332,8 +332,18 @@
     return true;
   }
   /* Chaînes à afficher : mémorisées dans le navigateur. Par défaut : la vôtre (ou la première). */
+  const overviewChainPrefs = new Map();
+  function chainPrefs(){
+    const scope = B()?.overviewScope?.();
+    return scope ? overviewChainPrefs.get(scope) || { all:true } : store.get().chains;
+  }
+  function saveChainPrefs(prefs){
+    const scope = B()?.overviewScope?.();
+    if (scope) overviewChainPrefs.set(scope, prefs);
+    else store.set({ chains:prefs });
+  }
   function chainSel(){
-    const s = store.get().chains;
+    const s = chainPrefs();
     if (s && s.all) return new Set(overlay.chains.map(c => c.key));
     if (s && Array.isArray(s.keys)){
       // Follow me : la chaîne où se trouve le pilote suivi (★) est affichée d'office (un nouveau trou forme une nouvelle chaîne, pas encore cochée),
@@ -605,7 +615,7 @@
   const activeRect = () => expandedChain() ? expandedRect() : panelRect();
   function setExpand(key){
     expandKey = key; hud.classList.toggle('expanded', !!key);
-    if (key && !chainSel().has(key)){ const s = chainSel(); s.add(key); store.set({ chains:{ keys:[...s] } }); renderChainList(); }
+    if (key && !chainSel().has(key)){ const s = chainSel(); s.add(key); saveChainPrefs({ keys:[...s] }); renderChainList(); }
     draw();
   }
   const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
@@ -996,13 +1006,13 @@
     const x = e.target; if (x.type !== 'checkbox') return;
     const had = shownChains().length > 0;
     const mine = overlay.chains.find(c => c.hasMe);
-    if (x.hasAttribute('data-all')) store.set({ chains: x.checked ? { all:true } : { keys:[], skipMe:mine ? mine.key : null } });
+    if (x.hasAttribute('data-all')) saveChainPrefs(x.checked ? { all:true } : { keys:[], skipMe:mine ? mine.key : null });
     else {
       const s = chainSel(); x.checked ? s.add(x.dataset.key) : s.delete(x.dataset.key);
       const all = overlay.chains.every(c => s.has(c.key));
-      const prev = (store.get().chains || {}).skipMe || null;
+      const prev = (chainPrefs() || {}).skipMe || null;
       const skipMe = mine && x.dataset.key === mine.key ? (x.checked ? null : mine.key) : (prev && (!mine || prev === mine.key) ? prev : null);
-      store.set({ chains: all ? { all:true } : { keys:[...s], skipMe } });
+      saveChainPrefs(all ? { all:true } : { keys:[...s], skipMe });
     }
     renderChainList(); draw();
     if (had !== shownChains().length > 0) flyTo(fitAll());   // le panneau W-space apparaît ou disparaît : la galaxie se recadre
@@ -1010,7 +1020,7 @@
   chBody.addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return;
     const c = overlay.chains.find(c => c.key === b.dataset.go); if (!c) return;
-    const s = chainSel(); if (!s.has(c.key)){ s.add(c.key); const prev = (store.get().chains || {}).skipMe || null; store.set({ chains:{ keys:[...s], skipMe:prev === c.key ? null : prev } }); }
+    const s = chainSel(); if (!s.has(c.key)){ s.add(c.key); const prev = (chainPrefs() || {}).skipMe || null; saveChainPrefs({ keys:[...s], skipMe:prev === c.key ? null : prev }); }
     setFocus(c.key);
     const ii = (c.exits.length ? c.exits : c.J).map(id => overlay.idx[id]).filter(i => i >= 0);
     if (!ii.length) return;
@@ -1362,7 +1372,7 @@
     else {
       readOverlay();
       const key = t.id === 'btnThera' ? 'THERA' : 'TURNUR', c = overlay.chains.find(c => c.key === key);
-      if (c){ const s = chainSel(); if (!s.has(key)){ s.add(key); store.set({ chains:{ keys:[...s] } }); renderChainList(); } }
+      if (c){ const s = chainSel(); if (!s.has(key)){ s.add(key); saveChainPrefs({ keys:[...s] }); renderChainList(); } }
       focusIdx(byName.get(key.toLowerCase()), kFit * 16);
     }
   }, true);
@@ -1644,8 +1654,8 @@
     // Follow me : la caméra va sur le système du pilote (k-space ; un WH est déjà montré dans le panneau W-space)
     follow: id => { const i = idxOf(id); if (i < 0 || ISWH[i]) return; flyTo({ x:X[i], y:Y[i], h:mode3d ? HH[i] : 0, k:Math.max(cam.k, kFit * 6) }); }
   });
-  // Au départ : vue d'ensemble de New Eden (sauf si le joueur a choisi la chaîne la dernière fois), en 2D ou 3D selon le dernier choix
+  // Ouverture sur New Eden, en 2D ou 3D selon le dernier choix.
   const saved = store.get();
   if (saved.d3){ mode3d = true; const b3 = hud.querySelector('#gx3d'); b3.setAttribute('aria-pressed', 'true'); b3.textContent = '2D'; legend.querySelector('#gxHelp').textContent = 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom'; }
-  setOn(saved.on !== false);
+  setOn(true);
 })();
