@@ -1,6 +1,6 @@
 /* =====================================================================
    ANOIKIS TRAVELER · WIDGET « WH RESIDENTS » (sur la carte principale)
-   Reprend la page v2/wh-residents : qui vit dans un trou de ver, d'après
+   Reprend la page v3/wh-residents : qui vit dans un trou de ver, d'après
    un an de killmails (fichier residents.json, mis à jour chaque lundi).
    - suit le système sélectionné (carte de chaîne ou galaxie), sinon le vôtre
    - recherche : J-code, id de système, corporation ou alliance
@@ -18,7 +18,7 @@
   const fmt = n => Math.round(n).toLocaleString('en-US');
   const LABEL = ['Recurring', 'Possible', 'Likely'], CLS = ['rec', 'pos', 'lik'];
   // emplacement des données : la carte peut être servie depuis /map/ (site complet) ou depuis la racine (kit)
-  const DATA_URLS = ['../v2/wh-residents/data/residents.json', 'v2/wh-residents/data/residents.json', '/v2/wh-residents/data/residents.json'];
+  const DATA_URLS = ['../v3/wh-residents/data/residents.json', 'v3/wh-residents/data/residents.json', '/v3/wh-residents/data/residents.json'];
   let DATA = null, BASE = '', loading = null, CORPS = null;
   const names = new Map(), corpInfo = new Map(), ally = new Map();
   const G = () => window.AnoikisGalaxy || null, Bg = () => window.AnoikisBridge || null;

@@ -7,19 +7,19 @@
   window.__siteBar = 1;
 
   var P = location.pathname.replace(/index\.html$/, '');
-  var inV2 = /^\/v2\//.test(P);
+  var inV3 = /^\/v3\//.test(P);
   var LINKS = [
-    { k: 'map',     t: 'Map',              h: '/v2/', on: /^\/(v2\/|regions\/|map\/)$/ },
-    { k: 'wh',      t: 'WH residents',     h: '/v2/wh-residents/',    on: /^\/v2\/wh-residents\// },
-    { k: 'appr',    t: 'Appraisal',        h: '/v2/appraisal/',       on: /^\/(v2\/)?appraisal\/$/ },
-    { k: 'trade',   t: 'Trade routes',     h: '/v2/trade-routes/',    on: /^\/v2\/trade-routes\// },
-    { k: 'buyrep',  t: 'Buy to reprocess', h: '/v2/buy-to-reprocess/', on: /^\/v2\/buy-to-reprocess\// },
-    { k: 'maxbuy',  t: 'Max buy price',    h: '/v2/max-buy/',         on: /^\/v2\/max-buy\// },
-    { k: 'contracts', t: 'Contracts',      h: '/v2/contracts/',       on: /^\/v2\/contracts\// },
-    { k: 'route',   t: 'Asset route',      h: '/v2/asset-route/',     on: /^\/v2\/asset-route\// },
-    { k: 'jump',    t: 'Jump planner',     h: '/v2/jump-planner/',    on: /^\/v2\/jump-planner\// },
-    { k: 'pi',      t: 'PI planner',       h: '/v2/pi-planner/',      on: /^\/v2\/pi-planner\// },
-    { k: 'wallet',  t: 'Wallet',           h: '/v2/wallet/',          on: /^\/v2\/wallet\// },
+    { k: 'map',     t: 'Map',              h: '/v3/', on: /^\/(v3\/|regions\/|map\/)$/ },
+    { k: 'wh',      t: 'WH residents',     h: '/v3/wh-residents/',    on: /^\/v3\/wh-residents\// },
+    { k: 'appr',    t: 'Appraisal',        h: '/v3/appraisal/',       on: /^\/(v3\/)?appraisal\/$/ },
+    { k: 'trade',   t: 'Trade routes',     h: '/v3/trade-routes/',    on: /^\/v3\/trade-routes\// },
+    { k: 'buyrep',  t: 'Buy to reprocess', h: '/v3/buy-to-reprocess/', on: /^\/v3\/buy-to-reprocess\// },
+    { k: 'maxbuy',  t: 'Max buy price',    h: '/v3/max-buy/',         on: /^\/v3\/max-buy\// },
+    { k: 'contracts', t: 'Contracts',      h: '/v3/contracts/',       on: /^\/v3\/contracts\// },
+    { k: 'route',   t: 'Asset route',      h: '/v3/asset-route/',     on: /^\/v3\/asset-route\// },
+    { k: 'jump',    t: 'Jump planner',     h: '/v3/jump-planner/',    on: /^\/v3\/jump-planner\// },
+    { k: 'pi',      t: 'PI planner',       h: '/v3/pi-planner/',      on: /^\/v3\/pi-planner\// },
+    { k: 'wallet',  t: 'Wallet',           h: '/v3/wallet/',          on: /^\/v3\/wallet\// },
     { k: 'fit',     t: 'Fitting',          h: '/fitting/',            on: /^\/fitting\// },
     { k: 'mail',    t: 'Mail',             h: '/mail/',               on: /^\/mail\// },
     { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// }
@@ -46,7 +46,7 @@
     '#sitebar nav a[aria-current="page"]{background:#141c30;color:#f2a74b}' +
     '#sitebar nav a[hidden]{display:none}' +
     '#sitebar nav a.navadm{color:#e8c25a}' +
-    '#sitebar .sb-v2{font:600 11px "IBM Plex Mono",ui-monospace,monospace;color:#f2a74b;border:1px solid #f2a74b;border-radius:3px;padding:0 5px;margin-left:4px}' +
+    '#sitebar .sb-v3{font:600 11px "IBM Plex Mono",ui-monospace,monospace;color:#f2a74b;border:1px solid #f2a74b;border-radius:3px;padding:0 5px;margin-left:4px}' +
     '#sitebar .sb-grow{flex:1}' +
     /* wide screens, menu too long for one row (French, German…): logo and buttons on a thin first row, the whole menu below, tight rows */
     '@media (min-width:761px){#sitebar.sb-two{row-gap:4px;padding-top:4px;padding-bottom:4px}#sitebar.sb-two nav{order:3;flex:1 0 100%;row-gap:0}#sitebar.sb-two nav a{padding:3px 9px}}' +
@@ -73,7 +73,7 @@
   }).join('') ;
   bar.innerHTML = '<a class="sb-brand" href="/" title="Home">Anoikis <b>Traveler</b></a>' +
     '<nav aria-label="Site">' + nav + '</nav>' +
-    (inV2 ? '<span class="sb-v2">v2</span>' : '') +
+    (inV3 ? '<span class="sb-v3">v3</span>' : '') +
     '<span class="sb-grow"></span><span class="sb-right" id="sbRight"></span><span class="sb-lang" role="group" aria-label="Language" data-noi18n></span>';
 
   /* language: one choice for the whole site (localStorage "at.lang"); pages are written in English and i18n.js translates the interface, never the game's own names */
@@ -94,7 +94,7 @@
   if (!window.I18N) {
     /* the guide has its own translations: only the banner goes through i18n.js there */
     if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
-    var sc = document.createElement('script'); sc.src = '/v2/i18n.js?v=24'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=24'; document.head.appendChild(sc);
   }
 
   /* sound & voice, on by default on every page. localStorage "at.voice": "mute" = off, anything else = on; "at.voice.vol" = volume 0..1.

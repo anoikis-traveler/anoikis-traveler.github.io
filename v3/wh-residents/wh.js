@@ -16,7 +16,7 @@ const ally = new Map();                    // alliance id -> { name }
 const post = async (path, body) => { const r = await fetch(ESI + path, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }); if (!r.ok) throw new Error('ESI ' + r.status); return r.json(); };
 async function nameMany(ids){ const need = [...new Set(ids)].filter(i => i && !names.has(i)); for (let i = 0; i < need.length; i += 900){ const part = need.slice(i, i + 900);
   try{ for (const x of await post('/universe/names/', part)) names.set(x.id, x.name); }catch(e){ /* a closed corporation or an unknown id makes the whole batch fail: one by one then */ for (const id of part){ try{ for (const x of await post('/universe/names/', [id])) names.set(x.id, x.name); }catch(_){} } } } }
-async function loadData(){ if (DATA) return; const r = await fetch('/v2/wh-residents/data/residents.json'); if (!r.ok) throw new Error('Data file missing'); DATA = await r.json();
+async function loadData(){ if (DATA) return; const r = await fetch('/v3/wh-residents/data/residents.json'); if (!r.ok) throw new Error('Data file missing'); DATA = await r.json();
   CORPS = new Map(); for (const [sy, rows] of Object.entries(DATA.systems)) for (const x of rows){ const c = CORPS.get(x[0]) || CORPS.set(x[0], { id:x[0], name:x[1], n:0 }).get(x[0]); c.n++; if (x[1] && !c.name) c.name = x[1]; } }
 const corpName = id => (CORPS.get(id) && CORPS.get(id).name) || names.get(id) || 'corporation ' + id;
 const dayDiff = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);

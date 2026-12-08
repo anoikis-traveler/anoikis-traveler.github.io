@@ -28,11 +28,11 @@ async function login(t){
   const cid = await clientIdOf(); if (!cid){ toast('No EVE application set for the site', true); return; }
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-  const state = 'ap' + b64(crypto.getRandomValues(new Uint8Array(12)));
+  const state = 'a3' + b64(crypto.getRandomValues(new Uint8Array(12)));
   sessionStorage.setItem('appr.pkce', JSON.stringify({ verifier, state })); sessionStorage.setItem('appr.back', 'route');
   // only scopes the map's EVE application has (skills and clones belong to the Fitting application, which would be refused here)
   const scope = [...new Set([...scopesOf(t), SCOPE_LOC, SCOPE_ASSETS, SCOPE_WP])].join(' ');
-  const root = location.origin + location.pathname.replace(/v2\/asset-route\/(index\.html)?$/, '');
+  const root = location.origin + location.pathname.replace(/v3\/asset-route\/(index\.html)?$/, '');
   location.href = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:root, client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
 }
 const tokOf = async id => { const t = store.get('whmap.tok.' + id, null); return t ? await freshTok(t) : null; };

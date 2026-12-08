@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""WH residency: weekly update of v2/wh-residents/data/residents.json from the public killmail archives of EVE Ref.
+"""WH residency: weekly update of v3/wh-residents/data/residents.json from the public killmail archives of EVE Ref.
 
 What it does
   1. finds the days of the last 365 that have no shard yet (tools/wh-residency/days/YYYY-MM-DD.json.gz),
@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DAYS = HERE / 'days'
-OUT = HERE.parent.parent / 'v2' / 'wh-residents' / 'data' / 'residents.json'
+OUT = HERE.parent.parent / 'v3' / 'wh-residents' / 'data' / 'residents.json'
 NAMES = HERE / 'corp_names.json'
 MISSING = HERE / 'missing_days.json'     # days for which EVE Ref has no archive (404): not asked again for 10 days
 WINDOW = 365

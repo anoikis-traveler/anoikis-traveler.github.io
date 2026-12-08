@@ -9,7 +9,7 @@ const HUBS = [
   { k:'hek', name:'Hek VIII - Moon 12', short:'Hek', region:10000042, station:60005686 },
 ];
 const PAGE = document.body.dataset.page || 'appraise';   // 'appraise' | 'buyrep' | 'maxbuy': one script, three pages
-const PAGE_URL = { appraise:'./', buyrep:'../../v2/buy-to-reprocess/', maxbuy:'../../v2/max-buy/', route:'../../v2/asset-route/', pi:'../pi-planner/', wallet:'../../v2/wallet/' };   // v3 copy: the other tools stay in v2
+const PAGE_URL = { appraise:'../appraisal/', buyrep:'../buy-to-reprocess/', maxbuy:'../max-buy/', route:'../asset-route/', pi:'../pi-planner/', wallet:'../wallet/' };   // v3 copy: the other tools stay in v2
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
@@ -427,7 +427,7 @@ async function charLogin(t, extra){
   const state = 'a3' + b64(crypto.getRandomValues(new Uint8Array(12)));                       // "a3": the site root sends the answer back to v3/appraisal/
   sessionStorage.setItem('appr.pkce', JSON.stringify({ verifier, state })); sessionStorage.setItem('appr.back', PAGE);
   const scope = [...new Set([...scopesOf(t), ...NEED, 'esi-location.read_location.v1', ...(extra || [])])].join(' ');
-  const root = location.origin + location.pathname.replace(/v[23]\/appraisal\/(index\.html)?$/, '');
+  const root = location.origin + location.pathname.replace(/v[23]\/(?:appraisal|buy-to-reprocess|max-buy)\/(index\.html)?$/, '');
   // opened inside the map (v3): CCP's login page cannot show in a frame, so the whole tab goes there, then comes back to the map
   const inMap = window.top !== window; if (inMap) sessionStorage.setItem('appr.inmap', '1'); else sessionStorage.removeItem('appr.inmap');
   (inMap ? window.top.location : location).href = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:root, client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
