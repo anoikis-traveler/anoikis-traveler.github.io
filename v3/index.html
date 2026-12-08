@@ -1008,8 +1008,13 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #widgetWindows{grid-area:1/2;position:relative;z-index:18;min-width:0;min-height:0;pointer-events:none}
 #widgetWindows > :not(.window-open){display:none!important}
 #widgetWindows > .window-open{box-sizing:border-box;pointer-events:auto;position:absolute;inset:8px auto auto 8px;width:min(440px,calc(100% - 16px));max-width:none;max-height:max(0px,calc(100% - 16px - var(--footer-overlap,0px)));display:flex;flex-direction:column;margin:0;background:var(--panel-solid);box-shadow:0 12px 35px #0009}
-#widgetWindows > .window-wide{width:min(980px,calc(100% - 16px));height:calc(100% - 16px)}
-#widgetWindows .w-head{flex:0 0 auto;cursor:default}
+#widgetWindows > .window-wide{width:min(980px,calc(100% - 16px));height:90%}
+#widgetWindows .w-head{flex:0 0 auto}
+#widgetWindows > .window-open,.fsw{translate:var(--widget-x,0px) var(--widget-y,0px)}
+.widget-drag-bar{cursor:grab!important;touch-action:none;user-select:none}
+.widget-drag-bar:active{cursor:grabbing!important}
+.widget-move{width:auto;padding:2px 6px;cursor:grab}
+#widgetWindows #globalChainWidget .w-head{display:flex;justify-content:space-between}
 #widgetWindows .w-head h2{font-size:12px}
 #widgetWindows .w-grip,#widgetWindows .w-idx,#widgetWindows .w-fold:not(.window-close):not([data-native]),#sigPop{display:none!important}
 #widgetWindows .w-body{min-height:0;overflow:auto;max-height:none;scrollbar-width:thin}
@@ -1019,7 +1024,8 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #widgetWindows #rollWidget.window-wide .w-body{display:block}
 #widgetWindows #globalChainWidget{inset:8px auto auto 8px;max-width:none;padding:8px 10px}
 #widgetWindows #globalChainWidget .window-close{align-self:flex-end}
-.fsw,.modal{bottom:max(8px,var(--ads-clearance,0px))}
+.modal{bottom:max(8px,var(--ads-clearance,0px))}
+.fsw{left:max(8px,6vw);right:max(8px,6vw);bottom:max(7vh,calc(var(--ads-clearance,0px) + 12px))}
 #toast{bottom:max(20px,var(--ads-clearance,0px))}
 #demoTour{bottom:max(64px,var(--ads-clearance,0px))}
 #postits{bottom:var(--ads-clearance,0px)}
@@ -1031,7 +1037,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   #stage #mapwrap.galaxy-on{height:max(82vh,400px)}
   #toolMenu button{font-size:10px;padding-inline:4px}
   #widgetWindows > .window-open{inset:4px auto auto 4px;width:calc(100% - 8px);max-height:max(0px,calc(100% - 8px - var(--footer-overlap,0px)))}
-  #widgetWindows > .window-wide{height:calc(100% - 8px)}
+  #widgetWindows > .window-wide{height:90%}
 }
 </style>
 </head>
@@ -5624,6 +5630,67 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const footer = document.getElementById('dockBottom');
   const map = document.getElementById('mapwrap');
   const layoutKey = 'anoikis.tools.collapsed';
+  const floating = document.getElementById('widgetWindows');
+  const positions = new Map();
+
+  function setPosition(panel, x, y) {
+    if (!panel.getClientRects().length) return;
+    const position = positions.get(panel);
+    const rect = panel.getBoundingClientRect();
+    const isDockWindow = panel.parentElement === floating;
+    const area = isDockWindow ? floating.getBoundingClientRect() : {
+      top: document.querySelector('header.hud').getBoundingClientRect().bottom + 8,
+      left: 0, right: innerWidth, bottom: innerHeight
+    };
+    const foot = footer.getBoundingClientRect();
+    const footerTop = foot.height && foot.bottom > 0 && foot.top < innerHeight ? foot.top : innerHeight;
+    const left = rect.left - position.x;
+    const top = rect.top - position.y;
+    const minX = Math.max(0, area.left) + 4 - left;
+    const minY = Math.max(0, area.top) + 4 - top;
+    const maxX = area.right - rect.width - 4 - left;
+    const maxY = Math.min(area.bottom, footerTop, innerHeight) - rect.height - 4 - top;
+    position.x = Math.min(Math.max(x, minX), Math.max(minX, maxX));
+    position.y = Math.min(Math.max(y, minY), Math.max(minY, maxY));
+    panel.style.setProperty('--widget-x', position.x + 'px');
+    panel.style.setProperty('--widget-y', position.y + 'px');
+  }
+
+  function enableMove(panel, bar) {
+    const position = {x:0, y:0};
+    positions.set(panel, position);
+    bar.classList.add('widget-drag-bar');
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'w-set widget-move';
+    handle.textContent = '✥';
+    handle.title = 'Déplacer la fenêtre (touches fléchées)';
+    handle.setAttribute('aria-label', handle.title);
+    bar.prepend(handle);
+
+    let drag;
+    bar.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0 || drag) return;
+      if (event.target.closest('button,a,input,select,textarea') && !handle.contains(event.target)) return;
+      drag = {id:event.pointerId, x:event.clientX - position.x, y:event.clientY - position.y};
+      bar.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      if (handle.contains(event.target)) handle.focus();
+    });
+    bar.addEventListener('pointermove', event => {
+      if (drag?.id === event.pointerId) setPosition(panel, event.clientX - drag.x, event.clientY - drag.y);
+    });
+    bar.addEventListener('lostpointercapture', () => { drag = null; });
+    handle.addEventListener('keydown', event => {
+      const directions = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
+      const direction = directions[event.key];
+      if (!direction) return;
+      const step = event.shiftKey ? 40 : 10;
+      event.preventDefault();
+      setPosition(panel, position.x + direction[0] * step, position.y + direction[1] * step);
+    });
+    new ResizeObserver(() => setPosition(panel, position.x, position.y)).observe(panel);
+  }
   let active = null;
   let activeButton = null;
 
@@ -5664,7 +5731,17 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     close.type = 'button';
     close.textContent = '×';
     close.setAttribute('aria-label', 'Fermer ' + button.textContent);
-    (panel.querySelector('.w-head') || panel).append(close);
+    let bar = panel.querySelector('.w-head');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'w-head';
+      const title = document.createElement('h2');
+      title.textContent = button.textContent;
+      bar.append(title);
+      panel.prepend(bar);
+    }
+    bar.append(close);
+    enableMove(panel, bar);
     close.addEventListener('click', () => closeWindow(true));
     button.addEventListener('click', () => {
       if (active === panel) { closeWindow(true); return; }
@@ -5686,6 +5763,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     new MutationObserver(updateAvailability).observe(panel, {attributes:true, attributeFilter:['hidden']});
   });
 
+  document.querySelectorAll('.fsw').forEach(panel => enableMove(panel, panel.querySelector('.w-head')));
   document.querySelectorAll('.fsbtn[data-fs]').forEach(button => {
     button.addEventListener('click', () => closeWindow());
   });
@@ -5699,6 +5777,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     const overlap = Math.max(0, Math.min(rect.height, map.getBoundingClientRect().bottom - rect.top));
     document.documentElement.style.setProperty('--ads-clearance', clearance + 'px');
     stage.style.setProperty('--footer-overlap', overlap + 'px');
+    positions.forEach(({x, y}, panel) => setPosition(panel, x, y));
   }
   const footerObserver = new ResizeObserver(reserveAdSpace);
   footerObserver.observe(footer);
