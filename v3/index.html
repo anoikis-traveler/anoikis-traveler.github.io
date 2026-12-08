@@ -1028,6 +1028,10 @@ header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display
 #widgetWindows #globalChainWidget{inset:8px auto auto 8px;max-width:none;padding:8px 10px}
 #widgetWindows #globalChainWidget .window-close{align-self:flex-end}
 .modal{bottom:max(8px,var(--ads-clearance,0px))}
+#access{align-items:flex-start}
+#access > .mbox{box-sizing:border-box;max-height:100%;min-height:0;overscroll-behavior:contain}
+#access .access-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel-solid);padding:4px 0}
+#access .access-head h2{margin:0}
 .fsw{left:max(8px,6vw);right:max(8px,6vw);bottom:max(7vh,calc(var(--ads-clearance,0px) + 12px))}
 #toast{bottom:max(20px,var(--ads-clearance,0px))}
 #demoTour{bottom:max(64px,var(--ads-clearance,0px))}
@@ -1100,7 +1104,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 
 
   <div class="hgroup hmenu" data-menu="admin" id="adminMenu" hidden>
-    <button type="button" class="hm-btn" id="adminToggle" aria-expanded="false" aria-controls="hm-admin"><span class="hl">ADMIN</span><span class="chev" aria-hidden="true">▾</span></button>
+    <button type="button" class="hm-btn" id="adminToggle" aria-label="ADMIN" aria-expanded="false" aria-controls="hm-admin"><span class="hl">Admin</span><span class="hm-sum">Administration</span><span class="chev" aria-hidden="true">▾</span></button>
     <div class="hm-pop" id="hm-admin" hidden>
       <button type="button" data-window="globalChainWidget" aria-expanded="false" hidden>Vue globale</button>
       <button type="button" data-admin-action="btnAccess" hidden>Accès et administration des cartes</button>
@@ -1433,7 +1437,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <!-- Accès par personnage -->
 <div class="modal" id="access" role="dialog" aria-modal="true" aria-labelledby="accessTitle">
   <div class="mbox">
-    <h2 id="accessTitle">Access</h2>
+    <div class="access-head"><h2 id="accessTitle">Access</h2><button type="button" id="closeAccess">Close</button></div>
     <h3>Displayed map</h3>
     <label class="f">Choose the map to open<select id="mapSel"></select></label>
     <p class="note" id="mapRoleNote"></p>
@@ -1489,7 +1493,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       <div id="liveStats"><span class="empty">Loading…</span></div>
       <p class="note">Counted from the open connections of your live map server, refreshed every 15 s while this window is open. No cap on simultaneous connections; the free daily quota of Cloudflare is the only limit.</p>
     </div>
-    <div class="row"><button type="button" data-map-request>Request a map</button><button type="button" id="closeAccess">Close</button></div>
+    <div class="row"><button type="button" data-map-request>Request a map</button></div>
   </div>
 </div>
 
@@ -5106,6 +5110,7 @@ async function addOwner(name, max){
 async function openAccess(){
   if (!fb){ toast('Log in with EVE first.', true); return; }
   $('#access').classList.add('open');
+  $('#access > .mbox').scrollTop = 0;
   const sel = $('#mapSel');
   sel.innerHTML = !SITE_LOCK || isMapOwner ? `<option value="${esc(fb.uid)}">My map (${esc(fb.name)})</option>` : '';
   try{
