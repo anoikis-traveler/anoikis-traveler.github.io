@@ -730,11 +730,11 @@
     const head = 44, gap = 8, viewTop = py + head, viewH = ph - head - 6;
     // --- mise en page : une case par chaîne ; si elles ne tiennent pas, le panneau défile (Maj + molette)
     const minH = W < 720 ? 120 : 140;
-    const hubCols = Math.max(1, Math.floor((pw - 36) / (CW + 10)));
+    const hubRings = c => Math.ceil((Math.sqrt(1 + 4 * (c.ids.length - 1) / 3) - 1) / 2);
     const wts = chains.map(c => c.kind === 'hub' ? 1 + Math.min(10, c.ids.length - 1) * 0.3 : 1 + Math.min(8, c.J.length) * 0.45), sum = wts.reduce((a, b) => a + b, 0) || 1;
     const fitAvail = viewH - gap * Math.max(0, chains.length - 1);
     const hs = chains.map((c, i) => {
-      const hubHeight = c.kind === 'hub' && !EX ? 68 + Math.ceil(c.ids.length / hubCols) * (CH + 8) : 0;
+      const hubHeight = c.kind === 'hub' && !EX ? 120 + 2 * hubRings(c) * 84 : 0;
       return Math.max(minH, fitAvail * wts[i] / sum, hubHeight);
     });
     const total = hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, chains.length - 1);
@@ -745,13 +745,23 @@
       const hc = hs[k], box = [px + 8, y, pw - 16, hc];
       const inner = [box[0] + 10, box[1] + 30, box[2] - 20, box[3] - 30 - 22];
       const vk = EX ? c.key + '#X' : c.key;   // la vue agrandie a son propre zoom
-      const ov = layoutOv(c.key), user = Object.keys(ov).length > 0;
-      const pts = (EX || c.kind === 'hub' ? c.ids : c.J).filter(id => nodes[id]).map((id, i) => {
+      const radial = c.kind === 'hub';
+      const ov = layoutOv(c.key), user = !radial && Object.keys(ov).length > 0;
+      const exits = radial ? c.ids.filter(id => id !== c.hubId && nodes[id]) : [];
+      const rings = Math.max(1, hubRings(c));
+      const stepX = Math.max(35, (inner[2] - CW * 0.72) / (2 * rings));
+      const stepY = Math.max(52, (inner[3] - CH) / (2 * rings));
+      const pts = (radial ? [c.hubId, ...exits] : EX ? c.ids : c.J).filter(id => nodes[id]).map((id, i) => {
         const n = nodes[id];
-        const center = c.kind === 'hub' && !EX
-          ? [(i % hubCols) * (CW + 8) / 0.6, Math.floor(i / hubCols) * (CH + 8) / 0.6]
-          : [(n.x || 0) + NW / 2, (n.y || 0) + NH / 2];
-        const [x, y] = ov[id] || center;
+        if (radial){
+          if (!i) return { id, n, x:0, y:0 };
+          const ring = Math.ceil((Math.sqrt(1 + 4 * i / 3) - 1) / 2);
+          const offset = 3 * (ring - 1) * ring;
+          const count = Math.min(6 * ring, exits.length - offset);
+          const angle = -Math.PI / 2 + (i - 1 - offset) * 2 * Math.PI / count + (ring - 1) * 0.33;
+          return { id, n, x:Math.cos(angle) * stepX * ring, y:Math.sin(angle) * stepY * ring };
+        }
+        const [x, y] = ov[id] || [(n.x || 0) + NW / 2, (n.y || 0) + NH / 2];
         return { id, n, x, y };
       });
       let fr = frameLock[vk];
@@ -763,7 +773,8 @@
       const { mnx, mxx, mny, mxy, s0 } = fr;
       const v = cview(vk), cx = inner[0] + inner[2] / 2, cy = inner[1] + inner[3] / 2;
       const pos = {};
-      for (const q of pts) pos[q.id] = [cx + ((q.x - (mnx + mxx) / 2) * s0) * v.k + v.x, cy + ((q.y - (mny + mxy) / 2) * s0) * v.k + v.y];
+      for (const q of pts) pos[q.id] = radial ? [cx + q.x * v.k + v.x, cy + q.y * v.k + v.y]
+        : [cx + ((q.x - (mnx + mxx) / 2) * s0) * v.k + v.x, cy + ((q.y - (mny + mxy) / 2) * s0) * v.k + v.y];
       const visible = box[1] + box[3] > viewTop && box[1] < viewTop + viewH;
       const btns = [['in', '+'], ['out', '−'], ['reset', '⟲'], EX ? ['close', '✕'] : ['expand', '⤢']].map(([id, lbl], b) => ({ id, lbl, r:[box[0] + box[2] - 8 - (4 - b) * 22, box[1] + 6, 19, 18] }));
       // taille des cartes : la plus grande possible sans qu'elles se recouvrent (le zoom de la case les agrandit)
@@ -797,7 +808,7 @@
         if (sx || sy) for (const q of pts){ pos[q.id][0] += sx; pos[q.id][1] += sy; }
       }
       lay.push({ c, box, inner, pos, pts, visible, btns, z:zc });
-      if (visible) cases.push({ key:vk, ckey:c.key, box, inner, btns, frame:fr, user });
+      if (visible) cases.push({ key:vk, ckey:c.key, box, inner, btns, frame:fr, user, radial });
       y += hc + gap;
     });
     const nodeIn = (L, id) => L.pos[id] && inR(L.pos[id][0], L.pos[id][1], L.inner) && L.pos[id][1] >= viewTop && L.pos[id][1] <= viewTop + viewH;
@@ -1206,7 +1217,7 @@
     const adj = gateAdj(), wh = new Map();
     if (useWh){
       const b = B(), L = (b && b.links()) || {};
-      for (const l of Object.values(L)){ if (!l || l.type === 'gate') continue; const a = idxOf(l.a), c = idxOf(l.b); if (a < 0 || c < 0) continue;
+      for (const l of [...Object.values(L), ...(b?.publicRouteLinks?.() || [])]){ if (!l || l.type === 'gate') continue; const a = idxOf(l.a), c = idxOf(l.b); if (a < 0 || c < 0) continue;
         (wh.get(a) || wh.set(a, []).get(a)).push(c); (wh.get(c) || wh.set(c, []).get(c)).push(a); }
     }
     const prev = new Int32Array(N).fill(-2), viaWh = new Uint8Array(N), q = [s]; prev[s] = -1;
@@ -1219,7 +1230,29 @@
     const path = [], whs = []; for (let v = t; v !== -1; v = prev[v]){ path.push(v); whs.push(viaWh[v]); }
     path.reverse(); whs.reverse(); return { path, wh:whs };
   }
-  function setRoute(destId, add){
+  async function planDestination(destId, mode){
+    const b = B(), t = idxOf(destId);
+    const s = idxOf((b?.current() || { id:b?.me() }).id);
+    if (t < 0) throw new Error('This system is not on the galaxy map.');
+    if (s < 0) throw new Error('Your current system is unknown.');
+    if (s === t) throw new Error('You are already in this system.');
+    let route;
+    if (mode === 'safer' && !b?.demo()){
+      if (ISWH[s] || ISWH[t]) throw new Error('Choose With wormholes for travel into or out of wormhole space.');
+      const ids = await b.saferRoute(IDS[s], IDS[t]);
+      const path = (ids || []).map(idxOf);
+      if (path[0] === s && path.at(-1) === t && path.every(i => i >= 0)) route = { path, wh:path.map(() => 0) };
+    }else route = bfsRoute(s, t, mode === 'wh');
+    if (!route) throw new Error('No route found for this routing mode.');
+    const firstWh = route.wh.indexOf(1);
+    if (mode === 'wh' && firstWh < 0) throw new Error('No known wormhole shortcut for this destination. Choose Shorter or Safer.');
+    const entrance = firstWh < 0 ? null : route.path[firstWh - 1];
+    const jumps = route.path.flatMap((i, k) => route.wh[k] ? [NAMES[route.path[k - 1]] + ' → ' + NAMES[i]] : []);
+    const waypoints = firstWh < 0 ? route.path.slice(1).map(i => IDS[i])
+      : route.path.slice(1, firstWh).map(i => IDS[i]);
+    return { ...route, waypoints, jumps, entranceName:entrance === null ? '' : NAMES[entrance] };
+  }
+  function setRoute(destId, add, plan){
     const b = B(); const t = idxOf(destId);
     if (t < 0){ b && b.toast('This system is not on the galaxy map.', true); return; }
     let s = -1;
@@ -1227,10 +1260,10 @@
     else { const c = b && (b.current() || (b.me() != null ? { id:String(b.me()) } : null)); s = c ? idxOf(c.id) : -1; }
     if (s < 0){ b && b.toast('Your current system is unknown: the route cannot be drawn on the galaxy.', true); return; }
     if (s === t && !(add && routeSt)){ routeSt = null; renderRouteCard(); draw(); return; }
-    const r = bfsRoute(s, t, !!ISWH[s]);
+    const r = plan || bfsRoute(s, t, !!ISWH[s]);
     if (!r){ b && b.toast(`No stargate route to ${NAMES[t]}${ISWH[s] ? ' from your wormhole chain' : ''}.`, true); return; }
     if (add && routeSt){ routeSt.path.push(...r.path.slice(1)); routeSt.wh.push(...r.wh.slice(1)); routeSt.wps.push(t); }
-    else routeSt = { path:r.path, wh:r.wh, wps:[t], start:s };
+    else routeSt = { path:r.path, wh:r.wh, wps:[t], start:s, jumps:r.jumps };
     renderRouteCard();
     if (!on) setOn(true);
     fitRoute();
@@ -1248,9 +1281,10 @@
     box.hidden = false;
     hud.querySelector('#gxRtTxt').textContent = `${NAMES[P[0]]} → ${NAMES[dest]}`;
     const bits = [`${inf.gates} jump${inf.gates > 1 ? 's' : ''}`];
-    if (inf.whs) bits.push(`${inf.whs} by wormhole first`);
+    if (inf.whs) bits.push(`${inf.whs} wormhole jump${inf.whs > 1 ? 's' : ''}`);
     if (routeSt.wps.length > 1) bits.push(`${routeSt.wps.length - 1} waypoint${routeSt.wps.length > 2 ? 's' : ''}`);
     hud.querySelector('#gxRtSub').innerHTML = bits.join(' · ') + (inf.ls || inf.ns ? ` · <span class="warn">⚠ ${[inf.ls ? inf.ls + ' low-sec' : '', inf.ns ? inf.ns + ' null-sec' : ''].filter(Boolean).join(', ')}</span>` : ' · <span class="ok">high-sec only</span>');
+    if (routeSt.jumps?.length) hud.querySelector('#gxRtSub').append(document.createTextNode(' · ' + routeSt.jumps.join(' · ')));
     const d = hud.querySelector('#gxRtDim'); d.setAttribute('aria-pressed', String(dimOn)); d.textContent = dimOn ? '◐ Dim galaxy: on' : '◐ Dim galaxy: off';
   }
   function fitRoute(){
@@ -1276,6 +1310,12 @@
     ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 3.2; ctx.shadowColor = '#ffb23f'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
     ctx.setLineDash([4, 10]); ctx.lineDashOffset = reduced ? 0 : -((now / 30) % 14); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    ctx.beginPath(); ctx.strokeStyle = '#c07cff'; ctx.lineWidth = 2.4; ctx.setLineDash([5, 5]);
+    for (let k = 1; k < P.length; k++) if (routeSt.wh[k] && ok(P[k - 1], P[k])){
+      const a = P[k - 1], b = P[k], dx = SX[b] - SX[a], dy = SY[b] - SY[a];
+      ctx.moveTo(SX[a], SY[a]); ctx.quadraticCurveTo((SX[a] + SX[b]) / 2 - dy * 0.18, (SY[a] + SY[b]) / 2 + dx * 0.18, SX[b], SY[b]);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
     // systèmes de la route, à leur couleur, par-dessus le voile
     for (let k = 0; k < P.length; k++){
       const i = P[k]; if (ISWH[i] || !SF[i]) continue;
@@ -1340,7 +1380,7 @@
       cv.setPointerCapture(e.pointerId); moved = false;
       const cs = caseAt(e.offsetX, e.offsetY);
       pdrag = { x:e.offsetX, y:e.offsetY, cs, btn: cs ? cs.btns.find(b => inR(e.offsetX, e.offsetY, b.r)) : null, v: cs ? { ...cview(cs.key) } : null };
-      if (cs && !pdrag.btn){
+      if (cs && !cs.radial && !pdrag.btn){
         const h = boxHits.find(h => h.key === cs.ckey && Math.abs(h.x - e.offsetX) <= h.w / 2 && Math.abs(h.y - e.offsetY) <= h.h / 2);
         if (h && !h.row) pdrag.node = { id:h.id, ux:h.ux, uy:h.uy };
       }
@@ -1782,7 +1822,7 @@
     idOf: name => { const i = byName.get(String(name || '').toLowerCase()); return i == null ? null : IDS[i]; },
     nameOf: id => { const i = byId.get(String(id)); return i == null ? null : NAMES[i]; },
     regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; },
-    route: (id, add) => setRoute(id, add), clearRoute: () => clearRoute(),
+    route: setRoute, planDestination, clearRoute: () => clearRoute(),
     // alarme intel : halo rouge clignotant sur le système (2 minutes par défaut)
     alert: (id, ms) => addAlert(id, ms),
     // kills reçus en direct de zKillboard depuis une date (widget Activity) : { sys, t, npc, pod }

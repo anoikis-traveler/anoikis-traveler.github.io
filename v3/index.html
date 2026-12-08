@@ -658,6 +658,10 @@ header.hud a.discord svg{width:17px;height:17px}
 .tr-j{margin-left:auto;font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600}
 .tr-how{font-family:var(--mono);font-size:10px;color:var(--dim);max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr-b{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.destination-dialog{color:var(--text);background:var(--panel);border:1px solid var(--line-hi);padding:20px;max-width:min(540px,calc(100vw - 32px))}
+.destination-dialog::backdrop{background:rgba(3,5,10,.78)}
+.destination-dialog h2,.destination-dialog p{margin:0 0 12px}
+.destination-dialog .row{flex-wrap:wrap;margin-bottom:12px}
 .tr-b button{clip-path:none;padding:3px 8px;font-size:11px}
 .tr-safe{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--ok)}
 .tr-legs{font-size:11px}
@@ -2358,6 +2362,15 @@ async function gateConnected(a, b){
 const gateStore = store.get('whmap.gates', {});   // les routes par portes ne changent pas : cache permanent
 let gateSaveT = null;
 let routeFails = 0, esiPauseUntil = 0;
+function requestGateRoute(origin, dest, body){
+  return fetch(`${ESI_ROOT}/route/${origin}/${dest}`, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Compatibility-Date':'2025-09-30' }, body:JSON.stringify(body) });
+}
+async function saferDestinationRoute(origin, dest){
+  const response = await requestGateRoute(origin, dest, { preference:'Safer' });
+  if (!response.ok) throw new Error('EVE could not calculate the safer route (HTTP ' + response.status + ').');
+  const data = await response.json();
+  return Array.isArray(data) ? data : data.route || data.systems;
+}
 async function routeJumps(origin, dest, pref){
   if (demoMode) return null;   // demo systems carry made-up ids (d1, dt3…): nothing is asked to CCP in demo
   if (!/^\d+$/.test(String(origin)) || !/^\d+$/.test(String(dest))) return null;
@@ -2376,7 +2389,7 @@ async function routeJumps(origin, dest, pref){
     try{
       const body = { preference:safe ? 'Safer' : 'Shorter' }; if (nohub) body.avoid_systems = [HUB.turnur.id];
       if (jbc.length) body.connections = jbc;
-      const r = await fetch(`${ESI_ROOT}/route/${origin}/${dest}`, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Compatibility-Date':'2025-09-30' }, body:JSON.stringify(body) });
+      const r = await requestGateRoute(origin, dest, body);
       const remain = Number(r.headers.get('X-ESI-Error-Limit-Remain'));
       if (r.status === 420 || (remain && remain < 20)) esiPauseUntil = Date.now() + 60000;   // CCP is about to block us: stop for a minute
       if (r.ok){ const j = await r.json(); ids = Array.isArray(j) ? j : (j.route || j.systems || null); }
@@ -2730,7 +2743,7 @@ function renderTradeCard(){
           ${b ? `<b>Safest: ${b.cost} jumps (${esc(b.how)})</b>${b.legs.map(l => `<span>${esc(l)}</span>`).join('')}` : ''}
           ${c ? `<b>Without Thera or Turnur: ${c.cost} jumps</b>${c.legs.map(l => `<span>${esc(l)}</span>`).join('')}` : ''}</div>` : ''}
       </div>`; }).join('')}</div>
-    <p class="note">Set dest. / Add waypoint send the hub to your in-game autopilot, which follows stargates only: for a route through Thera or Turnur, jump the wormhole first.</p>`;
+    <p class="note">Set dest. offers Shorter, Safer and With wormholes. Wormhole routes send the first entrance to your in-game autopilot.</p>`;
   box.querySelectorAll('[data-topen]').forEach(h => h.onclick = () => { tradeOpen = tradeOpen === h.dataset.topen ? null : h.dataset.topen; renderTradeCard(); });
   box.querySelectorAll('[data-tdest]').forEach(b => b.onclick = () => setDestination(Number(b.dataset.tdest), false));
   box.querySelectorAll('[data-twp]').forEach(b => b.onclick = () => setDestination(Number(b.dataset.twp), true));
@@ -3279,29 +3292,65 @@ async function lockResolve(){
 function wpHelp(){
   toast('"Set destination" is not allowed by your EVE app yet. On developers.eveonline.com, open your app, tick esi-ui.write_waypoint.v1, save, then log out and log in again with EVE.', true);
 }
-async function setDestination(id, add){
+let destinationDialog, destinationTarget, destinationBusy = false;
+function chooseDestination(id){
+  if (destinationBusy) return;
+  if (!tok && !demoMode){ toast('Log in with EVE first.', true); return; }
+  if (!destinationDialog){
+    destinationDialog = document.createElement('dialog');
+    destinationDialog.className = 'destination-dialog';
+    destinationDialog.setAttribute('aria-labelledby', 'destinationTitle');
+    destinationDialog.innerHTML = '<form method="dialog" class="mbox"><h2 id="destinationTitle">Set destination</h2><p id="destinationSystem"></p><div class="row"><button class="primary" value="shorter">Shorter</button><button value="safer">Safer</button><button value="wh">With wormholes</button><button value="cancel">Cancel</button></div><p class="note">Wormhole routes set the in-game waypoint to the next entrance. Cross the wormhole manually.</p></form>';
+    destinationDialog.addEventListener('close', () => {
+      const mode = destinationDialog.returnValue;
+      if (['shorter', 'safer', 'wh'].includes(mode)) setDestination(destinationTarget, false, mode);
+    });
+    document.body.append(destinationDialog);
+  }
+  destinationTarget = id;
+  destinationDialog.querySelector('#destinationSystem').textContent = nm(id);
+  destinationDialog.returnValue = '';
+  if (!destinationDialog.open) destinationDialog.showModal();
+}
+async function setDestination(id, add, mode){
+  if (!add && !mode){ chooseDestination(id); return; }
+  if (destinationBusy) return;
   const n = map.nodes[id], name = (n && n.name) || nm(id);
-  const showRoute = () => { try{ window.AnoikisGalaxy && window.AnoikisGalaxy.route(id, !!add); }catch(e){} };
-  if (!tok){ if (demoMode){ showRoute(); toast(`Demo: route to ${name} shown on the galaxy (nothing sent to the game).`); return; } toast('Log in with EVE first.', true); return; }
-  if (!isRealId(id)){ toast('This system cannot be sent to the game.', true); return; }
-  if (!hasScope(tok, WP_SCOPE)){
+  if (!tok && !demoMode){ toast('Log in with EVE first.', true); return; }
+  if (tok && !isRealId(id)){ toast('This system cannot be sent to the game.', true); return; }
+  if (tok && !hasScope(tok, WP_SCOPE)){
     // Never loop: if we already went to CCP for this and still have no permission, the app on developers.eveonline.com lacks the scope
     let tried = 0; try{ tried = Number(localStorage.getItem('whmap.wpTried') || 0); }catch(e){}
     if (Date.now() - tried < 15 * 60e3){ wpHelp(); return; }
-    try{ localStorage.setItem('whmap.wpTried', String(Date.now())); sessionStorage.setItem('whmap.pendDest', JSON.stringify({ id, add:!!add, t:Date.now() })); }catch(e){}
+    try{ localStorage.setItem('whmap.wpTried', String(Date.now())); sessionStorage.setItem('whmap.pendDest', JSON.stringify({ id, add:!!add, mode, t:Date.now() })); }catch(e){}
     toast('One-time step: CCP will ask you to allow "Set destination". Redirecting…');
     setTimeout(() => login(false, true), 1500); return;
   }
   try{ localStorage.removeItem('whmap.wpTried'); }catch(e){}
+  destinationBusy = true;
+  let sent = 0;
   try{
-    await ensureToken();
-    const q = new URLSearchParams({ add_to_beginning:'false', clear_other_waypoints:String(!add), destination_id:String(id) });
-    const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + tok.access_token } });
-    if (r.status === 401 || r.status === 403){ cfg.wpOk = false; saveCfg(); toast('CCP refused: log in again to allow "Set destination".', true); return; }
-    if (!r.ok) throw new Error('ESI ' + r.status);
-    toast(add ? `Waypoint added in game: ${name} (${tok.charName}).` : `Destination set in game: ${name} (${tok.charName}).`);
+    const galaxy = window.AnoikisGalaxy;
+    if (mode && !galaxy?.planDestination) throw new Error('Reload the map to enable destination routing.');
+    const plan = mode ? await galaxy.planDestination(id, mode) : null;
+    const showRoute = () => galaxy?.route(id, !!add, plan);
+    if (!tok){ showRoute(); toast('Demo: route to ' + name + ' shown on the galaxy.'); return; }
+    const waypoints = plan?.waypoints || [id];
+    if (waypoints.length){
+      await ensureToken();
+      for (const waypoint of waypoints){
+        const q = new URLSearchParams({ add_to_beginning:'false', clear_other_waypoints:String(!add && sent === 0), destination_id:String(waypoint) });
+        const r = await fetch(`${ESI}/ui/autopilot/waypoint/?${q}`, { method:'POST', headers:{ Authorization:'Bearer ' + tok.access_token } });
+        if (r.status === 401 || r.status === 403){ cfg.wpOk = false; saveCfg(); throw new Error('CCP refused the waypoint. Log in again to allow Set destination.'); }
+        if (!r.ok) throw new Error('EVE waypoint request failed (HTTP ' + r.status + ').');
+        sent++;
+      }
+    }
     showRoute();
-  }catch(e){ toast('Could not set the destination: ' + e.message + '. Is the character in game?', true); }
+    if (mode === 'wh') toast(waypoints.length ? 'Waypoint set to ' + plan.entranceName + '. Cross the wormhole there.' : 'You are at the wormhole entrance. Cross it manually.');
+    else toast((add ? 'Waypoint added in game: ' : 'Destination set in game: ') + name + ' (' + tok.charName + ').');
+  }catch(e){ toast(e.message + (sent ? ' Waypoints sent before the error: ' + sent + '.' : ''), true); }
+  finally{ destinationBusy = false; }
 }
 async function tokenRequest(params){
   const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams(params) });
@@ -3339,7 +3388,7 @@ async function handleCallback(){
     if (!saved.alt){ cfg.wpOk = hasScope(t, WP_SCOPE); delete cfg.wantWaypoint; saveCfg(); }
     try{ localStorage.removeItem('whmap.loginWp'); localStorage.removeItem('whmap.wpTried'); }catch(e){}
     let pend = null; try{ pend = JSON.parse(sessionStorage.getItem('whmap.pendDest') || 'null'); sessionStorage.removeItem('whmap.pendDest'); }catch(e){}
-    if (pend && Date.now() - pend.t < 10 * 60e3){ if (hasScope(tok, WP_SCOPE)) setTimeout(() => setDestination(pend.id, pend.add), 1500); else setTimeout(wpHelp, 1500); }
+    if (pend && Date.now() - pend.t < 10 * 60e3){ if (hasScope(tok, WP_SCOPE)) setTimeout(() => setDestination(pend.id, pend.add, pend.mode), 1500); else setTimeout(wpHelp, 1500); }
     if (jbAsk && !saved.alt){
       if (jbAllowed(tok)){ cfg.wantJb = true; saveCfg(); setTimeout(() => loadJumpBridges(true), 1500); }
       else { delete cfg.wantJb; jbOn = false; cfg.showJb = false; saveCfg(); renderJbBtn(); setTimeout(jbHelp, 1500); }
@@ -5681,6 +5730,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
 /* Passerelle en lecture seule pour la vue galaxie (galaxy.js) */
 window.AnoikisBridge = Object.freeze({
   chain: () => map.nodes, links: () => map.links, me: () => me.current,
+  saferRoute: saferDestinationRoute,
+  publicRouteLinks: () => HUB_IDS.flatMap(id => hubConns(id).map(c => ({ a:id, b:c.sys }))),
   overviewScope: () => overview ? overview.selected || 'all' : null,
   // pilots with the map open (others and their tracked characters) + your own tracked characters; you are drawn apart ("YOU")
   pilots: () => {
@@ -6073,7 +6124,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=29-hub-widgets"></script>
+<script src="galaxy.js?v=30-destination-modes"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
