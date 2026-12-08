@@ -1840,7 +1840,7 @@ let mapOwnerName = '';
 
 
 function renderOverviewWidget(){
-  const allowed = !!fb && overviewUid === fb.uid;
+  const allowed = !!fb && SITE_CHARS.includes(fb.uid) && overviewUid === fb.uid;
   $('#globalChainWidget').hidden = !allowed;
   $('#globalChainFilter').hidden = !overview;
   $('#globalChainToggle').textContent = overview ? 'Single map' : 'All chains';
@@ -2024,7 +2024,7 @@ async function connectShared(){
     const mo = await lockResolve();
     if (check !== overviewCheck) return;
     if (mo) slot.mapOwner = mo;
-    if (liveMode() && await openOverview(check)) return;
+    if (liveMode() && SITE_CHARS.includes(fb.uid) && await openOverview(check)) return;
     if (check !== overviewCheck) return;
     if (!mo){ lockState = 'noaccess'; map = emptyMap(); $('#btnAccess').hidden = true; setSync('err', 'No access'); renderLock(); renderAll(); return; }
     slot.mapOwner = mo;
@@ -5144,14 +5144,12 @@ const readerTypes = { character:'Character', corporation:'Corporation', alliance
 function renderChainSharing(owner){
   const sections = [];
   if (liveMode() && owner === fb.uid && isMapOwner) sections.push([owner, 'Share this chain', 'mapReaders/' + owner]);
-  if (liveMode() && fb.uid === SITE_LOCK?.owner) sections.push(['', 'View all maps', 'globalReaders']);
   chainSharing.hidden = !sections.length;
   chainSharing.replaceChildren();
   for (const [mapOwner, title, path] of sections){
     const panel = document.createElement('div');
     panel.innerHTML = `<h3>${title}</h3>
       <form class="row"><label>Type <select name="type">${Object.entries(readerTypes)
-        .filter(([type]) => mapOwner || type === 'character')
         .map(([type, label]) => `<option value="${type}">${label}</option>`).join('')}</select></label>
       <label>EVE name <input name="name" required maxlength="120" autocomplete="off"></label>
       <button type="submit">Search</button></form>
