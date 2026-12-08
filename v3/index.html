@@ -1106,7 +1106,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 
 
   <div class="hgroup hmenu" data-menu="admin" id="adminMenu" hidden>
-    <button type="button" class="hm-btn" id="adminToggle" aria-label="ADMIN" aria-expanded="false" aria-controls="hm-admin"><span class="hl">Admin</span><span class="hm-sum">Administration</span><span class="chev" aria-hidden="true">▾</span></button>
+    <div class="hb"><button type="button" id="adminToggle" aria-expanded="false" aria-controls="hm-admin">ADMIN</button></div>
     <div class="hm-pop" id="hm-admin" hidden>
       <button type="button" data-window="globalChainWidget" aria-expanded="false" hidden>Vue globale</button>
       <button type="button" data-admin-action="btnAccess" hidden>Accès et administration des cartes</button>
@@ -5834,9 +5834,9 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){
   const menus = [...document.querySelectorAll('.hmenu')];
-  const close = except => menus.forEach(m => { if (m === except) return; m.querySelector('.hm-btn').setAttribute('aria-expanded', 'false'); m.querySelector('.hm-pop').hidden = true; });
+  const close = except => menus.forEach(m => { if (m === except) return; m.querySelector('.hm-btn, #adminToggle').setAttribute('aria-expanded', 'false'); m.querySelector('.hm-pop').hidden = true; });
   menus.forEach(m => {
-    const b = m.querySelector('.hm-btn'), pop = m.querySelector('.hm-pop');
+    const b = m.querySelector('.hm-btn, #adminToggle'), pop = m.querySelector('.hm-pop');
     b.addEventListener('click', e => { e.stopPropagation(); const open = pop.hidden; close(m); pop.hidden = !open; b.setAttribute('aria-expanded', String(open));
       if (open){ const r = pop.getBoundingClientRect(); pop.style.left = r.right > innerWidth - 8 ? 'auto' : ''; pop.style.right = r.right > innerWidth - 8 ? '-1px' : ''; const f = pop.querySelector('input:not([type=checkbox]),button'); if (f && m.dataset.menu === 'nav') f.focus(); if (m.dataset.menu === 'admin') pop.querySelector('button:not([hidden]):not(:disabled)')?.focus(); } });
     // une action du menu le referme (sauf saisie)
