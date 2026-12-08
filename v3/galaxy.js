@@ -102,7 +102,6 @@
         <label class="gx-all"><input type="checkbox" id="gxKChain"> Always show kills in my chain (W-space too)</label>
         <label class="gx-all"><input type="checkbox" id="gxKNpc"> Include kills by NPCs</label>
         <label class="gx-all gx-kwin">Show each kill on the map for <input type="number" id="gxKWin" min="1" max="120" step="1" inputmode="numeric" aria-label="Minutes a kill stays on the map"> minutes</label>
-        <label class="gx-all gx-kwin">Map kill alert popup <input type="number" id="gxKillDuration" min="3" max="120" step="1" inputmode="numeric" aria-label="Map kill alert popup duration in seconds"> s</label>
         <div class="gx-kst" id="gxKSt"></div>
         <div class="gx-klist" id="gxKList"></div>
       </div>
@@ -1425,35 +1424,72 @@
   const lkSeen = new Set(), typeName = {};
   let lkSeq = 0, lkT = 0, lkRun = false, lkErr = '', lkSteps = 0, tnBusy = false;
   const lkEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-  const seqNow = async () => { const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' }); if (!r.ok) throw new Error(r.status); return (await r.json()).sequence | 0; };
-  async function lkStart(){
-    if (lkRun) return; lkRun = true;
-    try{ lkSeq = Math.max(0, (await seqNow()) - 60); lkErr = ''; }   // au départ : les ~60 derniers kills publiés
-    catch(e){ lkRun = false; const lim = String(e && e.message) === '429'; lkErr = lim ? 'zKillboard asks to slow down, retrying in a minute…' : 'zKillboard unreachable, retrying…'; renderLk(); clearTimeout(lkT); lkT = setTimeout(lkStart, lim ? 60000 : 30000); return; }
-    lkStep();
+  const LK_IDLE = 30000, LK_CATCHUP = 1000, LK_SEQUENCE_CHECK = 120000;
+  let lkGeneration = 0, lkLatest = 0, lkSequenceChecked = 0, lkRetryAt = 0;
+  async function seqNow(){
+    const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' });
+    if (!r.ok) throw r;
+    return (await r.json()).sequence | 0;
   }
-  function lkStop(){ lkRun = false; clearTimeout(lkT); }
-  async function lkStep(){
-    if (!lkRun) return;
-    let wait = 250;                               // 4 lectures / s au plus, pour rattraper (zKillboard limite les requêtes) ; ensuite 1 lecture / 10 s en attente
+  function lkBackoff(error){
+    const header = error?.headers?.get('Retry-After');
+    const retry = !header ? 0 : /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+    const limited = error?.status === 429 || error?.status === 403;
+    const wait = Math.max(limited ? 120000 : LK_IDLE, retry || 0);
+    lkRetryAt = Date.now() + wait;
+    lkErr = limited ? 'zKillboard is limiting requests, retrying later…' : 'zKillboard unreachable, retrying…';
+    renderLk();
+    return wait;
+  }
+  function lkStart(){
+    if (lkRun) return;
+    lkRun = true;
+    const generation = ++lkGeneration;
+    lkSeq = 0;
+    lkSequenceChecked = 0;
+    if (lkRetryAt > Date.now()) lkT = setTimeout(() => lkStep(generation), lkRetryAt - Date.now());
+    else lkStep(generation);
+  }
+  function lkStop(){ lkRun = false; lkGeneration++; clearTimeout(lkT); }
+  async function lkStep(generation){
+    if (generation !== lkGeneration) return;
+    let wait = LK_IDLE;
     try{
-      const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
-      if (r.ok){
-        lkAdd(await r.json()); lkSeq++; lkErr = '';
-        // onglet resté en veille longtemps : on saute au présent plutôt que de tout relire
-        if (++lkSteps % 100 === 0){ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 60; }
-      } else if (r.status === 404){
-        const s = await seqNow();
-        if (s >= lkSeq){ lkSeq++; } else wait = 10000;   // trou dans la numérotation, ou rien de neuf : on revient voir zKillboard dans 10 s
-      } else if (r.status === 429){ wait = 60000; lkErr = 'zKillboard asks to slow down, retrying in a minute…'; renderLk(); }
-      else { lkSeq++; }
-    }catch(e){ wait = 15000; lkErr = 'zKillboard unreachable, retrying…'; renderLk(); }
-    if (lkRun){ clearTimeout(lkT); lkT = setTimeout(lkStep, wait); }
+      if (!lkSeq){
+        const latest = await seqNow();
+        if (generation !== lkGeneration) return;
+        lkLatest = latest;
+        lkSequenceChecked = Date.now();
+        lkSeq = Math.max(1, latest - 60);
+        wait = LK_CATCHUP;
+      } else {
+        const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
+        if (generation !== lkGeneration) return;
+        if (r.ok){
+          const kill = await r.json();
+          if (generation !== lkGeneration) return;
+          lkAdd(kill);
+          lkSeq++;
+          lkSteps++;
+          wait = LK_CATCHUP;
+        } else if (r.status === 404){
+          if (Date.now() - lkSequenceChecked >= LK_SEQUENCE_CHECK){
+            const latest = await seqNow();
+            if (generation !== lkGeneration) return;
+            lkLatest = latest;
+            lkSequenceChecked = Date.now();
+          }
+          if (lkLatest - lkSeq > 1500) lkSeq = lkLatest - 60;
+          else if (lkLatest > lkSeq) lkSeq++;
+        } else throw r;
+      }
+      if (lkErr){ lkErr = ''; renderLk(); }
+    } catch (error){
+      if (generation !== lkGeneration) return;
+      wait = lkBackoff(error);
+    }
+    lkT = setTimeout(() => lkStep(generation), wait);
   }
-  document.addEventListener('visibilitychange', async () => {
-    if (document.visibilityState !== 'visible' || !lkRun) return;
-    try{ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 60; }catch(e){}
-  });
   function lkAdd(j){
     const e = j && j.esi; if (!e || !j.killmail_id || lkSeen.has(j.killmail_id)) return;
     lkSeen.add(j.killmail_id);
@@ -1564,8 +1600,6 @@
     hud.querySelector('#gxKChain').checked = lkCfg.chain;
     hud.querySelector('#gxKNpc').checked = lkCfg.npc;
     const wi = hud.querySelector('#gxKWin'); if (document.activeElement !== wi) wi.value = Math.round(lkWin() / 60000);
-    const duration = hud.querySelector('#gxKillDuration');
-    if (document.activeElement !== duration) duration.value = B()?.alarmSeconds('kill') ?? 15;
     hud.querySelectorAll('#gxKRange [data-r]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === lkCfg.range)));
     const onMap = lkMatched(), list = lkAll(), c = lkCache.ctx || lkCtx(), now = Date.now();
     hud.querySelector('#gxKCount').textContent = lkCfg.on ? `(${onMap.length} on map · ${list.length})` : '(off)';
@@ -1594,7 +1628,6 @@
     else if (x.id === 'gxKChain') lkCfg.chain = x.checked;
     else if (x.id === 'gxKNpc') lkCfg.npc = x.checked;
     else if (x.id === 'gxKWin'){ const v = Math.round(Number(x.value)); if (!(v >= 1)){ x.value = Math.round(lkWin() / 60000); return; } lkCfg.win = Math.min(120, v); x.value = lkCfg.win; }
-    else if (x.id === 'gxKillDuration'){ x.value = B()?.saveAlarmSeconds('kill', x.valueAsNumber) ?? 15; return; }
     else return;
     lkSave(); lkCache.t = 0; renderLk(); kick(); draw();
   });

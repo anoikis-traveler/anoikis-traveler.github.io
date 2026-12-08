@@ -1747,13 +1747,13 @@ function toast(msg, err, duration = err ? 6500 : 3000){
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', duration);
 }
-const alarmDurationKeys = {intel:'anoikis.alarmToastSeconds.intel', kill:'anoikis.alarmToastSeconds.kill'};
+const alarmDurationKeys = {intel:'anoikis.alarmToastSeconds.intel'};
 const alarmDurations = {intel:15, kill:15};
 function updateAlarmSeconds(kind, value){
   if (Number.isFinite(value)) alarmDurations[kind] = Math.max(3, Math.min(120, Math.round(value)));
   return alarmDurations[kind];
 }
-for (const kind of Object.keys(alarmDurations)){
+for (const kind of Object.keys(alarmDurationKeys)){
   try{
     const saved = localStorage.getItem(alarmDurationKeys[kind])
       ?? (kind === 'intel' ? localStorage.getItem('anoikis.alarmToastSeconds') : null);
@@ -6073,11 +6073,11 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=24-roll10"></script>
+<script src="galaxy.js?v=25-poll30"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
-<script src="asset-route-widget.js?v=4"></script>
+<script src="asset-route-widget.js?v=5"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){

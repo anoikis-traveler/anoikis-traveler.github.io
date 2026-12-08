@@ -20,7 +20,7 @@
   const fmt = n => Math.round(n).toLocaleString('en-US');
   const toast = (m, e) => { const b = B(); if (b) b.toast(m, e); };
   const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-  const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[], skipSys:[], full:true, sec:'hs', radOn:false, rad:10, only:0 }, store.get('route.cfg', {}));
+  const CFG = Object.assign({ char:'', mode:'region', ret:false, start:'', skip:[], skipSys:[], skipStations:[], full:true, sec:'hs', radOn:false, rad:10, only:0 }, store.get('route.cfg', {}));
   const radius = () => CFG.radOn ? Math.max(1, Math.min(99, Number(CFG.rad) || 10)) : Infinity;   // rayon en sauts autour du départ, toutes régions confondues
   const saveCfg = () => store.set('route.cfg', CFG);
 
@@ -138,15 +138,15 @@
   }
 
   /* ---------- Plan ---------- */
-  function plan(data, start, mode, ret, skip, skipSys){
-    const stops = new Map(), off = new Map(), ignored = { notHS:0, unknown:0, unreachable:0, far:0, list:[] }, R = radius();
+  function plan(data, start, mode, ret, skip, skipSys, skipStations){
+    const stops = new Map(), off = new Map(), offStations = new Map(), ignored = { notHS:0, unknown:0, unreachable:0, far:0, list:[] }, R = radius();
     for (const [stId, cnt] of data.perStation){ const i = data.info.get(stId); if (!i){ ignored.unknown++; continue; }
       if (!allowed(i.sys)){ ignored.notHS++; ignored.list.push(`${i.name.split(' - ')[0]} (${secTxt(secOf(i.sys))})`); continue; }
       if (D(start, i.sys) === Infinity){ ignored.unreachable++; continue; }
       if (D(start, i.sys) > R){ ignored.far++; continue; }
       if (CFG.only && regionOf(i.sys) !== CFG.only){ ignored.otherReg = (ignored.otherReg || 0) + 1; continue; }
       if (skip.has(regionOf(i.sys))) continue;
-      const into = skipSys.has(i.sys) ? off : stops;
+      const into = skipSys.has(i.sys) ? off : skipStations.has(stId) ? offStations : stops;
       const s = into.get(i.sys) || { sys:i.sys, stations:[] }, ld = data.load.get(stId) || { vol:0, ships:0, unk:0, isk:0 };
       s.stations.push({ id:stId, name:i.name, items:cnt, vol:ld.vol, ships:ld.ships, unk:ld.unk, isk:ld.isk || 0 }); into.set(i.sys, s); }
     const groups = new Map();
@@ -160,7 +160,7 @@
       legs.push({ region:bg, origin, seq, jumps:seq.reduce((m, x) => m + x.jumps, 0) });
     }
     let back = null; if (ret && cur !== start){ const p = pathBetween(cur, start); back = { jumps:p.length - 1, path:p }; }
-    return { legs, back, total:legs.reduce((m, l) => m + l.jumps, 0) + (back ? back.jumps : 0), off:[...off.values()], stops:stops.size, stations:[...stops.values()].reduce((m, s) => m + s.stations.length, 0), ignored };
+    return { legs, back, total:legs.reduce((m, l) => m + l.jumps, 0) + (back ? back.jumps : 0), off:[...off.values()], offStations:[...offStations.values()].flatMap(s => s.stations), stops:stops.size, stations:[...stops.values()].reduce((m, s) => m + s.stations.length, 0), ignored };
   }
 
   /* ---------- Points de passage dans le jeu ---------- */
@@ -191,13 +191,16 @@
   const sysLoad = st => st.stations.reduce((o, x) => ({ vol:o.vol + (x.vol || 0), ships:o.ships + (x.ships || 0), unk:o.unk + (x.unk || 0), isk:o.isk + (x.isk || 0) }), { vol:0, ships:0, unk:0, isk:0 });
   const volTxt = x => `${m3(x.vol || 0)} m³${x.unk ? '+' : ''}`;
   const pathTxt = p => p.map(sy => `<span style="color:${secColor(secOf(sy))}">${esc(nameOf(sy))}</span>`).join(' → ');
-  function stationMarkup(station){
+  function stationMarkup(station, included = true){
     return `<details class="ar-station" data-inventory="${station.id}">
       <summary><b>${esc(station.name)}</b> <span class="dim">· ${fmt(station.items)} stacks · ${isk(station.isk)} ISK est.</span></summary>
+      <label class="ar-station-toggle"><input type="checkbox" data-skipstation="${station.id}"${included ? ' checked' : ''} aria-label="Include ${esc(station.name)} as a waypoint"> Include waypoint</label>
       <div class="ar-stock"></div>
     </details>`;
   }
   function showPlan(P, start, data){
+    const openStations = new Set([...out.querySelectorAll('[data-inventory][open]')].map(el => el.dataset.inventory));
+    const openStops = new Set([...out.querySelectorAll('.ar-stop[open]')].map(el => el.dataset.system));
     let n = 0;
     const lowSys = new Set(), nullSys = new Set();
     for (const p of P.legs.flatMap(l => l.seq.map(x => x.path)).concat(P.back ? [P.back.path] : [])) for (const sy of p){ const v = secOf(sy); if (v != null && v < 0.45) (v > 0 ? lowSys : nullSys).add(sy); }
@@ -207,19 +210,20 @@
       <div class="ar-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>stops</span></div><div><b>${isk(all.isk)}</b><span>ISK est.</span></div><div><b>${volTxt(all).replace(' m³', '')}</b><span>m³${all.ships ? ` · ${all.ships} ship${all.ships > 1 ? 's' : ''}` : ''}</span></div></div>
       <p class="ar-meta">From <b style="color:${secColor(secOf(start))}">${esc(nameOf(start))}</b> · ${SEC_TXT[CFG.sec]}${CFG.only ? ` · ${esc(regionName(CFG.only))} only` : ''}${CFG.radOn ? ` · within ${radius()} j` : ''}${CFG.ret ? ' · back to start' : ''} · ${fmt(data.total)} assets read${data.demo ? ' · <b class="ar-demo">demo data</b>' : ''}</p>
       ${lowSys.size || nullSys.size ? `<div class="ar-warn">⚠ Leaves high-sec: ${lowSys.size ? `${lowSys.size} low-sec` : ''}${lowSys.size && nullSys.size ? ' and ' : ''}${nullSys.size ? `${nullSys.size} null-sec` : ''} system(s) on the way.</div>` : ''}
-      <div class="row ar-send"><button type="button" class="primary small" id="arWpAll" title="Clears your waypoints in EVE and sends the whole route">⤳ Send route to EVE</button><button type="button" class="small" id="arCopy">Copy</button>
+      <div class="row ar-send"><button type="button" class="primary small" id="arWpAll"${P.stations ? '' : ' disabled'} title="Clears your waypoints in EVE and sends the whole route">⤳ Send route to EVE</button><button type="button" class="small" id="arCopy">Copy</button>
         <label title="EVE plans each leg with your own autopilot setting. Sending every system keeps you on this route."><input type="checkbox" id="arFull"${CFG.full ? ' checked' : ''}> every system</label></div>
       ${P.legs.map((l, li) => `<div class="ar-leg">
         <div class="ar-lh"><b>${l.region ? esc(regionName(l.region)) : 'All regions'}</b><span>${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${l.jumps} j</span>${P.legs.length > 1 ? `<button type="button" class="small" data-wpleg="${li}" title="Clears your waypoints and sends this region">⤳</button>` : ''}</div>
-        ${l.seq.map(x => { const ld = sysLoad(x.stop); return `<details class="ar-stop"><summary>
+        ${l.seq.map(x => { const ld = sysLoad(x.stop); return `<details class="ar-stop" data-system="${x.stop.sys}"${openStops.has(String(x.stop.sys)) || x.stop.stations.some(st => openStations.has(String(st.id))) ? ' open' : ''}><summary>
           <input type="checkbox" checked data-skipsys="${x.stop.sys}" title="Untick to leave this system out" aria-label="Go to ${esc(nameOf(x.stop.sys))}"><span class="ar-n">${++n}</span>
           <span class="ar-sys"><i style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</i> <b>${esc(nameOf(x.stop.sys))}</b><small>${isk(ld.isk)} ISK · ${volTxt(ld)}${ld.ships ? ` · ${ld.ships} ship${ld.ships > 1 ? 's' : ''}` : ''}</small></span>
           <span class="ar-j">${x.jumps} j</span><button type="button" class="small" data-wpstop="${x.stop.stations[0].id}" data-wpl="${esc(x.stop.stations[0].name)}" title="Set this station as your destination in EVE">⤳</button></summary>
-          <div class="ar-det">${x.stop.stations.map(stationMarkup).join('')}<div class="ar-path">${pathTxt(x.path)}</div></div></details>`; }).join('')}
+          <div class="ar-det">${x.stop.stations.map(st => stationMarkup(st)).join('')}<div class="ar-path">${pathTxt(x.path)}</div></div></details>`; }).join('')}
       </div>`).join('')}
       ${P.back ? `<div class="ar-leg"><div class="ar-lh"><b>Back to the start</b><span>${P.back.jumps} j</span></div><div class="ar-path">${pathTxt(P.back.path)}</div></div>` : ''}
       ${P.off.length ? `<div class="ar-leg ar-off"><div class="ar-lh"><b>Left out by you</b><span>${P.off.length}</span><button type="button" class="small" id="arOffAll">All back</button></div>
         ${P.off.map(st => `<label class="ar-offi"><input type="checkbox" data-skipsys="${st.sys}"><i style="color:${secColor(secOf(st.sys))}">${secTxt(secOf(st.sys))}</i> ${esc(nameOf(st.sys))}<small>${isk(sysLoad(st).isk)} ISK</small></label>`).join('')}</div>` : ''}
+      ${P.offStations.length ? `<div class="ar-leg ar-off"><div class="ar-lh"><b>Stations left out</b><span>${P.offStations.length}</span></div>${P.offStations.map(st => stationMarkup(st, false)).join('')}</div>` : ''}
       ${(bad.notHS || bad.far || bad.otherReg || bad.unreachable || bad.unknown || data.structures || data.inSpace || data.safety) ? `<details class="ar-left"><summary>Not on the route</summary>
         ${bad.notHS ? `<div>${bad.notHS} station(s) outside the systems allowed: ${esc(bad.list.slice(0, 8).join(', '))}${bad.list.length > 8 ? '…' : ''}</div>` : ''}
         ${bad.otherReg ? `<div>${bad.otherReg} station(s) in other regions</div>` : ''}
@@ -231,13 +235,25 @@
     out.querySelectorAll('[data-skipsys]').forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { const sy = Number(c.dataset.skipsys), set = new Set(CFG.skipSys || []);
       if (c.checked) set.delete(sy); else set.add(sy); CFG.skipSys = [...set]; saveCfg(); replan(); }; });
     const oa = $('#arOffAll'); if (oa) oa.onclick = () => { CFG.skipSys = []; saveCfg(); replan(); };
-    out.querySelectorAll('[data-inventory]').forEach(details => details.addEventListener('toggle', () => {
-      const target = details.querySelector('.ar-stock');
-      if (!details.open || target.childElementCount) return;
-      const inventory = data.load.get(Number(details.dataset.inventory))?.inventory;
-      const items = inventory ? [...inventory.values()].sort((a,b) => b.value - a.value || a.name.localeCompare(b.name)) : [];
-      target.innerHTML = items.length ? `<table aria-label="Station inventory"><thead><tr><th>Item</th><th>Qty</th><th>ISK est.</th></tr></thead><tbody>${items.map(item => `<tr><td>${esc(item.name)}${item.copy ? ' (BPC)' : ''}</td><td>${fmt(item.quantity)}</td><td>${item.value > 0 ? isk(item.value) : '—'}</td></tr>`).join('')}</tbody></table>` : '<span class="dim">No inventory available.</span>';
-    }));
+    out.querySelectorAll('[data-skipstation]').forEach(input => input.onchange = () => {
+      const id = Number(input.dataset.skipstation);
+      const excluded = new Set(CFG.skipStations || []);
+      if (input.checked) excluded.delete(id); else excluded.add(id);
+      CFG.skipStations = [...excluded];
+      saveCfg();
+      replan();
+      out.querySelector('[data-skipstation="' + id + '"]')?.focus();
+    });
+    out.querySelectorAll('[data-inventory]').forEach(details => {
+      details.open = openStations.has(details.dataset.inventory);
+      details.addEventListener('toggle', () => {
+        const target = details.querySelector('.ar-stock');
+        if (!details.open || target.childElementCount) return;
+        const inventory = data.load.get(Number(details.dataset.inventory))?.inventory;
+        const items = inventory ? [...inventory.values()].sort((a,b) => b.value - a.value || a.name.localeCompare(b.name)) : [];
+        target.innerHTML = items.length ? `<table aria-label="Station inventory"><thead><tr><th>Item</th><th>Qty</th><th>ISK est.</th></tr></thead><tbody>${items.map(item => `<tr><td>${esc(item.name)}${item.copy ? ' (BPC)' : ''}</td><td>${fmt(item.quantity)}</td><td>${item.value > 0 ? isk(item.value) : '—'}</td></tr>`).join('')}</tbody></table>` : '<span class="dim">No inventory available.</span>';
+      });
+    });
     $('#arWpAll').onclick = () => sendWaypoints(wpList(P.legs.flatMap(l => l.seq), P.back));
     out.querySelectorAll('[data-wpleg]').forEach(b => b.onclick = () => sendWaypoints(wpList(P.legs[Number(b.dataset.wpleg)].seq, null)));
     out.querySelectorAll('[data-wpstop]').forEach(b => b.onclick = e => { e.preventDefault(); sendWaypoints([{ id:Number(b.dataset.wpstop), label:b.dataset.wpl }]); });
@@ -270,10 +286,10 @@
   }
   function replan(){
     if (!STATE) return;
-    const P = plan(STATE.data, STATE.start, CFG.mode, CFG.ret, new Set(CFG.skip), new Set(CFG.skipSys || []));
+    const P = plan(STATE.data, STATE.start, CFG.mode, CFG.ret, new Set(CFG.skip), new Set(CFG.skipSys || []), new Set(CFG.skipStations || []));
     if (modal.classList.contains('open')) return reviewPlan(P);
-    if (!P.legs.length && !P.off.length && CFG.only){ out.innerHTML = `<div class="empty">No assets in ${esc(regionName(CFG.only))}${CFG.radOn ? ` within ${radius()} jumps` : ''} in the systems allowed.</div>`; return; }
-    if (!P.legs.length && !P.off.length){ out.innerHTML = CFG.radOn && P.ignored.far && !STATE.regions.length ? `<div class="empty">No assets within ${radius()} jumps of ${esc(nameOf(STATE.start))}: widen the radius.</div>` : '<div class="empty">No region selected: tick at least one above.</div>'; return; }
+    if (!P.legs.length && !P.off.length && !P.offStations.length && CFG.only){ out.innerHTML = `<div class="empty">No assets in ${esc(regionName(CFG.only))}${CFG.radOn ? ` within ${radius()} jumps` : ''} in the systems allowed.</div>`; return; }
+    if (!P.legs.length && !P.off.length && !P.offStations.length){ out.innerHTML = CFG.radOn && P.ignored.far && !STATE.regions.length ? `<div class="empty">No assets within ${radius()} jumps of ${esc(nameOf(STATE.start))}: widen the radius.</div>` : '<div class="empty">No region selected: tick at least one above.</div>'; return; }
     if (!STATE.ok){ out.innerHTML = `<div class="ar-wait"><p>Route ready: <b>${P.stops} stop${P.stops > 1 ? 's' : ''}</b>, ${fmt(P.total)} jumps. Check it and validate it.</p><button type="button" class="primary" id="arReview">Review &amp; validate the route</button></div>`; $('#arReview').onclick = openReview; return; }
     showPlan(P, STATE.start, STATE.data);
     const rv = document.createElement('div'); rv.className = 'row'; rv.innerHTML = '<button type="button" class="small" id="arReview">Review the route</button>'; out.prepend(rv); $('#arReview').onclick = openReview;
