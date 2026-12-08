@@ -227,7 +227,7 @@
   function hexA(h, a){ const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
 
   /* ---------- Superposition : chaîne et pilotes ---------- */
-  let overlay = { chain:[], me:-1, meId:null, pilots:[], chains:[], nodes:{}, sig:'' };
+  let overlay = { chain:[], me:-1, meId:null, pilots:[], chains:[], entrances:new Map(), nodes:{}, sig:'' };
   const J_CLS = new Set(['C1','C2','C3','C4','C5','C6','THERA','C13','DRIFT']);
   const CLS_COL = { C1:WH_COL.C1, C2:WH_COL.C2, C3:WH_COL.C3, C4:WH_COL.C4, C5:WH_COL.C5, C6:WH_COL.C6, THERA:WH_COL.Thera, C13:WH_COL.C13, DRIFT:WH_COL.Drifter, POCH:'#d65a9a', HS:'#4ecef8', LS:'#dc6d07', NS:'#bb1116' };
   const CLS_DEF = Object.assign({}, CLS_COL);
@@ -312,6 +312,24 @@
     if (b && b.saveChainNames && canonNames(obj) !== canonNames(shared)) b.saveChainNames(obj);
     return all;
   }
+  function chainEntrances(chains, idx){
+    const entrances = new Map(), counted = new Set();
+    for (const chain of chains){
+      const exits = new Set(chain.exits);
+      if (chain.hubK) exits.add(chain.hubId);
+      for (const link of chain.links){
+        if (link.type === 'gate' || counted.has(link)) continue;
+        const a = String(link.a), b = String(link.b);
+        const system = exits.has(a) ? a : exits.has(b) ? b : null;
+        if (system === null) continue;
+        const index = idx[system];
+        if (index == null || index < 0 || ISWH[index]) continue;
+        counted.add(link);
+        entrances.set(index, (entrances.get(index) || 0) + 1);
+      }
+    }
+    return entrances;
+  }
   function readOverlay(){
     const b = B(); if (!b) return false;
     const nodes = b.chain() || {}, links = b.links() || {}, pilots = b.pilots() || {}, meId = b.me();
@@ -322,7 +340,8 @@
     for (const [id, n] of Object.entries(nodes)){ if (!n) continue; const i = chainIndex(n, id); idx[id] = i; if (i >= 0) chain.push(i); }
     const ps = [];
     for (const p of Object.values(pilots)){ if (!p || p.sys == null) continue; const i = idx[p.sys] ?? chainIndex(nodes[p.sys], p.sys); ps.push([i, p.name || '', String(p.sys)]); }
-    overlay = { chain, idx, me: meId != null ? (idx[meId] ?? chainIndex(nodes[meId], meId)) : -1, meId: meId != null ? String(meId) : null, pilots:ps, nodes, chains:nameChains(buildChains(nodes, links, meId)), sig };
+    const chains = nameChains(buildChains(nodes, links, meId));
+    overlay = { chain, idx, me: meId != null ? (idx[meId] ?? chainIndex(nodes[meId], meId)) : -1, meId: meId != null ? String(meId) : null, pilots:ps, nodes, chains, entrances:chainEntrances(chains, idx), sig };
     renderChainList();
     return true;
   }
@@ -377,7 +396,7 @@
     if (anim) anim(now);
     draw(now);
     // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
-    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || ALERTS.size || lkFresh() || focusChain() || shownChains().some(c => c.exits.length)) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || ALERTS.size || lkFresh() || focusChain() || (overlay.entrances.size || shownChains().some(c => c.exits.length))) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
   }
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
@@ -627,6 +646,39 @@
     draw();
   }
   const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
+  function drawChainEntrances(now, underPanel, rad){
+    ctx.save();
+    for (const [index, count] of overlay.entrances){
+      if (!VIS[index] || underPanel(index)) continue;
+      const sx = SX[index], sy = SY[index];
+      const distance = Math.max(rad(index) + 13, count * 2.7);
+      const phase = reduced ? 0.6 : (1 + Math.sin(now / 310 + index * 0.43)) / 2;
+      for (let n = 0; n < count; n++){
+        const angle = -Math.PI / 4 + n * 2 * Math.PI / count;
+        const x = sx + Math.cos(angle) * distance, y = sy + Math.sin(angle) * distance;
+        const dot = 3.5 + phase * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(x, y);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#77f9e3';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, dot + 3, 0, 2 * Math.PI);
+        ctx.fillStyle = '#0a1922';
+        ctx.fill();
+        ctx.strokeStyle = '#77f9e3';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, dot, 0, 2 * Math.PI);
+        ctx.fillStyle = '#d6fff5';
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawPanel(chains, T, z, room, rad, FC){
     boxHits = []; cases = [];
     if (!chains.length && !expandKey) return;   // aucune chaîne cochée : panneau W-space masqué
