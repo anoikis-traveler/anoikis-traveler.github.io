@@ -1418,7 +1418,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
       <div id="liveStats"><span class="empty">Loading…</span></div>
       <p class="note">Counted from the open connections of your live map server, refreshed every 15 s while this window is open. No cap on simultaneous connections; the free daily quota of Cloudflare is the only limit.</p>
     </div>
-    <div class="row"><button type="button" id="closeAccess">Close</button></div>
+    <div class="row"><button type="button" data-map-request>Request a map</button><button type="button" id="closeAccess">Close</button></div>
   </div>
 </div>
 
@@ -1450,6 +1450,27 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="postits"></div>
+<div class="modal" id="mapRequestDialog" role="dialog" aria-modal="true" aria-labelledby="mapRequestTitle">
+  <div class="panel">
+    <h2 id="mapRequestTitle">Request a free map</h2>
+    <p id="mapRequestStatus" role="status"></p>
+    <button type="button" class="primary" id="mapRequestLogin" hidden>Log in with EVE</button>
+    <form id="mapRequestForm" hidden>
+      <label class="f">Request for
+        <select name="type"><option value="character">My character</option><option value="corporation">My corporation</option><option value="alliance">My alliance</option></select>
+      </label>
+      <label class="f">Map name (optional)<input name="name" maxlength="100"></label>
+      <label class="f">Message to the site owner (optional)<textarea name="message" maxlength="500" rows="3"></textarea></label>
+      <p class="note">Log in with the EVE character who will manage the map. Group requests use that character’s EVE affiliation.</p>
+      <button type="submit" class="primary">Send request</button>
+    </form>
+    <div class="row">
+      <button type="button" id="mapRequestRefresh" hidden>Refresh status</button>
+      <button type="button" id="mapRequestOpenMap" hidden>Open my map</button>
+      <button type="button" id="mapRequestClose">Close</button>
+    </div>
+  </div>
+</div>
 <div class="modal" id="postitDlg" role="dialog" aria-modal="true" aria-labelledby="postitTitle">
   <div class="mbox">
     <h2 id="postitTitle">📌 Post-it</h2>
@@ -2970,13 +2991,80 @@ async function toggleJb(){
   toast('Loading your jump bridges…');
   await loadJumpBridges(false);
 }
+
+const requestDialog = $('#mapRequestDialog'), requestForm = $('#mapRequestForm');
+const requestStatus = $('#mapRequestStatus');
+function showMapRequest(record){
+  const status = record?.status;
+  requestForm.hidden = status === 'pending' || status === 'approved';
+  $('#mapRequestRefresh').hidden = status !== 'pending';
+  $('#mapRequestOpenMap').hidden = status !== 'approved';
+  requestStatus.textContent = status === 'pending' ? 'Request sent. It is awaiting approval.'
+    : status === 'approved' ? 'Your map is ready.'
+    : status === 'refused' ? 'The previous request was declined. You can submit a new request.'
+    : 'Signed in as ' + (fb?.name || tok?.charName || 'your EVE character') + '.';
+}
+async function refreshMapRequest(){
+  requestForm.hidden = true;
+  $('#mapRequestRefresh').hidden = true;
+  $('#mapRequestOpenMap').hidden = true;
+  $('#mapRequestLogin').hidden = !!tok;
+  if (!tok){ requestStatus.textContent = 'Sign in with the EVE character who will own the map.'; return; }
+  if (!liveMode()){ requestStatus.textContent = 'The map request service is unavailable.'; return; }
+  requestStatus.textContent = 'Checking your request…';
+  try{
+    await ensureFb();
+    await liveOpen();
+    const response = await liveSend({ op:'mapRequestStatus' });
+    showMapRequest(response.data);
+  }catch(e){
+    requestStatus.textContent = e.message;
+    $('#mapRequestRefresh').hidden = false;
+  }
+}
+function openMapRequest(){
+  $('#access').classList.remove('open');
+  requestDialog.classList.add('open');
+  refreshMapRequest();
+}
+function closeMapRequest(){
+  requestDialog.classList.remove('open');
+  sess.del('whmap.requestOpen');
+  const url = new URL(location.href);
+  if (url.searchParams.has('request-map')){
+    url.searchParams.delete('request-map');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
+}
+document.addEventListener('click', event => { if (event.target.closest('[data-map-request]')) openMapRequest(); });
+$('#mapRequestClose').addEventListener('click', closeMapRequest);
+requestDialog.addEventListener('keydown', event => { if (event.key === 'Escape') closeMapRequest(); });
+$('#mapRequestRefresh').addEventListener('click', refreshMapRequest);
+$('#mapRequestLogin').addEventListener('click', () => { sess.set('whmap.requestOpen', '1'); login(); });
+$('#mapRequestOpenMap').addEventListener('click', async () => {
+  closeMapRequest();
+  overviewChoice = 'single';
+  slot.mapOwner = fb.uid;
+  saveCfg();
+  await connectShared(); renderAll(); center();
+});
+requestForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = requestForm.querySelector('button[type=submit]');
+  const fields = Object.fromEntries(new FormData(requestForm));
+  button.disabled = true;
+  try{
+    await liveOpen();
+    const reply = await liveSend({ op:'submitMapRequest', ...fields });
+    showMapRequest(reply.data);
+  }catch(e){ requestStatus.textContent = e.message; }
+  finally{ button.disabled = false; }
+});
+
 function getMapHtml(){
-  return `<h4>🗺️ Want your own map?</h4><ol>
-<li>Log in to EVE with the character that will <b>own</b> your group's map (usually your corporation's director).</li>
-<li>From that character, send a <b>private EVE mail</b> to <b>Sava Yesh</b> with the subject <b>Map request</b>.</li>
-<li>You will get an EVE mail back once it is approved. Then open <b>${esc(location.host)}</b> and log in with that character: your own map opens automatically.</li>
-<li>Invite your group from <i>Access</i>: up to <b>10 characters</b> per map.</li></ol>
-<p class="gm-note">Free. Each map is private: no one else sees it. Places are limited, so requests are approved by hand.</p>`;
+  return `<h4>Want your own map?</h4>
+    <p>Request a free map for yourself, your corporation or your alliance.</p>
+    <button type="button" class="primary" data-map-request>Request a map</button>`;
 }
 function fillGetMap(){
   const h = getMapHtml();
@@ -5358,6 +5446,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
   }
   await loadSiteLock();
   if (!SITE_LOCK) handleConfigLink(); else if (/#config=/.test(location.hash)) history.replaceState(null, '', appUrl);
+  if (new URLSearchParams(location.search).has('request-map')) sess.set('whmap.requestOpen', '1');
   await handleCallback();
   if (tok && cloudReady() && (!fb || fb.uid !== 'eve-' + tok.charId)){
     try{ await cloudLogin(); }catch(e){ toast(e.message, true); }
@@ -5365,6 +5454,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
   map = locked() && !(tok && fb) ? emptyMap() : normalize(store.get(cacheKey(), null));
   await connectShared();
   renderAll(); center(); renderLock();
+  if (sess.get('whmap.requestOpen') === '1') openMapRequest();
   loadWhData(); loadActivity();
   setInterval(() => { loadActivity(); if (!drag) render(); renderPilots(); renderKillAlarms(); }, 30000);
   setTimeout(pollKills, 4000); setInterval(pollKills, 2 * 60000);
