@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump planner · Anoikis Traveler</title>
+<meta name="description" content="EVE Online jump planner: the jump route of a capital ship, jump freighter, Rorqual or Black Ops between two systems, with fuel, jump fatigue, waiting time, and a 3D map of every system in range.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../appraisal/app.css?v=3">
+<style>
+.good{color:var(--ok)} .r{text-align:right} .tw{overflow-x:auto}
+table.compact td,table.compact th{padding:5px 9px;white-space:nowrap}
+table.compact tbody tr{cursor:pointer} table.compact tbody tr:hover td{background:var(--panel-2)} table.compact tbody tr.on td{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--accent)}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}.kpis>div{flex:1 1 140px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 12px}.kpis small{display:block;color:var(--dim);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}.kpis b{font-size:19px;font-family:var(--mono)}
+.warn{color:var(--warn)} .bad{color:var(--bad)}
+main{max-width:none!important;grid-template-columns:minmax(300px,380px) minmax(0,1fr)!important}
+@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr)!important}.left{position:static!important;max-height:none!important}}
+.mapbox{position:relative;border:1px solid var(--line);border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#0f1830 0%,#070a12 75%);margin:12px 0;overflow:hidden}
+.mapbox canvas{display:block;width:100%;height:560px;cursor:grab;touch-action:none}
+.mapbox canvas.drag{cursor:grabbing}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
+.mapbar label{flex-direction:row!important;gap:5px!important;align-items:center;color:var(--text)!important}
+.mapbar select{padding:3px 6px}
+#hov{position:absolute;left:10px;bottom:10px;max-width:70%;background:rgba(7,10,18,.88);border:1px solid var(--line);border-radius:5px;padding:6px 10px;font-size:13px;pointer-events:none}
+#hov button{pointer-events:auto}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 10px;border-top:1px solid var(--line);font-size:12.5px;background:var(--panel)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.rules{font-size:12.5px;color:var(--dim);line-height:1.5;margin-top:10px}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.rbox{border:2px solid var(--line);border-radius:10px;padding:12px 12px 4px;margin:0 0 14px}.rbox .kpis{margin-top:0}.rtitle{font:700 15px 'Saira Condensed','Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.rmain{border-color:#3d6fb5;background:rgba(61,111,181,.10)}.rmain .rtitle{color:#7fb0ee}.ralt{border-color:var(--accent,#f2a74b);background:rgba(242,167,75,.09)}.ralt .rtitle{color:var(--accent,#f2a74b)}
+details.ralt>summary{list-style:none;cursor:pointer}details.ralt>summary::-webkit-details-marker{display:none}
+details.ralt .chev{display:inline-block;transition:transform .2s}details.ralt[open] .chev{transform:rotate(90deg)}
+details.ralt:not([open]){padding-bottom:2px}details.ralt .altHint{font:400 12px 'IBM Plex Sans',sans-serif;letter-spacing:0;text-transform:none;margin-left:auto}
+.save{margin:0 0 10px;padding:8px 12px;border-radius:6px;background:rgba(242,167,75,.18);border:1px solid var(--accent,#f2a74b);font-size:15px}.save b{color:var(--accent,#f2a74b);font-size:17px}
+</style>
+</head>
+<body><script src="/site-nav.js?v=33"></script>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Jump planner</h2>
+      <div class="opts">
+        <label style="grid-column:1/-1">Piloting character
+          <select id="pilot"><option value="">(none: enter the skills by hand)</option></select></label>
+        <div id="pilotSt" class="dim" style="grid-column:1/-1;font-size:12.5px;line-height:1.45"></div>
+        <label style="grid-column:1/-1">Ship
+          <select id="ship"></select></label>
+        <label>Jump Drive Calibration<select id="jdc"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+        <label>Jump Fuel Conservation<select id="jfc"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+        <label id="jfL">Jump Freighters skill<select id="jfs"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
+        <label>Current jump fatigue (min)<input id="fat0" type="number" min="0" step="1" value="0"></label>
+        <label id="hsL" style="grid-column:1/-1" title="Jump freighters and black ops can take stargates through high-sec between two jumps: a regional gate can save many light-years">High-sec stargate jumps you accept (max)<input id="hsg" type="number" min="0" max="30" step="1" value="8"></label>
+        <label id="altL" style="grid-column:1/-1" title="Each time, the planner also checks whether a route with fewer jumps, or with the same number of jumps and at least 40 % fewer isotopes, exists through a few high-sec stargate jumps (stargates never leave high-sec), and suggests it">Suggest a route with fewer jumps or fewer isotopes if it needs at most (high-sec gate jumps)<input id="alt" type="number" min="0" max="30" step="1" value="6"></label>
+        <label style="grid-column:1/-1">From<input id="from" list="sysl" placeholder="system name" autocomplete="off"></label>
+        <label style="grid-column:1/-1">To (optional: leave empty to see only the range)<input id="to" list="sysl" placeholder="system name" autocomplete="off"></label>
+        <label style="grid-column:1/-1">Optimise for
+          <select id="mode"><option value="jumps">Fewest jumps</option><option value="fat">Lowest jump fatigue (shortest total waiting)</option><option value="dist">Shortest total distance (least fuel)</option></select></label>
+        <div style="grid-column:1/-1"><span style="font-size:12.5px;color:var(--dim)">Systems never to use (jumps or gates)</span>
+          <div style="display:flex;gap:6px;margin-top:4px"><input id="avIn" list="sysl" placeholder="add a system…" autocomplete="off" style="flex:1"><button type="button" class="small" id="avAdd">Add</button></div>
+          <div id="avList" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"></div></div>
+      </div>
+      <datalist id="sysl"></datalist>
+      <div class="go"><button type="button" class="primary" id="go">Plan the jumps</button> <button type="button" id="clr" title="Empty the route and the two systems">Clear the route</button> <span class="dim" id="st"></span></div>
+    </section>
+    <aside data-ad="tool" aria-label="Advertisement" hidden style="margin:12px 0 0;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px">Advertisement</span><div class="ad-in"></div></aside>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="empty"><h3>How far can you jump, and how fast?</h3><p>Pick a ship and the system you start from: the 3D map shows every system inside your jump range, whatever its region. Add a destination to get the jump-by-jump route with the fuel, the fatigue and the time to wait between jumps.</p></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="/ads.js?v=5"></script>
+<script src="jp.js?v=19"></script>
+</body>
+</html>

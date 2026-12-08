@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../gate.js?v=8"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset route · Anoikis Traveler</title>
+<meta name="description" content="EVE Online: the shortest trip through every station where your character has assets, region by region: high-sec only, or with low-sec and null-sec.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../appraisal/app.css?v=3">
+</head>
+<body><script src="/site-nav.js?v=33"></script>
+
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Asset route</h2>
+      <div class="opts">
+        <label style="grid-column:1/-1">Character
+          <select id="char"></select>
+          <span id="charSt" class="dim" style="font-size:11.5px"></span>
+          <button type="button" class="small" id="allow" style="align-self:flex-start;margin-top:2px">Allow the assets access (EVE login)</button>
+        </label>
+        <label style="grid-column:1/-1">Starting system <span style="font-size:11.5px">(empty: where your character is now)</span>
+          <input id="startIn" list="sysList" placeholder="e.g. Jita" autocomplete="off">
+          <datalist id="sysList"></datalist>
+        </label>
+        <label style="grid-column:1/-1">Compute
+          <span class="seg" role="group" aria-label="Mode"><button type="button" data-mode="region">Region by region</button><button type="button" data-mode="all">All at once</button></span>
+        </label>
+        <label style="grid-column:1/-1">Systems allowed
+          <span class="seg" role="group" aria-label="Systems allowed"><button type="button" data-sec="hs" title="Stations and paths in high-sec only (0.5 and up)">High-sec only</button><button type="button" data-sec="ls" title="Also low-sec stations, and shorter paths through low-sec">+ Low-sec</button><button type="button" data-sec="ns" title="Also null-sec stations and paths. Wormhole space stays left out">+ Null-sec</button></span>
+        </label>
+        <label class="chk" style="grid-column:1/-1"><input id="ret" type="checkbox"> Come back to the starting system</label>
+      </div>
+      <div class="go"><button type="button" class="primary" id="go">Read my assets &amp; find the route</button> <span class="dim" id="st"></span></div>
+      <p class="hint">Every NPC station where the character has assets, in the systems allowed above: the other stations are left out, and so are all the paths through them. Wormhole space is always left out.</p>
+
+      <div id="regBox" hidden style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"></div>    </section>
+    <aside data-ad="tool" aria-label="Advertisement" hidden style="margin:12px 0 0;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px">Advertisement</span><div class="ad-in"></div></aside>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="empty"><h3>Pick up everything in the shortest way</h3><p>The site reads the assets of your character, keeps the stations in the systems you allow (high-sec only by default) and finds the shortest trip through them, region after region.</p></div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="/ads.js?v=5"></script>
+<script src="route.js?v=6"></script>
+</body>
+</html>
