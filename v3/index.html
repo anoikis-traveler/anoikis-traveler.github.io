@@ -273,6 +273,10 @@ label.f{display:grid;gap:4px;font-size:12px;color:var(--dim)}
 .postit button{all:unset;position:absolute;top:6px;width:24px;height:24px;display:grid;place-items:center;font:16px/1 sans-serif;color:rgba(45,42,28,.55);cursor:pointer;border-radius:3px}
 .postit button:hover{color:#2d2a1c;background:rgba(0,0,0,.08)}
 .postit .pi-t{white-space:pre-wrap}
+.postit .pi-h{cursor:grab;touch-action:none;user-select:none;min-height:20px}
+.postit .pi-h:active{cursor:grabbing}
+.postit .pi-h:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.postit.pi-moved{position:absolute;margin:0;transform:none}
 .postit .pi-x{right:6px} .postit .pi-e{right:32px}
 @keyframes piIn{from{opacity:0;transform:scale(.85) rotate(-7deg)}}
 #postitDlg textarea{width:100%;min-height:140px;font:16px/1.4 "Segoe Print","Comic Sans MS",cursive;background:#fff59a;color:#2d2a1c;border:0;padding:12px;box-sizing:border-box}
@@ -1687,7 +1691,15 @@ function liveOpen(){
       try{
         const a = await liveSend({ op:'auth', token:tok.access_token }, ws);
         live.uid = a.uid; live.name = a.name; live.backoff = 1000;
-        clearInterval(live.pingT); live.pingT = setInterval(() => { try{ if (ws.readyState === 1) ws.send('ping'); }catch(e){} }, 45000);
+        clearInterval(live.pingT);
+        let lastAffiliation = Date.now();
+        live.pingT = setInterval(() => {
+          if (ws.readyState !== 1) return;
+          try{ ws.send('ping'); }catch(e){}
+          if (Date.now() - lastAffiliation < 13 * 60e3) return;
+          lastAffiliation = Date.now();
+          liveSend({ op:'refreshChainAffiliation' }, ws).catch(() => {});
+        }, 45000);
         res();
         if (live.sub) liveSend({ op:'sub', map:live.sub }).catch(liveSubFail);
       }catch(e){ if (live.ws === ws){ live.ws = null; live.ready = null; } rej(new Error('Live server refused the login: ' + e.message)); try{ ws.close(); }catch(x){} }
@@ -1696,6 +1708,7 @@ function liveOpen(){
       if (ev.data === 'pong') return;
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
       if (m.id != null){ const w = live.wait.get(m.id); if (w){ live.wait.delete(m.id); m.ok ? w.res(m) : w.rej(Object.assign(new Error(m.error || 'Refused'), { status:m.status })); } return; }
+      if (m.ev === 'chainRevoked'){ liveSubFail({ status:403 }); return; }
       if (m.ev && live.onEv) live.onEv(m);
     };
     ws.onclose = () => {
@@ -1729,7 +1742,18 @@ async function liveCall(method, path, body){
   return op === 'get' ? (r.data ?? null) : (body ?? null);
 }
 function liveSubFail(e){
-  if (e && e.status === 403){ live.sub = null; setSync('err', 'Access removed'); toast('The owner of this map removed your access.', true); }
+  if (e?.status !== 403) return;
+  live.sub = null; live.onEv = null;
+  clearTimeout(persistT);
+  store.del(cacheKey());
+  map = emptyMap(); sel = null; lastSelKey = '';
+  lockState = 'noaccess';
+  setSync('err', 'Access removed');
+  renderLock(); renderAll();
+  toast('You no longer have access to this map.', true);
+  slot.mapOwner = ''; saveCfg();
+  connectShared().then(() => { renderAll(); center(); }).catch(() => {});
+
 }
 function liveClose(){
   live.sub = null; live.onEv = null;
@@ -3360,7 +3384,7 @@ function whoSpans(textEl, items, prefix){
 }
 let hubSyncT = null;
 /* ---------- Post-it au milieu de l'écran : personnel (ce navigateur) ou pour tous (enregistré dans la carte, data/postit) ---------- */
-const PI_KEY = 'anoikis.postit', PI_SEEN = 'anoikis.postit.seen';
+const PI_KEY = 'anoikis.postit', PI_SEEN = 'anoikis.postit.seen', PI_POSITION = 'anoikis.postit.position';
 const piMapKey = () => (shared() && slot.mapOwner) || 'local';
 const piWhen = t => { if (!t) return ''; const d = new Date(t), today = new Date().toDateString() === d.toDateString();
   return (today ? '' : d.toLocaleDateString('en-GB', { day:'2-digit', month:'short' }) + ' ') + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }); };
@@ -3369,11 +3393,12 @@ function renderPostits(){
   const out = [], me = store.get(PI_KEY, null), all = shared() ? map.postit : null;
   if (me && me.text && !me.hidden) out.push({ kind:'me', ...me });
   if (all && all.text && (store.get(PI_SEEN, {}) || {})[piMapKey()] !== all.t) out.push({ kind:'all', ...all });
-  const sig = JSON.stringify(out); if (sig === renderPostits.sig) return; renderPostits.sig = sig;
+  const sig = JSON.stringify([piMapKey(), out]); if (sig === renderPostits.sig) return; renderPostits.sig = sig;
   box.innerHTML = out.map(p => `<div class="postit ${p.kind}" role="note" aria-label="${p.kind === 'all' ? 'Post-it for all players' : 'Personal post-it'}">
-    <span class="pi-h">${p.kind === 'all' ? 'For all' + (p.by ? ' · ' + esc(p.by) : '') : 'Personal'}${p.t ? ' · ' + piWhen(p.t) : ''}</span>
+    <span class="pi-h" tabindex="0" role="button" aria-label="Move post-it with the arrow keys" title="Drag to move. Keyboard: use the arrow keys.">${p.kind === 'all' ? 'For all' + (p.by ? ' · ' + esc(p.by) : '') : 'Personal'}${p.t ? ' · ' + piWhen(p.t) : ''}</span>
     <button type="button" class="pi-e" data-pe="${p.kind}" title="Edit" aria-label="Edit this post-it">✎</button>
     <button type="button" class="pi-x" data-px="${p.kind}" title="Hide (it comes back if it is changed)" aria-label="Hide this post-it">✕</button><div class="pi-t">${esc(p.text)}</div></div>`).join('');
+  for (const note of box.children) moveablePostit(note, note.classList.contains('all') ? 'all:' + piMapKey() : 'me');
   box.querySelectorAll('[data-pe]').forEach(b => b.addEventListener('click', () => openPostit(b.dataset.pe)));
   box.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.px === 'me'){ const me = store.get(PI_KEY, null); if (me) store.set(PI_KEY, { ...me, hidden:true }); }
@@ -3381,6 +3406,49 @@ function renderPostits(){
     renderPostits();
   }));
 }
+function placePostit(note, x, y){
+  note.classList.add('pi-moved');
+  const left = Math.round(Math.max(0, Math.min(x, innerWidth - note.offsetWidth)));
+  const top = Math.round(Math.max(0, Math.min(y, innerHeight - note.offsetHeight)));
+  note.style.left = left + 'px';
+  note.style.top = top + 'px';
+  return { x:left, y:top };
+}
+function moveablePostit(note, key){
+  const handle = note.querySelector('.pi-h');
+  const saved = (store.get(PI_POSITION, {}) || {})[key];
+  if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) placePostit(note, saved.x, saved.y);
+  const position = () => note.classList.contains('pi-moved')
+    ? { x:note.offsetLeft, y:note.offsetTop }
+    : { x:note.getBoundingClientRect().left, y:note.getBoundingClientRect().top };
+  const save = coordinates => store.set(PI_POSITION, { ...(store.get(PI_POSITION, {}) || {}), [key]:coordinates });
+  let drag;
+  handle.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    handle.setPointerCapture(event.pointerId);
+    drag = { id:event.pointerId, x:event.clientX, y:event.clientY, origin:position() };
+  };
+  handle.onpointermove = event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (drag.latest || Math.abs(dx) + Math.abs(dy) >= 4) drag.latest = placePostit(note, drag.origin.x + dx, drag.origin.y + dy);
+  };
+  handle.onlostpointercapture = event => {
+    if (drag?.id !== event.pointerId) return;
+    if (drag.latest) save(drag.latest);
+    drag = null;
+  };
+  handle.onkeydown = event => {
+    const direction = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1] }[event.key];
+    if (!direction) return;
+    event.preventDefault(); event.stopPropagation();
+    const origin = position(), step = event.shiftKey ? 40 : 12;
+    save(placePostit(note, origin.x + direction[0] * step, origin.y + direction[1] * step));
+  };
+}
+window.addEventListener('resize', () => {
+  for (const note of document.querySelectorAll('#postits .pi-moved')) placePostit(note, note.offsetLeft, note.offsetTop);
+});
 const piCanAll = () => shared() && canEdit();
 function piFill(kind){
   const dlg = $('#postitDlg'); dlg.classList.toggle('all', kind === 'all');
@@ -4661,6 +4729,7 @@ async function openAccess(){
   $('#btnDelMap').hidden = !(SITE_LOCK && sel.value === fb.uid && fb.uid !== SITE_LOCK.owner && isMapOwner);   // la carte du site ne se supprime pas
   if (document.activeElement !== $('#mapTitle')) $('#mapTitle').value = map.title || '';
   $('#aclBox').hidden = !mine;
+  renderChainSharing(sel.value);
   const lim = aclLimit();
   renderNewTab(sel);
   renderNewMap().catch(() => {});
@@ -4708,6 +4777,81 @@ async function loadAcl(){
       catch(e){ toast('Removal refused by the database.', true); }
     }));
   }catch(e){ box.innerHTML = '<span class="badline">Cannot read the list: check the Firebase rules (Help).</span>'; }
+}
+const chainSharing = document.createElement('section');
+chainSharing.className = 'box';
+chainSharing.hidden = true;
+$('#aclBox').after(chainSharing);
+const readerTypes = { character:'Character', corporation:'Corporation', alliance:'Alliance' };
+function renderChainSharing(owner){
+  const sections = [];
+  if (liveMode() && owner === fb.uid && isMapOwner) sections.push([owner, 'Share this chain', 'mapReaders/' + owner]);
+  if (liveMode() && fb.uid === SITE_LOCK?.owner) sections.push(['', 'View all maps', 'globalReaders']);
+  chainSharing.hidden = !sections.length;
+  chainSharing.replaceChildren();
+  for (const [mapOwner, title, path] of sections){
+    const panel = document.createElement('div');
+    panel.innerHTML = `<h3>${title}</h3>
+      <form class="row"><label>Type <select name="type">${Object.entries(readerTypes)
+        .filter(([type]) => mapOwner || type === 'character')
+        .map(([type, label]) => `<option value="${type}">${label}</option>`).join('')}</select></label>
+      <label>EVE name <input name="name" required maxlength="120" autocomplete="off"></label>
+      <button type="submit">Search</button></form>
+      <div class="row"></div><div role="status"></div><ul></ul>`;
+    chainSharing.append(panel);
+    const form = panel.querySelector('form'), results = form.nextElementSibling;
+    const status = results.nextElementSibling, list = panel.querySelector('ul');
+    const render = entries => {
+      list.replaceChildren();
+      for (const [key, name] of Object.entries(entries || {}).sort((a, b) => a[1].localeCompare(b[1]))){
+        const [type, target] = key.split('-');
+        const row = document.createElement('li');
+        row.append(`${name} (${readerTypes[type]}) `);
+        const button = document.createElement('button');
+        button.type = 'button'; button.textContent = 'Revoke';
+        button.onclick = () => update(button, { type, target, remove:true });
+        row.append(button); list.append(row);
+      }
+    };
+    async function update(button, fields){
+      button.disabled = true;
+      status.textContent = '';
+      try{
+        await liveOpen();
+        const response = await liveSend({ op:'shareChain', map:mapOwner, ...fields });
+        render(response.data); results.replaceChildren();
+        status.textContent = fields.remove ? 'Access revoked.' : 'Read access granted.';
+      }catch(e){ status.textContent = e.message; }
+      finally{ button.disabled = false; }
+    }
+    form.addEventListener('input', () => { results.replaceChildren(); });
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      const type = form.elements.type.value, name = form.elements.name.value.trim();
+      if (!name) return;
+      const submit = form.querySelector('button');
+      submit.disabled = true; results.replaceChildren(); status.textContent = 'Searching EVE…';
+      try{
+        const response = await fetch(ESI + '/universe/ids/', {
+          method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify([name])
+        });
+        if (!response.ok) throw new Error('EVE search unavailable (' + response.status + ')');
+        const data = await response.json();
+        if (type !== form.elements.type.value || name !== form.elements.name.value.trim()) { status.textContent = ''; return; }
+        const matches = data[{ character:'characters', corporation:'corporations', alliance:'alliances' }[type]] || [];
+        status.textContent = matches.length ? 'Select an entry to grant read access.' : 'No match. Enter the full EVE name.';
+        for (const match of matches){
+          const button = document.createElement('button');
+          button.type = 'button'; button.textContent = 'Grant access to ' + match.name;
+          button.onclick = () => update(button, { type, target:String(match.id), name:match.name });
+          results.append(button);
+        }
+      }catch(e){ status.textContent = e.message; }
+      finally{ submit.disabled = false; }
+    };
+    panel.hidden = true;
+    fbReq('GET', path).then(entries => { render(entries); panel.hidden = false; }).catch(() => {});
+  }
 }
 $('#btnAccess').addEventListener('click', openAccess);
 /* Suppression de sa propre carte (pas celle du site) : accès de tous les joueurs, contenu, puis la carte elle-même */
