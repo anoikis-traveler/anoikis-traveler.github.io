@@ -977,12 +977,12 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #jpCard .fs-load{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 .fsw .fs-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 
-/* Compact launchers, with the ad in its own row below the map. */
-#stage{--tools-width:145px;display:grid;grid-template-columns:var(--tools-width) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;position:relative}
+/* Compact launchers and a footer overlay that leaves the map grid intact. */
+#stage{--tools-width:145px;display:grid;grid-template-columns:var(--tools-width) minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative}
 #stage.tools-collapsed{--tools-width:36px}
 #stage #dockLeft{grid-area:1/1;display:flex;flex-direction:column!important;background:var(--panel-solid);border-right:1px solid var(--line);min-height:0}
 #stage #mapwrap{grid-area:1/2;min-width:0}
-#stage #dockBottom{grid-area:2/1/3/3;justify-self:end;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;width:min(350px,100%);box-sizing:border-box;position:sticky;bottom:0;z-index:20;background:var(--panel-solid);border-top:1px solid var(--line);min-width:0}
+#stage #dockBottom{position:absolute;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;width:min(350px,100%);box-sizing:border-box;z-index:20;background:var(--panel-solid);border-top:1px solid var(--line);min-width:0}
 #stage #dockBottom [data-wid="support"]{min-width:0;clip-path:none;box-shadow:none;border:0}
 #stage #dockBottom [data-wid="support"] .w-head{min-height:0;padding:4px 10px;cursor:default}
 #stage #dockBottom [data-wid="support"] .w-head h2{font-size:11px}
