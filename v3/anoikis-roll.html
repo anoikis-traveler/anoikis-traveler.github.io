@@ -69,7 +69,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 <div class="layout">
 <section class="wormhole">
 <h2>Wormhole</h2>
-<label>Préréglage<select id="preset"><option value="">Personnalisé</option><option value="2000">B274 / C247</option></select></label>
+<label>Type de wormhole<select id="preset" aria-describedby="presetHint"><option value="">Personnalisé</option></select><small id="presetHint" aria-live="polite"></small></label>
 <div class="pair">
 <label>Masse nominale (M kg)<input id="nominal" type="number" step="any" min="0" value="2000"></label>
 <label>Limite par saut (M kg)<input id="limit" type="number" step="any" min="0" value="375"></label>
@@ -104,12 +104,127 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 <div class="ship-options" id="options"></div>
 </section>
 </div>
-<footer>Le calcul suppose une variation initiale de ±10 %, sans régénération ni passage imprévu. Vérifie l’état du trou après chaque saut. La durée de vie et la polarisation peuvent aussi affecter le retour. <a href="https://wiki.eveuniversity.org/Wormhole">Mécaniques des wormholes</a></footer>
+<footer>Le calcul suppose une variation initiale de ±10 %, sans régénération ni passage imprévu. Vérifie l’état du trou après chaque saut. La durée de vie et la polarisation peuvent aussi affecter le retour. <a href="https://wiki.eveuniversity.org/Wormhole">Mécaniques des wormholes</a> · <a href="https://github.com/wanderer-industries/wanderer/blob/main/priv/repo/data/wormholes.json">Catalogue Wanderer</a></footer>
 </main>
 <script>
 const ranges = {fresh:[1,1], stable:[0.5,1], shrink:[0.1,0.5], crit:[0,0.1]};
 const el = id => document.getElementById(id);
 const format = new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 3});
+// Wanderer wormholes.json, the source used by the map. Masses converted from kg to M kg.
+const presets = {
+  A009: [500, 5, true],
+  A239: [2000, 375],
+  A641: [2000, 1000],
+  A982: [3000, 375],
+  B041: [3000, 375, true],
+  B274: [2000, 375],
+  B449: [2000, 1000],
+  B520: [3000, 375, true],
+  B735: [750, 375],
+  C008: [1000, 5, true],
+  C125: [1000, 62],
+  C140: [3300, 1350],
+  C247: [2000, 375],
+  C248: [3300, 1350, true],
+  C391: [3300, 1000, true],
+  C414: [750, 375],
+  C729: [1000, 1000],
+  D364: [1000, 375],
+  D382: [2000, 375],
+  D792: [3000, 1000],
+  D845: [5000, 375, true],
+  E004: [1000, 5, true],
+  E175: [2000, 375],
+  E545: [2000, 375],
+  E587: [3000, 1000],
+  F135: [750, 375],
+  F216: [1000, 375],
+  F353: [100, 62],
+  G008: [1000, 5, true],
+  G024: [2000, 375],
+  H121: [500, 62],
+  H296: [3300, 2000],
+  H900: [3000, 375],
+  I078: [100, 62],
+  I182: [2000, 375],
+  J244: [1000, 62],
+  J377: [1000, 62],
+  J492: [100, 62],
+  K329: [3000, 375],
+  K346: [3000, 375],
+  L005: [1000, 5, true],
+  L031: [3000, 1000],
+  L477: [2000, 375],
+  L614: [1000, 62],
+  L687: [100, 62],
+  M001: [1000, 5, true],
+  M164: [2000, 375],
+  M267: [1000, 375],
+  M555: [3000, 1000],
+  M609: [1000, 62],
+  N062: [3000, 375],
+  N110: [1000, 62],
+  N290: [3000, 375],
+  N432: [3300, 2000],
+  N766: [2000, 375],
+  N770: [3000, 375],
+  N944: [3300, 2000],
+  N968: [2000, 375],
+  O128: [1000, 375, true],
+  O477: [2000, 375],
+  O546: [100, 62],
+  O883: [1000, 62],
+  P060: [500, 62],
+  Q003: [1000, 5, true],
+  Q063: [500, 62],
+  Q317: [500, 62],
+  R051: [3000, 1000],
+  R081: [1000, 375],
+  R259: [750, 375],
+  R474: [3000, 375],
+  R943: [750, 375],
+  S047: [3000, 375],
+  S199: [3300, 2000],
+  S804: [1000, 62],
+  S877: [750, 375],
+  T405: [2000, 375],
+  T458: [500, 62],
+  U210: [3000, 375],
+  U319: [3300, 2000, true],
+  U372: [1000, 375],
+  U574: [3000, 375],
+  V283: [3000, 1000],
+  V301: [500, 62],
+  V753: [3300, 2000],
+  V898: [2000, 375],
+  V911: [3300, 2000],
+  V928: [750, 375],
+  W237: [3300, 2000],
+  X450: [1000, 62],
+  X702: [1000, 375],
+  X877: [2000, 375],
+  Y683: [2000, 375],
+  Y790: [500, 62],
+  Z006: [1000, 5, true],
+  Z060: [1000, 62],
+  Z142: [3300, 2000],
+  Z457: [2000, 375],
+  Z647: [500, 62],
+  Z971: [100, 62]
+};
+const preset = el('preset');
+for (const code of [...Object.keys(presets), 'K162'].sort()) {
+  preset.add(new Option(code === 'K162' ? 'K162 · sortie générique' : code, code));
+}
+
+function showPresetHint() {
+  const code = preset.value;
+  el('presetHint').textContent = code === 'K162'
+    ? 'Choisis le type affiché à l’autre extrémité ou saisis les deux masses si tu les connais.'
+    : presets[code]?.[2]
+      ? 'Ce wormhole régénère sa masse. La régénération est exclue de cette estimation.'
+      : '';
+}
 
 function remainingMass(nominal, state, used) {
   const [lowFraction, highFraction] = ranges[state];
@@ -183,7 +298,7 @@ function render() {
   const showNote = message => el('note').textContent = message;
   if (!Number.isFinite(nominal) || nominal <= 0 ||
       usedInput.validity.badInput || (used !== null && (!Number.isFinite(used) || used < 0))) {
-    showNote('Saisis une masse nominale positive et une masse passée valide.');
+    showNote(preset.value === 'K162' ? 'La masse d’un K162 dépend du type du wormhole à l’autre extrémité.' : 'Saisis une masse nominale positive et une masse passée valide.');
     return;
   }
   const interval = remainingMass(nominal, el('state').value, used);
@@ -269,14 +384,20 @@ function renderShipOptions(options, low, high, limit, cold, hot) {
   }
 }
 
-el('preset').addEventListener('change', event => {
-  if (!event.target.value) return;
-  el('nominal').value = event.target.value;
-  el('limit').value = 375;
+preset.addEventListener('change', () => {
+  const masses = presets[preset.value];
+  if (masses || preset.value === 'K162') {
+    el('nominal').value = masses?.[0] ?? '';
+    el('limit').value = masses?.[1] ?? '';
+  }
+  showPresetHint();
   render();
 });
 document.querySelectorAll('#nominal, #limit, #used, #state').forEach(input => input.addEventListener('input', () => {
-  if (input.id === 'nominal' || input.id === 'limit') el('preset').value = '';
+  if (input.id === 'nominal' || input.id === 'limit') {
+    preset.value = '';
+    showPresetHint();
+  }
   render();
 }));
 el('addShip').addEventListener('click', () => {
