@@ -1439,7 +1439,7 @@
   function lkStop(){ lkRun = false; clearTimeout(lkT); }
   async function lkStep(){
     if (!lkRun) return;
-    let wait = 250;                               // 4 lectures / s au plus, pour rattraper (zKillboard limite les requêtes) ; ensuite 1 lecture / 30 s en attente
+    let wait = 250;                               // 4 lectures / s au plus, pour rattraper (zKillboard limite les requêtes) ; ensuite 1 lecture / 10 s en attente
     try{
       const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
       if (r.ok){
@@ -1448,7 +1448,7 @@
         if (++lkSteps % 100 === 0){ const s = await seqNow(); if (s - lkSeq > 1500) lkSeq = s - 60; }
       } else if (r.status === 404){
         const s = await seqNow();
-        if (s >= lkSeq){ lkSeq++; } else wait = 30000;   // trou dans la numérotation, ou rien de neuf : on revient voir zKillboard dans 30 s
+        if (s >= lkSeq){ lkSeq++; } else wait = 10000;   // trou dans la numérotation, ou rien de neuf : on revient voir zKillboard dans 10 s
       } else if (r.status === 429){ wait = 60000; lkErr = 'zKillboard asks to slow down, retrying in a minute…'; renderLk(); }
       else { lkSeq++; }
     }catch(e){ wait = 15000; lkErr = 'zKillboard unreachable, retrying…'; renderLk(); }

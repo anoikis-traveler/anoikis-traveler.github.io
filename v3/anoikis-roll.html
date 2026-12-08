@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AnoikisTraveler · Calculateur de roll</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#0a1018;color:#e5edf5}
+body{margin:0;background:radial-gradient(ellipse at 75% 0%,#153738 0%,transparent 55%)}
+main{max-width:970px;margin:auto;padding:clamp(20px,5vw,64px) 20px}
+header p{color:#7ee9cc;font-weight:650;margin:0} h1{font-size:clamp(2rem,6vw,4rem);line-height:1.04;margin:.25em 0 .4em;letter-spacing:-.055em}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px}
+section{background:#121c28;border:1px solid #2a3d4d;border-radius:18px;padding:22px;min-width:0}
+h2{font-size:1.12rem;margin:0 0 16px} h3{font-size:1rem}
+label{display:block;color:#d0dde9;font-size:.92rem;margin:0 0 13px}
+input,select{box-sizing:border-box;width:100%;margin-top:5px;padding:10px;background:#0b141e;border:1px solid #43576a;border-radius:8px;color:inherit;font:inherit}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+small,footer,header span,.muted{color:#a7bacb} .value{font-size:clamp(1.7rem,4vw,2.7rem);font-weight:750;line-height:1.15;color:#7ee9cc;overflow-wrap:anywhere}
+.gauge{height:8px;background:#293b4b;border-radius:8px;position:relative;margin:16px 0}
+.gauge span{position:absolute;height:100%;background:#7ee9cc;border-radius:8px}
+.options{display:grid;gap:8px} .option{background:#0b141e;border-radius:8px;padding:9px 12px}
+.option strong{display:block} .danger{color:#ffb19b}
+footer{margin-top:20px;font-size:.88rem} a{color:#7ee9cc}
+@media(max-width:680px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><p>AnoikisTraveler / EVE Online</p><h1>Calculateur de roll</h1><span>Estime la masse restante et prépare le prochain aller-retour.</span></header>
+<div class="layout">
+<section>
+<h2>Wormhole et vaisseau</h2>
+<label>Préréglage<select id="preset"><option value="">Personnalisé</option><option value="2000">B274 / C247</option></select></label>
+<div class="pair">
+<label>Masse nominale (M kg)<input id="nominal" type="number" step="any" min="0" value="2000"></label>
+<label>Limite par saut (M kg)<input id="limit" type="number" step="any" min="0" value="375"></label>
+</div>
+<label>État observé en jeu<select id="state"><option value="fresh">Neuf confirmé, aucun passage</option><option value="stable">Stable, plus de 50 %</option><option value="shrink">Réduit, entre 10 et 50 %</option><option value="crit">Critique, moins de 10 %</option></select></label>
+<label>Masse totale déjà passée (M kg)<input id="used" type="number" step="any" min="0" placeholder="Inconnue"><small>Renseigne-la seulement si tous les passages sont connus.</small></label>
+<div class="pair">
+<label>Masse cold (M kg)<input id="cold" type="number" step="any" min="0" value="200"></label>
+<label>Masse hot (M kg)<input id="hot" type="number" step="any" min="0" value="300"></label>
+</div>
+<small>1 M kg = 1 000 000 kg. Les masses cold et hot sont à adapter à ton fit.</small>
+</section>
+<section aria-live="polite">
+<h2>Masse restante estimée</h2>
+<div class="value" id="remaining"></div>
+<div class="gauge" id="gauge" aria-hidden="true"><span></span></div>
+<p class="muted" id="note"></p>
+<h3>Prochain aller-retour depuis ton côté</h3>
+<div class="options" id="options"></div>
+</section>
+</div>
+<footer>Le calcul suppose une variation initiale de ±10 %, sans régénération ni passage imprévu. Vérifie l’état du trou après chaque saut. La durée de vie et la polarisation peuvent aussi affecter le retour. <a href="https://wiki.eveuniversity.org/Wormhole">Mécaniques des wormholes</a></footer>
+</main>
+<script>
+const ranges = {fresh:[1,1], stable:[0.5,1], shrink:[0.1,0.5], crit:[0,0.1]};
+const el = id => document.getElementById(id);
+const format = new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 3});
+
+function remainingMass(nominal, state, used) {
+  const [lowFraction, highFraction] = ranges[state];
+  let lowTotal = 0.9 * nominal;
+  let highTotal = 1.1 * nominal;
+  if (state === 'fresh') return used > 0 ? null : [lowTotal, highTotal];
+  if (used === null) return [lowTotal * lowFraction, highTotal * highFraction];
+  lowTotal = Math.max(lowTotal, used / (1 - lowFraction));
+  if (highFraction < 1) highTotal = Math.min(highTotal, used / (1 - highFraction));
+  if (lowTotal > highTotal || highTotal <= used) return null;
+  return [Math.max(0, lowTotal - used), highTotal - used];
+}
+
+function assess(low, high, outbound, inbound) {
+  if (outbound >= high) return [2, 'Fermeture à l’aller selon cette estimation'];
+  if (outbound >= low) return [2, 'Risque de rester bloqué de l’autre côté'];
+  const sum = outbound + inbound;
+  if (sum >= high) return [0, 'Fermeture au retour selon cette estimation'];
+  if (sum >= low) return [1, 'Retour possible dans toute la plage · fermeture possible'];
+  return [1, 'Retour possible dans toute la plage · trou encore ouvert'];
+}
+
+function render() {
+  const [nominal, limit, cold, hot] = ['nominal','limit','cold','hot'].map(id => el(id).valueAsNumber);
+  const usedInput = el('used');
+  const used = usedInput.value === '' ? null : usedInput.valueAsNumber;
+  const options = el('options');
+  options.replaceChildren();
+  el('gauge').hidden = true;
+  el('remaining').textContent = '—';
+  const showNote = message => el('note').textContent = message;
+  if (!Number.isFinite(nominal) || nominal <= 0 ||
+      usedInput.validity.badInput || (used !== null && (!Number.isFinite(used) || used < 0))) {
+    showNote('Saisis une masse nominale positive et une masse passée valide.');
+    return;
+  }
+  const interval = remainingMass(nominal, el('state').value, used);
+  if (!interval) {
+    showNote('La masse déjà passée est incompatible avec l’état observé.');
+    return;
+  }
+  const [low, high] = interval;
+  el('remaining').textContent = `${format.format(low)} à ${format.format(high)} M kg`;
+  el('gauge').hidden = false;
+  const bar = el('gauge').firstElementChild;
+  bar.style.left = `${100 * low / (1.1 * nominal)}%`;
+  bar.style.width = `${100 * (high - low) / (1.1 * nominal)}%`;
+  showNote('La plage tient compte de l’état observé et de la variation initiale.');
+  if (![limit,cold,hot].every(value => Number.isFinite(value) && value > 0)) {
+    options.textContent = 'Saisis une limite par saut et deux masses de vaisseau positives.';
+    return;
+  }
+  const modes = [['Cold', cold], ['Hot', hot]].filter(([,mass]) => mass <= limit);
+  if (!modes.length) {
+    options.textContent = 'Les deux configurations dépassent la limite par saut.';
+    return;
+  }
+  if (modes.length === 1) {
+    const warning = document.createElement('small');
+    warning.textContent = `${cold > limit ? 'Cold' : 'Hot'} dépasse la limite par saut et est exclu des options.`;
+    options.append(warning);
+  }
+  const pairs = modes.flatMap(([outName,out]) => modes.map(([inName,back]) => ({
+    label: `${outName} → ${inName}`, sum:out + back, result:assess(low,high,out,back)
+  })));
+  pairs.sort((a,b) => a.result[0] - b.result[0] || b.sum - a.sum);
+  for (const {label,sum,result:[rank,message]} of pairs) {
+    const row = document.createElement('div');
+    row.className = 'option';
+    const title = document.createElement('strong');
+    title.textContent = `${label} · ${format.format(sum)} M kg`;
+    const description = document.createElement('small');
+    description.className = rank === 2 ? 'danger' : '';
+    description.textContent = message;
+    row.append(title, description);
+    options.append(row);
+  }
+}
+
+el('preset').addEventListener('change', event => {
+  if (!event.target.value) return;
+  el('nominal').value = event.target.value;
+  el('limit').value = 375;
+  render();
+});
+document.querySelectorAll('input, #state').forEach(input => input.addEventListener('input', () => {
+  if (input.id === 'nominal' || input.id === 'limit') el('preset').value = '';
+  render();
+}));
+render();
+</script>
+</body>
+</html>
+
