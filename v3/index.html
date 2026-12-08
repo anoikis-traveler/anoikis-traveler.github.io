@@ -1035,7 +1035,20 @@ header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display
 #access .access-head h2{margin:0}
 .fsw{left:max(8px,6vw);right:max(8px,6vw);bottom:max(7vh,calc(var(--ads-clearance,0px) + 12px))}
 #fsMail{width:min(960px,calc(100% - 16px));left:max(8px,calc((100% - 960px) / 2));right:auto}
-#toast{bottom:max(20px,var(--ads-clearance,0px))}
+#toast{
+  --toast-reserve:max(8px,var(--ads-clearance,0px));
+  --toast-top:clamp(8px,calc(var(--hdrh,58px) + 8px),max(8px,calc(100dvh - var(--toast-reserve) - 72px)));
+  top:var(--toast-top);bottom:auto;left:50%;right:auto;
+  width:max-content;max-width:min(36rem,calc(100vw - 24px));
+  max-height:max(0px,min(7.5rem,calc(100dvh - var(--toast-top) - var(--toast-reserve))));
+  box-sizing:border-box;padding:8px 14px;overflow:auto;overflow-wrap:anywhere;white-space:normal;
+}
+.kbanner{min-width:0;white-space:normal}
+.kbanner .alarm-copy{min-width:0;overflow-wrap:anywhere}
+.kbanner .x{flex:none}
+@media(max-width:860px){
+  #mapwrap.galaxy-on #killAlarm{bottom:calc(8px + var(--footer-overlap,0px))}
+}
 #demoTour{bottom:max(64px,var(--ads-clearance,0px))}
 #postits{bottom:var(--ads-clearance,0px)}
 body::after{bottom:var(--ads-clearance,0px)}
@@ -2860,7 +2873,7 @@ function renderKillAlarms(){
     items.push({ id, n, last:ks[0].time });
     if (!alarmSeen[id] || alarmSeen[id] < ks[0].time){ alarmSeen[id] = ks[0].time; toast(`⚠ Alarm: ${n} kills in ${ALARM_WINDOW_MIN} min in ${map.nodes[id].name}`, true); }
   }
-  box.innerHTML = items.map(it => `<div class="kbanner" role="button" tabindex="0" data-k="${esc(it.id)}">⚠ Heavy activity in <u>${esc(map.nodes[it.id].name)}</u>: ${it.n} kills in ${ALARM_WINDOW_MIN} min (last ${fmtDur((now - it.last) / 60000)} ago)<button type="button" class="x" data-close="${esc(it.id)}" aria-label="Hide this alert">×</button></div>`).join('');
+  box.innerHTML = items.map(it => `<div class="kbanner" role="button" tabindex="0" data-k="${esc(it.id)}"><span class="alarm-copy">⚠ Heavy activity in <u>${esc(map.nodes[it.id].name)}</u>. ${it.n} kills in ${ALARM_WINDOW_MIN} min (last ${fmtDur((now - it.last) / 60000)} ago)</span><button type="button" class="x" data-close="${esc(it.id)}" aria-label="Hide this alert">×</button></div>`).join('');
   box.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', e => {
     if (e.target.dataset.close){ alarmHidden[e.target.dataset.close] = (killFeed[e.target.dataset.close] || [{}])[0].time || Date.now(); renderKillAlarms(); return; }
     focusSystem(b.dataset.k);
