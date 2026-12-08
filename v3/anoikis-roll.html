@@ -5,47 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AnoikisTraveler · Calculateur de roll</title>
 <style>
-:root{color-scheme:dark;font:16px/1.5 system-ui;background:#0a1018;color:#e5edf5}
+:root{color-scheme:dark;font:14px/1.45 system-ui;background:#0a1018;color:#e5edf5}
 body{margin:0;background:radial-gradient(ellipse at 75% 0%,#153738 0%,transparent 55%)}
-main{max-width:970px;margin:auto;padding:clamp(20px,5vw,64px) 20px}
-header p{color:#7ee9cc;font-weight:650;margin:0} h1{font-size:clamp(2rem,6vw,4rem);line-height:1.04;margin:.25em 0 .4em;letter-spacing:-.055em}
-.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px}
-section{background:#121c28;border:1px solid #2a3d4d;border-radius:18px;padding:22px;min-width:0}
-h2{font-size:1.12rem;margin:0 0 16px} h3{font-size:1rem}
-label{display:block;color:#d0dde9;font-size:.92rem;margin:0 0 13px}
-input,select{box-sizing:border-box;width:100%;margin-top:5px;padding:10px;background:#0b141e;border:1px solid #43576a;border-radius:8px;color:inherit;font:inherit}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-small,footer,header span,.muted{color:#a7bacb} .value{font-size:clamp(1.7rem,4vw,2.7rem);font-weight:750;line-height:1.15;color:#7ee9cc;overflow-wrap:anywhere}
-.gauge{height:8px;background:#293b4b;border-radius:8px;position:relative;margin:16px 0}
+main{max-width:1450px;margin:auto;padding:20px}
+header{margin-bottom:16px} header p{color:#7ee9cc;font-weight:650;margin:0} h1{font-size:clamp(2rem,4vw,3rem);line-height:1.04;margin:.25em 0;letter-spacing:-.04em}
+.layout{display:grid;grid-template-columns:minmax(178px,.8fr) minmax(0,1.8fr) minmax(0,1.45fr);gap:10px;align-items:start}
+section{background:#121c28;border:1px solid #2a3d4d;border-radius:10px;padding:12px;min-width:0}
+h2{font-size:1.08rem;margin:0 0 8px} h3{font-size:1rem;margin:10px 0 5px}
+label{display:block;color:#d0dde9;font-size:.92rem;margin:0 0 8px}
+input,select{box-sizing:border-box;min-width:0;width:100%;margin-top:3px;padding:6px;background:#0b141e;border:1px solid #43576a;border-radius:6px;color:inherit;font:inherit}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+small,footer,header span,.muted{color:#a7bacb} .value{font-size:1.45rem;font-weight:750;color:#7ee9cc;overflow-wrap:anywhere}
+.gauge{height:6px;background:#293b4b;border-radius:8px;position:relative;margin:7px 0}
 .gauge span{position:absolute;height:100%;background:#7ee9cc;border-radius:8px}
-.options{display:grid;gap:8px} .option{background:#0b141e;border-radius:8px;padding:9px 12px}
+.options{display:grid;gap:5px}
+.option{background:#0b141e;border-radius:6px;padding:5px 8px}
 .option strong{display:block} .danger{color:#ffb19b}
-footer{margin-top:20px;font-size:.88rem} a{color:#7ee9cc}
-@media(max-width:680px){.layout{grid-template-columns:1fr}}
-html.embedded{background:transparent;font-size:13px}
-.embedded body{background:none}
-.embedded main{max-width:none;padding:0}
-.embedded header{display:none}
-.embedded .layout{grid-template-columns:1fr;gap:8px;margin:0}
-.embedded section{padding:10px;border-radius:8px}
-.embedded h2{margin-bottom:8px}
-.embedded label{margin-bottom:8px}
-.embedded input,.embedded select{min-width:0;padding:5px}
-.embedded .pair{gap:7px}
-.embedded .value{font-size:1.55rem}
-.embedded .option{padding:5px 8px}
-.embedded footer{margin-top:8px}
-.ship-list{display:grid;gap:8px;margin:8px 0}
-.ship{border:1px solid #43576a;border-radius:8px;padding:8px;min-width:0;margin:0}
-.ship legend{padding:0 4px;color:#a7bacb}
-.ship label{margin-bottom:6px}
-.ship button,#addShip{font:inherit;color:#e5edf5;background:#0b141e;border:1px solid #43576a;border-radius:8px;padding:5px 9px;cursor:pointer}
-.ship-results + .ship-results{margin-top:16px}
-.ship-results h4{margin:0 0 6px;overflow-wrap:anywhere}
+footer{margin-top:8px;font-size:.85rem} a{color:#7ee9cc}
+.in-dock{font-size:13px}
+.in-dock body{background:none}
+.in-dock main{padding:10px}
+.in-dock header{display:none}
+html.embedded{background:transparent}
+.embedded main{padding:0}
+.embedded .layout{grid-template-columns:1fr}
+.ship-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.ship-toolbar h2{margin:0}
+.ship-list,.ship-options{display:grid;gap:5px}
+.ship-columns,.ship-fields{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr)) 28px;gap:5px;align-items:center}
+.ship-columns{padding:0 6px;font-size:.83rem;color:#a7bacb}
+.ship{border:1px solid #43576a;border-radius:6px;padding:4px 5px;min-width:0;margin:0}
+.ship label,.ship input{margin:0}
+.ship legend,.ship-fields label span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ship button,#addShip{font:inherit;color:#e5edf5;background:#0b141e;border:1px solid #43576a;border-radius:6px;padding:5px 7px;cursor:pointer}
+.ship button{width:28px;padding:4px 0}
+.ship-results{min-width:0;background:#0b141e;border:1px solid #2a3d4d;border-radius:6px}
+.ship-results summary{cursor:pointer;padding:5px 7px;overflow-wrap:anywhere}
+.ship-results summary span{color:#a7bacb;font-size:.86rem}
+.ship-results summary .danger{color:#ffb19b}
+.ship-results .options{padding:0 6px 6px}
+@media(min-width:660px) and (max-width:980px){
+  .layout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .wormhole{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1.2fr) minmax(0,1fr);gap:0 8px}
+  .wormhole h2{grid-column:1/-1}
+}
+@media(max-width:659px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:385px){
+  section{padding:7px}
+  .ship-columns,.ship-fields{grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr)) 24px;gap:3px}
+  .ship button{width:24px}
+  .ship input{padding:5px 3px}
+}
 </style>
 <script>
 if (new URLSearchParams(location.search).get('embed') === '1') {
-  document.documentElement.classList.add('embedded');
+  document.documentElement.classList.add('in-dock', 'embedded');
 }
 </script>
 </head>
@@ -53,8 +67,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 <main>
 <header><p>AnoikisTraveler / EVE Online</p><h1>Calculateur de roll</h1><span>Estime la masse restante et prépare le prochain aller-retour.</span></header>
 <div class="layout">
-<section>
-<h2>Wormhole et vaisseau</h2>
+<section class="wormhole">
+<h2>Wormhole</h2>
 <label>Préréglage<select id="preset"><option value="">Personnalisé</option><option value="2000">B274 / C247</option></select></label>
 <div class="pair">
 <label>Masse nominale (M kg)<input id="nominal" type="number" step="any" min="0" value="2000"></label>
@@ -62,19 +76,21 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 </div>
 <label>État observé en jeu<select id="state"><option value="fresh">Neuf confirmé, aucun passage</option><option value="stable">Stable, plus de 50 %</option><option value="shrink">Réduit, entre 10 et 50 %</option><option value="crit">Critique, moins de 10 %</option></select></label>
 <label>Masse totale déjà passée (M kg)<input id="used" type="number" step="any" min="0" placeholder="Inconnue"><small>Renseigne-la seulement si tous les passages sont connus.</small></label>
-<h3>Vaisseaux utilisés</h3>
+</section>
+<section>
+<div class="ship-toolbar"><h2>Vaisseaux utilisés</h2><button id="addShip" type="button">Ajouter un vaisseau</button></div>
+<div class="ship-columns" aria-hidden="true"><span>Vaisseau</span><span>Froide (M kg)</span><span>Chaude (M kg)</span></div>
 <div id="ships" class="ship-list"></div>
-<button id="addShip" type="button">Ajouter un vaisseau</button>
-<p><small>1 M kg = 1 000 000 kg. Renseigne les masses de chaque fit.</small></p>
+<p><small>1 M kg = 1 000 000 kg.</small></p>
 <template id="shipTemplate">
   <fieldset class="ship">
     <legend></legend>
-    <label>Nom du vaisseau<input name="shipName" type="text" maxlength="80" placeholder="Ex. Megathron"></label>
-    <div class="pair">
-      <label>Masse froide (M kg)<input name="cold" type="number" step="any" min="0"></label>
-      <label>Masse chaude (M kg)<input name="hot" type="number" step="any" min="0"></label>
+    <div class="ship-fields">
+      <label><span>Nom du vaisseau</span><input name="shipName" type="text" maxlength="80" placeholder="Ex. Megathron"></label>
+      <label><span>Masse froide (M kg)</span><input name="cold" type="number" step="any" min="0"></label>
+      <label><span>Masse chaude (M kg)</span><input name="hot" type="number" step="any" min="0"></label>
+      <button type="button" title="Retirer ce vaisseau">×</button>
     </div>
-    <button type="button">Retirer</button>
   </fieldset>
 </template>
 </section>
@@ -85,7 +101,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 <p class="muted" id="note"></p>
 <h3>Prochain aller-retour depuis ton côté</h3>
 <p class="muted">Chaque vaisseau est évalué sur la masse restante actuelle. Actualise la masse passée et l’état du trou entre les allers-retours.</p>
-<div class="options" id="options"></div>
+<div class="ship-options" id="options"></div>
 </section>
 </div>
 <footer>Le calcul suppose une variation initiale de ±10 %, sans régénération ni passage imprévu. Vérifie l’état du trou après chaque saut. La durée de vie et la polarisation peuvent aussi affecter le retour. <a href="https://wiki.eveuniversity.org/Wormhole">Mécaniques des wormholes</a></footer>
@@ -118,6 +134,7 @@ function assess(low, high, outbound, inbound) {
 
 const fleetKey = 'anoikis.roll.ships';
 const shipList = el('ships');
+const openResults = new WeakSet();
 
 function shipRows() {
   return Array.from(shipList.children);
@@ -188,15 +205,28 @@ function render() {
   const ships = shipRows();
   if (!ships.length) options.textContent = 'Ajoute un vaisseau pour calculer ses options.';
   ships.forEach((ship, index) => {
-    const group = document.createElement('div');
-    group.className = 'ship-results options';
-    const title = document.createElement('h4');
-    title.textContent = ship.querySelector('[name="shipName"]').value.trim() || 'Vaisseau ' + (index + 1);
-    group.append(title);
-    options.append(group);
+    const group = document.createElement('details');
+    group.className = 'ship-results';
+    group.open = openResults.has(ship);
+    group.addEventListener('toggle', () => {
+      if (!group.isConnected) return;
+      if (group.open) openResults.add(ship);
+      else openResults.delete(ship);
+    });
+    const title = document.createElement('summary');
+    const name = document.createElement('strong');
+    name.textContent = ship.querySelector('[name="shipName"]').value.trim() || 'Vaisseau ' + (index + 1);
+    const hint = document.createElement('span');
+    const choices = document.createElement('div');
+    choices.className = 'options';
     const cold = ship.querySelector('[name="cold"]').valueAsNumber;
     const hot = ship.querySelector('[name="hot"]').valueAsNumber;
-    renderShipOptions(group, low, high, limit, cold, hot);
+    const best = renderShipOptions(choices, low, high, limit, cold, hot);
+    if (best) hint.classList.toggle('danger', best.rank === 2);
+    hint.textContent = best ? ' · ' + best.label + ' · ' + format.format(best.sum) + ' M kg' : ' · Masses à vérifier';
+    title.append(name, hint);
+    group.append(title, choices);
+    options.append(group);
   });
 }
 
@@ -232,6 +262,10 @@ function renderShipOptions(options, low, high, limit, cold, hot) {
     description.textContent = message;
     row.append(title, description);
     options.append(row);
+  }
+  if (pairs.length) {
+    const {label,sum,result:[rank]} = pairs[0];
+    return {label,sum,rank};
   }
 }
 

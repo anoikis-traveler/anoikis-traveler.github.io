@@ -1022,6 +1022,7 @@ header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display
 #widgetWindows .w-grip,#widgetWindows .w-idx,#widgetWindows .w-fold:not(.window-close):not([data-native]),#sigPop{display:none!important}
 #widgetWindows .w-body{min-height:0;overflow:auto;max-height:none;scrollbar-width:thin}
 #widgetWindows > .window-wide .w-body{flex:1}
+#widgetWindows #rollWidget.window-wide{width:calc(100% - 16px)}
 #widgetWindows #rollWidget.window-wide .w-body{flex:1;overflow:hidden;padding:0}
 #widgetWindows #rollWidget.window-wide #rollFrame{height:100%!important}
 #widgetWindows #rollWidget.window-wide .w-body{display:block}
@@ -1045,6 +1046,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   #toolMenu button{font-size:10px;padding-inline:4px}
   #widgetWindows > .window-open{inset:4px auto auto 4px;width:calc(100% - 8px);max-height:max(0px,calc(100% - 8px - var(--footer-overlap,0px)))}
   #widgetWindows > .window-wide{height:90%}
+  #widgetWindows #rollWidget.window-wide{width:calc(100% - 8px)}
 }
 </style>
 </head>
@@ -1149,13 +1151,11 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" data-window="residents" aria-expanded="false">Résidents WH</button>
 <button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Registre des résidents</button>
         </div>
-        <div class="tool-group" role="group" aria-label="Navigation"><h2>Navigation</h2>
+        <div class="tool-group" role="group" aria-label="Outils"><h2>Outils</h2>
 <button type="button" data-window="roll" aria-expanded="false">Calculateur de roll</button>
 <button type="button" data-window="jp" aria-expanded="false">Planificateur de sauts</button>
-<button type="button" data-window="assets" aria-expanded="false">Actifs</button>
-<button type="button" data-window="trade" aria-expanded="false">Routes commerciales</button>
-        </div>
-        <div class="tool-group" role="group" aria-label="Outils"><h2>Outils</h2>
+<button type="button" data-window="assets" aria-expanded="false">Assets</button>
+<button type="button" data-window="trade" aria-expanded="false">Trade hubs</button>
 <button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Appraisal: paste any item list, get Jita, Amarr, Dodixie, Rens or Hek values (full screen)">Estimation des prix</button>
 <button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">Planificateur PI</button>
 <button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail for all your characters (full screen)">Courrier EVE</button>
@@ -1263,7 +1263,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       </section>
       <section class="widget window-wide" data-wid="roll" id="rollWidget">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the roll calculator (arrow keys)" title="Drag to reorder">⠿</button><h2>Roll calculator</h2><button type="button" class="w-set" id="rollFull" aria-pressed="true">Réduire</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the roll calculator"><span class="chev">▾</span></button></div>
-        <div class="w-body"><iframe id="rollFrame" title="Calculateur de roll" src="anoikis-roll.html?embed=1&v=2" loading="lazy"></iframe></div>
+        <div class="w-body"><iframe id="rollFrame" title="Calculateur de roll" src="anoikis-roll.html?embed=1&v=3" loading="lazy"></iframe></div>
       </section>
       <section class="widget" data-wid="activity" id="actWidget">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Activity panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">14</span><h2>Activity</h2><span class="w-meta" id="actMeta" title="Most active system around you"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Activity panel"><span class="chev">▾</span></button></div>
@@ -1274,7 +1274,7 @@ body::after{bottom:var(--ads-clearance,0px)}
         <div class="w-body"><span class="empty">Loading…</span></div>
       </section>
       <section class="widget" data-wid="trade" id="tradeCard">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Trade hubs route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">11</span><h2>Trade hubs route</h2><span class="w-meta" id="tradeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Trade hubs route panel"><span class="chev">▾</span></button></div>
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Trade hubs route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">11</span><h2>Trade hubs</h2><span class="w-meta" id="tradeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Trade hubs route panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><div id="tradeBody"><span class="empty">Loading…</span></div></div>
       </section>
       <section class="widget" data-wid="jp" id="jpCard">
