@@ -1709,10 +1709,26 @@ function normalize(m){
   return out;
 }
 function arr(v){ return Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []); }
-function toast(msg, err){
+function toast(msg, err, duration = err ? 6500 : 3000){
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', err ? 6500 : 3000);
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', duration);
 }
+const ALARM_SECONDS_KEY = 'anoikis.alarmToastSeconds';
+let alarmSeconds = 15;
+function setAlarmSeconds(value){
+  if (Number.isFinite(value)) alarmSeconds = Math.max(3, Math.min(120, Math.round(value)));
+  return alarmSeconds;
+}
+try{
+  const saved = localStorage.getItem(ALARM_SECONDS_KEY);
+  if (saved !== null && saved.trim()) setAlarmSeconds(Number(saved));
+}catch(e){}
+function saveAlarmSeconds(value){
+  const seconds = setAlarmSeconds(value);
+  try{ localStorage.setItem(ALARM_SECONDS_KEY, String(seconds)); }catch(e){}
+  return seconds;
+}
+function alarmToast(message){ toast(message, true, alarmSeconds * 1000); }
 function saveCfg(){ if (DEMO_ONLY) return; store.set(K.cfg, cfg); if (tok){ store.set(CK.slot + tok.charId, slot); sess.set('whmap.tabMap', JSON.stringify({ c:tok.charId, m:slot.mapOwner || '' })); } }
 function saveMe(){ if (tok) store.set(CK.me + tok.charId, me); }
 function saveTok(){ if (tok){ store.set(CK.tok + tok.charId, tok); } }
@@ -2871,7 +2887,7 @@ function renderKillAlarms(){
     const ks = killFeed[id], n = ks.filter(k => now - k.time < ALARM_WINDOW_MIN * 60000).length;
     if (alarmHidden[id] && alarmHidden[id] >= ks[0].time) continue;
     items.push({ id, n, last:ks[0].time });
-    if (!alarmSeen[id] || alarmSeen[id] < ks[0].time){ alarmSeen[id] = ks[0].time; toast(`⚠ Alarm: ${n} kills in ${ALARM_WINDOW_MIN} min in ${map.nodes[id].name}`, true); }
+    if (!alarmSeen[id] || alarmSeen[id] < ks[0].time){ alarmSeen[id] = ks[0].time; alarmToast(`⚠ Alarm: ${n} kills in ${ALARM_WINDOW_MIN} min in ${map.nodes[id].name}`); }
   }
   box.innerHTML = items.map(it => `<div class="kbanner" role="button" tabindex="0" data-k="${esc(it.id)}"><span class="alarm-copy">⚠ Heavy activity in <u>${esc(map.nodes[it.id].name)}</u>. ${it.n} kills in ${ALARM_WINDOW_MIN} min (last ${fmtDur((now - it.last) / 60000)} ago)</span><button type="button" class="x" data-close="${esc(it.id)}" aria-label="Hide this alert">×</button></div>`).join('');
   box.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', e => {
@@ -5541,7 +5557,7 @@ window.AnoikisBridge = Object.freeze({
     return o;
   },
   follow: () => followOn(), home: () => cfg.home, focus: id => { if (cfg.view !== 'vol') center(); focusSystem(id); }, dest: id => setDestination(id),
-  toast: (m, e) => toast(m, e), render: () => { render(); if (cfg.view !== 'vol') center(); },
+  toast: (m, e) => toast(m, e), alarmToast, alarmSeconds: () => alarmSeconds, saveAlarmSeconds, render: () => { render(); if (cfg.view !== 'vol') center(); },
   selected: () => (sel && sel.kind === 'node' && map.nodes[sel.id]) ? { id:String(sel.id), name:map.nodes[sel.id].name, cls:map.nodes[sel.id].cls } : null,
   current: () => (me.current && map.nodes[me.current]) ? { id:String(me.current), name:map.nodes[me.current].name, cls:map.nodes[me.current].cls } : null,
   chainNames: () => map.chainNames || null,
@@ -5862,7 +5878,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 <script src="galaxy.js?v=23-roll10"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
-<script src="intel-widget.js?v=7"></script>
+<script src="intel-widget.js?v=8"></script>
 <script src="asset-route-widget.js?v=3"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
