@@ -156,29 +156,28 @@
   const flat = () => cam.ps < 0.001 && Math.abs(cam.pitch - TOP) < 0.001 && Math.abs(cam.yaw) < 0.001;
   const toWorld = (sx, sy) => [(sx - W / 2) / cam.k + cam.x, (sy - H / 2) / cam.k + cam.y];   // vue plate uniquement
   const clampK = k => Math.max(kFit * 0.5, Math.min(kFit * 90, k));
-  // Cherche un dégagement près du centre projeté de New Eden.
-  function theraPosition(){
-    const center = proj((kMinX + kMaxX) / 2, (kMinY + kMaxY) / 2, kh + 950);
-    if (!center[2]) return center;
-    const [cx, cy, depth] = center, maxOffset = 48, clearance = 16;
+  // Ancrage calculé une fois dans les coordonnées de New Eden, indépendamment de la caméra.
+  const theraAnchor = (() => {
+    const cx = (kMinX + kMaxX) / 2, cy = (kMinY + kMaxY) / 2;
+    const height = kh + 950, maxOffset = 640, clearance = 200;
     const nearby = [];
     for (let i = 0; i < N; i++){
-      if (!ISWH[i] && SF[i] && Math.abs(SX[i] - cx) <= maxOffset + clearance && Math.abs(SY[i] - cy) <= maxOffset + clearance) nearby.push(i);
+      if (!ISWH[i] && Math.abs(X[i] - cx) <= maxOffset + clearance && Math.abs(Y[i] - cy) <= maxOffset + clearance) nearby.push(i);
     }
-    let best = center, bestGap = -1;
-    for (let offset = 0; offset <= maxOffset; offset += 8){
+    let best = [cx, cy, height], bestGap = -1;
+    for (let offset = 0; offset <= maxOffset; offset += 80){
       const count = offset ? 16 : 1;
       for (let j = 0; j < count; j++){
         const angle = j * 2 * Math.PI / count;
         const x = cx + offset * Math.cos(angle), y = cy + offset * Math.sin(angle);
         let gap = Infinity;
-        for (const i of nearby) gap = Math.min(gap, (SX[i] - x) ** 2 + (SY[i] - y) ** 2);
-        if (gap >= clearance ** 2) return [x, y, depth];
-        if (gap > bestGap){ bestGap = gap; best = [x, y, depth]; }
+        for (const i of nearby) gap = Math.min(gap, (X[i] - x) ** 2 + (Y[i] - y) ** 2);
+        if (gap >= clearance ** 2) return [x, y, height];
+        if (gap > bestGap){ bestGap = gap; best = [x, y, height]; }
       }
     }
     return best;
-  }
+  })();
   function fitAll(){
     const P = panelRect(), side = P[1] > H * 0.4 ? 'bottom' : 'right';
     const aw = side === 'right' ? P[0] : W, ah = side === 'right' ? H : P[1];   // place libre pour le k-space
@@ -438,7 +437,7 @@
       VIS[i] = !ISWH[i] && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
     }
     if (showThera && theraIndex != null){
-      const [x, y, depth] = theraPosition();
+      const [x, y, depth] = proj(...theraAnchor);
       SX[theraIndex] = x; SY[theraIndex] = y; SF[theraIndex] = depth;
       VIS[theraIndex] = depth > 0 && x > -40 && x < W + 40 && y > -40 && y < H + 40 ? 1 : 0;
     }
