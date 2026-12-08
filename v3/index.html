@@ -984,7 +984,18 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #stage #dockLeft{grid-area:1/1;display:flex;flex-direction:column!important;background:var(--panel-solid);border-right:1px solid var(--line);min-height:0}
 #stage #mapwrap{grid-area:1/2;min-width:0}
 #stage #dockBottom{grid-area:2/1/3/3;display:flex;justify-content:flex-end;align-items:stretch}
-#stage #dockBottom:not(:has(#adZone:not([hidden]))){display:none}
+#stage #dockBottom{position:sticky;bottom:0;z-index:20;background:var(--panel-solid);border-top:1px solid var(--line);min-width:0}
+#stage #dockBottom [data-wid="support"]{flex:1;min-width:0;clip-path:none;box-shadow:none;border:0}
+#stage #dockBottom [data-wid="support"] .w-head{min-height:0;padding:4px 10px;cursor:default}
+#stage #dockBottom [data-wid="support"] .w-head h2{font-size:11px}
+#stage #dockBottom [data-wid="support"] .w-body{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:4px 10px;font-size:11px}
+#stage #dockBottom [data-wid="support"] .discord-row{min-width:0;padding:4px 6px}
+#stage #dockBottom [data-wid="support"] .credits{margin:0}
+#stage #dockBottom [data-wid="support"] .sp{padding:4px 6px}
+@media(max-width:860px){
+  #stage #dockBottom{flex-direction:row!important;flex-wrap:wrap;justify-content:flex-end}
+  #stage #dockBottom [data-wid="support"]{flex:1 1 190px}
+}
 #stage #adZone[hidden],#toolMenu[hidden],#widgetWindows > [hidden]{display:none!important}
 #toolsToggle,#toolMenu button{font:500 11px/1.2 var(--body);letter-spacing:0;text-transform:none;clip-path:none}
 #toolsToggle{flex:0 0 auto;min-height:34px;text-align:left;padding:5px 8px}
@@ -998,7 +1009,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #toolMenu button[hidden]{display:none}
 #widgetWindows{grid-area:1/2;position:relative;z-index:18;min-width:0;min-height:0;pointer-events:none}
 #widgetWindows > :not(.window-open){display:none!important}
-#widgetWindows > .window-open{box-sizing:border-box;pointer-events:auto;position:absolute;inset:8px auto auto 8px;width:min(440px,calc(100% - 16px));max-width:none;max-height:calc(100% - 16px);display:flex;flex-direction:column;margin:0;background:var(--panel-solid);box-shadow:0 12px 35px #0009}
+#widgetWindows > .window-open{box-sizing:border-box;pointer-events:auto;position:absolute;inset:8px auto auto 8px;width:min(440px,calc(100% - 16px));max-width:none;max-height:max(0px,calc(100% - 16px - var(--footer-overlap,0px)));display:flex;flex-direction:column;margin:0;background:var(--panel-solid);box-shadow:0 12px 35px #0009}
 #widgetWindows > .window-wide{width:min(980px,calc(100% - 16px));height:calc(100% - 16px)}
 #widgetWindows .w-head{flex:0 0 auto;cursor:default}
 #widgetWindows .w-head h2{font-size:12px}
@@ -1021,7 +1032,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   #stage #mapwrap{height:max(62vh,360px)}
   #stage #mapwrap.galaxy-on{height:max(82vh,400px)}
   #toolMenu button{font-size:10px;padding-inline:4px}
-  #widgetWindows > .window-open{inset:4px auto auto 4px;width:calc(100% - 8px);max-height:calc(100% - 8px)}
+  #widgetWindows > .window-open{inset:4px auto auto 4px;width:calc(100% - 8px);max-height:max(0px,calc(100% - 8px - var(--footer-overlap,0px)))}
   #widgetWindows > .window-wide{height:calc(100% - 8px)}
 }
 </style>
@@ -1130,7 +1141,6 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">Planificateur PI</button>
 <button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail for all your characters (full screen)">Courrier EVE</button>
 <button type="button" data-window="notes" aria-expanded="false">Notes</button>
-<button type="button" data-window="support" aria-expanded="false">Support</button>
         </div>
     </nav>
     <div hidden aria-hidden="true"><div id="getMapSide" hidden></div></div>
@@ -1294,8 +1304,15 @@ body::after{bottom:var(--ads-clearance,0px)}
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Signatures panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">09</span><h2>Signatures</h2><span class="w-meta" id="sigMeta"></span><button type="button" class="w-set" id="sigPop" title="Open upward over the map" aria-label="Open the Signatures panel upward" aria-pressed="false">⤢</button><button type="button" class="w-set" id="sigBig" title="Show large, over the map (Esc to close)" aria-label="Show the Signatures panel large" aria-pressed="false">⛶</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Signatures panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><div id="sigBody"><span class="empty">Select a system on the map, or log in to follow your own.</span></div></div>
       </section>
+    <section id="globalChainWidget" aria-label="Global chains" hidden>
+      <div class="row"><label id="globalChainFilter">Map owner <select id="globalChainOwner"><option value="">All owners</option></select></label>
+        <button type="button" class="small" id="globalChainToggle">All chains</button></div>
+      <small id="globalChainStatus" role="status"></small>
+    </section>
+  </div>
+  <div id="dockBottom">
       <section class="widget" data-wid="support">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Support panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">07</span><h2>Support</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Support panel"><span class="chev">▾</span></button></div>
+        <div class="w-head"><h2>Support</h2></div>
         <div class="w-body">
           <a class="discord-row" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg><span><b>Join our Discord</b><small>News · help · feedback · find other pilots</small></span><i aria-hidden="true">JOIN ↗</i></a>
           <div id="support">
@@ -1306,13 +1323,6 @@ body::after{bottom:var(--ads-clearance,0px)}
           <p class="credits">© 2026 Sava Yesh · Anoikis Traveler · All rights reserved · <a href="../guide/">Guide &amp; tutorial</a> · <a href="../privacy/">Privacy</a><br>EVE Online © CCP hf. Not affiliated with CCP.</p>
         </div>
       </section>
-    <section id="globalChainWidget" aria-label="Global chains" hidden>
-      <div class="row"><label id="globalChainFilter">Map owner <select id="globalChainOwner"><option value="">All owners</option></select></label>
-        <button type="button" class="small" id="globalChainToggle">All chains</button></div>
-      <small id="globalChainStatus" role="status"></small>
-    </section>
-  </div>
-  <div id="dockBottom">
     <!-- Zone publicitaire AdSense : fixe, ni repliable ni déplaçable. Réglages dans /ads.js. -->
     <aside class="adzone" id="adZone" aria-label="Advertisements" data-ad="v3" data-ad-w="300" data-ad-h="100" hidden>
       <span class="ad-label">Advertisements</span>
@@ -5613,7 +5623,8 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const stage = document.getElementById('stage');
   const menu = document.getElementById('toolMenu');
   const toggle = document.getElementById('toolsToggle');
-  const ad = document.getElementById('adZone');
+  const footer = document.getElementById('dockBottom');
+  const map = document.getElementById('mapwrap');
   const layoutKey = 'anoikis.tools.collapsed';
   let active = null;
   let activeButton = null;
@@ -5685,11 +5696,15 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   });
 
   function reserveAdSpace() {
-    const rect = ad.getBoundingClientRect();
-    const clearance = ad.hidden || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight ? 0 : innerHeight - rect.top + 8;
+    const rect = footer.getBoundingClientRect();
+    const clearance = !rect.height || rect.bottom <= 0 || rect.top >= innerHeight ? 0 : innerHeight - rect.top + 8;
+    const overlap = Math.max(0, Math.min(rect.height, map.getBoundingClientRect().bottom - rect.top));
     document.documentElement.style.setProperty('--ads-clearance', clearance + 'px');
+    stage.style.setProperty('--footer-overlap', overlap + 'px');
   }
-  new ResizeObserver(reserveAdSpace).observe(ad);
+  const footerObserver = new ResizeObserver(reserveAdSpace);
+  footerObserver.observe(footer);
+  footerObserver.observe(map);
   addEventListener('resize', reserveAdSpace);
   addEventListener('scroll', reserveAdSpace, {passive:true});
   reserveAdSpace();
