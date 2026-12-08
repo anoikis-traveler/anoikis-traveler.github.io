@@ -4,7 +4,6 @@
   const ctx = canvas?.getContext('2d');
   if (!ctx) return;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const portrait = document.querySelector('.face video');
   const data = window.ANOIKIS_GALAXY;
   const nodes = [];
   const gates = [];
@@ -40,7 +39,7 @@
     ctx.fillStyle = 'rgba(177,208,255,.29)';
     for (const star of stars) ctx.fillRect(star.x * width, star.y * height, star.size, star.size);
     const narrow = width < 820;
-    const cx = width * (narrow ? .54 : .65);
+    const cx = width * (narrow ? .51 : .57);
     const cy = height * (narrow ? .40 : .48);
     const scale = Math.min(width * (narrow ? .63 : .58), height * .71) / maxRadius;
     const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -90,9 +89,7 @@
     last = 0;
     if (!motion.matches && !document.hidden) {
       if (nodes.length) request = requestAnimationFrame(tick);
-      portrait?.play()?.catch(() => {});
     } else {
-      portrait?.pause();
       draw();
     }
   }

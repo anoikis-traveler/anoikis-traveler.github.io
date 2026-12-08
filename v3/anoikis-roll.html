@@ -69,7 +69,9 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 <div class="layout">
 <section class="wormhole">
 <h2>Wormhole</h2>
-<label>Type de wormhole<select id="preset" aria-describedby="presetHint"><option value="">Personnalisé</option></select><small id="presetHint" aria-live="polite"></small></label>
+<label for="preset">Type de wormhole<input id="preset" type="text" list="wormholeCodes" placeholder="Ex. B274" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="presetHint"></label>
+<datalist id="wormholeCodes"></datalist>
+<small id="presetHint" aria-live="polite">Saisis un code ou laisse ce champ vide pour utiliser tes propres masses.</small>
 <div class="pair">
 <label>Masse nominale (M kg)<input id="nominal" type="number" step="any" min="0" value="2000"></label>
 <label>Limite par saut (M kg)<input id="limit" type="number" step="any" min="0" value="375"></label>
@@ -214,16 +216,24 @@ const presets = {
 };
 const preset = el('preset');
 for (const code of [...Object.keys(presets), 'K162'].sort()) {
-  preset.add(new Option(code === 'K162' ? 'K162 · sortie générique' : code, code));
+  const option = document.createElement('option');
+  option.value = code;
+  if (code === 'K162') option.label = 'Sortie générique';
+  el('wormholeCodes').append(option);
 }
 
+const presetCode = () => preset.value.trim().toUpperCase();
+const isUnknownCode = code => !!code && code !== 'K162' && !Object.hasOwn(presets, code);
+
 function showPresetHint() {
-  const code = preset.value;
-  el('presetHint').textContent = code === 'K162'
-    ? 'Choisis le type affiché à l’autre extrémité ou saisis les deux masses si tu les connais.'
-    : presets[code]?.[2]
-      ? 'Ce wormhole régénère sa masse. La régénération est exclue de cette estimation.'
-      : '';
+  const code = presetCode();
+  let hint = '';
+  if (!code) hint = 'Saisis un code ou laisse ce champ vide pour utiliser tes propres masses.';
+  else if (isUnknownCode(code)) hint = 'Saisis un code du catalogue, par exemple B274.';
+  else if (code === 'K162') hint = 'Choisis le type affiché à l’autre extrémité ou saisis les deux masses si tu les connais.';
+  else if (presets[code][2]) hint = 'Ce wormhole régénère sa masse. La régénération est exclue de cette estimation.';
+  preset.setAttribute('aria-invalid', String(isUnknownCode(code)));
+  el('presetHint').textContent = hint;
 }
 
 function remainingMass(nominal, state, used) {
@@ -296,9 +306,11 @@ function render() {
   el('gauge').hidden = true;
   el('remaining').textContent = '—';
   const showNote = message => el('note').textContent = message;
+  const code = presetCode();
+  if (isUnknownCode(code)) { showNote('Le type de wormhole saisi ne figure pas dans le catalogue.'); return; }
   if (!Number.isFinite(nominal) || nominal <= 0 ||
       usedInput.validity.badInput || (used !== null && (!Number.isFinite(used) || used < 0))) {
-    showNote(preset.value === 'K162' ? 'La masse d’un K162 dépend du type du wormhole à l’autre extrémité.' : 'Saisis une masse nominale positive et une masse passée valide.');
+    showNote(code === 'K162' ? 'La masse d’un K162 dépend du type du wormhole à l’autre extrémité.' : 'Saisis une masse nominale positive et une masse passée valide.');
     return;
   }
   const interval = remainingMass(nominal, el('state').value, used);
@@ -384,15 +396,20 @@ function renderShipOptions(options, low, high, limit, cold, hot) {
   }
 }
 
-preset.addEventListener('change', () => {
-  const masses = presets[preset.value];
-  if (masses || preset.value === 'K162') {
-    el('nominal').value = masses?.[0] ?? '';
-    el('limit').value = masses?.[1] ?? '';
+preset.addEventListener('input', () => {
+  const code = presetCode();
+  if (code === 'K162') {
+    el('nominal').value = '';
+    el('limit').value = '';
+  } else if (Object.hasOwn(presets, code)) {
+    const [nominal, limit] = presets[code];
+    el('nominal').value = nominal;
+    el('limit').value = limit;
   }
   showPresetHint();
   render();
 });
+preset.addEventListener('change', () => { preset.value = presetCode(); });
 document.querySelectorAll('#nominal, #limit, #used, #state').forEach(input => input.addEventListener('input', () => {
   if (input.id === 'nominal' || input.id === 'limit') {
     preset.value = '';
