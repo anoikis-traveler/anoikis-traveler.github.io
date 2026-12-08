@@ -342,18 +342,31 @@
     if (scope) overviewChainPrefs.set(scope, prefs);
     else store.set({ chains:prefs });
   }
+  const hubChainKeys = new Set(['THERA', 'TURNUR']);
+  const enabledHubChains = new Set();
   function chainSel(){
-    const s = chainPrefs();
-    if (s && s.all) return new Set(overlay.chains.map(c => c.key));
-    if (s && Array.isArray(s.keys)){
-      // Follow me : la chaîne où se trouve le pilote suivi (★) est affichée d'office (un nouveau trou forme une nouvelle chaîne, pas encore cochée),
-      // sauf si on l'a décochée soi-même (skipMe = sa clé) ; dès que le pilote passe dans une autre chaîne, celle-ci s'affiche à nouveau d'office
-      const set = new Set(s.keys), b = window.AnoikisBridge, mine = overlay.chains.find(c => c.hasMe);
-      if (mine && b && b.follow && b.follow() && s.skipMe !== mine.key) set.add(mine.key);
-      return set;
+    const prefs = chainPrefs();
+    const regular = overlay.chains.filter(c => !hubChainKeys.has(c.key));
+    const mine = regular.find(c => c.hasMe);
+    let selected;
+    if (prefs?.all) selected = new Set(regular.map(c => c.key));
+    else if (Array.isArray(prefs?.keys)){
+      selected = new Set(prefs.keys.filter(key => !hubChainKeys.has(key)));
+      if (mine && B()?.follow?.() && prefs.skipMe !== mine.key) selected.add(mine.key);
+    }else{
+      const first = mine || regular[0];
+      selected = new Set(first ? [first.key] : []);
     }
-    const mine = overlay.chains.find(c => c.hasMe) || overlay.chains[0];
-    return new Set(mine ? [mine.key] : []);
+    for (const key of enabledHubChains) selected.add(key);
+    return selected;
+  }
+  function showChain(key){
+    if (hubChainKeys.has(key)){ enabledHubChains.add(key); return; }
+    const selected = chainSel();
+    if (selected.has(key)) return;
+    selected.add(key);
+    const previous = chainPrefs()?.skipMe;
+    saveChainPrefs({ keys:[...selected].filter(id => !hubChainKeys.has(id)), skipMe:previous === key ? null : previous });
   }
   const shownChains = () => { const s = chainSel(); return overlay.chains.filter(c => s.has(c.key)); };
 
@@ -604,7 +617,7 @@
   let panelScroll = 0, panelMax = 0, cases = [];
   /* Vue agrandie d'une chaîne : presque toute la carte, sorties k-space comprises */
   let expandKey = null;
-  const expandedChain = () => expandKey ? overlay.chains.find(c => c.key === expandKey) || null : null;
+  const expandedChain = () => expandKey ? shownChains().find(c => c.key === expandKey) || null : null;
   function expandedRect(){
     const wr = wrap.getBoundingClientRect(), hc = wrap.querySelector('.hudctl');
     const bottom = hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60;
@@ -615,7 +628,7 @@
   const activeRect = () => expandedChain() ? expandedRect() : panelRect();
   function setExpand(key){
     expandKey = key; hud.classList.toggle('expanded', !!key);
-    if (key && !chainSel().has(key)){ const s = chainSel(); s.add(key); saveChainPrefs({ keys:[...s] }); renderChainList(); }
+    if (key && !chainSel().has(key)){ showChain(key); renderChainList(); }
     draw();
   }
   const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
@@ -1005,11 +1018,19 @@
   chBody.addEventListener('change', e => {
     const x = e.target; if (x.type !== 'checkbox') return;
     const had = shownChains().length > 0;
-    const mine = overlay.chains.find(c => c.hasMe);
-    if (x.hasAttribute('data-all')) saveChainPrefs(x.checked ? { all:true } : { keys:[], skipMe:mine ? mine.key : null });
-    else {
-      const s = chainSel(); x.checked ? s.add(x.dataset.key) : s.delete(x.dataset.key);
-      const all = overlay.chains.every(c => s.has(c.key));
+    const regular = overlay.chains.filter(c => !hubChainKeys.has(c.key));
+    const mine = regular.find(c => c.hasMe);
+    if (x.hasAttribute('data-all')){
+      enabledHubChains.clear();
+      if (x.checked) for (const c of overlay.chains) if (hubChainKeys.has(c.key)) enabledHubChains.add(c.key);
+      saveChainPrefs(x.checked ? { all:true } : { keys:[], skipMe:mine?.key || null });
+    }else if (hubChainKeys.has(x.dataset.key)){
+      if (x.checked) enabledHubChains.add(x.dataset.key);
+      else enabledHubChains.delete(x.dataset.key);
+    }else {
+      const s = new Set([...chainSel()].filter(key => !hubChainKeys.has(key)));
+      x.checked ? s.add(x.dataset.key) : s.delete(x.dataset.key);
+      const all = regular.every(c => s.has(c.key));
       const prev = (chainPrefs() || {}).skipMe || null;
       const skipMe = mine && x.dataset.key === mine.key ? (x.checked ? null : mine.key) : (prev && (!mine || prev === mine.key) ? prev : null);
       saveChainPrefs(all ? { all:true } : { keys:[...s], skipMe });
@@ -1020,7 +1041,7 @@
   chBody.addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return;
     const c = overlay.chains.find(c => c.key === b.dataset.go); if (!c) return;
-    const s = chainSel(); if (!s.has(c.key)){ s.add(c.key); const prev = (chainPrefs() || {}).skipMe || null; saveChainPrefs({ keys:[...s], skipMe:prev === c.key ? null : prev }); }
+    showChain(c.key);
     setFocus(c.key);
     const ii = (c.exits.length ? c.exits : c.J).map(id => overlay.idx[id]).filter(i => i >= 0);
     if (!ii.length) return;
@@ -1372,7 +1393,7 @@
     else {
       readOverlay();
       const key = t.id === 'btnThera' ? 'THERA' : 'TURNUR', c = overlay.chains.find(c => c.key === key);
-      if (c){ const s = chainSel(); if (!s.has(key)){ s.add(key); saveChainPrefs({ keys:[...s] }); renderChainList(); } }
+      if (c){ showChain(key); renderChainList(); }
       focusIdx(byName.get(key.toLowerCase()), kFit * 16);
     }
   }, true);
