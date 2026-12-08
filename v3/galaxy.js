@@ -156,16 +156,19 @@
   const flat = () => cam.ps < 0.001 && Math.abs(cam.pitch - TOP) < 0.001 && Math.abs(cam.yaw) < 0.001;
   const toWorld = (sx, sy) => [(sx - W / 2) / cam.k + cam.x, (sy - H / 2) / cam.k + cam.y];   // vue plate uniquement
   const clampK = k => Math.max(kFit * 0.5, Math.min(kFit * 90, k));
-  // Repère galactique de Thera, au nord de New Eden et en relief au-dessus du plan.
-  const theraPosition = () => [(kMinX + kMaxX) / 2, kMinY - 420, kh + 420];
+  // Thera surplombe le centre de New Eden, y compris dans la vue plate.
+  const theraHeight = 2200;
+  const theraPosition = () => {
+    const p = proj((kMinX + kMaxX) / 2, (kMinY + kMaxY) / 2, kh + theraHeight);
+    if (p[2]) p[1] -= Math.min(H * 0.22, theraHeight * cam.k) * (1 - t3());
+    return p;
+  };
   function fitAll(){
     const P = panelRect(), side = P[1] > H * 0.4 ? 'bottom' : 'right';
     const aw = side === 'right' ? P[0] : W, ah = side === 'right' ? H : P[1];   // place libre pour le k-space
-    const overview = !P[2], x0 = overview ? minX : kMinX, x1 = overview ? maxX : kMaxX;
-    const y0 = Math.min(overview ? minY : kMinY, theraPosition()[1]), y1 = overview ? maxY : kMaxY;
-    const pad = 60;
-    kFit = Math.min(Math.max(1, aw - pad * 2) / (x1 - x0), Math.max(1, ah - pad * 2) / (y1 - y0 + 300));
-    const cx = (x0 + x1) / 2 + (W / 2 - aw / 2) / kFit, cy = (y0 + y1) / 2 + (H / 2 - ah / 2) / kFit;
+    const pad = 60, bw = kMaxX - kMinX, bh = kMaxY - kMinY + 300;
+    kFit = Math.min(Math.max(1, aw - pad * 2) / bw, Math.max(1, ah - pad * 2) / bh);
+    const cx = (kMinX + kMaxX) / 2 + (W / 2 - aw / 2) / kFit, cy = (kMinY + kMaxY) / 2 + (H / 2 - ah / 2) / kFit;
     return mode3d ? { x:cx, y:cy + 200, h:kh, k:kFit * 1.05, pitch:P3, ps:1, yaw:-0.3 }
                   : { x:cx, y:cy + 40, h:0, k:kFit, pitch:TOP, ps:0, yaw:0 };
   }
@@ -286,7 +289,7 @@
       const J = [h, ...nb.filter(id => isJn(nodes[id]))];
       const exits = nb.filter(id => !isJn(nodes[id]));
       const name = hubKey(nodes[h], h);
-      out.push({ kind:'hub', key:name, ids:[h, ...nb], J, exits, links:hl, hasMe: meId != null && String(meId) === h, hubTags:{}, name, hubId:h, hubK:!isJn(nodes[h]) });
+      out.push({ kind:'hub', key:name, ids:[h, ...nb], J, exits, links:hl, hasMe: meId != null && String(meId) === h, hubTags:{}, name, hubId:h });
     }
     // la vôtre d'abord, puis les plus grandes, Thera et Turnur à la fin
     return out.sort((a, b) => (b.hasMe - a.hasMe) || ((a.kind === 'hub') - (b.kind === 'hub')) || (b.J.length - a.J.length));
@@ -319,8 +322,8 @@
   function chainEntrances(chains, idx, nodes){
     const entrances = new Map(), counted = new Set();
     for (const chain of chains){
+      if (chain.kind === 'hub') continue;
       const exits = new Set(chain.exits);
-      if (chain.hubK) exits.add(chain.hubId);
       for (const link of chain.links){
         if (link.type === 'gate' || counted.has(link)) continue;
         const a = String(link.a), b = String(link.b);
@@ -411,16 +414,12 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const k = cam.k, z = k / kFit, T = t3();
-    const SHOWN = shownChains(), overview = !SHOWN.length;
-    const hubs = (overview ? overlay.chains : SHOWN).filter(c => c.kind === 'hub');
-    const hubExits = new Set(hubs.flatMap(c => c.links
-      .filter(l => l.type !== 'gate')
-      .map(l => overlay.idx[String(l.a) === c.hubId ? l.b : l.a])));
-    const showThera = overview || hubs.some(c => c.key === 'THERA');
+    const SHOWN = shownChains(), hubs = SHOWN.filter(c => c.kind === 'hub');
+    const showThera = hubs.some(c => c.key === 'THERA');
     // Projection de tous les systèmes une fois par image
     for (let i = 0; i < N; i++){
-      const p = i === theraIndex ? proj(...theraPosition()) : proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
-      VIS[i] = (i === theraIndex ? showThera : !ISWH[i] || overview || hubExits.has(i)) && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
+      const p = i === theraIndex ? (showThera ? theraPosition() : [0, 0, 0]) : proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
+      VIS[i] = (i === theraIndex ? showThera : !ISWH[i]) && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
     }
     const placed = []; placedBoxes = [];
     // les panneaux posés sur la carte sont réservés : aucun nom ni étiquette ne s'y cache
@@ -495,14 +494,11 @@
       ctx.stroke(); ctx.restore();
     }
 
-    if (!expandedChain()) drawHubLinks(hubs, FC);
+    if (!expandedChain()) drawHubLinks(hubs);
 
     // 6. systèmes (par paquets de couleur ; taille selon la profondeur en relief)
     const r = Math.max(0.9, Math.min(4.2, 0.55 * z + 0.5));
-    const rad = i => {
-      const base = T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
-      return ISWH[i] ? Math.max(1.6, base * 1.35) : base;
-    };
+    const rad = i => T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
     const buckets = new Map();
     for (let i = 0; i < N; i++){ if (!VIS[i]) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
     for (const [c, list] of buckets){
@@ -516,26 +512,28 @@
     for (const i of HUB_IDX){
       if (!VIS[i]) continue;
       const sx = SX[i], sy = SY[i], ri = rad(i);
+      ctx.globalAlpha = i === theraIndex ? 1 : DIM;
       ctx.strokeStyle = i === theraIndex ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
       const tw = ctx.measureText(NAMES[i]).width + 14;
       if ((z <= 7 || i === theraIndex) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = i === theraIndex ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
     }
+    ctx.globalAlpha = DIM;
     setLS(ctx, '0px');
     // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
     const ra = Math.max(0, Math.min(1, 1.5 - z * 0.12));
     if (ra > 0.02){
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const R of REG_ORDER){
-        if (R.wh && (!overview || /^G-R/.test(R.name))) continue;
+        if (R.wh) continue;
         const p = proj(R.x, R.y, R.h); if (!p[2]) continue;
         const sx = p[0], sy = p[1]; if (sx < -200 || sx > W + 200 || sy < -50 || sy > H + 50) continue;
-        const fs = R.wh ? 10 : Math.max(10, Math.min(20, (9 + z * 1.6) * (1 + (p[2] - 1) * T * 0.6)));
-        ctx.font = R.wh ? mono(fs) : font(700, fs); setLS(ctx, R.wh ? '.08em' : '.22em');
-        const t = R.wh ? R.name : R.name.toUpperCase();
+        const fs = Math.max(10, Math.min(20, (9 + z * 1.6) * (1 + (p[2] - 1) * T * 0.6)));
+        ctx.font = font(700, fs); setLS(ctx, '.22em');
+        const t = R.name.toUpperCase();
         const tw = ctx.measureText(t).width + 6; if (!room(sx - tw / 2, sy - fs * 0.6, tw, fs * 1.2)) continue;
         ctx.lineWidth = 3; ctx.strokeStyle = `rgba(3,5,10,${0.85 * ra})`;
-        ctx.fillStyle = R.wh ? hexA(WH_COL[WH_CLASS[R.name[0]]] || '#9aa6b8', 0.9 * ra) : `rgba(219,230,245,${0.85 * ra})`;
+        ctx.fillStyle = `rgba(219,230,245,${0.85 * ra})`;
         ctx.strokeText(t, sx, sy); ctx.fillText(t, sx, sy);
       }
       setLS(ctx, '0px');
@@ -622,24 +620,24 @@
 
   /* Couleurs des liaisons vers le k-space : une par trou de ver, bien distinctes */
   const LINK_PAL = ['#ff9f1c', '#2ec4ff', '#ff4d9d', '#7bff6b', '#c77dff', '#ffd60a', '#00f5d4', '#ff6b6b', '#4d96ff', '#f15bb5'];
-  function drawHubLinks(hubs, focused){
-    ctx.save(); ctx.lineCap = 'round';
+  function drawHubLinks(hubs){
+    ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = 1;
     for (const c of hubs){
       const start = overlay.idx[c.hubId];
       if (start == null || !SF[start]) continue;
-      ctx.globalAlpha = focused && focused !== c ? 0.12 : 1;
       const drawn = new Set();
       for (const link of c.links){
         if (link.type === 'gate') continue;
         const id = String(link.a) === c.hubId ? link.b : link.a;
         const end = overlay.idx[id];
-        if (end == null || end === start || !SF[end] || drawn.has(end)) continue;
+        if (end == null || end === start || ISWH[end] || !SF[end] || drawn.has(end)) continue;
         drawn.add(end);
         const ax = SX[start], ay = SY[start], bx = SX[end], by = SY[end];
         const dx = bx - ax, dy = by - ay;
         const col = CLS_COL[overlay.nodes[id].cls] || colorOf(end);
         ctx.beginPath(); ctx.moveTo(ax, ay);
-        ctx.quadraticCurveTo((ax + bx) / 2 - dy * 0.22, (ay + by) / 2 + dx * 0.22, bx, by);
+        if (start === theraIndex) ctx.quadraticCurveTo(ax + dx * 0.12, ay + Math.max(20, dy * 0.65), bx, by);
+        else ctx.quadraticCurveTo((ax + bx) / 2 - dy * 0.22, (ay + by) / 2 + dx * 0.22, bx, by);
         ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke();
         ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
         ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, 6.2832); ctx.stroke();
@@ -732,10 +730,13 @@
     const head = 44, gap = 8, viewTop = py + head, viewH = ph - head - 6;
     // --- mise en page : une case par chaîne ; si elles ne tiennent pas, le panneau défile (Maj + molette)
     const minH = W < 720 ? 120 : 140;
+    const hubCols = Math.max(1, Math.floor((pw - 36) / (CW + 10)));
     const wts = chains.map(c => c.kind === 'hub' ? 1 + Math.min(10, c.ids.length - 1) * 0.3 : 1 + Math.min(8, c.J.length) * 0.45), sum = wts.reduce((a, b) => a + b, 0) || 1;
     const fitAvail = viewH - gap * Math.max(0, chains.length - 1);
-    let hs = wts.map(w => fitAvail * w / sum);
-    if (hs.some(h => h < minH)) hs = hs.map(h => Math.max(minH, h));
+    const hs = chains.map((c, i) => {
+      const hubHeight = c.kind === 'hub' && !EX ? 68 + Math.ceil(c.ids.length / hubCols) * (CH + 8) : 0;
+      return Math.max(minH, fitAvail * wts[i] / sum, hubHeight);
+    });
     const total = hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, chains.length - 1);
     panelMax = Math.max(0, total - viewH); panelScroll = Math.max(0, Math.min(panelMax, panelScroll));
     const lay = [];
@@ -745,7 +746,14 @@
       const inner = [box[0] + 10, box[1] + 30, box[2] - 20, box[3] - 30 - 22];
       const vk = EX ? c.key + '#X' : c.key;   // la vue agrandie a son propre zoom
       const ov = layoutOv(c.key), user = Object.keys(ov).length > 0;
-      const pts = (EX ? c.ids : c.J).filter(id => nodes[id]).map(id => ({ id, n:nodes[id], x:ov[id] ? ov[id][0] : (nodes[id].x || 0) + NW / 2, y:ov[id] ? ov[id][1] : (nodes[id].y || 0) + NH / 2 }));
+      const pts = (EX || c.kind === 'hub' ? c.ids : c.J).filter(id => nodes[id]).map((id, i) => {
+        const n = nodes[id];
+        const center = c.kind === 'hub' && !EX
+          ? [(i % hubCols) * (CW + 8) / 0.6, Math.floor(i / hubCols) * (CH + 8) / 0.6]
+          : [(n.x || 0) + NW / 2, (n.y || 0) + NH / 2];
+        const [x, y] = ov[id] || center;
+        return { id, n, x, y };
+      });
       let fr = frameLock[vk];
       if (!fr){
         const mnx = Math.min(...pts.map(q => q.x)), mxx = Math.max(...pts.map(q => q.x)), mny = Math.min(...pts.map(q => q.y)), mxy = Math.max(...pts.map(q => q.y));
@@ -1106,7 +1114,7 @@
       saveChainPrefs(all ? { all:true } : { keys:[...s], skipMe });
     }
     renderChainList(); draw();
-    if (had !== shownChains().length > 0) flyTo(fitAll());   // le panneau W-space apparaît ou disparaît : la galaxie se recadre
+    if (had !== (shownChains().length > 0) || (x.checked && hubChainKeys.has(x.dataset.key))) flyTo(fitAll());
   });
   chBody.addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return;
