@@ -564,6 +564,7 @@
     drawKills(now, underPanel, rad);
     // 10a bis. alarmes intel : gros halo rouge clignotant sur le système annoncé
     drawAlerts(now, underPanel, rad);
+    if (!SHOWN.length) drawChainEntrances(now, underPanel, rad);
     // 10b. autres pilotes (groupe et vos autres personnages) en k-space, partout sur la carte (en W-space : dans le cadre de la chaîne)
     { const by = new Map();
       for (const [i, name] of overlay.pilots){ if (i == null || i < 0 || !VIS[i] || !SF[i] || underPanel(i)) continue; (by.get(i) || by.set(i, []).get(i)).push(name); }
