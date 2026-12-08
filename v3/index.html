@@ -3899,6 +3899,12 @@ function whoSpans(textEl, items, prefix){
 }
 let hubSyncT = null;
 /* Personal and shared post-its, with local placement and folding. */
+const piDemoState = new Map();
+const piStore = DEMO_ONLY ? {
+  get: (key, fallback) => piDemoState.get(key) ?? fallback,
+  set: (key, value) => piDemoState.set(key, value),
+  del: key => piDemoState.delete(key)
+} : store;
 const PI_KEY = 'anoikis.postit', PI_NOTES = 'anoikis.postits', PI_SEEN = 'anoikis.postit.seen';
 const PI_POSITION = 'anoikis.postit.position', PI_FOLDED = 'anoikis.postit.folded';
 const piMapKey = () => (shared() && slot.mapOwner) || 'local';
@@ -3908,9 +3914,9 @@ const piKey = ({kind,id}) => kind === 'me' ? (id === 'legacy' ? 'me' : 'me:' + i
 const piPath = id => id === 'legacy' ? 'postit' : 'postits/' + id;
 const piTitle = text => String(text).trim().split(/\r?\n/,1)[0].slice(0,40);
 function postitNotes(){
-  const personal = {...(store.get(PI_NOTES, {}) || {}), legacy:store.get(PI_KEY, null)};
+  const personal = {...(piStore.get(PI_NOTES, {}) || {}), legacy:piStore.get(PI_KEY, null)};
   const common = shared() ? {...(map.postits || {}), legacy:map.postit} : {};
-  const oldSeen = (store.get(PI_SEEN, {}) || {})[piMapKey()];
+  const oldSeen = (piStore.get(PI_SEEN, {}) || {})[piMapKey()];
   return [[personal,'me'],[common,'all']].flatMap(([notes,kind]) =>
     Object.entries(notes).filter(([id,n]) => /^[a-z0-9-]+$/.test(id) && typeof n?.text === 'string' && n.text.trim())
       .map(([id,n]) => ({...n,id,kind,dismissed:kind === 'me' ? !!n.hidden : id === 'legacy' && oldSeen === n.t}))
@@ -3918,20 +3924,20 @@ function postitNotes(){
 }
 function savePersonalPostit(id, note){
   if (id === 'legacy'){
-    if (note) store.set(PI_KEY, note);
-    else store.del(PI_KEY);
+    if (note) piStore.set(PI_KEY, note);
+    else piStore.del(PI_KEY);
     return;
   }
-  const notes = store.get(PI_NOTES, {}) || {};
+  const notes = piStore.get(PI_NOTES, {}) || {};
   if (note) notes[id] = note;
   else delete notes[id];
-  store.set(PI_NOTES, notes);
+  piStore.set(PI_NOTES, notes);
 }
 function renderPostits(){
   const box = $('#postits'), list = $('#piSaved');
   if (!box || !list) return;
   const notes = postitNotes();
-  const folded = store.get(PI_FOLDED, {}) || {};
+  const folded = piStore.get(PI_FOLDED, {}) || {};
   const sig = JSON.stringify([piMapKey(),notes,folded,piCanAll()]);
   if (sig === renderPostits.sig) return;
   renderPostits.sig = sig;
@@ -3950,9 +3956,9 @@ function renderPostits(){
     moveablePostit(note, key, index);
     note.querySelector('.pi-e')?.addEventListener('click', () => openPostit(p));
     note.querySelector('.pi-fold').addEventListener('click', () => {
-      const flags = store.get(PI_FOLDED, {}) || {};
+      const flags = piStore.get(PI_FOLDED, {}) || {};
       if (flags[key]) delete flags[key]; else flags[key] = true;
-      store.set(PI_FOLDED, flags);
+      piStore.set(PI_FOLDED, flags);
       renderPostits();
       box.children[index]?.querySelector('.pi-fold')?.focus({preventScroll:true});
     });
@@ -3967,9 +3973,9 @@ function renderPostits(){
       if (!p.dismissed) { openPostit(p); return; }
       if (p.kind === 'me') savePersonalPostit(p.id,{text:p.text,t:p.t,hidden:false});
       else {
-        const seen = store.get(PI_SEEN, {}) || {};
+        const seen = piStore.get(PI_SEEN, {}) || {};
         delete seen[piMapKey()];
-        store.set(PI_SEEN,seen);
+        piStore.set(PI_SEEN,seen);
       }
       renderPostits();
     });
@@ -3986,13 +3992,13 @@ function placePostit(note, x, y){
 }
 function moveablePostit(note, key, index){
   const handle = note.querySelector('.pi-h');
-  const saved = (store.get(PI_POSITION, {}) || {})[key];
+  const saved = (piStore.get(PI_POSITION, {}) || {})[key];
   if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) placePostit(note, saved.x, saved.y);
   else placePostit(note, innerWidth * .42 + (index % 8) * 28, 90 + (index % 8) * 43);
   const position = () => note.classList.contains('pi-moved')
     ? { x:note.offsetLeft, y:note.offsetTop }
     : { x:note.getBoundingClientRect().left, y:note.getBoundingClientRect().top };
-  const save = coordinates => store.set(PI_POSITION, { ...(store.get(PI_POSITION, {}) || {}), [key]:coordinates });
+  const save = coordinates => piStore.set(PI_POSITION, { ...(piStore.get(PI_POSITION, {}) || {}), [key]:coordinates });
   let drag;
   handle.onpointerdown = event => {
     if (!event.isPrimary || event.button !== 0) return;
@@ -5888,7 +5894,8 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     for (const room of rooms) {
       const width = Math.min(preferred, room.right - room.left);
       const height = room.bottom - room.top;
-      const score = width * (wide ? height : Math.min(height, contentHeight));
+      const score = panel.id === 'fsMail' ? width * viewport.height + height
+        : width * (wide ? height : Math.min(height, contentHeight));
       if (score > bestScore) { chosen = {room,width,height}; bestScore = score; }
     }
     const before = panel.getBoundingClientRect();
