@@ -1316,7 +1316,7 @@ body::after{bottom:var(--ads-clearance,0px)}
           <form id="rwForm" class="rw-form" autocomplete="off"><input id="rwQ" placeholder="J-code, corporation or alliance" aria-label="Search a wormhole, a corporation or an alliance" spellcheck="false"><button type="submit">Go</button></form>
           <label class="rw-follow"><input type="checkbox" id="rwFollow" checked> Follow the selected system (or yours)</label>
           <div id="rwOut" aria-live="polite"></div>
-          <p class="rw-asof"><span id="rwAsof"></span> · <a id="rwFull" href="wh-residents/" target="_blank" rel="noopener">Full page ↗</a></p>
+          <p class="rw-asof"><span id="rwAsof"></span> · <button type="button" class="small" id="rwFull" aria-controls="fsResidents">Open large view</button></p>
         </div>
       </section>
       <section class="widget" data-wid="sigs" id="sigWidget">
@@ -1367,7 +1367,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   <iframe title="Mail" data-src="../mail/?v=3"></iframe>
 </section>
 <section class="widget fsw" id="fsResidents" hidden aria-label="WH residents">
-  <div class="w-head"><span class="w-idx">15</span><h2>WH residents</h2><a class="fs-out" href="wh-residents/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close WH residents" title="Close (Esc)">✕</button></div>
+  <div class="w-head"><span class="w-idx">15</span><h2>WH residents</h2><button type="button" class="w-fold fs-x" aria-label="Close WH residents" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
   <iframe title="WH residents" data-src="wh-residents/?v=3"></iframe>
 </section>
@@ -5846,7 +5846,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 </script>
 <script src="galaxy-data.js"></script>
 <script src="galaxy.js?v=23-roll10"></script>
-<script src="residents-widget.js?v=4"></script>
+<script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=6"></script>
 <script src="asset-route-widget.js?v=3"></script>
@@ -5935,6 +5935,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     });
   }
   btns.forEach(b => b.addEventListener('click', () => show(b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.fs)));
+  document.getElementById('rwFull').addEventListener('click', () => document.getElementById('btnRes').click());
   document.querySelectorAll('.fsw .fs-x').forEach(x => x.addEventListener('click', () => show(null)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && btns.some(b => b.getAttribute('aria-pressed') === 'true') && !document.querySelector('.modal.open')) show(null); });
   const q = new URLSearchParams(location.search), o = q.get('open');
