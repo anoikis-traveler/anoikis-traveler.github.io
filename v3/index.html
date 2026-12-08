@@ -532,8 +532,13 @@ header.hud a.discord svg{width:17px;height:17px}
   background:linear-gradient(180deg,rgba(10,18,34,.98),rgba(5,9,18,.98));border:1px solid var(--line-hi);border-top:2px solid var(--accent);box-shadow:0 14px 40px rgba(0,0,0,.7)}
 .hm-pop[hidden]{display:none}
 .hm-pop .navbtns{flex-wrap:wrap;gap:6px}
-#btnFollow[aria-pressed="true"]{background:rgba(95,214,138,.16);border-color:#5fd68a;color:#bff3d2}
-#btnFollow[aria-pressed="false"]{opacity:.75}
+#followControl{position:absolute;top:12px;right:14px;z-index:8;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);box-sizing:border-box;padding:6px 9px;background:#0a1222;border:1px solid #6889ae;border-radius:4px;box-shadow:0 3px 14px #000b}
+#followControl:has(#btnFollow:checked){border-color:#5fd68a;box-shadow:0 0 15px #5fd68a40,0 3px 14px #000b}
+#followControl label{display:flex;align-items:center;gap:7px;flex:none;font:700 14px/1.1 var(--body);color:#eaf2ff;white-space:nowrap;cursor:pointer}
+#btnFollow{appearance:auto;width:20px;height:20px;margin:0;accent-color:#5fd68a;cursor:pointer}
+#followControl select{min-width:0;max-width:170px;font-size:12px}
+#followControl [hidden]{display:none!important}
+#followWho{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 .hm-pop form{display:flex}
 .hm-pop form input{flex:1;width:auto}
 [data-menu="log"] .hm-pop{width:380px}
@@ -1062,6 +1067,12 @@ body::after{bottom:var(--ads-clearance,0px)}
   #widgetWindows > .window-wide{height:90%}
   #widgetWindows #rollWidget.window-wide{width:calc(100% - 8px)}
 }
+@media(max-width:860px){
+  #followControl{top:8px;right:8px;max-width:calc(100% - 16px)}
+  #followControl select{max-width:110px}
+  #mapwrap .hud-title{display:none}
+  #mapwrap .gx-hud{top:56px;max-height:calc(100% - 112px)}
+}
 </style>
 </head>
 <body>
@@ -1085,7 +1096,6 @@ body::after{bottom:var(--ads-clearance,0px)}
         <button type="submit">Add</button>
       </form>
       <div class="navbtns" role="group" aria-label="Go to">
-        <button id="btnFollow" type="button" class="follow" aria-pressed="true" title="Follow me: after each jump, the chain and the galaxy center on your character's system">⦿ Follow me</button>
         <button id="btnHere" type="button" title="Center the map on your character's system">◎ My location</button>
         <button id="btnHome" type="button" title="Center the map on your home system">⌂ Home</button>
         <button id="btnThera" type="button" class="hubbtn" title="Center the map on Thera">Thera</button>
@@ -1183,6 +1193,11 @@ body::after{bottom:var(--ads-clearance,0px)}
   <div id="mapwrap">
     <span class="hud-c tl" aria-hidden="true"></span><span class="hud-c tr" aria-hidden="true"></span><span class="hud-c bl" aria-hidden="true"></span><span class="hud-c br" aria-hidden="true"></span>
     <div class="hud-title" aria-hidden="true">Anoikis // <b>chain scan</b></div>
+    <div id="followControl" role="group" aria-label="Character tracking">
+      <label for="btnFollow"><input id="btnFollow" type="checkbox" checked title="Center the map on the selected character after each jump"> Follow me</label>
+      <select id="followCharSel" aria-label="Character to follow" hidden></select>
+      <span id="followWho" class="dim"></span>
+    </div>
     <div class="hud-scan" aria-hidden="true"></div>
     <div id="lockMsg" hidden><div class="lbox"><h3>🔒 Private map</h3><p id="lockText"></p><div class="row" style="justify-content:center"><button type="button" class="primary" id="lockLogin">EVE login</button><a class="btn" href="?demo">Watch the demo</a><a class="btn" href="../guide/">Guide</a></div><div class="getmap" id="getMapLock"></div></div></div>
     <svg id="map" aria-label="Systems map">
@@ -3371,6 +3386,7 @@ function switchTabChar(charId, newTok){
    ========================================================= */
 function startTracking(){
   stopTracking();
+  if (me.current != null) followTo(me.current);
   tick();
   pollTimer = setInterval(tick, (cfg.poll || 5) * 1000);
   $('#pTrack').textContent = `Active, every ${cfg.poll || 5} s`;
@@ -3378,6 +3394,7 @@ function startTracking(){
 function stopTracking(){ clearInterval(pollTimer); pollTimer = null; if (!demoMode) $('#pTrack').textContent = 'Stopped'; }
 async function tick(){
   if (!tok || demoMode) return;
+  const character = tabChar;
   try{
     const now = Date.now();
     if (now - lastOnlineCheck > 60000){ lastOnlineCheck = now; const o = await esi(`/characters/${tok.charId}/online/`, true); pilot.online = !!o.online; }
@@ -3391,6 +3408,7 @@ async function tick(){
       if (/^u['"]|\\x[0-9a-f]{2}/i.test(sn)) sn = '';
       pilot.ship = sn ? `${sn} (${typeName})` : typeName; pilot.shipType = typeName;
     }
+    if (character !== tabChar || demoMode) return;
     await arriveAt(loc.solar_system_id);
     await tickAlts();
     publishPilot();
@@ -3553,25 +3571,42 @@ function creditProbe(by){
 }
 async function arriveAt(id, info){
   if (id == null || (me.current == id && (map.nodes[id] || !canEdit()))) return;
-  const prev = me.current;
+  const prev = me.current, character = tabChar, demo = demoMode;
   await moveChar(prev, id, info, tok ? tok.charName : (demoMode ? 'Demo' : ''));
+  if (character !== tabChar || demo !== demoMode) return;
   me.current = id; saveMe();
   followTo(id);
   // assets within range: on request only (button « 📦 Nearby »), no longer after each wormhole jump
 }
 /* ---------- Follow me : après chaque saut, la chaîne (2D/3D) et la galaxie se centrent sur le système du pilote suivi ---------- */
 const followOn = () => cfg.follow !== false;
+let followTimer;
 function followTo(id){
+  clearTimeout(followTimer);
   if (!followOn() || id == null) return;
-  setTimeout(() => {
+  const character = tabChar, demo = demoMode;
+  followTimer = setTimeout(() => {
+    if (!followOn() || character !== tabChar || demo !== demoMode || String(id) !== String(me.current)) return;
     if (map.nodes[id]) focusSystem(id);
-    try{ if (window.AnoikisGalaxy && window.AnoikisGalaxy.on() && window.AnoikisGalaxy.follow) window.AnoikisGalaxy.follow(id); }catch(e){}
-  }, 250);   // le temps que le nouveau système et son lien soient dessinés
+    try{ if (window.AnoikisGalaxy?.on()) window.AnoikisGalaxy.follow(id); }catch(e){}
+  }, 250);
 }
 function renderFollow(){
-  const b = $('#btnFollow'); if (!b) return;
-  b.setAttribute('aria-pressed', String(followOn()));
-  const sum = $('#hmSum-nav'); if (sum) sum.textContent = followOn() ? 'following you · go to · add' : 'go to · add';
+  $('#btnFollow').checked = followOn();
+}
+function renderFollowCharacter(characters){
+  const select = $('#followCharSel'), name = $('#followWho');
+  select.hidden = demoMode || !characters.length;
+  name.hidden = !select.hidden;
+  name.textContent = demoMode ? 'Demo pilot' : tok?.charName || 'No character';
+  if (select.hidden) return;
+  const current = tok ? String(tok.charId) : '';
+  const key = JSON.stringify([current, characters]);
+  if (select.dataset.key === key) return;
+  select.dataset.key = key;
+  select.replaceChildren(...characters.map(c => new Option(c.charName, String(c.charId))));
+  if (!current) select.prepend(new Option('Choose a character', ''));
+  select.value = current;
 }
 /* ---------- "Assets within range" window, on request (button « 📦 Nearby ») ---------- */
 let assetCheckN = 0;
@@ -4734,6 +4769,7 @@ function renderPilot(){
   $('#pShip').textContent = pilot.ship || '–';
   // Choix du personnage de cet onglet
   const vc = vaultChars();
+  renderFollowCharacter(vc);
   $('#charSwitch').hidden = demoMode || (!vc.length);
   if (!$('#charSwitch').hidden){
     const cs = $('#charSel');
@@ -4869,7 +4905,12 @@ $('#btnHubs').setAttribute('aria-pressed', String(!!cfg.showHubs));
 renderAssetsBtn();
 setInterval(() => { if (assetsOn && tok) loadAssets(false); }, 10 * 60e3);
 setTimeout(() => { if (assetsOn && tok) loadAssets(false); }, 4000);
-$('#btnFollow').addEventListener('click', () => { cfg.follow = !followOn(); saveCfg(); renderFollow(); if (followOn() && me.current != null) followTo(me.current); toast(followOn() ? 'Follow me on: the map follows your character after each jump.' : 'Follow me off: the map stays where you put it.'); });
+$('#btnFollow').addEventListener('change', event => {
+  cfg.follow = event.target.checked;
+  saveCfg();
+  followTo(me.current);
+});
+$('#followCharSel').addEventListener('change', event => followChar(event.target.value));
 renderFollow();
 $('#btnHere').addEventListener('click', () => { if (me.current != null && map.nodes[me.current]) focusSystem(me.current); else toast('Your character\'s location is unknown: log in with EVE.', true); });
 $('#btnHome').addEventListener('click', () => { if (!cfg.home){ openSetup(); $('#homeName').focus(); toast('Enter your home system, then Save.'); return; } gotoSystem(cfg.home.id, cfg.home.name); });
