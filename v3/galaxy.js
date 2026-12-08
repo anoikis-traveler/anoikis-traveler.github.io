@@ -156,13 +156,29 @@
   const flat = () => cam.ps < 0.001 && Math.abs(cam.pitch - TOP) < 0.001 && Math.abs(cam.yaw) < 0.001;
   const toWorld = (sx, sy) => [(sx - W / 2) / cam.k + cam.x, (sy - H / 2) / cam.k + cam.y];   // vue plate uniquement
   const clampK = k => Math.max(kFit * 0.5, Math.min(kFit * 90, k));
-  // Thera surplombe le centre de New Eden, y compris dans la vue plate.
-  const theraHeight = 2200;
-  const theraPosition = () => {
-    const p = proj((kMinX + kMaxX) / 2, (kMinY + kMaxY) / 2, kh + theraHeight);
-    if (p[2]) p[1] -= Math.min(H * 0.22, theraHeight * cam.k) * (1 - t3());
-    return p;
-  };
+  // Cherche un dégagement près du centre projeté de New Eden.
+  function theraPosition(){
+    const center = proj((kMinX + kMaxX) / 2, (kMinY + kMaxY) / 2, kh + 950);
+    if (!center[2]) return center;
+    const [cx, cy, depth] = center, maxOffset = 48, clearance = 16;
+    const nearby = [];
+    for (let i = 0; i < N; i++){
+      if (!ISWH[i] && SF[i] && Math.abs(SX[i] - cx) <= maxOffset + clearance && Math.abs(SY[i] - cy) <= maxOffset + clearance) nearby.push(i);
+    }
+    let best = center, bestGap = -1;
+    for (let offset = 0; offset <= maxOffset; offset += 8){
+      const count = offset ? 16 : 1;
+      for (let j = 0; j < count; j++){
+        const angle = j * 2 * Math.PI / count;
+        const x = cx + offset * Math.cos(angle), y = cy + offset * Math.sin(angle);
+        let gap = Infinity;
+        for (const i of nearby) gap = Math.min(gap, (SX[i] - x) ** 2 + (SY[i] - y) ** 2);
+        if (gap >= clearance ** 2) return [x, y, depth];
+        if (gap > bestGap){ bestGap = gap; best = [x, y, depth]; }
+      }
+    }
+    return best;
+  }
   function fitAll(){
     const P = panelRect(), side = P[1] > H * 0.4 ? 'bottom' : 'right';
     const aw = side === 'right' ? P[0] : W, ah = side === 'right' ? H : P[1];   // place libre pour le k-space
@@ -418,8 +434,13 @@
     const showThera = hubs.some(c => c.key === 'THERA');
     // Projection de tous les systèmes une fois par image
     for (let i = 0; i < N; i++){
-      const p = i === theraIndex ? (showThera ? theraPosition() : [0, 0, 0]) : proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
-      VIS[i] = (i === theraIndex ? showThera : !ISWH[i]) && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
+      const p = i === theraIndex ? [0, 0, 0] : proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
+      VIS[i] = !ISWH[i] && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
+    }
+    if (showThera && theraIndex != null){
+      const [x, y, depth] = theraPosition();
+      SX[theraIndex] = x; SY[theraIndex] = y; SF[theraIndex] = depth;
+      VIS[theraIndex] = depth > 0 && x > -40 && x < W + 40 && y > -40 && y < H + 40 ? 1 : 0;
     }
     const placed = []; placedBoxes = [];
     // les panneaux posés sur la carte sont réservés : aucun nom ni étiquette ne s'y cache
@@ -633,11 +654,12 @@
         if (end == null || end === start || ISWH[end] || !SF[end] || drawn.has(end)) continue;
         drawn.add(end);
         const ax = SX[start], ay = SY[start], bx = SX[end], by = SY[end];
-        const dx = bx - ax, dy = by - ay;
+        const dx = bx - ax;
+        const rise = Math.max(25, Math.min(115, Math.hypot(dx, by - ay) * 0.24));
+        const crest = Math.min(ay, by) - rise;
         const col = CLS_COL[overlay.nodes[id].cls] || colorOf(end);
         ctx.beginPath(); ctx.moveTo(ax, ay);
-        if (start === theraIndex) ctx.quadraticCurveTo(ax + dx * 0.12, ay + Math.max(20, dy * 0.65), bx, by);
-        else ctx.quadraticCurveTo((ax + bx) / 2 - dy * 0.22, (ay + by) / 2 + dx * 0.22, bx, by);
+        ctx.bezierCurveTo(ax + dx * 0.18, crest, bx - dx * 0.22, crest, bx, by);
         ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke();
         ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
         ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, 6.2832); ctx.stroke();
