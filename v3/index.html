@@ -983,19 +983,17 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #stage.tools-collapsed{--tools-width:36px}
 #stage #dockLeft{grid-area:1/1;display:flex;flex-direction:column!important;background:var(--panel-solid);border-right:1px solid var(--line);min-height:0}
 #stage #mapwrap{grid-area:1/2;min-width:0}
-#stage #dockBottom{grid-area:2/1/3/3;display:flex;justify-content:flex-end;align-items:stretch}
-#stage #dockBottom{position:sticky;bottom:0;z-index:20;background:var(--panel-solid);border-top:1px solid var(--line);min-width:0}
-#stage #dockBottom [data-wid="support"]{flex:1;min-width:0;clip-path:none;box-shadow:none;border:0}
+#stage #dockBottom{grid-area:2/1/3/3;justify-self:end;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;width:min(350px,100%);box-sizing:border-box;position:sticky;bottom:0;z-index:20;background:var(--panel-solid);border-top:1px solid var(--line);min-width:0}
+#stage #dockBottom [data-wid="support"]{min-width:0;clip-path:none;box-shadow:none;border:0}
 #stage #dockBottom [data-wid="support"] .w-head{min-height:0;padding:4px 10px;cursor:default}
 #stage #dockBottom [data-wid="support"] .w-head h2{font-size:11px}
-#stage #dockBottom [data-wid="support"] .w-body{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:4px 10px;font-size:11px}
+#stage #dockBottom [data-wid="support"] .w-body{display:grid;gap:4px;padding:4px 10px;font-size:11px}
 #stage #dockBottom [data-wid="support"] .discord-row{min-width:0;padding:4px 6px}
 #stage #dockBottom [data-wid="support"] .credits{margin:0}
 #stage #dockBottom [data-wid="support"] .sp{padding:4px 6px}
-@media(max-width:860px){
-  #stage #dockBottom{flex-direction:row!important;flex-wrap:wrap;justify-content:flex-end}
-  #stage #dockBottom [data-wid="support"]{flex:1 1 190px}
-}
+#stage #adZone{box-sizing:border-box;min-width:0;border-top:1px solid var(--line)}
+#stage #adSlot{max-width:100%}
+@media(max-width:1500px){#stage #dockBottom{width:min(330px,100%)}}
 #stage #adZone[hidden],#toolMenu[hidden],#widgetWindows > [hidden]{display:none!important}
 #toolsToggle,#toolMenu button{font:500 11px/1.2 var(--body);letter-spacing:0;text-transform:none;clip-path:none}
 #toolsToggle{flex:0 0 auto;min-height:34px;text-align:left;padding:5px 8px}
