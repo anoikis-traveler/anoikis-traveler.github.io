@@ -209,7 +209,7 @@
     lastAlarm = Date.now(); beep();
     if (window.AnoikisGalaxy && window.AnoikisGalaxy.alert) window.AnoikisGalaxy.alert(G.id[r.i]);   // halo rouge clignotant sur la carte
     const where = r.inCh ? 'in your chain' : r.d === 0 ? (originLbl === 'your chain exits' ? 'at your chain exit' : 'in your system') : r.d + ' jump' + (r.d > 1 ? 's' : '');
-    B()?.alarmToast(`🚨 ${NAMES[r.i]} · ${where}${r.ships.length ? ' · ' + r.ships.join(', ') : ''} (${r.who})`);
+    B()?.alarmToast('intel', `🚨 ${NAMES[r.i]} · ${where}${r.ships.length ? ' · ' + r.ships.join(', ') : ''} (${r.who})`);
     box.classList.add('intel-alarm'); setTimeout(() => box.classList.remove('intel-alarm'), 6000);
     if (st.notify && window.Notification && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())){
       try{ const nt = new Notification(`🚨 ${NAMES[r.i]} · ${where}`, { body:(r.ships.length ? r.ships.join(', ') + ' · ' : '') + r.who + ': ' + r.text.slice(0, 120), tag:'anoikis-intel', renotify:true });
@@ -223,7 +223,7 @@
     <div class="in-src" id="inSrc"></div>
     <div class="in-ctl">
       <label>Alarm within <input type="number" id="inRange" min="0" max="30" step="1" inputmode="numeric" aria-label="Alarm distance in jumps"> jumps</label>
-      <label>Alert display <input type="number" id="inDuration" min="3" max="120" step="1" inputmode="numeric" aria-label="Alert display duration in seconds"> s</label>
+      <label>Intel popup <input type="number" id="inDuration" min="3" max="120" step="1" inputmode="numeric" aria-label="Intel alarm popup duration in seconds"> s</label>
       <label class="in-chk"><input type="checkbox" id="inSound"> Siren</label>
       <label class="in-chk" title="Windows notification when the browser is not the active window (shows over EVE)"><input type="checkbox" id="inNotify"> Notification</label>
       <button type="button" class="small" id="inTest" title="Play the alarm siren">🔊 Test</button>
@@ -274,7 +274,7 @@
   const $ = s => box.querySelector(s);
   const rin = $('#inRange'), sin = $('#inSound'), nin = $('#inNotify');
   const durationInput = $('#inDuration');
-  durationInput.value = B()?.alarmSeconds() ?? 15;
+  durationInput.value = B()?.alarmSeconds('intel') ?? 15;
   rin.value = st.range; sin.checked = st.sound; nin.checked = !!st.notify && !!window.Notification && Notification.permission === 'granted';
   if (!window.Notification) nin.parentElement.hidden = true;
   /* Bouton 🔔 dans l'en-tête du widget : alarme activée / désactivée (la lecture de l'intel continue) */
@@ -353,7 +353,7 @@
   box.addEventListener('change', e => {
     const x = e.target;
     if (x === durationInput) {
-      durationInput.value = B()?.saveAlarmSeconds(durationInput.valueAsNumber) ?? 15;
+      durationInput.value = B()?.saveAlarmSeconds('intel', durationInput.valueAsNumber) ?? 15;
       return;
     }
     if (x === rin){ const v = Math.round(Number(rin.value)); st.range = v >= 0 ? Math.min(30, v) : st.range; rin.value = st.range; reports.forEach(r => r.alarm = !r.clear && r.d != null && r.d <= st.range); }

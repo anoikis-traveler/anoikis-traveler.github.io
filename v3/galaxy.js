@@ -102,6 +102,7 @@
         <label class="gx-all"><input type="checkbox" id="gxKChain"> Always show kills in my chain (W-space too)</label>
         <label class="gx-all"><input type="checkbox" id="gxKNpc"> Include kills by NPCs</label>
         <label class="gx-all gx-kwin">Show each kill on the map for <input type="number" id="gxKWin" min="1" max="120" step="1" inputmode="numeric" aria-label="Minutes a kill stays on the map"> minutes</label>
+        <label class="gx-all gx-kwin">Map kill alert popup <input type="number" id="gxKillDuration" min="3" max="120" step="1" inputmode="numeric" aria-label="Map kill alert popup duration in seconds"> s</label>
         <div class="gx-kst" id="gxKSt"></div>
         <div class="gx-klist" id="gxKList"></div>
       </div>
@@ -1563,6 +1564,8 @@
     hud.querySelector('#gxKChain').checked = lkCfg.chain;
     hud.querySelector('#gxKNpc').checked = lkCfg.npc;
     const wi = hud.querySelector('#gxKWin'); if (document.activeElement !== wi) wi.value = Math.round(lkWin() / 60000);
+    const duration = hud.querySelector('#gxKillDuration');
+    if (document.activeElement !== duration) duration.value = B()?.alarmSeconds('kill') ?? 15;
     hud.querySelectorAll('#gxKRange [data-r]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === lkCfg.range)));
     const onMap = lkMatched(), list = lkAll(), c = lkCache.ctx || lkCtx(), now = Date.now();
     hud.querySelector('#gxKCount').textContent = lkCfg.on ? `(${onMap.length} on map · ${list.length})` : '(off)';
@@ -1591,6 +1594,7 @@
     else if (x.id === 'gxKChain') lkCfg.chain = x.checked;
     else if (x.id === 'gxKNpc') lkCfg.npc = x.checked;
     else if (x.id === 'gxKWin'){ const v = Math.round(Number(x.value)); if (!(v >= 1)){ x.value = Math.round(lkWin() / 60000); return; } lkCfg.win = Math.min(120, v); x.value = lkCfg.win; }
+    else if (x.id === 'gxKillDuration'){ x.value = B()?.saveAlarmSeconds('kill', x.valueAsNumber) ?? 15; return; }
     else return;
     lkSave(); lkCache.t = 0; renderLk(); kick(); draw();
   });
