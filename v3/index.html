@@ -1462,6 +1462,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
       <label class="f">Map name (optional)<input name="name" maxlength="100"></label>
       <label class="f">Message to the site owner (optional)<textarea name="message" maxlength="500" rows="3"></textarea></label>
       <p class="note">Log in with the EVE character who will manage the map. Group requests use that character’s EVE affiliation.</p>
+      <p class="note">Requests are reviewed by hand. Please allow some time, as real-life commitments can delay approval.</p>
       <button type="submit" class="primary">Send request</button>
     </form>
     <div class="row">
@@ -2999,7 +3000,7 @@ function showMapRequest(record){
   requestForm.hidden = status === 'pending' || status === 'approved';
   $('#mapRequestRefresh').hidden = status !== 'pending';
   $('#mapRequestOpenMap').hidden = status !== 'approved';
-  requestStatus.textContent = status === 'pending' ? 'Request sent. It is awaiting approval.'
+  requestStatus.textContent = status === 'pending' ? 'Request sent. Approval is manual and may take a little time depending on the site owner’s availability.'
     : status === 'approved' ? 'Your map is ready.'
     : status === 'refused' ? 'The previous request was declined. You can submit a new request.'
     : 'Signed in as ' + (fb?.name || tok?.charName || 'your EVE character') + '.';
@@ -3064,6 +3065,7 @@ requestForm.addEventListener('submit', async event => {
 function getMapHtml(){
   return `<h4>Want your own map?</h4>
     <p>Request a free map for yourself, your corporation or your alliance.</p>
+    <p class="gm-note">Requests are reviewed by hand. Please allow some time, as real-life commitments can delay approval.</p>
     <button type="button" class="primary" data-map-request>Request a map</button>`;
 }
 function fillGetMap(){
