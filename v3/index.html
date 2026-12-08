@@ -51,6 +51,13 @@ header form input{width:150px}
 .sync.on{color:var(--ok);border-color:#24533a}
 .sync.err{color:var(--bad);border-color:#5a2a2a}
 .layout{display:grid;grid-template-columns:1fr 370px;min-height:0}
+#hostileExitNotice{position:absolute;z-index:16;top:76px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 10px;background:#401d27;color:#fff4f5;border:1px solid #e87586;border-radius:8px}
+#globalChainWidget{position:absolute;z-index:12;top:24px;right:24px;max-width:calc(100% - 48px);padding:8px 10px;background:var(--panel,#10182a);border:1px solid var(--line);border-radius:8px}
+#globalChainWidget .row{flex-wrap:wrap}
+#globalChainWidget label[hidden]{display:none}
+#globalChainWidget label{display:flex;align-items:center;gap:8px}
+#globalChainOwner{max-width:min(230px,48vw)}
+#globalChainStatus{margin-top:3px}
 #mapwrap{position:relative;min-height:0;overflow:hidden;background:radial-gradient(circle at 1px 1px,#1a2338 1px,transparent 1.5px) 0 0/28px 28px,var(--bg)}
 svg#map{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 svg#map.panning{cursor:grabbing}
@@ -1147,6 +1154,11 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
     <span class="hud-c tl" aria-hidden="true"></span><span class="hud-c tr" aria-hidden="true"></span><span class="hud-c bl" aria-hidden="true"></span><span class="hud-c br" aria-hidden="true"></span>
     <div class="hud-title" aria-hidden="true">Anoikis // <b>chain scan</b></div>
     <div class="hud-scan" aria-hidden="true"></div>
+    <section id="globalChainWidget" aria-label="Global chains" hidden>
+      <div class="row"><label id="globalChainFilter">Map owner <select id="globalChainOwner"><option value="">All owners</option></select></label>
+        <button type="button" class="small" id="globalChainToggle">All chains</button></div>
+      <small id="globalChainStatus" role="status"></small>
+    </section>
     <div id="lockMsg" hidden><div class="lbox"><h3>🔒 Private map</h3><p id="lockText"></p><div class="row" style="justify-content:center"><button type="button" class="primary" id="lockLogin">EVE login</button><a class="btn" href="?demo">Watch the demo</a><a class="btn" href="../guide/">Guide</a></div><div class="getmap" id="getMapLock"></div></div></div>
     <svg id="map" aria-label="Systems map">
       <g id="vp"><g id="links"></g><g id="nodes"></g><g id="labels"></g></g>
@@ -1156,6 +1168,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
       <g id="volScene"></g>
     </svg>
     <div id="killAlarm" aria-live="assertive"></div>
+    <div id="hostileExitNotice" role="alert" hidden><strong>Hostile wormhole exit</strong> <span id="hostileExitText"></span> <button type="button" class="small" id="hostileExitClose" aria-label="Dismiss hostile exit alert">×</button></div>
     <div id="assetAlert" aria-live="polite" hidden></div>
     <div class="hint" id="volHint" hidden>Drag: rotate · Shift + drag: pan · Wheel: zoom</div>
     <div class="hudctl">
@@ -1540,6 +1553,7 @@ if (!me.alts) me.alts = {};
 let alts = (!DEMO_ONLY && tabChar && store.get(CK.alts + tabChar, null)) || [];   // personnages supplémentaires de ce personnage
 /* Carte affichée : retenue par onglet (sessionStorage), pour garder deux cartes ouvertes côte à côte.
    ?map=eve-123 ouvre directement cette carte dans l'onglet (boutons « ↗ » du panneau Access). */
+const directMapRequest = /^eve-\d+$/.test(new URLSearchParams(location.search).get('map') || '');
 (function tabMapFromUrl(){
   const q = new URLSearchParams(location.search), m = q.get('map');
   if (!m) return;
@@ -1598,8 +1612,10 @@ function saveTok(){ if (tok){ store.set(CK.tok + tok.charId, tok); } }
 const cloudReady = () => !!(cfg.cloud && (cfg.cloud.live || (cfg.cloud.worker && cfg.cloud.db && cfg.cloud.apiKey)));
 const liveMode = () => !!(cfg.cloud && cfg.cloud.live);
 let fb = tok ? store.get(CK.fb + tok.charId, null) : null;   // jeton Firebase du personnage de cet onglet
+let overview = null, overviewUid = '', overviewChoice = directMapRequest ? 'single' : 'global';
+let overviewCheck = 0;
 let myRole = 'owner';                     // owner | edit | view
-const shared = () => cloudReady() && !!fb && !!slot.mapOwner && !demoMode;
+const shared = () => !overview && cloudReady() && !!fb && !!slot.mapOwner && !demoMode;
 const dbRoot = () => cfg.cloud.db.replace(/\/+$/, '');
 const mapBase = () => `${dbRoot()}/maps/${slot.mapOwner}`;
 const cacheKey = () => shared() ? 'whmap.cache.' + slot.mapOwner : K.map;
@@ -1607,11 +1623,11 @@ const remotePath = p => p.startsWith('pilots') ? p : 'data/' + p;
 /* ---------- Site lock (site.json next to index.html): only the owner's map exists on this site ---------- */
 let SITE_LOCK = null, lockState = 'out';   // out (not logged in) · pending · ok · noaccess
 const locked = () => !!SITE_LOCK && !demoMode;
-const canEdit = () => (locked() && lockState !== 'ok') ? false : (!shared() || myRole !== 'view');
+const canEdit = () => !overview && (!locked() || lockState === 'ok') && (!shared() || myRole !== 'view');
 let streams = [], persistT = null, renderT = null, reconnectT = null, roToast = 0;
 
 if (/[?&]debug\b/.test(location.search)) window.__wh = { get map(){ return map; }, put:(...a) => put(...a), fit:(...a) => fitRoute(...a) };
-function persistLocal(){ if (locked() && (!shared() || lockState !== 'ok')) return; clearTimeout(persistT); persistT = setTimeout(() => { if (!demoMode) store.set(cacheKey(), map); }, 300); }
+function persistLocal(){ if (overview) return; if (locked() && (!shared() || lockState !== 'ok')) return; clearTimeout(persistT); persistT = setTimeout(() => { if (!demoMode) store.set(cacheKey(), map); }, 300); }
 function scheduleRender(){ clearTimeout(renderT); renderT = setTimeout(renderAll, 60); }
 function setAt(obj, parts, val){
   if (!parts.length) return val;
@@ -1708,6 +1724,11 @@ function liveOpen(){
       if (ev.data === 'pong') return;
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
       if (m.id != null){ const w = live.wait.get(m.id); if (w){ live.wait.delete(m.id); m.ok ? w.res(m) : w.rej(Object.assign(new Error(m.error || 'Refused'), { status:m.status })); } return; }
+      if (m.ev === 'globalChainChanged'){
+        if (overview) queueOverviewRefresh(overview, m.owner);
+        return;
+      }
+      if (m.ev === 'globalChainsRevoked'){ loseOverview(); return; }
       if (m.ev === 'chainRevoked'){ liveSubFail({ status:403 }); return; }
       if (m.ev && live.onEv) live.onEv(m);
     };
@@ -1788,11 +1809,194 @@ function setSync(state, text){ const s = $('#syncState'); s.className = 'sync' +
 const liveLabel = () => map.title ? `${map.title}${myRole === 'view' ? ' · read only' : ''} · live` : myRole === 'view' ? 'Read only · live' : (myRole === 'owner' ? 'Shared · live' : (mapOwnerName || 'an ally') + '\'s map · live');
 let mapOwnerName = '';
 
+
+function renderOverviewWidget(){
+  const allowed = !!fb && overviewUid === fb.uid;
+  $('#globalChainWidget').hidden = !allowed;
+  $('#globalChainFilter').hidden = !overview;
+  $('#globalChainToggle').textContent = overview ? 'Single map' : 'All chains';
+  const status = $('#globalChainStatus');
+  status.hidden = !overview;
+  if (!overview) status.textContent = '';
+}
+function clearOverview(revoked){
+  if (!overview) return;
+  clearTimeout(overview.timer);
+  clearInterval(overview.interval);
+  overview = null;
+  map = emptyMap(); sel = null; lastSelKey = '';
+  if (!revoked && live.ws?.readyState === 1) liveSend({ op:'stopGlobalChains' }).catch(() => {});
+}
+function loseOverview(){
+  clearOverview(true);
+  overviewUid = ''; renderOverviewWidget();
+  renderAll();
+  connectShared().then(() => { renderAll(); center(); }).catch(() => {});
+}
+async function openOverview(check){
+  const uid = fb.uid;
+  let rows;
+  try{ ({ data:rows } = await liveSend({ op:'globalChains' })); }
+  catch(e){
+    if (e.status === 403 && check === overviewCheck){ overviewUid = ''; renderOverviewWidget(); }
+    return false;
+  }
+  if (check !== overviewCheck || fb?.uid !== uid) return false;
+  overviewUid = uid;
+  if (overviewChoice === 'single'){
+    liveSend({ op:'stopGlobalChains' }).catch(() => {});
+    renderOverviewWidget();
+    return false;
+  }
+  clearTimeout(persistT);
+  const state = { rows, maps:new Map(), selected:'', pending:new Set(), full:false, timer:null, interval:null, busy:false };
+  overview = state;
+  map = emptyMap(); sel = null; lastSelKey = '';
+  myRole = 'view'; myMulti = false; lockState = 'ok';
+  $('#btnAccess').hidden = false;
+  renderOverviewWidget(); renderLock(); chainView('flat');
+  setSync('', 'Loading all chains…');
+  $('#globalChainStatus').textContent = 'Loading chains…';
+  state.interval = setInterval(() => queueOverviewRefresh(state), 45000);
+  await refreshOverview(state, rows);
+  return true;
+}
+function queueOverviewRefresh(state, owner){
+  if (owner && state.maps.has(owner)) state.pending.add(owner);
+  else state.full = true;
+  if (state.timer || state.busy) return;
+  state.timer = setTimeout(() => {
+    state.timer = null;
+    refreshOverview(state);
+  }, 350);
+}
+async function refreshOverview(state, initialRows){
+  if (overview !== state || state.busy) return;
+  state.busy = true;
+  const full = !!initialRows || state.full;
+  state.full = false;
+  const pending = state.pending;
+  state.pending = new Set();
+  try{
+    await liveOpen();
+    const rows = initialRows || (full ? (await liveSend({ op:'globalChains' })).data : state.rows);
+    const targets = full ? rows : rows.filter(row => pending.has(row.owner));
+    const maps = new Map(state.maps);
+    for (let i = 0; i < targets.length; i += 6){
+      await Promise.all(targets.slice(i, i + 6).map(async row => {
+        if (overview !== state) return;
+        try{
+          const reply = await liveSend({ op:'globalChain', map:row.owner });
+          maps.set(row.owner, normalize(reply.data));
+        }catch(e){ if (e.status !== 404) throw e; maps.delete(row.owner); }
+      }));
+      if (overview !== state) return;
+    }
+    const first = !state.ready;
+    state.rows = rows.filter(row => maps.has(row.owner));
+    state.maps = new Map(state.rows.map(row => [row.owner, maps.get(row.owner)]));
+    state.ready = true;
+    redrawOverview(state, first);
+  }catch(e){
+    if (overview !== state) return;
+    if (e.status === 403){ loseOverview(); return; }
+    $('#globalChainStatus').textContent = 'Could not refresh chains. Retrying…';
+    setSync('err', 'Global map · reconnecting');
+  }finally{
+    state.busy = false;
+    if (overview === state && (state.full || state.pending.size) && !state.timer){
+      state.timer = setTimeout(() => { state.timer = null; refreshOverview(state); }, 350);
+    }
+  }
+}
+function overviewBounds(nodes){
+  return nodes.reduce((b, n) => ({
+    left:Math.min(b.left,n.x), right:Math.max(b.right,n.x + NW),
+    top:Math.min(b.top,n.y), bottom:Math.max(b.bottom,n.y + NH)
+  }), { left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity });
+}
+function combineOverviewChains(chains){
+  const merged = emptyMap();
+  const groups = chains.map(chain => {
+    const nodes = Object.values(chain.nodes).filter(n => n && Number.isFinite(n.x) && Number.isFinite(n.y));
+    return { chain, nodes, bounds:overviewBounds(nodes) };
+  }).filter(group => group.nodes.length);
+  const columns = Math.max(1, Math.ceil(Math.sqrt(groups.length)));
+  const gap = 240;
+  let top = 0;
+  for (let i = 0; i < groups.length; i += columns){
+    let left = 0, height = 0;
+    for (const { chain, nodes, bounds } of groups.slice(i, i + columns)){
+      for (const n of nodes){
+        if (!Object.hasOwn(merged.nodes, n.id)) merged.nodes[n.id] = { ...n, x:n.x - bounds.left + left, y:n.y - bounds.top + top };
+      }
+      for (const link of Object.values(chain.links)){
+        if (link && !Object.hasOwn(merged.links, link.id)) merged.links[link.id] = link;
+      }
+      left += bounds.right - bounds.left + gap;
+      height = Math.max(height, bounds.bottom - bounds.top);
+    }
+    top += height + gap;
+  }
+  return merged;
+}
+function redrawOverview(state, refit){
+  const ownerSelect = $('#globalChainOwner');
+  const rows = [...state.rows].sort((a,b) => a.name.localeCompare(b.name) || a.owner.localeCompare(b.owner));
+  if (state.selected && !state.maps.has(state.selected)){ state.selected = ''; refit = true; }
+  const options = JSON.stringify(rows);
+  if (ownerSelect.dataset.options !== options){
+    ownerSelect.replaceChildren(new Option('All owners', ''), ...rows.map(row => new Option(row.title ? row.name + ' · ' + row.title : row.name, row.owner)));
+    ownerSelect.dataset.options = options;
+  }
+  ownerSelect.value = state.selected;
+  if (state.selected){
+    const chain = state.maps.get(state.selected);
+    map = { ...emptyMap(), nodes:chain.nodes, links:chain.links };
+  }else{
+    map = combineOverviewChains(rows.map(row => state.maps.get(row.owner)));
+  }
+  if (refit){ sel = null; lastSelKey = ''; }
+  const systems = Object.values(map.nodes).filter(n => n && isJ(n.cls)).length;
+  $('#globalChainStatus').textContent = systems + ' wormhole systems · read only';
+  setSync('on', 'Global chains · live');
+  renderAll();
+  if (refit) fitOverview();
+}
+function fitOverview(){
+  const nodes = Object.values(map.nodes).filter(n => n && Number.isFinite(n.x) && Number.isFinite(n.y));
+  const rect = svg.getBoundingClientRect();
+  if (!nodes.length || !rect.width || !rect.height) return;
+  const { left, right, top, bottom } = overviewBounds(nodes);
+  const scale = Math.min(1, rect.width * .86 / Math.max(1,right-left), rect.height * .82 / Math.max(1,bottom-top));
+  view = { x:rect.width / 2 - (left + right) * scale / 2, y:rect.height / 2 - (top + bottom) * scale / 2, k:scale };
+  applyView();
+}
+$('#globalChainOwner').addEventListener('change', event => {
+  if (!overview) return;
+  overview.selected = event.target.value;
+  redrawOverview(overview, true);
+});
+$('#globalChainToggle').addEventListener('click', async () => {
+  overviewChoice = overview ? 'single' : 'global';
+  await connectShared();
+  renderAll(); center();
+});
+
 async function connectShared(){
+  const check = ++overviewCheck;
+  $('#hostileExitNotice').hidden = true;
+  clearOverview(false);
+  if (!fb || (overviewUid && overviewUid !== fb.uid)){ overviewUid = ''; overviewChoice = 'global'; }
+  renderOverviewWidget();
   streams.forEach(e => e.close()); streams = []; clearTimeout(reconnectT);
   if (locked() && fb && tok){
     try{ await ensureFb(); }catch(e){ toast(e.message, true); setSync('err', 'Sharing: log in again'); lockState = 'out'; renderLock(); return; }
     const mo = await lockResolve();
+    if (check !== overviewCheck) return;
+    if (mo) slot.mapOwner = mo;
+    if (liveMode() && await openOverview(check)) return;
+    if (check !== overviewCheck) return;
     if (!mo){ lockState = 'noaccess'; map = emptyMap(); $('#btnAccess').hidden = true; setSync('err', 'No access'); renderLock(); renderAll(); return; }
     slot.mapOwner = mo;
   }
@@ -3071,8 +3275,62 @@ function addLink(a, b, gate){
   const by = tok && !demoMode ? { id:String(tok.charId), name:tok.charName } : null;
   put(`links/${id}`, { id, a, b, type:gate ? 'gate' : 'wh', mass:'fresh', eol:false, size:'?', wh:'', created:Date.now(), passes:[], ...(by ? { by } : {}) });
   if (!gate && by) creditProbe(by);
+  if (!gate && liveMode() && shared()) checkHostileExit(slot.mapOwner, b);
   return id;
 }
+
+let sovereigntyIntel;
+async function sovereignHolder(id){
+  if (!sovereigntyIntel || Date.now() >= sovereigntyIntel.expires){
+    sovereigntyIntel = { expires:Date.now() + 10 * 60000,
+      data:esi('/sovereignty/map/').then(rows => new Map(rows.map(row => [String(row.system_id), row])))
+        .catch(() => { sovereigntyIntel.expires = Date.now() + 60000; return new Map(); }) };
+  }
+  return (await sovereigntyIntel.data).get(String(id));
+}
+function certifiedResidents(id){
+  const sys = String(id);
+  const local = store.get('whmap.reg.holders', {})?.[sys];
+  const holders = Array.isArray(local?.holders) && local.holders.length ? local.holders : local?.holder ? [local.holder] : [];
+  const key = holder => holder.kind + '-' + holder.id;
+  const residents = new Map(holders.filter(Boolean).map(holder => [key(holder), holder]));
+  for (const entry of store.get('whmap.reg.holders.cert', []) || []){
+    if (String(entry?.sys) !== sys || !entry.h) continue;
+    const target = key(entry.h);
+    if (entry.op === 'add') residents.set(target, entry.h);
+    else if (entry.op === 'remove') residents.delete(target);
+  }
+  return [...residents.values()];
+}
+async function checkHostileExit(owner, destination){
+  const node = map.nodes[destination];
+  if (!node || !isRealId(destination)) return;
+  try{
+    const targets = new Set();
+    if (isJ(node.cls)){
+      const residents = certifiedResidents(destination);
+      for (const holder of residents) targets.add(holder.kind + '-' + holder.id);
+      const corporations = residents.filter(holder => holder.kind === 'corporation');
+      await Promise.all(corporations.map(async holder => {
+        const corporation = await esi('/corporations/' + Number(holder.id) + '/').catch(() => null);
+        if (corporation?.alliance_id) targets.add('alliance-' + corporation.alliance_id);
+      }));
+    }else if (node.cls === 'NS'){
+      const holder = await sovereignHolder(destination);
+      if (holder?.corporation_id) targets.add('corporation-' + holder.corporation_id);
+      if (holder?.alliance_id) targets.add('alliance-' + holder.alliance_id);
+    }
+    if (!targets.size || slot.mapOwner !== owner || overview) return;
+    await liveOpen();
+    const response = await liveSend({ op:'checkChainThreat', map:owner, targets:[...targets] });
+    if (!response.data.length || slot.mapOwner !== owner || overview) return;
+    const box = $('#hostileExitNotice');
+    $('#hostileExitText').textContent = node.name + ' · ' + response.data.map(row => row.name).join(', ');
+    box.hidden = false;
+  }catch(e){}
+}
+$('#hostileExitClose').addEventListener('click', () => { $('#hostileExitNotice').hidden = true; });
+
 /* Historique des suppressions (menu Access) : qui a retiré quoi, gardé sur les 200 dernières entrées */
 function logRemoval(kind, info){
   if (!canEdit()) return;
@@ -3836,10 +4094,11 @@ svg.addEventListener('pointerup', () => {
 });
 svg.addEventListener('wheel', ev => { ev.preventDefault(); zoomAt(ev.deltaY < 0 ? 1.12 : 1 / 1.12, ev.offsetX, ev.offsetY); }, { passive:false });
 function zoomAt(f, cx, cy){
-  const k = Math.min(2.5, Math.max(0.3, view.k * f));
+  const k = Math.min(2.5, Math.max(overview ? Math.min(view.k, 0.02) : 0.3, view.k * f));
   view.x = cx - (cx - view.x) * (k / view.k); view.y = cy - (cy - view.y) * (k / view.k); view.k = k; applyView();
 }
 function center(){
+  if (overview){ fitOverview(); return; }
   const ns = Object.values(map.nodes).filter(Boolean); const r = svg.getBoundingClientRect();
   if (!ns.length){ view = { x:0, y:0, k:1 }; applyView(); return; }
   const target = map.nodes[me.current] || ns[0];
@@ -4651,6 +4910,7 @@ async function createMapFor(u, name){
   catch(e){ toast(`The server refused: open Access with ${SITE_LOCK.ownerName || 'the site owner'} to create ${name}'s map.`, true); return; }
   if (u === fb.uid){
     myOwnerRec = rec; isMapOwner = true;
+    overviewChoice = 'single';
     slot.mapOwner = fb.uid; saveCfg(); sel = null; lastSelKey = '';
     await connectShared(); renderAll(); center();
     toast(`Your new map is open: ${name}'s map. Your other characters have access to it.`);
@@ -4730,6 +4990,7 @@ async function openAccess(){
   if (document.activeElement !== $('#mapTitle')) $('#mapTitle').value = map.title || '';
   $('#aclBox').hidden = !mine;
   renderChainSharing(sel.value);
+  renderChainStandings(sel.value);
   const lim = aclLimit();
   renderNewTab(sel);
   renderNewMap().catch(() => {});
@@ -4832,13 +5093,8 @@ function renderChainSharing(owner){
       const submit = form.querySelector('button');
       submit.disabled = true; results.replaceChildren(); status.textContent = 'Searching EVE…';
       try{
-        const response = await fetch(ESI + '/universe/ids/', {
-          method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify([name])
-        });
-        if (!response.ok) throw new Error('EVE search unavailable (' + response.status + ')');
-        const data = await response.json();
+        const matches = await searchMapIdentity(name, type);
         if (type !== form.elements.type.value || name !== form.elements.name.value.trim()) { status.textContent = ''; return; }
-        const matches = data[{ character:'characters', corporation:'corporations', alliance:'alliances' }[type]] || [];
         status.textContent = matches.length ? 'Select an entry to grant read access.' : 'No match. Enter the full EVE name.';
         for (const match of matches){
           const button = document.createElement('button');
@@ -4853,6 +5109,107 @@ function renderChainSharing(owner){
     fbReq('GET', path).then(entries => { render(entries); panel.hidden = false; }).catch(() => {});
   }
 }
+
+const chainStandings = document.createElement('section');
+chainStandings.className = 'box';
+chainStandings.hidden = true;
+chainSharing.after(chainStandings);
+async function renderChainStandings(owner){
+  const uid = fb?.uid;
+  chainStandings.hidden = true;
+  chainStandings.replaceChildren();
+  if (!liveMode() || owner !== uid || !isMapOwner) return;
+  const panel = document.createElement('div');
+  chainStandings.append(panel);
+  const levels = { blue:'Blue · friendly', neutral:'Neutral', red:'Red · hostile' };
+  const levelOptions = Object.entries(levels).map(([id,label]) => '<option value="' + id + '">' + label + '</option>').join('');
+  panel.innerHTML = `<h3>Map standings</h3>
+    <p class="note">Standings apply to this map.</p>
+    <div class="row"><label><input type="checkbox" name="alerts"> Alert on hostile wormhole exits</label>
+    <label><input type="checkbox" name="blueAccess"> Let blue pilots read this chain</label></div>
+    <form class="row">
+      <label>Type <select name="type">${Object.entries(readerTypes).map(([id,label]) => '<option value="' + id + '">' + label + '</option>').join('')}</select></label>
+      <label>EVE name <input name="name" required maxlength="120" autocomplete="off"></label>
+      <label>Standing <select name="standing">${levelOptions}</select></label>
+      <button type="submit">Search</button>
+    </form>
+    <div class="row" data-results></div><div role="status"></div><ul></ul>`;
+  const form = panel.querySelector('form'), status = panel.querySelector('[role=status]');
+  const results = panel.querySelector('[data-results]'), list = panel.querySelector('ul');
+  const settings = [...panel.querySelectorAll('input[type=checkbox]')];
+  let rules, saving = false;
+  const active = () => panel.parentElement === chainStandings && fb?.uid === uid;
+  const choices = () => { results.replaceChildren(); status.textContent = ''; };
+  const render = data => {
+    rules = data;
+    for (const input of settings) input.checked = !!rules[input.name];
+    list.replaceChildren();
+    for (const [key, entry] of Object.entries(rules.entries).sort((a,b) => a[1].name.localeCompare(b[1].name))){
+      const [type,target] = key.split('-');
+      const row = document.createElement('li');
+      row.append(entry.name + ' · ' + readerTypes[type] + ' ');
+      const select = document.createElement('select');
+      select.innerHTML = levelOptions;
+      select.value = entry.standing;
+      select.setAttribute('aria-label', 'Standing for ' + entry.name);
+      select.onchange = () => save({ action:'set', type, target, name:entry.name, standing:select.value });
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.textContent = 'Remove';
+      remove.onclick = () => save({ action:'remove', type, target });
+      row.append(select, remove); list.append(row);
+    }
+  };
+  async function save(change){
+    if (!active() || saving) return;
+    saving = true;
+    const controls = [...panel.querySelectorAll('button, input, select')];
+    for (const el of controls) el.disabled = true;
+    try{
+      await liveOpen();
+      if (!active()) return;
+      const response = await liveSend({ op:'chainStandings', ...change });
+      render(response.data); choices(); status.textContent = 'Standings saved.';
+    }catch(e){ render(rules); status.textContent = e.message; }
+    finally{
+      saving = false;
+      for (const el of panel.querySelectorAll('button, input, select')) el.disabled = false;
+    }
+  }
+  for (const input of settings) input.onchange = () => save({ action:'settings', setting:input.name, enabled:input.checked });
+  form.addEventListener('input', choices);
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const type = form.elements.type.value, name = form.elements.name.value.trim(), standing = form.elements.standing.value;
+    if (!name) return;
+    choices(); status.textContent = 'Searching EVE…';
+    try{
+      const data = await searchMapIdentity(name, type);
+      if (!active() || name !== form.elements.name.value.trim() || type !== form.elements.type.value || standing !== form.elements.standing.value) return;
+      status.textContent = data.length ? 'Select an entry to save its standing.' : 'No match. Enter the full EVE name.';
+      for (const match of data){
+        const button = document.createElement('button');
+        button.type = 'button'; button.textContent = match.name;
+        button.onclick = () => save({ action:'set', type, target:String(match.id), name:match.name, standing });
+        results.append(button);
+      }
+    }catch(e){ status.textContent = e.message; }
+  };
+  try{
+    await liveOpen();
+    if (!active()) return;
+    const result = await liveSend({ op:'chainStandings' });
+    if (active()){ render(result.data); chainStandings.hidden = false; }
+  }catch(e){}
+}
+async function searchMapIdentity(name, type){
+  const response = await fetch(ESI + '/universe/ids/', {
+    method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify([name])
+  });
+  if (!response.ok) throw new Error('EVE search unavailable (' + response.status + ')');
+  const data = await response.json();
+  return data[{ character:'characters', corporation:'corporations', alliance:'alliances' }[type]] || [];
+}
+
 $('#btnAccess').addEventListener('click', openAccess);
 /* Suppression de sa propre carte (pas celle du site) : accès de tous les joueurs, contenu, puis la carte elle-même */
 async function deleteMyMap(){
@@ -4932,6 +5289,7 @@ async function loadLiveStats(){
 }
 $('#btnCopyCfg').addEventListener('click', () => copyText($('#cfgLink').value, 'Link copied'));
 $('#mapSel').addEventListener('change', async e => {
+  overviewChoice = 'single';
   slot.mapOwner = e.target.value; saveCfg(); sel = null; lastSelKey = '';
   await connectShared(); renderAll(); center(); openAccess();
 });
