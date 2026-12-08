@@ -282,6 +282,48 @@ function idbSet(k, v){ return new Promise(res => { const o = indexedDB.open('don
 /* ---------- Data from the server (unchanged endpoints) ---------- */
 let data = null, stats = null, subs = null;
 let webRequests = null, webRequestsError = '', requestsWorker = null;
+let requestPush = null, requestPushSetup = null, requestPushError = '';
+function waitForRequestPushWorker(registration){
+  if (registration.active?.state === 'activated') return Promise.resolve();
+  const worker = registration.installing || registration.waiting || registration.active;
+  if (!worker) return Promise.reject(new Error('Le service de notifications est indisponible.'));
+  return new Promise((resolve, reject) => {
+    const stop = () => { clearTimeout(timeout); worker.removeEventListener('statechange', ready); };
+    const ready = () => {
+      if (worker.state === 'activated'){ stop(); resolve(); }
+      else if (worker.state === 'redundant'){ stop(); reject(new Error('Impossible d’activer les notifications.')); }
+    };
+    const timeout = setTimeout(() => { stop(); reject(new Error('Les notifications mettent trop de temps à démarrer.')); }, 10000);
+    worker.addEventListener('statechange', ready);
+    ready();
+  });
+}
+function prepareRequestPush(){
+  if (!dev || !pushOK || requestPush || requestPushSetup || Notification.permission === 'denied') return;
+  requestPushSetup = (async () => {
+    const registration = await navigator.serviceWorker.register('map-request-push.js', { scope:'./map-request-push/' });
+    await waitForRequestPushWorker(registration);
+    const existing = await registration.pushManager.getSubscription();
+    if (existing){
+      await requestApi({ action:'push-subscribe', endpoint:existing.endpoint });
+      return { registration, active:true };
+    }
+    const result = await requestApi({ action:'push-key' });
+    return { registration, key:unb64u(result.key), active:false };
+  })().then(state => { requestPush = state; requestPushError = ''; })
+    .catch(e => { requestPushError = e.message; })
+    .finally(() => { requestPushSetup = null; renderRequests(); });
+}
+async function enableRequestPush(){
+  if (!requestPush || requestPush.active) return;
+  const state = requestPush;
+  try{
+    const subscription = await state.registration.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:state.key });
+    await requestApi({ action:'push-subscribe', endpoint:subscription.endpoint });
+    state.active = true; requestPushError = '';
+  }catch(e){ requestPushError = Notification.permission === 'denied' ? 'Autorisez les notifications dans les réglages du téléphone.' : e.message; }
+  renderRequests();
+}
 async function requestApi(body){
   if (!requestsWorker){
     const config = await fetch('../site.json', { cache:'no-store' });
@@ -306,6 +348,7 @@ async function refreshRequests(){
     webRequestsError = '';
   }catch(e){ webRequests = null; webRequestsError = e.message; }
   renderRequests();
+  if (TAB === 'demandes') prepareRequestPush();
 }
 async function refreshList(){
   if (!dev) return;
@@ -514,9 +557,15 @@ function renderRequests(){
   const done = (webRequests || []).filter(r => r.status !== 'pending');
   const types = { character:'Personnage', corporation:'Corporation', alliance:'Alliance' };
   const tab = document.querySelector('[data-tab="demandes"]');
+  const pushStatus = !pushOK ? '<p class="note">Pour recevoir les alertes sur iPhone, ouvrez l’appli depuis l’écran d’accueil.</p>'
+    : requestPush?.active ? '<p class="note">Notifications de nouvelles demandes activées sur cet appareil.</p>'
+    : Notification.permission === 'denied' ? '<p class="note">Autorisez les notifications dans les réglages du téléphone.</p>'
+    : requestPush ? '<button type="button" class="primary" data-request-push>Activer les notifications de demande</button>'
+    : requestPushError ? '<button type="button" data-request-push>Réessayer les notifications</button>'
+    : '<p class="note">Préparation des notifications…</p>';
   tab.textContent = pending.length ? 'Demandes (' + pending.length + ')' : 'Demandes';
   const subject = row => esc(types[row.type]) + ' · ' + esc(row.entityName || ('ID EVE ' + row.subject));
-  box.innerHTML = `<h3>Demandes de carte</h3>${
+  box.innerHTML = `<h3>Demandes de carte</h3>${pushStatus}${requestPushError ? '<p class="note bad">' + esc(requestPushError) + '</p>' : ''}${
     webRequestsError ? '<p class="note bad">' + esc(webRequestsError) + '</p>'
       : webRequests === null ? '<p class="note">Chargement…</p>'
       : pending.length ? pending.map(row => `<div class="req">
@@ -530,6 +579,13 @@ function renderRequests(){
   }${done.length ? '<h3>Demandes traitées</h3>' + done.map(row => `<div class="hist"><span>${esc(row.name || row.character)} <small>${subject(row)}</small></span><span>${row.status === 'approved' ? 'Validée' : 'Refusée'}</span></div>`).join('') : ''}`;
 }
 $('#demandes').addEventListener('click', async event => {
+  const enable = event.target.closest('[data-request-push]');
+  if (enable){
+    enable.disabled = true;
+    if (requestPush) await enableRequestPush();
+    else prepareRequestPush();
+    return;
+  }
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled) return;
   const row = button.closest('.req');
@@ -556,6 +612,9 @@ $('#btnNotif').addEventListener('click', enableNotif);
 $('#btnResub').addEventListener('click', enableNotif);
 $('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
 $('#btnTest').addEventListener('click', async () => { err(''); try{ const r = await api('/test', { appKey:dev.appKey }); if (!r.sent) err('Aucun téléphone abonné : touchez 📲 pour réactiver les notifications.'); }catch(e){ err(e.message); } });
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#demandes'){ showTab('demandes'); refreshRequests(); }
+});
 document.addEventListener('visibilitychange', async () => { if (!document.hidden && dev){ await refreshList(); render(); } });
 try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone is not counted in the guide visits
 (async () => {
@@ -565,7 +624,7 @@ try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   await handleCallback();
   await refreshList(); render();
-  if (location.hash === '#demandes') showTab('demandes');
+  if (location.hash === '#demandes'){ showTab('demandes'); prepareRequestPush(); }
   setInterval(() => { if (!document.hidden && dev) refreshRequests(); }, 45000);
 })();
 </script>
