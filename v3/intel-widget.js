@@ -229,6 +229,11 @@
     </div>
     <div class="in-chans" id="inChans"></div>
     <div class="in-st" id="inSt"></div>
+    <div class="in-selection" id="inSelection" hidden>
+      <strong id="inSystem"></strong>
+      <button type="button" class="small" id="inDest">Set Destination</button>
+      <span class="in-st" id="inDestNote" hidden>Autopilot destinations require a known-space system.</span>
+    </div>
     <div class="in-list" id="inList" aria-live="polite"></div>`;
   const css = document.createElement('style');
   css.textContent = `
@@ -256,8 +261,11 @@
 .in-row.al .d{background:#ff3b3b;border-color:#ff3b3b;color:#fff}
 .in-row.cl .d{border-color:#5fd36a;color:#5fd36a}
 .in-row .m{min-width:0}
-.in-row .m b{font-family:var(--display);font-size:14px;letter-spacing:.03em;cursor:pointer}
-.in-row .m b:hover{text-decoration:underline}
+.in-selection{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:5px 7px;border:1px solid var(--line);font-size:12px}
+.in-selection[hidden],.in-selection [hidden]{display:none}
+.in-systems{display:inline-flex;flex-wrap:wrap;gap:0 6px}
+.in-row .in-system{font-family:var(--display);font-size:14px;letter-spacing:.03em;text-transform:none;padding:0 2px;background:none;border:0;clip-path:none;box-shadow:none}
+.in-row .in-system:hover,.in-row .in-system[aria-pressed="true"]{text-decoration:underline}
 .in-row .m small{font-family:var(--mono);font-size:10px;color:var(--dim);margin-left:6px}
 .in-row .sh{font-family:var(--mono);font-size:10.5px;color:#ffb27a;border:1px solid rgba(255,178,122,.45);padding:0 5px;margin-left:6px}
 .in-row .x{grid-column:2;font-size:11.5px;color:#c9d4e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
@@ -290,6 +298,24 @@
     c.innerHTML = chanList.map(ch => `<label class="${st.chans.includes(ch) ? 'on' : ''}" title="Read the ${esc(ch)} channel"><input type="checkbox" data-ch="${esc(ch)}"${st.chans.includes(ch) ? ' checked' : ''}>${esc(ch)}</label>`).join('');
   }
   const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h'; };
+  let selectedSystem = null;
+  let previousReports = '';
+  function selectIntelSystem(i) {
+    selectedSystem = i;
+    const wormhole = isWh(i);
+    $('#inSelection').hidden = false;
+    $('#inSystem').textContent = NAMES[i];
+    $('#inDest').hidden = wormhole;
+    $('#inDest').setAttribute('aria-label', 'Set Destination to ' + NAMES[i]);
+    $('#inDestNote').hidden = !wormhole;
+    $('#inList').querySelectorAll('[data-i]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.i) === i)));
+    const galaxy = window.AnoikisGalaxy;
+    if (galaxy && !wormhole) {
+      if (!galaxy.on()) document.getElementById('btnGalaxy')?.click();
+      setTimeout(() => galaxy.follow(G.id[i]), 80);
+    }
+  }
+
   function render(){
     renderSrc();
     distances();
@@ -297,19 +323,29 @@
     if (meta) meta.textContent = !st.on ? 'alarm off' : !timer ? 'off' : st.chans.length ? (Date.now() - lastAlarm < 120000 ? '🚨 ALARM' : '● ' + st.chans.length + ' chan') : 'no channel';
     if (timer && !st.chans.length) status('Tick the intel channels to watch.');
     else if (timer) status((originLbl ? `Distances from ${originLbl}.` : 'Your position is unknown: log in with EVE to get distances.') + (st.on && st.sound && !audioOk() ? ' · Click once anywhere on the page to allow the siren.' : ''));
-    $('#inList').innerHTML = reports.map(r => {
+    const reportHtml = reports.map(r => {
       const dl = r.inCh ? 'chain' : r.d == null ? '?' : r.d === 0 ? (originLbl === 'your chain exits' ? 'exit' : 'here') : r.d + ' j';
       return `<div class="in-row${r.alarm ? ' al' : ''}${r.clear ? ' cl' : ''}${r.old ? ' old' : ''}">
         <span class="d">${dl}</span>
-        <span class="m"><b data-i="${r.i}" style="color:${secCol(r.i)}">${esc(NAMES[r.i])}</b>${r.sys.length > 1 ? `<small>+${r.sys.length - 1}</small>` : ''}${r.ships.length ? `<span class="sh">${r.ships.map(esc).join(', ')}</span>` : ''}<small>${esc(r.ch)} · ${esc(r.who)} · ${ago(r.t)}</small></span>
+        <span class="m"><span class="in-systems">${[r.i, ...r.sys.filter(i => i !== r.i)].map(i => `<button type="button" class="in-system" data-i="${i}" aria-pressed="${selectedSystem === i}" style="color:${secCol(i)}">${esc(NAMES[i])}</button>`).join('')}</span>${r.ships.length ? `<span class="sh">${r.ships.map(esc).join(', ')}</span>` : ''}<small>${esc(r.ch)} · ${esc(r.who)} · ${ago(r.t)}</small></span>
         <span class="x" title="${esc(r.text)}">${esc(r.text)}</span></div>`; }).join('') || (timer && st.chans.length ? '<span class="empty">Waiting for intel…</span>' : '');
+    if (reportHtml !== previousReports) {
+      const active = $('#inList').contains(document.activeElement) ? document.activeElement?.dataset.i : null;
+      $('#inList').innerHTML = reportHtml;
+      if (active != null) $('#inList').querySelector('[data-i="' + active + '"]')?.focus({preventScroll:true});
+      previousReports = reportHtml;
+    }
   }
   box.addEventListener('click', e => {
     if (e.target.closest('#inPick')){ pick(); return; }
     if (e.target.closest('#inResume')){ resume(); return; }
     if (e.target.closest('#inTest')){ unlockAudio(); const s = st.sound; st.sound = true; beep(); st.sound = s; return; }
-    const b = e.target.closest('[data-i]');
-    if (b){ const g = window.AnoikisGalaxy, i = Number(b.dataset.i); if (g && !isWh(i)){ if (!g.on()) document.getElementById('btnGalaxy')?.click(); setTimeout(() => g.follow(G.id[i]), 80); } }
+    if (e.target.closest('#inDest')) {
+      if (selectedSystem !== null && !isWh(selectedSystem)) B()?.dest(G.id[selectedSystem]);
+      return;
+    }
+    const system = e.target.closest('.in-system');
+    if (system) selectIntelSystem(Number(system.dataset.i));
   });
   box.addEventListener('change', e => {
     const x = e.target;
