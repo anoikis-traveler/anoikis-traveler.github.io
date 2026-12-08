@@ -5652,28 +5652,48 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const footer = document.getElementById('dockBottom');
   const map = document.getElementById('mapwrap');
   const layoutKey = 'anoikis.tools.collapsed';
-  const floating = document.getElementById('widgetWindows');
   const positions = new Map();
+
+  function fitWidget(x, y, width, height, viewport, obstacle) {
+    const gap = 4;
+    const clamp = (n, low, high) => Math.min(Math.max(n, low), Math.max(low, high));
+    const fit = area => ({
+      x:clamp(x, area.left, area.right - width),
+      y:clamp(y, area.top, area.bottom - height)
+    });
+    const frame = {left:gap, top:gap, right:viewport.width - gap, bottom:viewport.height - gap};
+    const inside = fit(frame);
+    if (!obstacle || inside.x + width <= obstacle.left || inside.x >= obstacle.right ||
+        inside.y + height <= obstacle.top || inside.y >= obstacle.bottom) return inside;
+
+    const zones = [
+      {...frame, right:Math.min(frame.right, obstacle.left - gap)},
+      {...frame, bottom:Math.min(frame.bottom, obstacle.top - gap)},
+      {...frame, left:Math.max(frame.left, obstacle.right + gap)},
+      {...frame, top:Math.max(frame.top, obstacle.bottom + gap)}
+    ];
+    let best, distance = Infinity;
+    for (const zone of zones) {
+      if (zone.right - zone.left < width || zone.bottom - zone.top < height) continue;
+      const candidate = fit(zone);
+      const delta = (candidate.x - x) ** 2 + (candidate.y - y) ** 2;
+      if (delta < distance) { best = candidate; distance = delta; }
+    }
+    return best ?? {x:inside.x, y:obstacle.top - gap - height};
+  }
 
   function setPosition(panel, x, y) {
     if (!panel.getClientRects().length) return;
     const position = positions.get(panel);
     const rect = panel.getBoundingClientRect();
-    const isDockWindow = panel.parentElement === floating;
-    const area = isDockWindow ? floating.getBoundingClientRect() : {
-      top: document.querySelector('header.hud').getBoundingClientRect().bottom + 8,
-      left: 0, right: innerWidth, bottom: innerHeight
-    };
-    const foot = footer.getBoundingClientRect();
-    const footerTop = foot.height && foot.bottom > 0 && foot.top < innerHeight ? foot.top : innerHeight;
     const left = rect.left - position.x;
     const top = rect.top - position.y;
-    const minX = Math.max(0, area.left) + 4 - left;
-    const minY = Math.max(0, area.top) + 4 - top;
-    const maxX = area.right - rect.width - 4 - left;
-    const maxY = Math.min(area.bottom, footerTop, innerHeight) - rect.height - 4 - top;
-    position.x = Math.min(Math.max(x, minX), Math.max(minX, maxX));
-    position.y = Math.min(Math.max(y, minY), Math.max(minY, maxY));
+    const viewport = {width:document.documentElement.clientWidth, height:document.documentElement.clientHeight};
+    const foot = footer.getBoundingClientRect();
+    const obstacle = foot.height && foot.bottom > 0 && foot.top < viewport.height ? foot : null;
+    const next = fitWidget(left + x, top + y, rect.width, rect.height, viewport, obstacle);
+    position.x = next.x - left;
+    position.y = next.y - top;
     panel.style.setProperty('--widget-x', position.x + 'px');
     panel.style.setProperty('--widget-y', position.y + 'px');
   }
