@@ -22,7 +22,25 @@ small,footer,header span,.muted{color:#a7bacb} .value{font-size:clamp(1.7rem,4vw
 .option strong{display:block} .danger{color:#ffb19b}
 footer{margin-top:20px;font-size:.88rem} a{color:#7ee9cc}
 @media(max-width:680px){.layout{grid-template-columns:1fr}}
+html.embedded{background:transparent;font-size:13px}
+.embedded body{background:none}
+.embedded main{max-width:none;padding:0}
+.embedded header{display:none}
+.embedded .layout{grid-template-columns:1fr;gap:8px;margin:0}
+.embedded section{padding:10px;border-radius:8px}
+.embedded h2{margin-bottom:8px}
+.embedded label{margin-bottom:8px}
+.embedded input,.embedded select{min-width:0;padding:5px}
+.embedded .pair{gap:7px}
+.embedded .value{font-size:1.55rem}
+.embedded .option{padding:5px 8px}
+.embedded footer{margin-top:8px}
 </style>
+<script>
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.documentElement.classList.add('embedded');
+}
+</script>
 </head>
 <body>
 <main>

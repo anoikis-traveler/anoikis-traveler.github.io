@@ -384,6 +384,7 @@ header.hud button.ico{width:30px;padding-left:0;padding-right:0;font-family:var(
 .dock{display:flex;min-height:0;min-width:0;background:linear-gradient(180deg,rgba(6,10,19,.94),rgba(4,7,13,.96))}
 #dockLeft{flex-direction:row;border-right:1px solid var(--line)}
 #dockRight{flex-direction:row-reverse;border-left:1px solid var(--line)}
+#rollFrame{display:block;width:100%;height:760px;border:0}
 #dockBottom{flex-direction:row;align-items:stretch;border-top:1px solid var(--line)}
 .dock-inner{flex:1;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px;scrollbar-width:thin;scrollbar-color:var(--line-hi) transparent}
 #dockLeft .dock-inner,#dockRight .dock-inner{overflow-x:hidden;overflow-y:auto}   /* pas de barre de défilement horizontale dans les docks latéraux */
@@ -1052,7 +1053,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
     <div class="hb">
       <input id="fileImport" type="file" accept=".json,application/json" hidden>
       <a class="btn ico discord" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener" title="Join the Anoikis Traveler Discord" aria-label="Join the Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg></a>
-      <a class="btn ico lbl" href="anoikis-roll.html" target="_blank" rel="noopener" title="Wormhole roll calculator" aria-label="Wormhole roll calculator">↻<span> Roll</span></a>
       <button id="btnHelp" type="button" class="ico" title="Help" aria-label="Help">?</button>
       <button id="btnAccess" type="button" class="ico lbl" title="Access &amp; admin: who can open your map, map owners" aria-label="Access and admin" hidden>👥<span> Access</span></button>
       <button id="btnSetup" type="button" class="ico lbl" title="Settings (site lock, database rules)" aria-label="Settings">⚙<span> Settings</span></button>
@@ -1182,6 +1182,11 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
   <!-- ===== DOCK DROIT ===== -->
   <aside class="dock" id="dockRight" data-dock="right" aria-label="Right panel">
     <div class="dock-inner">
+      <section class="widget" data-wid="roll" id="rollWidget">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the roll calculator (arrow keys)" title="Drag to reorder">⠿</button><h2>Roll calculator</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the roll calculator"><span class="chev">▾</span></button></div>
+        <div class="w-body"><iframe id="rollFrame" title="Calculateur de roll" src="anoikis-roll.html?embed=1" loading="lazy"></iframe></div>
+      </section>
+
       <section class="widget" data-wid="activity" id="actWidget">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Activity panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">14</span><h2>Activity</h2><span class="w-meta" id="actMeta" title="Most active system around you"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Activity panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><span class="empty">Loading…</span></div>
@@ -5513,6 +5518,20 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script>
+{
+  const frame = document.getElementById('rollFrame');
+  let observer;
+  frame.addEventListener('load', () => {
+    observer?.disconnect();
+    const content = frame.contentDocument?.querySelector('main');
+    if (!content) return;
+    observer = new ResizeObserver(() => {
+      const height = Math.ceil(content.getBoundingClientRect().height);
+      if (height > 0) frame.style.height = height + 'px';
+    });
+    observer.observe(content);
+  });
+}
 /* =========================================================
    Widget Notes : pense-bête libre, plusieurs notes, gardées
    dans le navigateur (localStorage anoikis.notes), synchro entre onglets.
