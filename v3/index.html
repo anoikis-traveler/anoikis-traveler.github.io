@@ -567,7 +567,6 @@ header.hud a.discord svg{width:17px;height:17px}
 #sigWidget.pop .w-body{max-height:none!important;flex:1;overflow:auto}
 .sig-ph{min-width:250px}
 #dockBottom [data-wid="support"]{flex:0 1 290px;min-width:240px}
-#dockBottom [data-wid="support"] .discord-row small{display:none}
 #dockBottom [data-wid="sigs"]{flex:2.6 1 0;min-width:480px}
 /* bandeau du bas escamotable ; la zone partenaire reste affichée */
 #dockBottom>.dock-rail{border-right:1px solid var(--line)}
@@ -986,8 +985,13 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #stage #dockBottom [data-wid="support"]{min-width:0;clip-path:none;box-shadow:none;border:0}
 #stage #dockBottom [data-wid="support"] .w-head{min-height:0;padding:4px 10px;cursor:default}
 #stage #dockBottom [data-wid="support"] .w-head h2{font-size:11px}
-#stage #dockBottom [data-wid="support"] .w-body{display:grid;gap:4px;padding:4px 10px;font-size:11px}
-#stage #dockBottom [data-wid="support"] .discord-row{min-width:0;padding:4px 6px}
+#stage #dockBottom [data-wid="support"] .w-body{display:grid;grid-template-columns:minmax(0,1fr);max-height:none;overflow:visible;gap:4px;padding:4px 10px;font-size:11px;overflow-wrap:anywhere}
+#stage #dockBottom [data-wid="support"] .discord-row{grid-template-columns:30px minmax(0,1fr) auto;gap:6px;min-width:0;padding:4px 6px}
+#stage #dockBottom [data-wid="support"] .discord-row b{font-size:13px}
+#adminMenu[hidden],#hm-admin [hidden]{display:none!important}
+#hm-admin{min-width:180px}
+#hm-admin button{text-align:left}
+header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display:none!important}
 #stage #dockBottom [data-wid="support"] .credits{margin:0}
 #stage #dockBottom [data-wid="support"] .sp{padding:4px 6px}
 #stage #adZone{box-sizing:border-box;min-width:0;border-top:1px solid var(--line)}
@@ -1095,6 +1099,16 @@ body::after{bottom:var(--ads-clearance,0px)}
 
 
 
+  <div class="hgroup hmenu" data-menu="admin" id="adminMenu" hidden>
+    <button type="button" class="hm-btn" id="adminToggle" aria-expanded="false" aria-controls="hm-admin"><span class="hl">ADMIN</span><span class="chev" aria-hidden="true">▾</span></button>
+    <div class="hm-pop" id="hm-admin" hidden>
+      <button type="button" data-window="globalChainWidget" aria-expanded="false" hidden>Vue globale</button>
+      <button type="button" data-admin-action="btnAccess" hidden>Accès et administration des cartes</button>
+      <button type="button" data-admin-action="btnSetup">Paramètres</button>
+      <button type="button" data-admin-action="btnClear" class="danger" hidden>Effacer la carte</button>
+    </div>
+  </div>
+
   <div class="hgroup grow"></div>
 
   <div class="hgroup">
@@ -1122,7 +1136,6 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" data-window="sigs" aria-expanded="false">Signatures</button>
 <button type="button" data-window="hubs" aria-expanded="false">Thera et Turnur</button>
 <button type="button" data-window="legend" aria-expanded="false">Légende</button>
-<button type="button" data-window="globalChainWidget" aria-expanded="false">Vue globale</button>
         </div>
         <div class="tool-group" role="group" aria-label="Intel"><h2>Intel</h2>
 <button type="button" data-window="activity" aria-expanded="false">Activité</button>
@@ -1893,6 +1906,11 @@ let mapOwnerName = '';
 function renderOverviewWidget(){
   const allowed = !!fb && SITE_CHARS.includes(fb.uid) && overviewUid === fb.uid;
   $('#globalChainWidget').hidden = !allowed;
+  $('#adminMenu').hidden = !allowed;
+  if (!allowed){
+    $('#hm-admin').hidden = true;
+    $('#adminToggle').setAttribute('aria-expanded', 'false');
+  }
   $('#globalChainFilter').hidden = !overview;
   $('#globalChainToggle').textContent = overview ? 'Single map' : 'All chains';
   const status = $('#globalChainStatus');
@@ -5697,7 +5715,13 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     if (!active) return;
     active.classList.remove('window-open');
     activeButton.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) (activeButton.hidden || activeButton.disabled || menu.hidden ? toggle : activeButton).focus();
+    if (restoreFocus) {
+      const adminToggle = document.getElementById('adminToggle');
+      const target = activeButton.closest('#hm-admin') && !adminToggle.closest('[hidden]')
+        ? adminToggle
+        : activeButton.closest('[hidden]') || activeButton.disabled ? toggle : activeButton;
+      target.focus();
+    }
     active = null;
     activeButton = null;
   }
@@ -5719,7 +5743,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     try { localStorage.setItem(layoutKey, menu.hidden ? '1' : '0'); } catch {}
   });
 
-  menu.querySelectorAll('[data-window]').forEach(button => {
+  document.querySelectorAll('#toolMenu [data-window], #hm-admin [data-window]').forEach(button => {
     const name = button.dataset.window;
     const panel = name === 'globalChainWidget' ? document.getElementById(name) : document.querySelector('#widgetWindows > [data-wid="' + name + '"]');
     if (!panel) return;
@@ -5762,6 +5786,15 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     new MutationObserver(updateAvailability).observe(panel, {attributes:true, attributeFilter:['hidden']});
   });
 
+  document.querySelectorAll('#hm-admin [data-admin-action]').forEach(button => {
+    const action = document.getElementById(button.dataset.adminAction);
+    const sync = () => { button.hidden = action.hidden; button.disabled = action.disabled; };
+    sync();
+    new MutationObserver(sync).observe(action, {attributes:true, attributeFilter:['hidden','disabled']});
+    button.addEventListener('click', () => {
+      if (!button.closest('#adminMenu').hidden && !action.hidden && !action.disabled) action.click();
+    });
+  });
   document.querySelectorAll('.fsw').forEach(panel => enableMove(panel, panel.querySelector('.w-head')));
   document.querySelectorAll('.fsbtn[data-fs]').forEach(button => {
     button.addEventListener('click', () => closeWindow());
@@ -5800,7 +5833,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   menus.forEach(m => {
     const b = m.querySelector('.hm-btn'), pop = m.querySelector('.hm-pop');
     b.addEventListener('click', e => { e.stopPropagation(); const open = pop.hidden; close(m); pop.hidden = !open; b.setAttribute('aria-expanded', String(open));
-      if (open){ const r = pop.getBoundingClientRect(); pop.style.left = r.right > innerWidth - 8 ? 'auto' : ''; pop.style.right = r.right > innerWidth - 8 ? '-1px' : ''; const f = pop.querySelector('input:not([type=checkbox]),button'); if (f && m.dataset.menu === 'nav') f.focus(); } });
+      if (open){ const r = pop.getBoundingClientRect(); pop.style.left = r.right > innerWidth - 8 ? 'auto' : ''; pop.style.right = r.right > innerWidth - 8 ? '-1px' : ''; const f = pop.querySelector('input:not([type=checkbox]),button'); if (f && m.dataset.menu === 'nav') f.focus(); if (m.dataset.menu === 'admin') pop.querySelector('button:not([hidden]):not(:disabled)')?.focus(); } });
     // une action du menu le referme (sauf saisie)
     pop.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('form')) setTimeout(() => close(), 0); });
     pop.addEventListener('submit', () => setTimeout(() => close(), 0));
