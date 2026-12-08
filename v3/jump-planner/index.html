@@ -34,7 +34,18 @@ details.ralt>summary{list-style:none;cursor:pointer}details.ralt>summary::-webki
 details.ralt .chev{display:inline-block;transition:transform .2s}details.ralt[open] .chev{transform:rotate(90deg)}
 details.ralt:not([open]){padding-bottom:2px}details.ralt .altHint{font:400 12px 'IBM Plex Sans',sans-serif;letter-spacing:0;text-transform:none;margin-left:auto}
 .save{margin:0 0 10px;padding:8px 12px;border-radius:6px;background:rgba(242,167,75,.18);border:1px solid var(--accent,#f2a74b);font-size:15px}.save b{color:var(--accent,#f2a74b);font-size:17px}
+.embed main{width:100%;max-width:980px!important;padding:8px;gap:8px;align-items:start}
+.embed .left{width:100%;min-width:0;max-height:none;overflow:visible;position:static;padding:0;gap:8px}
+.embed .card{padding:9px}
+.embed .card h2{margin-bottom:5px}
+.embed .opts{margin-top:7px;gap:6px}
+.embed .opts label{font-size:12px;line-height:1.2}
+.embed .opts input,.embed .opts select,.embed .go button{padding:4px 6px}
+.embed .mapbox canvas{height:clamp(280px,48vh,480px)}
+@media(min-width:700px){.embed main{grid-template-columns:minmax(232px,275px) minmax(0,1fr)!important}}
+@media(max-width:699px){.embed main{grid-template-columns:minmax(0,1fr)!important}}
 </style>
+<script>if (new URLSearchParams(location.search).get('embed') === '1') document.documentElement.classList.add('embed');</script>
 </head>
 <body><script src="/site-nav.js?v=33"></script>
 <main>
@@ -52,7 +63,7 @@ details.ralt:not([open]){padding-bottom:2px}details.ralt .altHint{font:400 12px 
         <label id="jfL">Jump Freighters skill<select id="jfs"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label>
         <label>Current jump fatigue (min)<input id="fat0" type="number" min="0" step="1" value="0"></label>
         <label id="hsL" style="grid-column:1/-1" title="Jump freighters and black ops can take stargates through high-sec between two jumps: a regional gate can save many light-years">High-sec stargate jumps you accept (max)<input id="hsg" type="number" min="0" max="30" step="1" value="8"></label>
-        <label id="altL" style="grid-column:1/-1" title="Each time, the planner also checks whether a route with fewer jumps, or with the same number of jumps and at least 40 % fewer isotopes, exists through a few high-sec stargate jumps (stargates never leave high-sec), and suggests it">Suggest a route with fewer jumps or fewer isotopes if it needs at most (high-sec gate jumps)<input id="alt" type="number" min="0" max="30" step="1" value="6"></label>
+        <label id="altL" style="grid-column:1/-1" title="Each time, the planner also checks whether a route with fewer jumps, or with the same number of jumps and at least 40 % fewer isotopes, exists through a few high-sec stargate jumps (stargates never leave high-sec), and suggests it">Alternative route: max high-sec gate jumps<input id="alt" type="number" min="0" max="30" step="1" value="6"></label>
         <label style="grid-column:1/-1">From<input id="from" list="sysl" placeholder="system name" autocomplete="off"></label>
         <label style="grid-column:1/-1">To (optional: leave empty to see only the range)<input id="to" list="sysl" placeholder="system name" autocomplete="off"></label>
         <label style="grid-column:1/-1">Optimise for

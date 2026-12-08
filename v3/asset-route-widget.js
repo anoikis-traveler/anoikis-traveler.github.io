@@ -76,7 +76,7 @@
     if (TYPES) return TYPES; TYPES = new Map();
     for (const u of ['../appraisal/data/types.json', 'appraisal/data/types.json', '/appraisal/data/types.json']){
       try{ const r = await fetch(u); if (!r.ok) continue; const d = await r.json(), shipCat = Object.keys(d.c).find(k => d.c[k] === 'Ship');
-        for (const [id, , , , vol, grp] of d.t){ const g = d.g[grp]; TYPES.set(id, [Number(vol) || 0, !!g && String(g[1]) === String(shipCat)]); } break; }catch(e){} }
+        for (const [id, name, , , vol, grp] of d.t){ const g = d.g[grp]; TYPES.set(id, [Number(vol) || 0, !!g && String(g[1]) === String(shipCat), name]); } break; }catch(e){} }
     return TYPES;
   }
   async function loadPrices(){
@@ -99,8 +99,15 @@
     for (const a of all){ const r = root(a);
       if (a.location_flag === 'AssetSafety' || r.location_flag === 'AssetSafety'){ safety++; continue; }
       if (r.location_type === 'station'){ perStation.set(r.location_id, (perStation.get(r.location_id) || 0) + 1);
-        const L = load.get(r.location_id) || load.set(r.location_id, { vol:0, ships:0, unk:0, isk:0 }).get(r.location_id), ty = types.get(a.type_id);
-        if (!a.is_blueprint_copy) L.isk += (prices.get(a.type_id) || 0) * (a.quantity || 1);
+        const L = load.get(r.location_id) || load.set(r.location_id, { vol:0, ships:0, unk:0, isk:0, inventory:new Map() }).get(r.location_id), ty = types.get(a.type_id);
+        const quantity = Number(a.quantity) || 1;
+        const value = a.is_blueprint_copy ? 0 : (prices.get(a.type_id) || 0) * quantity;
+        const key = String(a.type_id) + (a.is_blueprint_copy ? ':copy' : '');
+        const item = L.inventory.get(key) || { name:ty?.[2] || 'Type #' + a.type_id, quantity:0, value:0, copy:!!a.is_blueprint_copy };
+        item.quantity += quantity;
+        item.value += value;
+        L.inventory.set(key, item);
+        L.isk += value;
         if (ty && ty[1]) L.ships += a.quantity || 1;
         else if (a.location_type === 'item' && /Slot/.test(a.location_flag || '')){}
         else if (ty) L.vol += ty[0] * (a.quantity || 1); else L.unk++; }
@@ -120,7 +127,13 @@
       ['Botane IX - Moon 2 - Federal Intelligence Office','Botane',12,700,0,6.6e7],['Tama VII - Moon 9 - Republic Security Services Testing Facilities','Tama',15,410,1,1.1e8]];
     const perStation = new Map(), load = new Map(), info = new Map();
     L.forEach(([n, s, items, vol, ships, v], k) => { const id = 60000000 + k, sy = BYNAME.get(s.toLowerCase()); if (!sy) return;
-      perStation.set(id, items); load.set(id, { vol, ships, unk:0, isk:v }); info.set(id, { name:n, sys:sy }); });
+      perStation.set(id, items);
+      const inventory = new Map([
+        ['minerals', {name:'Tritanium',quantity:items * 250,value:v * .15}],
+        ['modules', {name:'Large Shield Extender II',quantity:Math.max(1,Math.floor(items / 3)),value:v * (ships ? .25 : .85)}]
+      ]);
+      if (ships) inventory.set('ships', {name:'Vexor',quantity:ships,value:v * .60});
+      load.set(id, { vol, ships, unk:0, isk:v, inventory }); info.set(id, { name:n, sys:sy }); });
     return { total:[...perStation.values()].reduce((a, b) => a + b, 0), perStation, load, info, inSpace:2, structures:5, safety:0, demo:true };
   }
 
@@ -178,6 +191,12 @@
   const sysLoad = st => st.stations.reduce((o, x) => ({ vol:o.vol + (x.vol || 0), ships:o.ships + (x.ships || 0), unk:o.unk + (x.unk || 0), isk:o.isk + (x.isk || 0) }), { vol:0, ships:0, unk:0, isk:0 });
   const volTxt = x => `${m3(x.vol || 0)} m³${x.unk ? '+' : ''}`;
   const pathTxt = p => p.map(sy => `<span style="color:${secColor(secOf(sy))}">${esc(nameOf(sy))}</span>`).join(' → ');
+  function stationMarkup(station){
+    return `<details class="ar-station" data-inventory="${station.id}">
+      <summary><b>${esc(station.name)}</b> <span class="dim">· ${fmt(station.items)} stacks · ${isk(station.isk)} ISK est.</span></summary>
+      <div class="ar-stock"></div>
+    </details>`;
+  }
   function showPlan(P, start, data){
     let n = 0;
     const lowSys = new Set(), nullSys = new Set();
@@ -196,7 +215,7 @@
           <input type="checkbox" checked data-skipsys="${x.stop.sys}" title="Untick to leave this system out" aria-label="Go to ${esc(nameOf(x.stop.sys))}"><span class="ar-n">${++n}</span>
           <span class="ar-sys"><i style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</i> <b>${esc(nameOf(x.stop.sys))}</b><small>${isk(ld.isk)} ISK · ${volTxt(ld)}${ld.ships ? ` · ${ld.ships} ship${ld.ships > 1 ? 's' : ''}` : ''}</small></span>
           <span class="ar-j">${x.jumps} j</span><button type="button" class="small" data-wpstop="${x.stop.stations[0].id}" data-wpl="${esc(x.stop.stations[0].name)}" title="Set this station as your destination in EVE">⤳</button></summary>
-          <div class="ar-det">${x.stop.stations.map(s => `<div>${esc(s.name)} <span class="dim">· ${fmt(s.items)} item${s.items > 1 ? 's' : ''} · ${isk(s.isk)} ISK</span></div>`).join('')}<div class="ar-path">${pathTxt(x.path)}</div></div></details>`; }).join('')}
+          <div class="ar-det">${x.stop.stations.map(stationMarkup).join('')}<div class="ar-path">${pathTxt(x.path)}</div></div></details>`; }).join('')}
       </div>`).join('')}
       ${P.back ? `<div class="ar-leg"><div class="ar-lh"><b>Back to the start</b><span>${P.back.jumps} j</span></div><div class="ar-path">${pathTxt(P.back.path)}</div></div>` : ''}
       ${P.off.length ? `<div class="ar-leg ar-off"><div class="ar-lh"><b>Left out by you</b><span>${P.off.length}</span><button type="button" class="small" id="arOffAll">All back</button></div>
@@ -212,6 +231,13 @@
     out.querySelectorAll('[data-skipsys]').forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { const sy = Number(c.dataset.skipsys), set = new Set(CFG.skipSys || []);
       if (c.checked) set.delete(sy); else set.add(sy); CFG.skipSys = [...set]; saveCfg(); replan(); }; });
     const oa = $('#arOffAll'); if (oa) oa.onclick = () => { CFG.skipSys = []; saveCfg(); replan(); };
+    out.querySelectorAll('[data-inventory]').forEach(details => details.addEventListener('toggle', () => {
+      const target = details.querySelector('.ar-stock');
+      if (!details.open || target.childElementCount) return;
+      const inventory = data.load.get(Number(details.dataset.inventory))?.inventory;
+      const items = inventory ? [...inventory.values()].sort((a,b) => b.value - a.value || a.name.localeCompare(b.name)) : [];
+      target.innerHTML = items.length ? `<table aria-label="Station inventory"><thead><tr><th>Item</th><th>Qty</th><th>ISK est.</th></tr></thead><tbody>${items.map(item => `<tr><td>${esc(item.name)}${item.copy ? ' (BPC)' : ''}</td><td>${fmt(item.quantity)}</td><td>${item.value > 0 ? isk(item.value) : '—'}</td></tr>`).join('')}</tbody></table>` : '<span class="dim">No inventory available.</span>';
+    }));
     $('#arWpAll').onclick = () => sendWaypoints(wpList(P.legs.flatMap(l => l.seq), P.back));
     out.querySelectorAll('[data-wpleg]').forEach(b => b.onclick = () => sendWaypoints(wpList(P.legs[Number(b.dataset.wpleg)].seq, null)));
     out.querySelectorAll('[data-wpstop]').forEach(b => b.onclick = e => { e.preventDefault(); sendWaypoints([{ id:Number(b.dataset.wpstop), label:b.dataset.wpl }]); });

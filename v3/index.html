@@ -270,7 +270,7 @@ label.f{display:grid;gap:4px;font-size:12px;color:var(--dim)}
 .modal.open{display:flex}
 /* Post-it au milieu de l'écran (perso jaune, pour tous rose) */
 #postits{position:fixed;inset:0;z-index:25;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:40px;flex-wrap:wrap;padding:24px}
-.postit{pointer-events:auto;position:relative;box-sizing:border-box;width:min(290px,80vw);min-height:260px;max-height:70vh;overflow:auto;padding:40px 22px 26px;color:#2d2a1c;
+.postit{pointer-events:auto;position:relative;box-sizing:border-box;width:min(290px,80vw);min-height:260px;max-height:min(70vh,100%);overflow:auto;padding:40px 22px 26px;color:#2d2a1c;
   font:18px/1.4 "Segoe Print","Bradley Hand","Comic Sans MS",cursive;overflow-wrap:anywhere;
   background:linear-gradient(170deg,#fffbc2 0%,#fff59a 55%,#ffeb6e 100%);
   box-shadow:0 22px 34px -8px rgba(0,0,0,.6),0 3px 6px rgba(0,0,0,.35),inset 0 -40px 50px -40px rgba(140,110,0,.35);
@@ -285,7 +285,13 @@ label.f{display:grid;gap:4px;font-size:12px;color:var(--dim)}
 .postit .pi-h:active{cursor:grabbing}
 .postit .pi-h:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .postit.pi-moved{position:absolute;margin:0;transform:none}
-.postit .pi-x{right:6px} .postit .pi-e{right:32px}
+.postit .pi-fold{right:6px} .postit .pi-e{right:32px}
+.postit.pi-folded{min-height:33px;height:33px;padding:0;overflow:hidden}
+.postit.pi-folded::before,.postit.pi-folded .pi-t{display:none}
+.postit:focus-within{z-index:2}
+#piSaved{display:grid;gap:4px}
+#piSaved:empty{display:none}
+#piSaved button{text-align:left;overflow-wrap:anywhere;white-space:normal}
 @keyframes piIn{from{opacity:0;transform:scale(.85) rotate(-7deg)}}
 #postitDlg textarea{width:100%;min-height:140px;font:16px/1.4 "Segoe Print","Comic Sans MS",cursive;background:#fff59a;color:#2d2a1c;border:0;padding:12px;box-sizing:border-box}
 #postitDlg.all textarea{background:#ffbdd8}
@@ -991,6 +997,11 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #stage #adSlot{max-width:100%}
 @media(max-width:1500px){#stage #dockBottom{width:min(330px,100%)}}
 #stage #dockLeft{padding-bottom:var(--ad-height,0px)}
+.ar-station{margin:4px 0;padding:4px 6px;border:1px solid var(--line);border-radius:4px}
+.ar-station summary{cursor:pointer;overflow-wrap:anywhere}
+.ar-stock table{width:100%;margin-top:5px;border-collapse:collapse;font-size:11.5px}
+.ar-stock th,.ar-stock td{padding:3px 4px;border-top:1px solid var(--line);text-align:left}
+.ar-stock th:not(:first-child),.ar-stock td:not(:first-child){text-align:right;white-space:nowrap}
 #dockSupport{display:grid;flex:none;gap:3px;margin-top:auto;padding:5px;border-top:1px solid var(--line)}
 #dockSupport a,#dockSupport button{display:flex;align-items:center;gap:5px;min-height:22px;padding:3px 4px;color:var(--text);background:none;border:0;text-decoration:none;text-align:left;font:500 10.5px/1.2 var(--body);text-transform:none;letter-spacing:0;clip-path:none}
 #dockSupport a:hover,#dockSupport button:hover{color:var(--hud)}
@@ -1017,7 +1028,10 @@ header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display
 #widgetWindows{grid-area:1/2;position:relative;z-index:18;min-width:0;min-height:0;pointer-events:none}
 #widgetWindows > :not(.window-open){display:none!important}
 #widgetWindows > .window-open{box-sizing:border-box;pointer-events:auto;position:absolute;inset:8px auto auto 8px;width:var(--widget-width,min(520px,calc(100% - 16px)));max-width:none;max-height:var(--widget-height,calc(100dvh - 16px));display:flex;flex-direction:column;margin:0;background:var(--panel-solid);box-shadow:0 12px 35px #0009}
-#widgetWindows > [data-wid="jp"],#widgetWindows > [data-wid="sigs"]{--widget-preferred:940px}
+#widgetWindows > [data-wid="sigs"]{--widget-preferred:940px}
+#widgetWindows > [data-wid="jp"]{--widget-preferred:790px}
+#widgetWindows > [data-wid="roll"].window-wide{--widget-preferred:890px}
+#fsJP{--widget-preferred:960px}
 #widgetWindows > [data-wid="intel"],#widgetWindows > [data-wid="assets"],#widgetWindows > [data-wid="activity"]{--widget-preferred:640px}
 #widgetWindows > .window-wide{height:var(--widget-height,90%)}
 #widgetWindows .w-head{flex:0 0 auto}
@@ -1041,7 +1055,7 @@ header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display
 #access .access-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel-solid);padding:4px 0}
 #access .access-head h2{margin:0}
 .fsw{left:8px;right:auto;bottom:auto;width:var(--widget-width,calc(100% - 16px));height:var(--widget-height,max(160px,calc(100dvh - var(--hdrh,58px) - 16px - var(--ads-clearance,0px))))}
-#fsMail{--widget-preferred:960px;width:var(--widget-width,min(960px,calc(100% - 16px)));left:8px;right:auto}
+#fsMail{--widget-preferred:1120px;width:var(--widget-width,min(1120px,calc(100% - 16px)));left:8px;right:auto}
 #toast{
   --toast-reserve:max(8px,var(--ads-clearance,0px));
   --toast-top:clamp(8px,calc(var(--hdrh,58px) + 8px),max(8px,calc(100dvh - var(--toast-reserve) - 72px)));
@@ -1271,7 +1285,8 @@ body::after{bottom:var(--ads-clearance,0px)}
           <div class="nt-pick"><select id="ntSel" aria-label="Choose a saved note"></select><button type="button" class="small" id="ntNew" title="New note" aria-label="New note">＋</button><button type="button" class="small danger" id="ntDel" title="Delete this note" aria-label="Delete this note">🗑</button></div>
           <input id="ntTitle" maxlength="60" placeholder="Title (optional)" aria-label="Note title" autocomplete="off">
           <textarea id="ntText" rows="7" spellcheck="false" placeholder="Write anything: bookmarks, sig IDs, pilot names, fits…" aria-label="Note text"></textarea>
-          <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button> <button type="button" class="small" id="ntPostit" title="Stick a post-it in the middle of the screen, for you or for every player of the map">📌 Post-it</button></div>
+          <div class="nt-bar"><button type="button" class="small primary" id="ntCopy">⧉ Copy</button> <button type="button" class="small" id="ntPostit" title="Stick a post-it in the middle of the screen, for you or for every player of the map">📌 New post-it</button></div>
+          <div id="piSaved"></div>
           <p class="note">Saved automatically in this browser, as you type.</p>
         </div>
       </section>
@@ -1312,7 +1327,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       </section>
       <section class="widget" data-wid="jp" id="jpCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Jump planner panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">13</span><h2>Jump planner</h2><button type="button" class="w-set fsbtn" id="btnJP" data-fs="fsJP" aria-pressed="false" title="Open the jump planner full screen" aria-label="Open the jump planner full screen">⛶</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Jump planner panel"><span class="chev">▾</span></button></div>
-        <div class="w-body jp-body"><span class="fs-load">Loading…</span><iframe title="Jump planner" data-src="../v3/jump-planner/?v=21" loading="lazy"></iframe></div>
+        <div class="w-body jp-body"><span class="fs-load">Loading…</span><iframe title="Jump planner" data-src="../v3/jump-planner/?embed=1&v=22" loading="lazy"></iframe></div>
       </section>
       <section class="widget" data-wid="hubs" id="hubCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Thera and Turnur panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">04</span><h2>Thera &amp; Turnur</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Thera and Turnur panel"><span class="chev">▾</span></button></div>
@@ -1387,12 +1402,12 @@ body::after{bottom:var(--ads-clearance,0px)}
 <section class="widget fsw" id="fsJP" hidden aria-label="Jump planner">
   <div class="w-head"><span class="w-idx">13</span><h2>Jump planner</h2><a class="fs-out" href="../v3/jump-planner/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the jump planner" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
-  <iframe title="Jump planner" data-src="../v3/jump-planner/?v=21"></iframe>
+  <iframe title="Jump planner" data-src="../v3/jump-planner/?embed=1&v=22"></iframe>
 </section>
 <section class="widget fsw" id="fsAppraisal" hidden aria-label="Appraisal">
   <div class="w-head"><span class="w-idx">18</span><h2>Appraisal</h2><a class="fs-out" href="appraisal/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the appraisal" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
-  <iframe title="Appraisal" data-src="appraisal/?v=2"></iframe>
+  <iframe title="Appraisal" data-src="appraisal/?embed=1&v=3"></iframe>
 </section>
 <section class="widget fsw" id="fsMail" hidden aria-label="Mail">
   <div class="w-head"><span class="w-idx">14</span><h2>Mail</h2><a class="fs-out" href="../mail/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the mail" title="Close (Esc)">✕</button></div>
@@ -1720,7 +1735,7 @@ let zkill = {};
 function emptyMap(){ return { nodes:{}, links:{}, pilots:{}, log:{} }; }
 function normalize(m){
   m = m || {};
-  const out = { nodes:m.nodes || {}, links:m.links || {}, pilots:m.pilots || {}, log:m.log || {}, exit:m.exit || null, enter:m.enter || null, chainNames:m.chainNames || null, probe:m.probe || {}, dellog:m.dellog || {}, title:typeof m.title === 'string' ? m.title : '', postit:m.postit && m.postit.text ? m.postit : null };
+  const out = { nodes:m.nodes || {}, links:m.links || {}, pilots:m.pilots || {}, log:m.log || {}, exit:m.exit || null, enter:m.enter || null, chainNames:m.chainNames || null, probe:m.probe || {}, dellog:m.dellog || {}, title:typeof m.title === 'string' ? m.title : '', postit:m.postit && m.postit.text ? m.postit : null, postits:m.postits || {} };
   if (Array.isArray(m.links)) { out.links = {}; m.links.forEach(l => { if (l) out.links[l.id] = l; }); }
   if (Array.isArray(m.log)) { out.log = {}; m.log.forEach((e, i) => { if (e) out.log['k' + i] = e; }); }
   for (const id in out.nodes){ const n = out.nodes[id]; n.sigs = arr(n.sigs); }
@@ -2215,7 +2230,7 @@ async function connectShared(){
       }
       firstData = false;
       const d = data || {};
-      map.nodes = d.nodes || {}; map.links = d.links || {}; map.log = d.log || {}; map.exit = d.exit || null; map.enter = d.enter || null; map.chainNames = d.chainNames || null; map.probe = d.probe || {}; map.dellog = d.dellog || {}; map.title = d.title || ''; map.postit = d.postit || null;
+      map.nodes = d.nodes || {}; map.links = d.links || {}; map.log = d.log || {}; map.exit = d.exit || null; map.enter = d.enter || null; map.chainNames = d.chainNames || null; map.probe = d.probe || {}; map.dellog = d.dellog || {}; map.title = d.title || ''; map.postit = d.postit || null; map.postits = d.postits || {};
     } else setAt(map, path.slice(1).split('/'), data);
     map = normalize(map);
   };
@@ -3883,41 +3898,97 @@ function whoSpans(textEl, items, prefix){
   });
 }
 let hubSyncT = null;
-/* ---------- Post-it au milieu de l'écran : personnel (ce navigateur) ou pour tous (enregistré dans la carte, data/postit) ---------- */
-const PI_KEY = 'anoikis.postit', PI_SEEN = 'anoikis.postit.seen', PI_POSITION = 'anoikis.postit.position';
+/* Personal and shared post-its, with local placement and folding. */
+const PI_KEY = 'anoikis.postit', PI_NOTES = 'anoikis.postits', PI_SEEN = 'anoikis.postit.seen';
+const PI_POSITION = 'anoikis.postit.position', PI_FOLDED = 'anoikis.postit.folded';
 const piMapKey = () => (shared() && slot.mapOwner) || 'local';
-const piWhen = t => { if (!t) return ''; const d = new Date(t), today = new Date().toDateString() === d.toDateString();
-  return (today ? '' : d.toLocaleDateString('en-GB', { day:'2-digit', month:'short' }) + ' ') + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }); };
+const piCanAll = () => shared() && canEdit();
+const piKey = ({kind,id}) => kind === 'me' ? (id === 'legacy' ? 'me' : 'me:' + id)
+  : 'all:' + piMapKey() + (id === 'legacy' ? '' : ':' + id);
+const piPath = id => id === 'legacy' ? 'postit' : 'postits/' + id;
+const piTitle = text => String(text).trim().split(/\r?\n/,1)[0].slice(0,40);
+function postitNotes(){
+  const personal = {...(store.get(PI_NOTES, {}) || {}), legacy:store.get(PI_KEY, null)};
+  const common = shared() ? {...(map.postits || {}), legacy:map.postit} : {};
+  const oldSeen = (store.get(PI_SEEN, {}) || {})[piMapKey()];
+  return [[personal,'me'],[common,'all']].flatMap(([notes,kind]) =>
+    Object.entries(notes).filter(([id,n]) => /^[a-z0-9-]+$/.test(id) && typeof n?.text === 'string' && n.text.trim())
+      .map(([id,n]) => ({...n,id,kind,dismissed:kind === 'me' ? !!n.hidden : id === 'legacy' && oldSeen === n.t}))
+  ).sort((a,b) => (a.t || 0) - (b.t || 0));
+}
+function savePersonalPostit(id, note){
+  if (id === 'legacy'){
+    if (note) store.set(PI_KEY, note);
+    else store.del(PI_KEY);
+    return;
+  }
+  const notes = store.get(PI_NOTES, {}) || {};
+  if (note) notes[id] = note;
+  else delete notes[id];
+  store.set(PI_NOTES, notes);
+}
 function renderPostits(){
-  const box = $('#postits'); if (!box) return;
-  const out = [], me = store.get(PI_KEY, null), all = shared() ? map.postit : null;
-  if (me && me.text && !me.hidden) out.push({ kind:'me', ...me });
-  if (all && all.text && (store.get(PI_SEEN, {}) || {})[piMapKey()] !== all.t) out.push({ kind:'all', ...all });
-  const sig = JSON.stringify([piMapKey(), out]); if (sig === renderPostits.sig) return; renderPostits.sig = sig;
-  box.innerHTML = out.map(p => `<div class="postit ${p.kind}" role="note" aria-label="${p.kind === 'all' ? 'Post-it for all players' : 'Personal post-it'}">
-    <span class="pi-h" tabindex="0" role="button" aria-label="Move post-it with the arrow keys" title="Drag to move. Keyboard: use the arrow keys.">${p.kind === 'all' ? 'For all' + (p.by ? ' · ' + esc(p.by) : '') : 'Personal'}${p.t ? ' · ' + piWhen(p.t) : ''}</span>
-    <button type="button" class="pi-e" data-pe="${p.kind}" title="Edit" aria-label="Edit this post-it">✎</button>
-    <button type="button" class="pi-x" data-px="${p.kind}" title="Hide (it comes back if it is changed)" aria-label="Hide this post-it">✕</button><div class="pi-t">${esc(p.text)}</div></div>`).join('');
-  for (const note of box.children) moveablePostit(note, note.classList.contains('all') ? 'all:' + piMapKey() : 'me');
-  box.querySelectorAll('[data-pe]').forEach(b => b.addEventListener('click', () => openPostit(b.dataset.pe)));
-  box.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.px === 'me'){ const me = store.get(PI_KEY, null); if (me) store.set(PI_KEY, { ...me, hidden:true }); }
-    else { const s = store.get(PI_SEEN, {}) || {}; s[piMapKey()] = map.postit && map.postit.t; store.set(PI_SEEN, s); }
-    renderPostits();
-  }));
+  const box = $('#postits'), list = $('#piSaved');
+  if (!box || !list) return;
+  const notes = postitNotes();
+  const folded = store.get(PI_FOLDED, {}) || {};
+  const sig = JSON.stringify([piMapKey(),notes,folded,piCanAll()]);
+  if (sig === renderPostits.sig) return;
+  renderPostits.sig = sig;
+  const shown = notes.filter(n => !n.dismissed);
+  box.innerHTML = shown.map(p => {
+    const isFolded = !!folded[piKey(p)], label = p.kind === 'all' ? 'Shared' : 'Personal';
+    return `<div class="postit ${p.kind}${isFolded ? ' pi-folded' : ''}" role="note" aria-label="${label} post-it">
+      <span class="pi-h" tabindex="0" role="button" aria-label="Move post-it with the arrow keys" title="Drag to move. Keyboard: use the arrow keys.">${label} · ${esc(piTitle(p.text))}</span>
+      ${p.kind === 'me' || piCanAll() ? '<button type="button" class="pi-e" aria-label="Edit this post-it" title="Edit">✎</button>' : ''}
+      <button type="button" class="pi-fold" aria-expanded="${!isFolded}" aria-label="${isFolded ? 'Expand post-it' : 'Fold post-it'}" title="${isFolded ? 'Expand' : 'Fold'}">${isFolded ? '+' : '−'}</button>
+      <div class="pi-t">${esc(p.text)}</div>
+    </div>`;
+  }).join('');
+  [...box.children].forEach((note,index) => {
+    const p = shown[index], key = piKey(p);
+    moveablePostit(note, key, index);
+    note.querySelector('.pi-e')?.addEventListener('click', () => openPostit(p));
+    note.querySelector('.pi-fold').addEventListener('click', () => {
+      const flags = store.get(PI_FOLDED, {}) || {};
+      if (flags[key]) delete flags[key]; else flags[key] = true;
+      store.set(PI_FOLDED, flags);
+      renderPostits();
+      box.children[index]?.querySelector('.pi-fold')?.focus({preventScroll:true});
+    });
+  });
+  list.replaceChildren();
+  for (const p of notes){
+    if (!p.dismissed && p.kind === 'all' && !piCanAll()) continue;
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'small';
+    button.textContent = (p.dismissed ? 'Show ' : 'Edit ') + piTitle(p.text);
+    button.addEventListener('click', () => {
+      if (!p.dismissed) { openPostit(p); return; }
+      if (p.kind === 'me') savePersonalPostit(p.id,{text:p.text,t:p.t,hidden:false});
+      else {
+        const seen = store.get(PI_SEEN, {}) || {};
+        delete seen[piMapKey()];
+        store.set(PI_SEEN,seen);
+      }
+      renderPostits();
+    });
+    list.append(button);
+  }
 }
 function placePostit(note, x, y){
   note.classList.add('pi-moved');
-  const left = Math.round(Math.max(0, Math.min(x, innerWidth - note.offsetWidth)));
-  const top = Math.round(Math.max(0, Math.min(y, innerHeight - note.offsetHeight)));
+  const left = Math.round(Math.max(0, Math.min(x, note.parentElement.clientWidth - note.offsetWidth)));
+  const top = Math.round(Math.max(0, Math.min(y, note.parentElement.clientHeight - note.offsetHeight)));
   note.style.left = left + 'px';
   note.style.top = top + 'px';
   return { x:left, y:top };
 }
-function moveablePostit(note, key){
+function moveablePostit(note, key, index){
   const handle = note.querySelector('.pi-h');
   const saved = (store.get(PI_POSITION, {}) || {})[key];
   if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) placePostit(note, saved.x, saved.y);
+  else placePostit(note, innerWidth * .42 + (index % 8) * 28, 90 + (index % 8) * 43);
   const position = () => note.classList.contains('pi-moved')
     ? { x:note.offsetLeft, y:note.offsetTop }
     : { x:note.getBoundingClientRect().left, y:note.getBoundingClientRect().top };
@@ -3949,46 +4020,54 @@ function moveablePostit(note, key){
 window.addEventListener('resize', () => {
   for (const note of document.querySelectorAll('#postits .pi-moved')) placePostit(note, note.offsetLeft, note.offsetTop);
 });
-const piCanAll = () => shared() && canEdit();
-function piFill(kind){
-  const dlg = $('#postitDlg'); dlg.classList.toggle('all', kind === 'all');
-  dlg.querySelectorAll('[name="piKind"]').forEach(r => r.checked = r.value === kind);
-  const cur = kind === 'all' ? (shared() ? map.postit : null) : store.get(PI_KEY, null);
-  $('#piText').value = cur && cur.text || '';
-  $('#piDel').hidden = !(cur && cur.text);
-  $('#piNote').textContent = kind === 'all'
-    ? (piCanAll() ? 'Every player who opens this map sees it, until someone removes it. Each player can hide it for themself.' : (shared() ? 'Read only: you cannot pin a post-it for everyone on this map.' : 'Log in and open a shared map to pin a post-it for everyone.'))
-    : 'Only you see it, in this browser. Nothing is sent to the map.';
+let editingPostit = null;
+const piKind = () => $('#postitDlg').querySelector('[name="piKind"]:checked')?.value || 'me';
+function updatePostitEditor(){
+  const kind = piKind();
+  $('#postitDlg').classList.toggle('all',kind === 'all');
+  $('#piNote').textContent = kind === 'me'
+    ? 'Only you can see this post-it in this browser.'
+    : piCanAll() ? 'Everyone with access to this map can see this post-it.' : 'Open an editable shared map to pin a post-it for everyone.';
   $('#piSave').disabled = kind === 'all' && !piCanAll();
 }
-function openPostit(kind){
-  $('#postitDlg').classList.add('open');
-  piFill(kind || (store.get(PI_KEY, null) || !(map.postit && shared()) ? 'me' : 'all'));
-  setTimeout(() => $('#piText').focus(), 30);
+function openPostit(note = null){
+  editingPostit = note && {id:note.id,kind:note.kind,map:piMapKey()};
+  const dlg = $('#postitDlg');
+  dlg.querySelectorAll('[name="piKind"]').forEach(radio => {
+    radio.checked = radio.value === (note?.kind || 'me');
+    radio.disabled = !!note;
+  });
+  $('#piText').value = note?.text || '';
+  $('#piDel').hidden = !note;
+  updatePostitEditor();
+  dlg.classList.add('open');
+  $('#piText').focus();
 }
-const piKind = () => ($('#postitDlg').querySelector('[name="piKind"]:checked') || {}).value || 'me';
-$('#postitDlg').querySelectorAll('[name="piKind"]').forEach(r => r.addEventListener('change', () => piFill(r.value)));
+function changePostit(remove){
+  const kind = piKind();
+  if (kind === 'all' && (!piCanAll() || (editingPostit && editingPostit.map !== piMapKey()))) return;
+  const text = $('#piText').value.trim().slice(0,600);
+  if (!editingPostit && (remove || !text)) return;
+  const id = editingPostit?.id || crypto.randomUUID();
+  const record = remove || !text ? null : {text,t:Date.now()};
+  if (kind === 'all'){
+    if (record) record.by = fb?.name || tok?.charName || '';
+    put(piPath(id),record);
+  } else savePersonalPostit(id,record);
+  $('#postitDlg').classList.remove('open');
+  renderPostits();
+  toast(record ? 'Post-it saved.' : 'Post-it removed.');
+}
+$('#postitDlg').querySelectorAll('[name="piKind"]').forEach(r => r.addEventListener('change', updatePostitEditor));
 $('#ntPostit').addEventListener('click', () => openPostit());
 $('#piClose').addEventListener('click', () => $('#postitDlg').classList.remove('open'));
 $('#postitDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('open'); });
 $('#postitDlg').addEventListener('keydown', e => { if (e.key === 'Escape') $('#postitDlg').classList.remove('open'); });
-$('#piSave').addEventListener('click', () => {
-  const text = $('#piText').value.replace(/\s+$/, '').slice(0, 600), k = piKind();
-  if (k === 'all'){
-    if (!piCanAll()) return;
-    put('postit', text.trim() ? { text, by:(fb && fb.name) || (tok && tok.charName) || '', t:Date.now() } : null);
-  } else {
-    if (text.trim()) store.set(PI_KEY, { text, t:Date.now(), hidden:false }); else store.del(PI_KEY);
-  }
-  $('#postitDlg').classList.remove('open'); renderPostits();
-  toast(text.trim() ? (k === 'all' ? 'Post-it pinned for every player of this map.' : 'Personal post-it pinned.') : 'Post-it removed.');
+$('#piSave').addEventListener('click', () => changePostit(false));
+$('#piDel').addEventListener('click', () => changePostit(true));
+window.addEventListener('storage', e => {
+  if ([PI_KEY,PI_NOTES,PI_SEEN,PI_FOLDED].includes(e.key)) renderPostits();
 });
-$('#piDel').addEventListener('click', () => {
-  const k = piKind();
-  if (k === 'all'){ if (!piCanAll()) return; put('postit', null); } else store.del(PI_KEY);
-  $('#postitDlg').classList.remove('open'); renderPostits(); toast('Post-it removed.');
-});
-window.addEventListener('storage', e => { if (e.key === PI_KEY || e.key === PI_SEEN) renderPostits(); });
 function renderAll(){ renderPostits(); renderNav(); render(); renderLog(); renderProbers(); if ($('#access').classList.contains('open')) renderDelLog(); renderPilot(); renderPilots(); renderExits(); renderKillAlarms(); renderHubCard(); clearTimeout(hubSyncT); hubSyncT = setTimeout(syncHubLinks, 1500); }
 function render(){
   const vol = cfg.view === 'vol';
@@ -5780,7 +5859,11 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     if (!panel.getClientRects().length) return;
     const position = positions.get(panel);
     const wide = panel.classList.contains('window-wide') || panel.classList.contains('fsw');
-    const preferred = parseFloat(getComputedStyle(panel).getPropertyValue('--widget-preferred')) || (wide ? Infinity : 520);
+    const appraisal = panel.id === 'fsAppraisal' ? panel.querySelector('iframe').contentDocument : null;
+    const appraisalMain = appraisal?.querySelector('main');
+    const hasAppraisal = appraisalMain && !appraisalMain.querySelector('#out > .empty');
+    const preferred = panel.id === 'fsAppraisal' ? (hasAppraisal ? 1120 : 650)
+      : parseFloat(getComputedStyle(panel).getPropertyValue('--widget-preferred')) || (wide ? Infinity : 520);
     const viewport = {width:document.documentElement.clientWidth, height:document.documentElement.clientHeight};
     const mapRect = map.getBoundingClientRect();
     const ad = footer.getBoundingClientRect();
@@ -5810,7 +5893,12 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     }
     const before = panel.getBoundingClientRect();
     panel.style.setProperty('--widget-width', chosen.width + 'px');
-    panel.style.setProperty('--widget-height', chosen.height + 'px');
+    let height = chosen.height;
+    if (appraisalMain) {
+      const content = Math.ceil(appraisalMain.getBoundingClientRect().bottom + (head?.offsetHeight || 0) + 10);
+      height = Math.min(height, Math.max(180,content));
+    }
+    panel.style.setProperty('--widget-height', height + 'px');
     const after = panel.getBoundingClientRect();
     const center = panel.classList.contains('fsw') ? (chosen.room.right - chosen.room.left - chosen.width) / 2 : 0;
     const left = position.moved ? before.left : chosen.room.left + center;
@@ -5854,6 +5942,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
       position.moved = true;
       setPosition(panel, position.x + direction[0] * step, position.y + direction[1] * step);
     });
+    panel.addEventListener('widget-content-resized', () => sizeWindow(panel));
     new ResizeObserver(() => setPosition(panel, position.x, position.y)).observe(panel);
     const layoutState = () => [panel.hidden,panel.classList.contains('window-open'),panel.classList.contains('window-wide')].join('|');
     let currentLayout = layoutState();
@@ -5981,7 +6070,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
-<script src="asset-route-widget.js?v=3"></script>
+<script src="asset-route-widget.js?v=4"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){
@@ -6048,7 +6137,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const EMBED_CSS = '#sitebar{display:none!important}:root{--sbh:0px!important}html,body{background:#05080f}';
   const fit = (f, more) => { try{ const d = f.contentDocument; if (!d || d.getElementById('v3embed')) return; const st = d.createElement('style'); st.id = 'v3embed'; st.textContent = EMBED_CSS + (more || ''); (d.head || d.documentElement).appendChild(st); }catch(e){} };
   // Jump planner dans le dock : une seule colonne, pas d'ascenseur dans la page, l'iframe prend la hauteur du contenu
-  const DOCK_CSS = 'html,body{overflow:hidden!important;min-height:0!important}main{grid-template-columns:minmax(0,1fr)!important;max-width:none!important;padding:10px!important}.left{position:static!important;max-height:none!important;overflow:visible!important}';
+  const DOCK_CSS = 'html,body{overflow:hidden!important;min-height:0!important}';
   const autoH = f => { try{ const d = f.contentDocument, m = d && d.querySelector('main'); if (!m || f._autoH) return; f._autoH = 1;
     const set = () => { const h = Math.ceil(m.getBoundingClientRect().bottom + 12); if (h > 50 && Math.abs(h - f.offsetHeight) > 2) f.style.height = h + 'px'; };
     set(); if (f.contentWindow.ResizeObserver) new f.contentWindow.ResizeObserver(set).observe(m); else setInterval(set, 500); }catch(e){} };
@@ -6059,7 +6148,18 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
       w.hidden = !on; b.setAttribute('aria-pressed', String(on));
       if (on){
         const f = w.querySelector('iframe');
-        if (!f.src){ f.addEventListener('load', () => { fit(f); w.querySelector('.fs-load').hidden = true; });
+        if (!f.src){ f.addEventListener('load', () => {
+            fit(f); w.querySelector('.fs-load').hidden = true;
+            if (id === 'fsAppraisal') {
+              const main = f.contentDocument?.querySelector('main');
+              if (main) {
+                const resize = () => w.dispatchEvent(new Event('widget-content-resized'));
+                new f.contentWindow.ResizeObserver(resize).observe(main);
+                new f.contentWindow.MutationObserver(resize).observe(main.querySelector('#out'), {childList:true});
+                resize();
+              }
+            }
+          });
           f.addEventListener('DOMContentLoaded', () => fit(f)); f.src = f.dataset.src;
           const t = setInterval(() => { fit(f); if (f.contentDocument && f.contentDocument.readyState === 'complete') clearInterval(t); }, 30); }
         setTimeout(() => { try{ f.contentWindow.focus(); }catch(e){} }, 50);
