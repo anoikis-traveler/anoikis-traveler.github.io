@@ -977,6 +977,53 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #jpCard iframe{display:block;width:100%;height:560px;border:0;background:#05080f;overflow:hidden}
 #jpCard .fs-load{position:absolute;left:50%;top:40px;transform:translateX(-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 .fsw .fs-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
+
+/* Compact launchers, with the ad in its own row below the map. */
+#stage{--tools-width:145px;display:grid;grid-template-columns:var(--tools-width) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;position:relative}
+#stage.tools-collapsed{--tools-width:36px}
+#stage #dockLeft{grid-area:1/1;display:flex;flex-direction:column!important;background:var(--panel-solid);border-right:1px solid var(--line);min-height:0}
+#stage #mapwrap{grid-area:1/2;min-width:0}
+#stage #dockBottom{grid-area:2/1/3/3;display:flex;justify-content:flex-end;align-items:stretch}
+#stage #dockBottom:not(:has(#adZone:not([hidden]))){display:none}
+#stage #adZone[hidden],#toolMenu[hidden],#widgetWindows > [hidden]{display:none!important}
+#toolsToggle,#toolMenu button{font:500 11px/1.2 var(--body);letter-spacing:0;text-transform:none;clip-path:none}
+#toolsToggle{flex:0 0 auto;min-height:34px;text-align:left;padding:5px 8px}
+.tools-collapsed .tools-label{display:none}
+#toolMenu{overflow:auto;min-height:0;padding:5px;scrollbar-width:thin}
+.tool-group{display:grid;gap:3px;margin:0 0 8px}
+.tool-group h2{margin:2px 3px;color:var(--dim);font:600 10px/1.2 var(--body)}
+#toolMenu button{width:100%;text-align:left;padding:5px 6px;min-height:25px;white-space:normal;overflow-wrap:anywhere;display:block}
+#toolMenu button[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+#toolMenu button:disabled{opacity:.55}
+#toolMenu button[hidden]{display:none}
+#widgetWindows{grid-area:1/2;position:relative;z-index:18;min-width:0;min-height:0;pointer-events:none}
+#widgetWindows > :not(.window-open){display:none!important}
+#widgetWindows > .window-open{box-sizing:border-box;pointer-events:auto;position:absolute;inset:8px auto auto 8px;width:min(440px,calc(100% - 16px));max-width:none;max-height:calc(100% - 16px);display:flex;flex-direction:column;margin:0;background:var(--panel-solid);box-shadow:0 12px 35px #0009}
+#widgetWindows > .window-wide{width:min(980px,calc(100% - 16px));height:calc(100% - 16px)}
+#widgetWindows .w-head{flex:0 0 auto;cursor:default}
+#widgetWindows .w-head h2{font-size:12px}
+#widgetWindows .w-grip,#widgetWindows .w-idx,#widgetWindows .w-fold:not(.window-close):not([data-native]),#sigPop{display:none!important}
+#widgetWindows .w-body{min-height:0;overflow:auto;max-height:none;scrollbar-width:thin}
+#widgetWindows > .window-wide .w-body{flex:1}
+#widgetWindows #rollWidget.window-wide .w-body{flex:1;overflow:hidden;padding:0}
+#widgetWindows #rollWidget.window-wide #rollFrame{height:100%!important}
+#widgetWindows #rollWidget.window-wide .w-body{display:block}
+#widgetWindows #globalChainWidget{inset:8px auto auto 8px;max-width:none;padding:8px 10px}
+#widgetWindows #globalChainWidget .window-close{align-self:flex-end}
+.fsw,.modal{bottom:max(8px,var(--ads-clearance,0px))}
+#toast{bottom:max(20px,var(--ads-clearance,0px))}
+#demoTour{bottom:max(64px,var(--ads-clearance,0px))}
+#postits{bottom:var(--ads-clearance,0px)}
+body::after{bottom:var(--ads-clearance,0px)}
+@media(max-width:860px){
+  #stage{--tools-width:119px}
+  #stage.tools-collapsed{--tools-width:36px}
+  #stage #mapwrap{height:max(62vh,360px)}
+  #stage #mapwrap.galaxy-on{height:max(82vh,400px)}
+  #toolMenu button{font-size:10px;padding-inline:4px}
+  #widgetWindows > .window-open{inset:4px auto auto 4px;width:calc(100% - 8px);max-height:calc(100% - 8px)}
+  #widgetWindows > .window-wide{height:calc(100% - 8px)}
+}
 </style>
 </head>
 <body>
@@ -1015,10 +1062,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
     </div>
   </div>
 
-  <div class="hgroup fsg">
-    <span class="hl">Market</span>
-    <div class="hb"><button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Appraisal: paste any item list, get Jita, Amarr, Dodixie, Rens or Hek values (full screen)">💰 Appraisal</button></div>
-  </div>
 
   <div class="hgroup hmenu" data-menu="log">
     <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-log"><span class="hl">Jump log</span><span class="hm-sum" id="hmSum-log"></span><span class="chev" aria-hidden="true">▾</span></button>
@@ -1036,20 +1079,8 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
     </div>
   </div>
 
-  <div class="hgroup fsg">
-    <span class="hl">Comms</span>
-    <div class="hb"><button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail for all your characters (full screen)">✉ Mail</button></div>
-  </div>
 
-  <div class="hgroup fsg">
-    <span class="hl">Intel</span>
-    <div class="hb"><button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">👥 WH residents</button></div>
-  </div>
 
-  <div class="hgroup fsg">
-    <span class="hl">Industry</span>
-    <div class="hb"><button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">🪐 PI planner</button></div>
-  </div>
 
   <div class="hgroup grow"></div>
 
@@ -1070,11 +1101,65 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 
 <main class="stage" id="stage">
 
-  <!-- ===== DOCK GAUCHE ===== -->
-  <aside class="dock" id="dockLeft" data-dock="left" aria-label="Left panel">
-    <div class="dock-inner">
-      <div hidden aria-hidden="true"><div id="getMapSide" hidden></div></div>   <!-- widget « Your own map » retiré ; le bloc reste pour le code -->
+  <aside class="dock" id="dockLeft" data-dock="left" aria-label="Outils de la carte">
+    <button type="button" id="toolsToggle" aria-expanded="true" aria-controls="toolMenu"><span aria-hidden="true">☰</span><span class="tools-label"> Outils</span></button>
+    <nav id="toolMenu" aria-label="Widgets">
+        <div class="tool-group" role="group" aria-label="Carte"><h2>Carte</h2>
+<button type="button" data-window="selection" aria-expanded="false">Système sélectionné</button>
+<button type="button" data-window="sigs" aria-expanded="false">Signatures</button>
+<button type="button" data-window="hubs" aria-expanded="false">Thera et Turnur</button>
+<button type="button" data-window="legend" aria-expanded="false">Légende</button>
+<button type="button" data-window="globalChainWidget" aria-expanded="false">Vue globale</button>
+        </div>
+        <div class="tool-group" role="group" aria-label="Intel"><h2>Intel</h2>
+<button type="button" data-window="activity" aria-expanded="false">Activité</button>
+<button type="button" data-window="intel" aria-expanded="false">Alarmes intel</button>
+<button type="button" data-window="pilots" aria-expanded="false">Pilotes</button>
+<button type="button" data-window="probers" aria-expanded="false">Sondeurs</button>
+<button type="button" data-window="residents" aria-expanded="false">Résidents WH</button>
+<button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Registre des résidents</button>
+        </div>
+        <div class="tool-group" role="group" aria-label="Navigation"><h2>Navigation</h2>
+<button type="button" data-window="roll" aria-expanded="false">Calculateur de roll</button>
+<button type="button" data-window="jp" aria-expanded="false">Planificateur de sauts</button>
+<button type="button" data-window="assets" aria-expanded="false">Actifs</button>
+<button type="button" data-window="trade" aria-expanded="false">Routes commerciales</button>
+        </div>
+        <div class="tool-group" role="group" aria-label="Outils"><h2>Outils</h2>
+<button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Appraisal: paste any item list, get Jita, Amarr, Dodixie, Rens or Hek values (full screen)">Estimation des prix</button>
+<button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">Planificateur PI</button>
+<button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail for all your characters (full screen)">Courrier EVE</button>
+<button type="button" data-window="notes" aria-expanded="false">Notes</button>
+<button type="button" data-window="support" aria-expanded="false">Support</button>
+        </div>
+    </nav>
+    <div hidden aria-hidden="true"><div id="getMapSide" hidden></div></div>
+  </aside>
 
+  <!-- ===== CARTE ===== -->
+  <div id="mapwrap">
+    <span class="hud-c tl" aria-hidden="true"></span><span class="hud-c tr" aria-hidden="true"></span><span class="hud-c bl" aria-hidden="true"></span><span class="hud-c br" aria-hidden="true"></span>
+    <div class="hud-title" aria-hidden="true">Anoikis // <b>chain scan</b></div>
+    <div class="hud-scan" aria-hidden="true"></div>
+    <div id="lockMsg" hidden><div class="lbox"><h3>🔒 Private map</h3><p id="lockText"></p><div class="row" style="justify-content:center"><button type="button" class="primary" id="lockLogin">EVE login</button><a class="btn" href="?demo">Watch the demo</a><a class="btn" href="../guide/">Guide</a></div><div class="getmap" id="getMapLock"></div></div></div>
+    <svg id="map" aria-label="Systems map">
+      <g id="vp"><g id="links"></g><g id="nodes"></g><g id="labels"></g></g>
+    </svg>
+    <svg id="vol" aria-label="3D systems map" hidden>
+      <defs id="volDefs"></defs>
+      <g id="volScene"></g>
+    </svg>
+    <div id="killAlarm" aria-live="assertive"></div>
+    <div id="hostileExitNotice" role="alert" hidden><strong>Hostile wormhole exit</strong> <span id="hostileExitText"></span> <button type="button" class="small" id="hostileExitClose" aria-label="Dismiss hostile exit alert">×</button></div>
+    <div id="assetAlert" aria-live="polite" hidden></div>
+    <div class="hint" id="volHint" hidden>Drag: rotate · Shift + drag: pan · Wheel: zoom</div>
+    <div class="hudctl">
+      <div class="maptools"><button type="button" id="btnHubs" aria-pressed="false" title="Show or hide Thera, Turnur and their exits (always shown once connected to your chain)">🌀 Thera / Turnur</button><button type="button" id="btnAssets" aria-pressed="false" title="Show or hide the systems where your characters have assets">📦 Assets</button><button type="button" id="btnNearAssets" title="List your assets within a few jumps of the selected system (or yours)">📦 Nearby</button></div>
+      <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div>
+    </div>
+  </div>
+
+  <div id="widgetWindows">
       <section class="widget" data-wid="pilots" id="mapPilots" hidden>
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Pilots panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">02</span><h2>Pilots</h2><span id="mpCount" class="w-meta"></span><button type="button" class="w-fold" data-native="1" id="mpToggle" aria-expanded="true" aria-controls="mpList" aria-label="Fold the Pilots panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
@@ -1110,7 +1195,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           </div>
         </div>
       </section>
-
       <section class="widget" data-wid="probers" id="probeCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Top probers panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">12</span><h2>Top probers</h2><span class="w-meta" id="probeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Top probers panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
@@ -1119,7 +1203,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           <p class="note">1 point to the first pilot who opens a wormhole on this map: the first jump through it, or the first to add the connection. Stargates and the Thera / Turnur connections published by EVE-Scout do not count.</p>
         </div>
       </section>
-
       <section class="widget" data-wid="notes" id="notesCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Notes panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">16</span><h2>Notes</h2><span class="w-meta" id="notesMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Notes panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
@@ -1130,7 +1213,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           <p class="note">Saved automatically in this browser, as you type.</p>
         </div>
       </section>
-
       <section class="widget" data-wid="legend">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Legend panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">06</span><h2>Legend</h2><button type="button" class="w-set" id="btnColors" title="Map colours" aria-label="Map colours settings">⚙</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Legend panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
@@ -1146,73 +1228,30 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           <div class="legend lg-cls" id="lgCls" aria-label="System classes"></div>
         </div>
       </section>
-
       <section class="widget" data-wid="selection" id="selWidget" hidden>
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Selection panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">03</span><h2>Selection</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Selection panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><div id="selBody" class="empty">Click a system or a connection on the map.</div></div>
       </section>
-
-    </div>
-    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the left panel"><span class="rl"><i>▸</i><span class="rt">Pilots · Top probers · Notes · Legend</span></span></button>
-  </aside>
-
-  <!-- ===== CARTE ===== -->
-  <div id="mapwrap">
-    <span class="hud-c tl" aria-hidden="true"></span><span class="hud-c tr" aria-hidden="true"></span><span class="hud-c bl" aria-hidden="true"></span><span class="hud-c br" aria-hidden="true"></span>
-    <div class="hud-title" aria-hidden="true">Anoikis // <b>chain scan</b></div>
-    <div class="hud-scan" aria-hidden="true"></div>
-    <section id="globalChainWidget" aria-label="Global chains" hidden>
-      <div class="row"><label id="globalChainFilter">Map owner <select id="globalChainOwner"><option value="">All owners</option></select></label>
-        <button type="button" class="small" id="globalChainToggle">All chains</button></div>
-      <small id="globalChainStatus" role="status"></small>
-    </section>
-    <div id="lockMsg" hidden><div class="lbox"><h3>🔒 Private map</h3><p id="lockText"></p><div class="row" style="justify-content:center"><button type="button" class="primary" id="lockLogin">EVE login</button><a class="btn" href="?demo">Watch the demo</a><a class="btn" href="../guide/">Guide</a></div><div class="getmap" id="getMapLock"></div></div></div>
-    <svg id="map" aria-label="Systems map">
-      <g id="vp"><g id="links"></g><g id="nodes"></g><g id="labels"></g></g>
-    </svg>
-    <svg id="vol" aria-label="3D systems map" hidden>
-      <defs id="volDefs"></defs>
-      <g id="volScene"></g>
-    </svg>
-    <div id="killAlarm" aria-live="assertive"></div>
-    <div id="hostileExitNotice" role="alert" hidden><strong>Hostile wormhole exit</strong> <span id="hostileExitText"></span> <button type="button" class="small" id="hostileExitClose" aria-label="Dismiss hostile exit alert">×</button></div>
-    <div id="assetAlert" aria-live="polite" hidden></div>
-    <div class="hint" id="volHint" hidden>Drag: rotate · Shift + drag: pan · Wheel: zoom</div>
-    <div class="hudctl">
-      <div class="maptools"><button type="button" id="btnHubs" aria-pressed="false" title="Show or hide Thera, Turnur and their exits (always shown once connected to your chain)">🌀 Thera / Turnur</button><button type="button" id="btnAssets" aria-pressed="false" title="Show or hide the systems where your characters have assets">📦 Assets</button><button type="button" id="btnNearAssets" title="List your assets within a few jumps of the selected system (or yours)">📦 Nearby</button></div>
-      <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div>
-    </div>
-  </div>
-
-  <!-- ===== DOCK DROIT ===== -->
-  <aside class="dock" id="dockRight" data-dock="right" aria-label="Right panel">
-    <div class="dock-inner">
-      <section class="widget" data-wid="roll" id="rollWidget">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the roll calculator (arrow keys)" title="Drag to reorder">⠿</button><h2>Roll calculator</h2><button type="button" class="w-set" id="rollFull" aria-pressed="false">Agrandir</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the roll calculator"><span class="chev">▾</span></button></div>
-        <p id="rollFullscreenNotice" role="status" hidden>Le navigateur a refusé le plein écran.</p>
+      <section class="widget window-wide" data-wid="roll" id="rollWidget">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the roll calculator (arrow keys)" title="Drag to reorder">⠿</button><h2>Roll calculator</h2><button type="button" class="w-set" id="rollFull" aria-pressed="true">Réduire</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the roll calculator"><span class="chev">▾</span></button></div>
         <div class="w-body"><iframe id="rollFrame" title="Calculateur de roll" src="anoikis-roll.html?embed=1&v=2" loading="lazy"></iframe></div>
       </section>
-
       <section class="widget" data-wid="activity" id="actWidget">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Activity panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">14</span><h2>Activity</h2><span class="w-meta" id="actMeta" title="Most active system around you"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Activity panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><span class="empty">Loading…</span></div>
       </section>
-
       <section class="widget" data-wid="intel" id="intelWidget">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Intel alarm panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">15</span><h2>Intel alarm</h2><span class="w-meta" id="intelMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Intel alarm panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><span class="empty">Loading…</span></div>
       </section>
-
       <section class="widget" data-wid="trade" id="tradeCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Trade hubs route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">11</span><h2>Trade hubs route</h2><span class="w-meta" id="tradeMeta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Trade hubs route panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><div id="tradeBody"><span class="empty">Loading…</span></div></div>
       </section>
-
       <section class="widget" data-wid="jp" id="jpCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Jump planner panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">13</span><h2>Jump planner</h2><button type="button" class="w-set fsbtn" id="btnJP" data-fs="fsJP" aria-pressed="false" title="Open the jump planner full screen" aria-label="Open the jump planner full screen">⛶</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Jump planner panel"><span class="chev">▾</span></button></div>
         <div class="w-body jp-body"><span class="fs-load">Loading…</span><iframe title="Jump planner" data-src="../v3/jump-planner/?v=21" loading="lazy"></iframe></div>
       </section>
-
       <section class="widget" data-wid="hubs" id="hubCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Thera and Turnur panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">04</span><h2>Thera &amp; Turnur</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Thera and Turnur panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
@@ -1224,7 +1263,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           <p class="note">Connections published by EVE-Scout (Signal Cartel), refreshed every 5 minutes.</p>
         </div>
       </section>
-
       <section class="widget" data-wid="assets">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Asset route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">10</span><h2>Asset route</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Asset route panel"><span class="chev">▾</span></button></div>
         <div class="w-body ar">
@@ -1243,15 +1281,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           <div id="arOut" aria-live="polite"><p class="note">Every NPC station where the character has assets, in the systems allowed, and the shortest trip through them. Wormhole space is always left out.</p></div>
         </div>
       </section>
-
-    </div>
-    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the right panel"><span class="rl"><i>▸</i><span class="rt">Activity · Intel · Trade hubs · Jump planner · Thera &amp; Turnur</span></span></button>
-  </aside>
-
-  <!-- ===== DOCK BAS ===== -->
-  <div class="dock" id="dockBottom" data-dock="bottom" role="region" aria-label="Bottom panel">
-    <button type="button" class="dock-rail" aria-expanded="true" aria-label="Fold or unfold the bottom panels"><span class="rl"><i>▸</i><span class="rt">Panels · WH residents · Signatures · Support</span></span></button>
-    <div class="dock-inner">
       <section class="widget" data-wid="residents">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the WH residents panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">08</span><h2>WH residents</h2><span class="w-meta" id="rwSrc"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the WH residents panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
@@ -1261,12 +1290,10 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           <p class="rw-asof"><span id="rwAsof"></span> · <a id="rwFull" href="wh-residents/" target="_blank" rel="noopener">Full page ↗</a></p>
         </div>
       </section>
-
       <section class="widget" data-wid="sigs" id="sigWidget">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Signatures panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">09</span><h2>Signatures</h2><span class="w-meta" id="sigMeta"></span><button type="button" class="w-set" id="sigPop" title="Open upward over the map" aria-label="Open the Signatures panel upward" aria-pressed="false">⤢</button><button type="button" class="w-set" id="sigBig" title="Show large, over the map (Esc to close)" aria-label="Show the Signatures panel large" aria-pressed="false">⛶</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Signatures panel"><span class="chev">▾</span></button></div>
         <div class="w-body"><div id="sigBody"><span class="empty">Select a system on the map, or log in to follow your own.</span></div></div>
       </section>
-
       <section class="widget" data-wid="support">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Support panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">07</span><h2>Support</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Support panel"><span class="chev">▾</span></button></div>
         <div class="w-body">
@@ -1279,7 +1306,13 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
           <p class="credits">© 2026 Sava Yesh · Anoikis Traveler · All rights reserved · <a href="../guide/">Guide &amp; tutorial</a> · <a href="../privacy/">Privacy</a><br>EVE Online © CCP hf. Not affiliated with CCP.</p>
         </div>
       </section>
-    </div>
+    <section id="globalChainWidget" aria-label="Global chains" hidden>
+      <div class="row"><label id="globalChainFilter">Map owner <select id="globalChainOwner"><option value="">All owners</option></select></label>
+        <button type="button" class="small" id="globalChainToggle">All chains</button></div>
+      <small id="globalChainStatus" role="status"></small>
+    </section>
+  </div>
+  <div id="dockBottom">
     <!-- Zone publicitaire AdSense : fixe, ni repliable ni déplaçable. Réglages dans /ads.js. -->
     <aside class="adzone" id="adZone" aria-label="Advertisements" data-ad="v3" data-ad-w="300" data-ad-h="100" hidden>
       <span class="ad-label">Advertisements</span>
@@ -4421,7 +4454,7 @@ function renderSigs(){
   if (box.contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && sigKey.split(':')[0] === (n ? String(n.id) : '')) return;
   sigKey = key;
   $('#sigMeta').textContent = n ? `${n.name} · ${(n.sigs || []).length}` : '';
-  if (!n){ box.innerHTML = '<span class="empty">Select a system on the map, or log in to follow your own.</span>'; sigFit(); return; }
+  if (!n){ box.innerHTML = '<span class="empty">Select a system on the map, or log in to follow your own.</span>'; return; }
   const c = CLASS[n.cls] || CLASS['?'], sigs = n.sigs || [], wh = s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type);
   const nw = sigs.filter(wh).length;
   box.innerHTML = `
@@ -4461,45 +4494,14 @@ function renderSigs(){
   });
   $('#sgPaste').addEventListener('paste', () => setTimeout(() => $('#sgAdd').click(), 0));
   $('#sgClear').addEventListener('click', () => { put(`nodes/${n.id}/sigs`, []); sigKey = ''; lastSelKey = ''; });
-  sigFit();
+ 
 }
 /* Le widget Signatures peut s'ouvrir vers le haut, par-dessus la carte */
-let sigUp = false; try{ sigUp = localStorage.getItem('anoikis.sigs.up') === '1'; }catch(e){}
-let sigBig = false;
-function sigFit(){
-  const w = $('#sigWidget'); if (!w) return;
-  $('#sigBig').setAttribute('aria-pressed', String(sigBig));
-  if (sigBig && !w.classList.contains('folded')){
-    // grand : par-dessus la carte, sur presque toute la scène
-    let ph = document.getElementById('sigPh');
-    if (!ph){ ph = document.createElement('div'); ph.id = 'sigPh'; ph.className = 'sig-ph'; w.parentElement.insertBefore(ph, w); }
-    w.classList.remove('pop'); w.classList.add('sig-big');
-    const st = document.getElementById('stage').getBoundingClientRect(), mw = Math.min(1100, st.width - 32);
-    w.style.cssText = `left:${Math.round(st.left + (st.width - mw) / 2)}px;width:${Math.round(mw)}px;top:${Math.round(st.top + 16)}px;bottom:16px;max-height:none`;
-    return;
-  }
-  w.classList.remove('sig-big');
-  const body = w.querySelector('.w-body'), bottomDock = w.closest('#dockBottom'), mobile = matchMedia('(max-width:900px)').matches;
-  const up = sigUp && !!bottomDock && !bottomDock.classList.contains('collapsed') && !mobile && !w.classList.contains('folded');
-  $('#sigPop').setAttribute('aria-pressed', String(up)); $('#sigPop').hidden = !bottomDock || mobile;
-  if (!up){ w.classList.remove('pop'); w.style.cssText = ''; const ph = document.getElementById('sigPh'); if (ph) ph.remove(); return; }
-  let ph = document.getElementById('sigPh');
-  if (!ph){ ph = document.createElement('div'); ph.id = 'sigPh'; ph.className = 'sig-ph'; w.parentElement.insertBefore(ph, w); }
-  w.classList.remove('pop'); w.style.cssText = '';   // mesure à la place normale
-  const r = ph.getBoundingClientRect(), r0 = w.getBoundingClientRect();
-  ph.style.flex = getComputedStyle(w).flex; ph.style.minWidth = r0.width + 'px'; ph.style.height = r0.height + 'px';
-  const r2 = ph.getBoundingClientRect(), top = document.getElementById('stage').getBoundingClientRect().top + 8;
-  w.classList.add('pop');
-  w.style.left = r2.left + 'px'; w.style.width = r2.width + 'px'; w.style.bottom = (innerHeight - r2.bottom) + 'px';
-  w.style.maxHeight = Math.max(r2.height, r2.bottom - top) + 'px';
-}
-addEventListener('resize', () => requestAnimationFrame(sigFit));
-{ const az = document.getElementById('adZone'), stg = document.getElementById('stage'); if (az && window.ResizeObserver) new ResizeObserver(() => { if (az.offsetHeight) stg.style.setProperty('--adh', az.offsetHeight + 'px'); }).observe(az); }
-$('#sigBig').addEventListener('click', e => { e.stopPropagation(); sigBig = !sigBig; if (sigBig && $('#sigWidget').classList.contains('folded')) $('#sigWidget .w-fold').click(); sigFit(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && sigBig){ sigBig = false; sigFit(); } });
-$('#sigPop').addEventListener('click', e => { e.stopPropagation(); sigUp = !sigUp; try{ localStorage.setItem('anoikis.sigs.up', sigUp ? '1' : '0'); }catch(_){} sigFit(); });
-{ let wasF = null; new MutationObserver(() => { const f = $('#sigWidget').classList.contains('folded'); if (f !== wasF){ wasF = f; sigFit(); } }).observe($('#sigWidget'), { attributes:true, attributeFilter:['class'] }); }
-new MutationObserver(() => sigFit()).observe(document.getElementById('stage'), { attributes:true, attributeFilter:['class'] });
+const sigWidget = $('#sigWidget');
+$('#sigBig').addEventListener('click', () => {
+  const wide = sigWidget.classList.toggle('window-wide');
+  $('#sigBig').setAttribute('aria-pressed', String(wide));
+});
 
 function importSigs(existing, text, replace){
   const list = existing.map(s => Object.assign({}, s));
@@ -5527,27 +5529,16 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const widget = document.getElementById('rollWidget');
   const toggle = document.getElementById('rollFull');
   function syncRollSize() {
-    const expanded = document.fullscreenElement === widget;
+    const expanded = widget.classList.contains('window-wide');
     toggle.textContent = expanded ? 'Réduire' : 'Agrandir';
     toggle.setAttribute('aria-pressed', String(expanded));
     frame.contentDocument?.documentElement?.classList.toggle('embedded', !expanded);
   }
-  toggle.addEventListener('click', async () => {
-    try {
-      if (document.fullscreenElement === widget) await document.exitFullscreen();
-      else await widget.requestFullscreen();
-    } catch {
-      toastRollFullscreen();
-    }
-  });
-  function toastRollFullscreen() {
-    const notice = document.getElementById('rollFullscreenNotice');
-    notice.hidden = false;
-  }
-  document.addEventListener('fullscreenchange', () => {
-    document.getElementById('rollFullscreenNotice').hidden = true;
+  toggle.addEventListener('click', () => {
+    widget.classList.toggle('window-wide');
     syncRollSize();
   });
+  syncRollSize();
   let observer;
   frame.addEventListener('load', () => {
     syncRollSize();
@@ -5617,97 +5608,91 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script>
-/* =========================================================
-   Docks et widgets (UI v7) : repli, réordonnancement par glisser
-   sur le même bord, mémorisation dans le navigateur.
-   ========================================================= */
+/* Compact dock launchers and floating widget windows. */
 (function(){
-  const KEY = 'anoikis.ui.v7';
-  let st = {};
-  try{ st = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}
-  st.order = st.order || {}; st.fold = st.fold || {}; st.dock = st.dock || {};
-  if (st.layout !== 2){ st.order = {}; st.layout = 2; }   // docks réorganisés (6.7) : l'ancien ordre mémorisé ne s'applique plus
-  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} };
   const stage = document.getElementById('stage');
-  const docks = [...document.querySelectorAll('.dock')];
-  // La vue 3D se redessine sur « resize » : on le déclenche quand la place de la carte change.
-  let nudgeT;
-  const nudge = () => { clearTimeout(nudgeT); window.dispatchEvent(new Event('resize')); nudgeT = setTimeout(() => window.dispatchEvent(new Event('resize')), 280); };
+  const menu = document.getElementById('toolMenu');
+  const toggle = document.getElementById('toolsToggle');
+  const ad = document.getElementById('adZone');
+  const layoutKey = 'anoikis.tools.collapsed';
+  let active = null;
+  let activeButton = null;
 
-  // 1. Ordre mémorisé
-  docks.forEach(d => {
-    const inner = d.querySelector('.dock-inner'), ord = st.order[d.dataset.dock];
-    if (ord) ord.forEach(id => { const w = inner.querySelector(`:scope > [data-wid="${id}"]`); if (w) inner.appendChild(w); });
+  function closeWindow(restoreFocus = false) {
+    if (!active) return;
+    active.classList.remove('window-open');
+    activeButton.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) (activeButton.hidden || activeButton.disabled || menu.hidden ? toggle : activeButton).focus();
+    active = null;
+    activeButton = null;
+  }
+
+  function setCollapsed(collapsed) {
+    if (collapsed) closeWindow();
+    stage.classList.toggle('tools-collapsed', collapsed);
+    menu.hidden = collapsed;
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    toggle.setAttribute('aria-label', collapsed ? 'Afficher les outils' : 'Masquer les outils');
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  }
+
+  let collapsed = false;
+  try { collapsed = localStorage.getItem(layoutKey) === '1'; } catch {}
+  setCollapsed(collapsed);
+  toggle.addEventListener('click', () => {
+    setCollapsed(!menu.hidden);
+    try { localStorage.setItem(layoutKey, menu.hidden ? '1' : '0'); } catch {}
   });
-  const saveOrder = inner => { st.order[inner.closest('.dock').dataset.dock] = [...inner.children].map(w => w.dataset.wid).filter(Boolean); save(); };
 
-  // 2. Repli des widgets
-  document.querySelectorAll('.widget').forEach(w => {
-    const id = w.dataset.wid, fold = w.querySelector('.w-fold'), head = w.querySelector('.w-head');
-    if (!fold) return;
-    if (!fold.dataset.native){
-      const apply = open => { w.classList.toggle('folded', !open); fold.setAttribute('aria-expanded', String(open)); };
-      apply(st.fold[id] !== true);
-      fold.addEventListener('click', () => { const open = w.classList.contains('folded'); apply(open); st.fold[id] = !open; save(); nudge(); });
+  menu.querySelectorAll('[data-window]').forEach(button => {
+    const name = button.dataset.window;
+    const panel = name === 'globalChainWidget' ? document.getElementById(name) : document.querySelector('#widgetWindows > [data-wid="' + name + '"]');
+    if (!panel) return;
+    panel.id ||= 'tool-window-' + name;
+    button.setAttribute('aria-controls', panel.id);
+    const close = document.createElement('button');
+    close.className = 'w-fold window-close';
+    close.type = 'button';
+    close.textContent = '×';
+    close.setAttribute('aria-label', 'Fermer ' + button.textContent);
+    (panel.querySelector('.w-head') || panel).append(close);
+    close.addEventListener('click', () => closeWindow(true));
+    button.addEventListener('click', () => {
+      if (active === panel) { closeWindow(true); return; }
+      document.querySelector('.fsw:not([hidden]) .fs-x')?.click();
+      closeWindow();
+      active = panel;
+      activeButton = button;
+      panel.classList.add('window-open');
+      button.setAttribute('aria-expanded', 'true');
+      close.focus();
+    });
+    function updateAvailability() {
+      button.disabled = panel.hidden;
+      if (name === 'globalChainWidget' || name === 'pilots') button.hidden = panel.hidden;
+      if (name === 'selection') button.title = panel.hidden ? 'Sélectionne un système sur la carte' : '';
+      if (panel.hidden && active === panel) closeWindow();
     }
-    // Un clic n'importe où sur l'en-tête (sauf la poignée et les boutons) replie aussi
-    head.addEventListener('click', e => { if (e.target.closest('button')) return; fold.click(); });
+    updateAvailability();
+    new MutationObserver(updateAvailability).observe(panel, {attributes:true, attributeFilter:['hidden']});
   });
 
-  // 3. Repli des docks entiers
-  docks.forEach(d => {
-    const rail = d.querySelector('.dock-rail'), k = d.dataset.dock;
-    if (!rail){ delete st.dock[k]; return; }
-    const apply = c => { d.classList.toggle('collapsed', c); stage.classList.toggle('no-' + k, c); rail.setAttribute('aria-expanded', String(!c)); };
-    apply(!!st.dock[k]);
-    rail.addEventListener('click', () => { const c = !d.classList.contains('collapsed'); apply(c); st.dock[k] = c; save(); nudge(); });
+  document.querySelectorAll('.fsbtn[data-fs]').forEach(button => {
+    button.addEventListener('click', () => closeWindow());
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !document.querySelector('.modal.open,.fsw:not([hidden])')) closeWindow(true);
   });
 
-  // 4. Widgets qui suivent la visibilité d'un bloc géré par la carte
-  document.querySelectorAll('[data-follow]').forEach(w => {
-    const t = document.querySelector(w.dataset.follow); if (!t) return;
-    const sync = () => { w.hidden = t.hidden; };
-    sync(); new MutationObserver(sync).observe(t, { attributes:true, attributeFilter:['hidden'] });
-  });
-
-  // 5. Glisser pour intervertir (même bord uniquement)
-  document.querySelectorAll('.w-grip').forEach(g => {
-    const w = g.closest('.widget'), inner = w.parentElement, horiz = w.closest('.dock').id === 'dockBottom';
-    let dragging = false;
-    const place = (x, y) => {
-      const pos = horiz ? x : y;
-      const sibs = [...inner.children].filter(s => s !== w && !s.hidden);
-      let before = null;
-      for (const s of sibs){ const r = s.getBoundingClientRect(); const mid = horiz ? r.left + r.width / 2 : r.top + r.height / 2; if (pos < mid){ before = s; break; } }
-      if (before ? w.nextElementSibling !== before : inner.lastElementChild !== w){
-        // on garde les widgets masqués à leur place relative
-        inner.insertBefore(w, before);
-      }
-    };
-    // Suivi sur le document : déplacer le widget dans la page casserait une capture du pointeur.
-    const move = e => { if (dragging) place(e.clientX, e.clientY); };
-    const end = () => {
-      if (!dragging) return; dragging = false;
-      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); document.removeEventListener('pointercancel', end);
-      w.classList.remove('dragging'); w.closest('.dock').classList.remove('drop-zone'); saveOrder(inner);
-    };
-    g.addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
-      e.preventDefault(); dragging = true;
-      w.classList.add('dragging'); w.closest('.dock').classList.add('drop-zone');
-      document.addEventListener('pointermove', move); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
-    });
-    // Clavier : flèches pour déplacer
-    g.addEventListener('keydown', e => {
-      const prevK = horiz ? 'ArrowLeft' : 'ArrowUp', nextK = horiz ? 'ArrowRight' : 'ArrowDown';
-      if (e.key !== prevK && e.key !== nextK) return;
-      e.preventDefault();
-      const vis = [...inner.children].filter(s => !s.hidden), i = vis.indexOf(w);
-      if (e.key === prevK && i > 0) inner.insertBefore(w, vis[i - 1]);
-      if (e.key === nextK && i < vis.length - 1) inner.insertBefore(w, vis[i + 1].nextElementSibling);
-      g.focus(); saveOrder(inner);
-    });
-  });
+  function reserveAdSpace() {
+    const rect = ad.getBoundingClientRect();
+    const clearance = ad.hidden || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight ? 0 : innerHeight - rect.top + 8;
+    document.documentElement.style.setProperty('--ads-clearance', clearance + 'px');
+  }
+  new ResizeObserver(reserveAdSpace).observe(ad);
+  addEventListener('resize', reserveAdSpace);
+  addEventListener('scroll', reserveAdSpace, {passive:true});
+  reserveAdSpace();
 })();
 </script>
 <script src="galaxy-data.js"></script>
@@ -5813,11 +5798,11 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   // Jump planner dans le dock droit : chargé quand le widget est ouvert (pas replié)
   { const card = document.getElementById('jpCard'), f = card && card.querySelector('iframe');
     if (f){
-      const load = () => { if (f.src || card.classList.contains('folded') || card.closest('.dock.collapsed')) return;
+      const load = () => { if (f.src || !card.classList.contains('window-open')) return;
         f.addEventListener('load', () => { fit(f, DOCK_CSS); autoH(f); card.querySelector('.fs-load').hidden = true; });
         f.src = f.dataset.src; const t = setInterval(() => { fit(f, DOCK_CSS); if (f.contentDocument && f.contentDocument.readyState === 'complete') clearInterval(t); }, 30); };
       load(); new MutationObserver(load).observe(card, { attributes:true, attributeFilter:['class'] });
-      const dock = card.closest('.dock'); if (dock) new MutationObserver(load).observe(dock, { attributes:true, attributeFilter:['class'] });
+
     } }
   if (OPEN[o]){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); show(OPEN[o]); }
 })();
