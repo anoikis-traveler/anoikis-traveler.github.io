@@ -2022,7 +2022,11 @@ async function remote(method, path, body){
   try{ await fbReq(method, `maps/${slot.mapOwner}/${remotePath(path)}`, body); }
   catch(e){
     if (e.status === 401 || e.status === 403){ setSync('err', 'Write refused'); toast(myRole === 'view' ? 'You have read-only access to this map.' : 'The database refused the change: your access may have been removed.', true); }
-    else setSync('err', 'Sharing: write error');
+    else {
+      setSync('err', 'Sharing: write error');
+      // sans ce message, une modification refusée par le serveur semble enregistrée puis disparaît au rechargement
+      if (!path.startsWith('pilots')) toast('Not saved on the shared map' + (e.message ? ': ' + e.message : '') + '. Try again in a moment.', true);
+    }
   }
 }
 function readOnlyToast(){ if (locked() && lockState !== 'ok') return; if (Date.now() - roToast > 4000){ roToast = Date.now(); toast('Read only: the map owner has not given you the right to edit it.', true); } }
@@ -4924,7 +4928,7 @@ function renderSigs(){
   $('#sgAdd').addEventListener('click', () => {
     const res = importSigs(n.sigs || [], $('#sgPaste').value, $('#sgReplace').checked);
     if (!res.count){ toast('No signature recognised in the pasted text.', true); return; }
-    if (!canEdit()){ readOnlyToast(); return; }
+    if (!canEdit()){ toast(stealthOn() ? 'Discreet mode: signatures are not saved on this map.' : locked() && lockState !== 'ok' ? 'Not saved: the map is still connecting, try again in a moment.' : 'Read only: you cannot save signatures on this map.', true); return; }
     put(`nodes/${n.id}/sigs`, res.list); sigKey = ''; lastSelKey = ''; sigDraft = { id:null, text:'' };
     toast(`${res.count} signature(s) imported` + (res.removed ? `, ${res.removed} removed` : ''));
   });
@@ -4947,9 +4951,13 @@ $('#sigBig').addEventListener('click', () => {
 function importSigs(existing, text, replace){
   const list = existing.map(s => Object.assign({}, s));
   const seen = new Set(); let count = 0;
-  for (const line of String(text).split(/\r?\n/)){
-    const p = line.split('\t').map(s => s.trim());
-    if (!/^[A-Z]{3}-\d{3}$/.test(p[0] || '')) continue;
+  for (const raw of String(text).replace(/ /g, ' ').split(/\r\n|\r|\n/)){
+    const line = raw.trim(); if (!line) continue;
+    // colonnes séparées par des tabulations (scanner d'EVE) ou, à défaut, par 2 espaces ou plus
+    const p = (line.includes('\t') ? line.split('\t') : line.split(/\s{2,}/)).map(s => s.trim());
+    const m = /^([A-Za-z]{3})-?(\d{3})$/.exec(p[0] || '') || (p.length === 1 && /^([A-Za-z]{3})-(\d{3})\b/.exec(line));
+    if (!m) continue;
+    p[0] = m[1].toUpperCase() + '-' + m[2];
     const s = { id:p[0], group:p[2] || '', type:/unstable wormhole|trou de ver instable|instabiles wurmloch|agujero de gusano inestable/i.test(p[3] || '') ? '' : (p[3] || ''), strength:p[4] || '' };   // « Unstable Wormhole » n'apprend rien : la case reste libre pour le code du trou
     seen.add(s.id);
     const i = list.findIndex(x => x.id === s.id);

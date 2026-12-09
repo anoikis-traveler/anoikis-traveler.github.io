@@ -149,7 +149,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), se déplie quand une route est définie ;
   il prend la largeur libre entre la publicité et les boutons du bas (`placeTrack()`), le panneau W-space et la légende s'arrêtent au-dessus. Systèmes de la route à la suite ;
   la progression suit le système du pilote (cochés, « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
-- Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
+- Signatures : collage du Probe Scanner (colonnes séparées par tabulations, ou à défaut par 2 espaces ou plus), groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
+  Une écriture refusée par le serveur (autre que 401/403) affiche un message (« Not saved on the shared map »), sauf pour les positions des pilotes.
   Le panneau reste sur le système où l'on colle ou saisit (`sigPin`, 15 min, bouton Release ; un clic sur un système le libère), même si le pilote saute ; le brouillon du collage est gardé. En mode discret ou en lecture seule, le panneau le dit.
   La fiche du système (et sa fiche sur la galaxie) indique les signatures relevées.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
