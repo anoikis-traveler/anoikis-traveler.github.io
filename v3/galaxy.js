@@ -527,14 +527,14 @@
     const rad = i => T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
     const buckets = new Map();
     ctx.globalAlpha = DIM * kDim;
-    for (let i = 0; i < N; i++){ if (!VIS[i] || i === theraIndex) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
+    for (let i = 0; i < N; i++){ if (!VIS[i] || isHubSys(i)) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
     for (const [c, list] of buckets){
       ctx.fillStyle = c; ctx.beginPath();
       for (const i of list){ const ri = rad(i); ctx.moveTo(SX[i] + ri, SY[i]); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); }
       ctx.fill();
     }
     if (theraIndex != null && VIS[theraIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[theraIndex]; ctx.beginPath(); ctx.arc(SX[theraIndex], SY[theraIndex], rad(theraIndex), 0, 6.2832); ctx.fill(); }   // Thera : W-space, jamais estompé
-    if (turnurIndex != null && VIS[turnurIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[turnurIndex]; ctx.beginPath(); ctx.arc(SX[turnurIndex], SY[turnurIndex], rad(turnurIndex), 0, 6.2832); ctx.fill(); }   // Turnur : comme Thera, jamais estompé
+    if (turnurIndex != null && VIS[turnurIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = theraIndex != null ? COL[theraIndex] : COL[turnurIndex]; ctx.beginPath(); ctx.arc(SX[turnurIndex], SY[turnurIndex], rad(turnurIndex), 0, 6.2832); ctx.fill(); }   // Turnur : même couleur que Thera, jamais estompé
 
     // 7. hubs commerciaux et Thera / Turnur (prioritaires pour la place)
     ctx.font = font(700, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; setLS(ctx, '.12em');
