@@ -133,7 +133,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Mode discret** (09/12/2026, `stealthOn()` dans `v3/index.html`) : un perso du propriétaire du site (`isSiteChar()`) sur la carte d'un autre joueur
   (`slot.mapOwner` ni `SITE_LOCK.owner` ni dans `SITE_CHARS`) n'envoie **rien** à cette carte : pas de ligne Pilots (`publishPilot`), pas de saut ajouté,
   aucune modification (`canEdit()` faux, et `remote()` bloque toute écriture). Une ancienne ligne Pilots laissée par une visite visible est effacée une fois.
-  Actif par défaut ; la pastille d'état du partage (`#syncState`, « 👁 Discreet · … ») le coupe pour cette carte et cet onglet (`sessionStorage` `whmap.visible`).
+  Toujours actif, **impossible à couper** (choix du propriétaire) ; la pastille d'état du partage (`#syncState`) affiche « 👁 Discreet · … ».
   Les actions du panneau Access (invitations, droits) restent possibles : ce sont des écritures volontaires. La vue globale (ADMIN › Global view) n'écrit déjà rien.
 - Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
