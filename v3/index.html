@@ -668,6 +668,7 @@ header.hud a.discord svg{width:17px;height:17px}
 .node-menu button.cur b::after{content:' ●';color:#38c8ff;font-size:9px}
 .node-menu button span{font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}.node-menu i{font-style:normal}.node-menu .warn{color:#ff9b5a}.node-menu .ok{color:#3ddc97}
 .node-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.node-menu .nm-del b{color:#ff6b6b}
 .destination-dialog::backdrop{background:rgba(3,5,10,.78)}
 /* Fleet */
 .fl-h{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 6px;font-weight:600}
@@ -3400,7 +3401,40 @@ const DEST_MODES = [
   ['whhs', 'Wormholes, no low-sec', 'Wormholes allowed, but never through low-sec or null-sec systems.']
 ];
 /* Clic droit sur un système de la carte de chaîne : Set destination avec le mode choisi (aperçu du trajet pour chaque mode), ou point de passage */
-let nodeMenuEl = null, nodeMenuSeq = 0;
+/* Suppression d'un système (et de ses connexions) ou d'une connexion : boutons des fiches et menus du clic droit */
+function deleteNode(id){
+  const n = map.nodes[id]; if (!n || !canEdit()) return;
+  const gone = linksArr().filter(l => l.a == n.id || l.b == n.id);
+  logRemoval('system', { sys:n.name, cls:n.cls || '', links:gone.map(l => { const o = map.nodes[l.a == n.id ? l.b : l.a]; return o ? o.name : '?'; }) });
+  gone.forEach(l => put(`links/${l.id}`, null));
+  put(`nodes/${n.id}`, null);
+  if (me.current == n.id){ me.current = null; saveMe(); }
+  sel = null; lastSelKey = '';
+}
+function deleteLink(id){
+  const l = map.links[id]; if (!l || !canEdit()) return;
+  logRemoval('link', linkInfo(l)); put(`links/${l.id}`, null); sel = null; lastSelKey = '';
+}
+/* Clic droit sur une connexion : détails ou suppression */
+function linkMenu(id, x, y){
+  closeNodeMenu();
+  const l = map.links[id]; if (!l) return;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+  const ro = canEdit() ? '' : ' disabled title="Read only on this map"';
+  const m = nodeMenuEl = document.createElement('div'); m.className = 'node-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = `<div class="nm-h">${esc(nm(l.a))} ↔ ${esc(nm(l.b))}<small>${l.type === 'gate' ? 'Stargate' : esc(l.wh || 'Wormhole')}</small></div>`
+    + `<button type="button" role="menuitem" data-show><b>Details</b><span>mass, size, life</span></button>`
+    + `<hr><button type="button" role="menuitem" class="nm-del" data-del${ro}><b>Delete connection</b><span></span></button>`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+  m.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b || b.disabled) return;
+    closeNodeMenu();
+    if (b.hasAttribute('data-del')) deleteLink(id); else select('link', id);
+  });
+  m.querySelector('button')?.focus();
+}let nodeMenuEl = null, nodeMenuSeq = 0;
 function closeNodeMenu(){ if (nodeMenuEl){ nodeMenuEl.remove(); nodeMenuEl = null; } }
 function nodeMenu(id, x, y){
   closeNodeMenu();
@@ -3410,14 +3444,16 @@ function nodeMenu(id, x, y){
   const cur = DEST_MODES.some(d => d[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
   m.innerHTML = `<div class="nm-h">${esc(n.name)}<small>Set destination</small></div>`
     + DEST_MODES.map(([v, t, d]) => `<button type="button" role="menuitem" data-mode="${v}" title="${esc(d)}"${v === cur ? ' class="cur"' : ''}><b>${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
-    + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`;
+    + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`
+    + `<hr><button type="button" role="menuitem" class="nm-del" data-del${canEdit() ? '' : ' disabled title="Read only on this map"'}><b>Delete system</b><span>and its connections</span></button>`;
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
   m.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     closeNodeMenu();
-    if (b.hasAttribute('data-wp')) setDestination(id, true);
+    if (b.hasAttribute('data-del')) deleteNode(id);
+    else if (b.hasAttribute('data-wp')) setDestination(id, true);
     else { cfg.routeMode = b.dataset.mode; saveCfg(); setDestination(id, false, b.dataset.mode); }
   });
   m.querySelector('button.cur, button')?.focus();
@@ -4302,6 +4338,7 @@ function render(){
     el('line', { x1, y1, x2, y2, class:cls }, gl);
     const hit = el('line', { x1, y1, x2, y2, class:'link-hit' }, gl);
     hit.dataset.link = l.id;
+    hit.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); linkMenu(l.id, ev.clientX, ev.clientY); });   // clic droit : menu de la connexion
     const scoutQuiet = l.src === 'eve-scout' && !isSel && !onr && !pl && !focusIds.has(String(l.a)) && !focusIds.has(String(l.b));
     if (l.src === 'eve-scout'){ const tt = el('title', {}, hit); const li0 = lifeInfo(l); tt.textContent = [nm(l.a) + ' ↔ ' + nm(l.b), l.wh, l.size, li0 && li0.label, l.sigs].filter(Boolean).join(' · '); }
     if (l.type !== 'gate' && !scoutQuiet){
@@ -4524,6 +4561,7 @@ function renderVolume(){
       if (onr) el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'routeglow', 'stroke-width':(w * 4).toFixed(1) }, scene);
       el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:cls, style:`stroke-width:${w.toFixed(2)}px` }, scene);
       const hit = el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'link-hit' }, scene); hit.dataset.link = l.id;
+      hit.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); linkMenu(l.id, ev.clientX, ev.clientY); });
       if (l.type !== 'gate' && (l.wh || l.eol) && (l.src !== 'eve-scout' || isSel || onr)){
         const li = lifeInfo(l);
         const t = el('text', { x:(it.a.x + it.b.x) / 2, y:(it.a.y + it.b.y) / 2 - 6, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:l.eol ? 'var(--eol)' : '#a9c1e0' }, scene);
@@ -4792,14 +4830,7 @@ function renderNodePanel(box){
   $('#nPick').addEventListener('click', () => { linkPick = true; lastSelKey = ''; renderSel(); toast('Click the 2nd system on the map.'); });
   let nt = null;
   $('#nNotes').addEventListener('input', e => { const v = e.target.value; clearTimeout(nt); nt = setTimeout(() => setSysNote(n.id, v), 400); });
-  $('#nDel').addEventListener('click', () => {
-    const gone = linksArr().filter(l => l.a == n.id || l.b == n.id);
-    logRemoval('system', { sys:n.name, cls:n.cls || '', links:gone.map(l => { const o = map.nodes[l.a == n.id ? l.b : l.a]; return o ? o.name : '?'; }) });
-    gone.forEach(l => put(`links/${l.id}`, null));
-    put(`nodes/${n.id}`, null);
-    if (me.current == n.id){ me.current = null; saveMe(); }
-    sel = null; lastSelKey = '';
-  });
+  $('#nDel').addEventListener('click', () => deleteNode(n.id));
 }
 function renderPairPanel(box){
   const a = map.nodes[sel.id], b = map.nodes[sel.second];
@@ -4966,7 +4997,7 @@ function renderLinkPanel(box){
     patch(`links/${l.id}`, upd); lastSelKey = '';
   });
   $('#lEol').addEventListener('change', e => { patch(`links/${l.id}`, { eol:e.target.checked, eolAt:e.target.checked ? Date.now() : null }); lastSelKey = ''; });
-  $('#lDel').addEventListener('click', () => { logRemoval('link', linkInfo(l)); put(`links/${l.id}`, null); sel = null; lastSelKey = ''; });
+  $('#lDel').addEventListener('click', () => deleteLink(l.id));
   if (l.type === 'gate') return;
 
   const shipSel = $('#rShip');
