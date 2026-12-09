@@ -146,6 +146,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
+- Widget Fleet (`renderFleet()`, groupe Intel) : pilotes de la carte (liste de `renderPilots()`) avec leur vaisseau, case « dans la fleet », et en permanence « Who is where » :
+  la fleet rangée par système avec ses vaisseaux. Choix gardé dans ce navigateur (`localStorage` `anoikis.fleet`, par carte), rien n'est écrit sur la carte.
 - Notes (`localStorage` `anoikis.notes`) et post-its (personnels ou pour toute la carte).
 - Certification des résidents WH : la v3 n'affiche pas encore les holders certifiés sur la carte (à porter si besoin).
 

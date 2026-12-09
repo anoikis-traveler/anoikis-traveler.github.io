@@ -660,6 +660,23 @@ header.hud a.discord svg{width:17px;height:17px}
 .tr-b{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .destination-dialog{color:var(--text);background:var(--panel);border:1px solid var(--line-hi);padding:20px;max-width:min(540px,calc(100vw - 32px))}
 .destination-dialog::backdrop{background:rgba(3,5,10,.78)}
+/* Fleet */
+.fl-h{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 6px;font-weight:600}
+#flPickToggle{margin-top:4px}#flPick{margin-top:6px}
+.fl-bar{display:flex;gap:6px;align-items:center;margin-bottom:6px}.fl-off{margin-left:auto;font-size:11px;color:var(--dim);display:flex;gap:5px;align-items:center}
+.fl-list{display:grid;gap:3px;max-height:320px;overflow:auto}
+.fl-row{display:grid;grid-template-columns:auto auto 1fr;grid-template-areas:"c d n" "c . s";gap:1px 7px;align-items:center;padding:5px 7px;border:1px solid var(--line);cursor:pointer;font-size:12px}
+.fl-row:has(input:checked){border-color:#ffd36b;background:rgba(255,211,107,.06)}.fl-row.off{opacity:.55}
+.fl-row input{grid-area:c}.fl-row .dot{grid-area:d}.fl-row b{grid-area:n;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-row .fl-ship{grid-area:s;color:#8fd8ff;font-family:var(--mono);font-size:11px}.fl-row .fl-sys{grid-column:3;grid-row:1;justify-self:end;color:var(--dim);font-family:var(--mono);font-size:10.5px}
+.fl-grp{border:1px solid var(--line);border-left:3px solid #38c8ff;margin-bottom:6px;padding:4px 7px 6px;background:rgba(4,8,16,.45)}
+.fl-gh{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;padding:2px 0;text-align:left;cursor:pointer;color:var(--text)}
+.fl-gh b{font-size:13px}.fl-sec{font-family:var(--mono);font-size:10.5px;color:var(--dim)}.fl-n{margin-left:auto;font-family:var(--mono);color:#ffd36b;font-weight:700}
+.fl-you{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:#38c8ff;border:1px solid #38c8ff;padding:0 4px}
+.fl-sum{font-family:var(--mono);font-size:10.5px;color:#ffd36b;margin:1px 0 4px}
+.fl-p{display:flex;gap:8px;align-items:baseline;font-size:12px;padding:1px 0 1px 6px}.fl-p.off{opacity:.55}
+.fl-p .fl-ship{min-width:96px;color:#8fd8ff;font-family:var(--mono);font-size:11.5px;font-weight:600}
+.fl-note{font-size:10.5px;color:var(--dim);margin:8px 0 0}
 .destination-dialog h2,.destination-dialog p{margin:0 0 12px}
 .destination-dialog .row{flex-wrap:wrap;margin-bottom:12px}
 .dd-modes{display:grid;gap:6px;margin:0 0 12px;border:0;padding:0}
@@ -1195,6 +1212,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" data-window="activity" aria-expanded="false">Activity</button>
 <button type="button" data-window="intel" aria-expanded="false">Intel alarm</button>
 <button type="button" data-window="pilots" aria-expanded="false">Pilots</button>
+<button type="button" data-window="fleet" aria-expanded="false">Fleet</button>
 <button type="button" data-window="probers" aria-expanded="false">Top probers</button>
 <button type="button" data-window="residents" aria-expanded="false">WH residents</button>
 <button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Residents register</button>
@@ -1287,6 +1305,19 @@ body::after{bottom:var(--ads-clearance,0px)}
           <div class="ar-seg" role="group" aria-label="Period"><button type="button" data-pper="month">This month</button><button type="button" data-pper="last">Last month</button><button type="button" data-pper="all">All time</button></div>
           <div id="probeBody"></div>
           <p class="note">1 point to the first pilot who opens a wormhole on this map: the first jump through it, or the first to add the connection. Stargates and the Thera / Turnur connections published by EVE-Scout do not count.</p>
+        </div>
+      </section>
+      <section class="widget" data-wid="fleet" id="fleetCard">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Fleet panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">03</span><h2>Fleet</h2><span id="flCount" class="w-meta"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Fleet panel"><span class="chev">▾</span></button></div>
+        <div class="w-body">
+          <h3 class="fl-h">Who is where</h3>
+          <div id="flView"></div>
+          <button type="button" class="mpsub" id="flPickToggle" aria-expanded="true" aria-controls="flPick">Pilots on the map <span id="flPickCount"></span><span class="chev" aria-hidden="true" style="margin-left:auto">▾</span></button>
+          <div id="flPick">
+            <div class="fl-bar"><button type="button" class="small" id="flAll">All</button><button type="button" class="small" id="flNone">None</button><label class="fl-off"><input type="checkbox" id="flShowOff"> Map closed too</label></div>
+            <div id="flList" class="fl-list"></div>
+          </div>
+          <p class="fl-note">Tick the pilots of your fleet. The list is kept in this browser only: nothing is sent to the map.</p>
         </div>
       </section>
       <section class="widget" data-wid="notes" id="notesCard">
@@ -4997,6 +5028,52 @@ function renderPilot(){
     publishPilot(true); renderAll();
   }));
 }
+/* ---------- Fleet : on coche les pilotes de la flotte parmi ceux de la carte, puis on les voit groupés par système avec leur vaisseau.
+   Choix gardé dans ce navigateur (localStorage anoikis.fleet, par carte) : rien n'est écrit sur la carte partagée. ---------- */
+const FLEET_KEY = 'anoikis.fleet';
+const fleetMapKey = () => demoMode ? 'demo' : (slot && slot.mapOwner) || 'local';
+const fleetKeyOf = p => p.id === 'me' ? (tok ? 'eve-' + tok.charId : 'demo-me') : p.alt && /^alt/.test(p.id) ? 'eve-' + p.alt : (/(\d+)$/.exec(String(p.id)) ? 'eve-' + /(\d+)$/.exec(String(p.id))[1] : String(p.id));
+function fleetSet(){ try{ return new Set((JSON.parse(localStorage.getItem(FLEET_KEY) || '{}')[fleetMapKey()]) || []); }catch(e){ return new Set(); } }
+function saveFleet(set){ try{ const all = JSON.parse(localStorage.getItem(FLEET_KEY) || '{}'); all[fleetMapKey()] = [...set]; localStorage.setItem(FLEET_KEY, JSON.stringify(all)); }catch(e){} }
+let fleetPickOpen = true;
+function renderFleet(list){
+  const card = $('#fleetCard'); if (!card) return;
+  const fleet = fleetSet(), showOff = $('#flShowOff').checked;
+  const pilots = list.map(p => ({ ...p, fk:fleetKeyOf(p) }));
+  const inFleet = pilots.filter(p => fleet.has(p.fk));
+  $('#flCount').textContent = `(${inFleet.length} in fleet)`; $('#flPickCount').textContent = `(${pilots.filter(p => p.live).length})`;
+  const sysName = id => id != null && map.nodes[id] ? map.nodes[id].name : '';
+  const shown = pilots.filter(p => p.live || showOff || fleet.has(p.fk));
+  $('#flList').innerHTML = shown.length ? shown.map(p => `<label class="fl-row${p.live ? '' : ' off'}">
+      <input type="checkbox" data-fk="${esc(p.fk)}"${fleet.has(p.fk) ? ' checked' : ''}>
+      <span class="dot ${p.live ? 'on' : 'dead'}"></span><b>${esc(p.name)}</b>
+      <span class="fl-ship">${p.ship ? esc(p.ship) : '<i>ship unknown</i>'}</span>
+      <span class="fl-sys">${esc(sysName(p.sys) || 'off map')}</span></label>`).join('')
+    : '<span class="empty">No pilot on the map right now.</span>';
+  $('#flList').querySelectorAll('input[data-fk]').forEach(c => c.addEventListener('change', () => {
+    const s = fleetSet(); c.checked ? s.add(c.dataset.fk) : s.delete(c.dataset.fk); saveFleet(s); renderPilots();
+  }));
+  // vue : la flotte rangée par système (le vôtre d'abord, puis les plus nombreux), vaisseaux en premier
+  const groups = new Map();
+  for (const p of inFleet){ const k = p.sys != null && map.nodes[p.sys] ? String(p.sys) : ''; (groups.get(k) || groups.set(k, []).get(k)).push(p); }
+  const order = [...groups.keys()].sort((a, b) => (b === String(me.current)) - (a === String(me.current)) || (!a) - (!b) || groups.get(b).length - groups.get(a).length || sysName(a).localeCompare(sysName(b)));
+  $('#flView').innerHTML = inFleet.length ? order.map(k => {
+    const ps = groups.get(k), n = k ? map.nodes[k] : null;
+    const ships = {}; for (const p of ps) ships[p.ship || '?'] = (ships[p.ship || '?'] || 0) + 1;
+    const sum = Object.entries(ships).sort((a, b) => b[1] - a[1]).map(([s, c]) => (c > 1 ? c + '× ' : '') + esc(s === '?' ? 'unknown ship' : s)).join(', ');
+    const cls = n ? (n.cls || '') : '', sec = n && n.sec != null && !/^C\d|THERA|DRIFT/.test(cls) ? ' ' + (Math.round(n.sec * 10) / 10).toFixed(1) : cls && /^C\d|THERA|DRIFT/.test(cls) ? ' ' + cls : '';
+    return `<div class="fl-grp"><button type="button" class="fl-gh" ${n ? `data-sys="${esc(k)}"` : 'disabled'} title="${n ? 'Center the map on ' + esc(n.name) : 'Not on the map'}">
+        <b>${n ? esc(n.name) : 'Off map / unknown'}</b><span class="fl-sec">${esc(sec)}</span>${k === String(me.current) ? '<span class="fl-you">YOU</span>' : ''}<span class="fl-n">${ps.length}</span></button>
+      <div class="fl-sum">${sum}</div>
+      ${ps.map(p => `<div class="fl-p${p.live ? '' : ' off'}"><span class="fl-ship">${p.ship ? esc(p.ship) : '<i>ship unknown</i>'}</span><span>${esc(p.name)}</span>${p.ingame ? '<span class="evebadge" title="Connected in EVE">EVE</span>' : ''}</div>`).join('')}
+    </div>`; }).join('') : '<span class="empty">Nobody in the fleet yet: tick pilots below.</span>';
+  $('#flView').querySelectorAll('.fl-gh[data-sys]').forEach(b => b.addEventListener('click', () => focusSystem(b.dataset.sys)));
+}
+// la répartition par système reste toujours affichée ; la liste des pilotes à cocher se replie
+$('#flPickToggle').addEventListener('click', () => { fleetPickOpen = !fleetPickOpen; $('#flPick').hidden = !fleetPickOpen; $('#flPickToggle').setAttribute('aria-expanded', String(fleetPickOpen)); });
+$('#flShowOff').addEventListener('change', () => renderPilots());
+$('#flAll').addEventListener('click', () => { const s = fleetSet(); $('#flList').querySelectorAll('input[data-fk]').forEach(c => s.add(c.dataset.fk)); saveFleet(s); renderPilots(); });
+$('#flNone').addEventListener('click', () => { saveFleet(new Set()); renderPilots(); });
 function renderPilots(){
   // Vos personnages en premier, puis les autres pilotes par nom ; en jeu (vert) en haut, déconnectés (rouge) dans la rubrique repliable
   const list = [];
@@ -5028,6 +5105,7 @@ function renderPilots(){
   // un de tes autres personnages : le suivre (même chose que le choix du personnage en haut du widget)
   for (const box of [$('#mpList'), $('#mpOff')])
     box.querySelectorAll('.plink[data-follow-char]').forEach(b => b.addEventListener('click', () => followChar(b.dataset.followChar)));
+  renderFleet(list);
 }
 /* Centre la carte sur un système (vue à plat ou en volume) et le sélectionne */
 function focusSystem(id){
