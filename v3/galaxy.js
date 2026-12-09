@@ -901,7 +901,7 @@
     ctx.save(); ctx.lineCap = 'round';
     for (const L of lay){
       if (EX) break;
-      const { c, pos } = L, fade = FC && FC !== c && FC.kind !== 'hub' ? 0.1 : 1;   // Thera / Turnur sélectionné : les liens des autres chaînes restent visibles
+      const { c, pos } = L, fade = FC && FC !== c ? 0.1 : 1;
       if (c.kind === 'hub') continue;
       const links = c.links;
       // liens à tracer pour cette chaîne (et combien partent de chaque système, pour les décaler)
@@ -1024,7 +1024,7 @@
     for (const L of lay){
       if (!L.visible) continue;
       const { c, box, inner, pos, pts, btns } = L, [bx, by, bw, bh] = box;
-      const isF = FC === c, fade = FC && !isF && FC.kind !== 'hub' ? 0.35 : 1;   // Thera / Turnur sélectionné : les autres chaînes restent affichées
+      const isF = FC === c, fade = FC && !isF ? 0.35 : 1;   // chaîne sélectionnée (Thera / Turnur aussi) : les cadres des autres s'estompent
       const accent = c.hasMe ? '#38c8ff' : c.kind === 'hub' ? (c.key === 'THERA' ? WH_COL.Thera : '#dc6d07') : '#f2a74b';
       ctx.save(); ctx.globalAlpha = fade;
       ctx.fillStyle = isF ? 'rgba(20,30,50,.96)' : 'rgba(10,17,30,.9)'; ctx.fillRect(bx, by, bw, bh);
@@ -1132,7 +1132,7 @@
     // --- dans la galaxie : sorties, autres systèmes k-space des chaînes, portails entre eux
     for (const { c } of lay){
       if (EX) break;   // vue agrandie : la galaxie est derrière
-      const isF = FC === c, fade = FC && !isF && FC.kind !== 'hub' ? 0.12 : 1;
+      const isF = FC === c, fade = FC && !isF ? 0.12 : 1;
       ctx.save(); ctx.globalAlpha = fade; ctx.setLineDash([2, 4]); ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(169,193,224,.8)';
       for (const l of c.links){
         const a = String(l.a), b = String(l.b); if (isJn(nodes[a]) || isJn(nodes[b])) continue;
