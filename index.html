@@ -759,7 +759,7 @@ document.querySelectorAll('.lang [data-l]').forEach(b => b.addEventListener('cli
 { let l = new URLSearchParams(location.search).get('lang'); try{ l = l || localStorage.getItem('at.lang'); }catch(e){}
   l = l || (navigator.language || 'en').slice(0, 2).toLowerCase(); setLang(l); }
 </script>
-<script src="/v3/galaxy-data.js" defer></script>
+<script src="/v3/galaxy-data.js?v=2" defer></script>
 <script src="/home-galaxy.js?v=2" defer></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2" defer></script>
