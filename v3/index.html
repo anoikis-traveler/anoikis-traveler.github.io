@@ -1673,7 +1673,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.5';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.6';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -3416,6 +3416,29 @@ function deleteNode(id){
   if (me.current == n.id){ me.current = null; saveMe(); }
   sel = null; lastSelKey = '';
 }
+/* Vue globale (lecture seule) : « Delete » ouvre la carte qui contient ce système / cette connexion, puis supprime dès que ses données sont là */
+function overviewOwnerOfLink(id){
+  if (!overview) return '';
+  if (overview.selected && overview.maps.get(overview.selected)?.links?.[id]) return overview.selected;
+  for (const [o, m] of overview.maps) if (m && m.links && m.links[id]) return o;
+  return '';
+}
+async function openMapThen(owner, ready, act){
+  toast('Opening the map to make the change…');
+  overviewChoice = 'single'; slot.mapOwner = owner; saveCfg(); sel = null; lastSelKey = '';
+  await connectShared(); renderAll(); center();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30e3){
+    if (!overview && $('#syncState').classList.contains('on') && ready()){
+      if (!canEdit()){ toast('Not deleted: read only. The owner of this map has not given this character the right to edit it.', true); return; }
+      act(); return;
+    }
+    await new Promise(r => setTimeout(r, 400));
+  }
+  toast('The map took too long to open: try again.', true);
+}
+// « Delete » d'un menu : possible si la carte se modifie, ou en vue globale (ouvre la carte d'abord). Sinon la raison est écrite dans le menu.
+function delState(owner){ return canEdit() ? { ok:true, why:'' } : overview && owner ? { ok:true, why:'opens the map first' } : { ok:false, why:overview ? 'Global view is read only' : 'read only on this map' }; }
 function deleteLink(id){
   const l = map.links[id]; if (!l || !canEdit()) return;
   logRemoval('link', linkInfo(l)); put(`links/${l.id}`, null); sel = null; lastSelKey = '';
@@ -3427,18 +3450,20 @@ function linkMenu(id, x, y){
   closeNodeMenu();
   const l = map.links[id]; if (!l) return;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
-  const ro = canEdit() ? '' : ' disabled title="Read only on this map"';
+  const owner = overviewOwnerOfLink(id), ds = delState(owner);
   const m = nodeMenuEl = document.createElement('div'); m.className = 'node-menu'; m.setAttribute('role', 'menu');
   m.innerHTML = `<div class="nm-h">${esc(nm(l.a))} ↔ ${esc(nm(l.b))}<small>${l.type === 'gate' ? 'Stargate' : esc(l.wh || 'Wormhole')}</small></div>`
     + `<button type="button" role="menuitem" data-show><b>Details</b><span>mass, size, life</span></button>`
-    + `<hr><button type="button" role="menuitem" class="nm-del" data-del${ro}><b>Delete connection</b><span></span></button>`;
+    + `<hr><button type="button" role="menuitem" class="nm-del" data-del${ds.ok ? '' : ' disabled'}><b>Delete connection</b><span>${esc(ds.why)}</span></button>`;
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
   m.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b || b.disabled) return;
     closeNodeMenu();
-    if (b.hasAttribute('data-del')) deleteLink(id); else select('link', id);
+    if (b.hasAttribute('data-del')){ if (!canEdit() && overview && owner) openMapThen(owner, () => !!map.links[id], () => deleteLink(id)).catch(e => toast(e.message, true)); else deleteLink(id); }
+    else if (overview){ toast('Details open on the map itself: click “Single map”.'); }
+    else select('link', id);
   });
   m.querySelector('button')?.focus();
 }let nodeMenuEl = null, nodeMenuSeq = 0;
@@ -3446,20 +3471,21 @@ function closeNodeMenu(){ if (nodeMenuEl){ nodeMenuEl.remove(); nodeMenuEl = nul
 function nodeMenu(id, x, y, name){
   closeNodeMenu();
   const inChain = !!map.nodes[id], n = map.nodes[id] || (name ? { id, name } : null); if (!n) return;   // système hors chaîne (vue galaxie) : sans « Delete system »
+  const owner = overviewOwnerOf(id), ds = delState(owner);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
   const m = nodeMenuEl = document.createElement('div'); m.className = 'node-menu'; m.setAttribute('role', 'menu');
   const cur = DEST_MODES.some(d => d[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
   m.innerHTML = `<div class="nm-h">${esc(n.name)}<small>Set destination</small></div>`
     + DEST_MODES.map(([v, t, d]) => `<button type="button" role="menuitem" data-mode="${v}" title="${esc(d)}"${v === cur ? ' class="cur"' : ''}><b>${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
     + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`
-    + (inChain ? `<hr><button type="button" role="menuitem" class="nm-del" data-del${canEdit() ? '' : ' disabled title="Read only on this map"'}><b>Delete system</b><span>and its connections</span></button>` : '');
+    + (inChain ? `<hr><button type="button" role="menuitem" class="nm-del" data-del${ds.ok ? '' : ' disabled'}><b>Delete system</b><span>${esc(ds.why || 'and its connections')}</span></button>` : '');
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
   m.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     closeNodeMenu();
-    if (b.hasAttribute('data-del')) deleteNode(id);
+    if (b.hasAttribute('data-del')){ if (!canEdit() && overview && owner) openMapThen(owner, () => !!map.nodes[id], () => deleteNode(id)).catch(e => toast(e.message, true)); else deleteNode(id); }
     else if (b.hasAttribute('data-wp')) setDestination(id, true);
     else { cfg.routeMode = b.dataset.mode; saveCfg(); setDestination(id, false, b.dataset.mode); }
   });
@@ -6493,7 +6519,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=49"></script>
+<script src="galaxy.js?v=50"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>

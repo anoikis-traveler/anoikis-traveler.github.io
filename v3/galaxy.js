@@ -940,6 +940,9 @@
           ctx.setLineDash([]); ctx.lineDashOffset = 0;
         }
         const bz = u => { const m = 1 - u; return [m*m*m*ex + 3*m*m*u*c1x + 3*m*u*u*c2x + u*u*u*x2, m*m*m*y1 + 3*m*m*u*y1 + 3*m*u*u*y2 + u*u*u*y2]; };
+        // clic droit sur la courbe vers le système k-space (ou sur son trait dans le panneau) : menu de la connexion
+        if (l.id){ let [qx, qy] = [ex, y1]; for (let u = 0.05; u <= 1.001; u += 0.05){ const [rx, ry] = bz(u); linkHits.push({ x1:qx, y1:qy, x2:rx, y2:ry, id:l.id }); qx = rx; qy = ry; }
+          linkHits.push({ x1, y1, x2:ex, y2:y1, id:l.id }); }
         const ri = rad(ki) + 7;
         {
           // flèche d'arrivée
@@ -963,6 +966,7 @@
           if (ok || strong || fewLinks){
             if (!ok) room(lx - tw / 2, ly - 10, tw, 20, true);   // forcée : réserve quand même sa place
             later.push({ lx, ly, ax0, ay0, tw, txt, col, num, state, fade });
+            if (l.id) linkHits.push({ rect:[lx - tw / 2, ly - 10, tw, 20], id:l.id });   // étiquette de la connexion
           }
           (exitMark[ki] = exitMark[ki] || []).push({ num, col, fade });
         }
@@ -1604,8 +1608,15 @@
     const h = boxHits.find(h => Math.abs(h.x - x) <= h.w / 2 && Math.abs(h.y - y) <= h.h / 2);
     if (h){ b.nodeMenu(h.id, e.clientX, e.clientY); return; }
     let best = null, bd = 7;
-    for (const s of linkHits){ if (!inR(x, y, s.clip)) continue; const d = segDist(x, y, s); if (d < bd){ bd = d; best = s; } }
-    if (best){ b.linkMenu(best.id, e.clientX, e.clientY); return; }
+    for (const s of linkHits){
+      if (s.rect){ if (inR(x, y, s.rect)){ best = s; bd = 0; } continue; }
+      if (s.clip && !inR(x, y, s.clip)) continue;
+      const d = segDist(x, y, s); if (d < bd){ bd = d; best = s; }
+    }
+    // la courbe finit sur l'étoile du système k-space : tout près du trait, la connexion ; sinon l'étoile la plus proche
+    const star = inR(x, y, activeRect()) ? -1 : pick(x, y, 6);
+    if (best && (bd <= 3 || star < 0)){ b.linkMenu(best.id, e.clientX, e.clientY); return; }
+    if (star >= 0){ b.nodeMenu(String(IDS[star]), e.clientX, e.clientY, NAMES[star]); return; }
     if (inR(x, y, activeRect())) return;   // fond du panneau W-space
     const i = pick(x, y, 14);
     if (i >= 0) b.nodeMenu(String(IDS[i]), e.clientX, e.clientY, NAMES[i]);
