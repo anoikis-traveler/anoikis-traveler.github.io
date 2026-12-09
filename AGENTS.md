@@ -58,13 +58,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=25`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=26`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
 - Connexions EVE (SSO) et réglages restent dans le `localStorage` du navigateur ; le serveur de la carte garde la carte partagée et les positions.
 - `site.json` : `clientId` SSO, worker Cloudflare, Firebase. Clés publiques côté client, à ne pas changer sans raison.
-- Persos du propriétaire du site : cloporte, Sava Yesh, Calimeroombrageux, le bourdon (`SITE_CHARS` = identifiants EVE dans `v3/index.html`,
+- Persos du propriétaire du site : cloporte, Sava Yesh, Calimeroombrageux, le bourdon (`SITE_CHARS` = identifiants EVE dans `v3/map-access.js`,
   `OWNERS` dans `site-nav.js` et `v3/gate.js`, `SITE_OWNERS` dans `v3/appraisal/app.js`, `STATS_VIEWERS` dans `anoikis-live`). Un perso ajouté ou retiré : changer toutes ces listes.
   Ils ont le menu ADMIN de la v3, la vue globale des chaînes, le portefeuille (`/v3/wallet/`, seule page encore protégée par `v3/gate.js`) et l'explorateur de région du prix d'achat max.
 
@@ -105,7 +105,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   finit pas avec plus de fatigue et ne coûte pas plus de `FEWER_FUEL_MAX` (5 %) d'isotopes en plus.
 - Test hors navigateur : extraire `prepare/plan/legs/alternative` de `jp.js` et les lancer avec Node sur `systems.json` et `gates.json`.
 
-## Route des assets (`v3/asset-route/route.js` et widget `v3/asset-route-widget.js`)
+## Route des assets (un seul code : `v3/asset-route-widget.js`, 10/12/2026)
+- Le widget de la carte **et** la page `v3/asset-route/` utilisent le même fichier `v3/asset-route-widget.js` (l'ancien `route.js` de la page a été retiré).
+  Le widget écrit lui-même ses champs dans `[data-wid="assets"] .ar` (vide dans le HTML) ; style commun `v3/asset-route.css` (lié par les deux pages).
+- Il parle à son hôte par `window.AnoikisBridge` : `chars()`, `current(charId)` (peut être une promesse), `demo()`, `esi(charId, path, method)`,
+  `loginAssets(asAlt, charId)`, `toast()`. Dans la carte : le pont de `map-main.js`. Sur la page : `v3/asset-route/page.js` (connexion EVE de la page,
+  retour par l'appraisal avec `appr.back = 'route'`, `standalone: true` = bouton de connexion toujours visible).
+- La carte est en anglais ; sur la page, `v3/i18n.js` traduit les textes du widget (bloc « Asset route: the page runs the map's widget »).
+  Un texte ajouté ou modifié dans le widget = sa traduction fr/de/es dans ce bloc. Les phrases composées sont découpées en `<span>` (un nœud de texte par morceau).
 - « Systèmes autorisés » (`CFG.sec` dans `route.cfg`) : `hs` (défaut), `ls`, `ns`, cumulatifs. L'espace wormhole est toujours exclu.
 - Volumes emballés de `appraisal/data/types.json` (vaisseaux et modules montés exclus du volume), valeur estimée aux prix moyens ESI `/markets/prices/`.
 - Systèmes (`CFG.skipSys`) et stations (`CFG.skipStations`) décochés sortent de la route.
@@ -127,9 +134,24 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Appli Android (TWA, projet `Desktop\Android studio\DonsISK` sur le PC du propriétaire) : `/.well-known/assetlinks.json` déclare la clé de signature ;
   `_config.yml` (`include: [".well-known"]`) fait publier ce dossier.
 
+## Carte v3 : fichiers du script (découpé le 10/12/2026)
+- `v3/index.html` ne garde que le HTML et le CSS. Le script de la carte est réparti par thème dans `v3/map-*.js`, chargés dans cet ordre :
+  `map-util` (constantes, stockage, réglages, toasts) · `map-sync` (serveur de la carte, connexion live, écritures, vue globale, `connectShared`) ·
+  `map-systems` (ESI, routes par portes, hubs de commerce, repères, navigation, activité, kills) · `map-auth` (connexion EVE, jetons, alts, logout) ·
+  `map-assets` (assets, jump bridges) · `map-request` (demande de carte, verrou du site) · `map-dest` (Set destination, modes, menus clic droit, suppressions) ·
+  `map-tracking` (tick, pilotes, nœuds et liens, sorties hostiles, follow, journal) · `map-demo` (démo, visite guidée) ·
+  `map-render` (fin de vie des liens, dessin 2D/3D, zoom, sélection, chemins) · `map-postits` · `map-panels` (fiches système, connexion, sorties, pilote, Fleet, Pilots, log) ·
+  `map-sigs` (signatures) · `map-access` (Setup, partage, Access, ACL, suppression de carte, stats) · puis **`map-main.js`** en dernier.
+- Ce sont des scripts classiques en `'use strict'` qui partagent **une seule portée globale** (plus d'IIFE) : un nom déclaré au niveau du fichier est visible partout,
+  il doit donc rester unique dans tous les `map-*.js`.
+- Les fichiers thématiques ne contiennent **que des fonctions et des constantes sans effet** (valeurs littérales, fonctions fléchées). Tout ce qui s'exécute
+  au chargement (lecture du `localStorage`, état, `addEventListener`, démarrage) est dans `map-main.js`, dans l'ordre d'origine. Une nouvelle instruction qui s'exécute
+  au chargement va dans `map-main.js`, sinon une fonction appelée trop tôt (définie dans un fichier chargé plus tard) ou une constante pas encore déclarée casse la page.
+- Chaque `map-*.js` est chargé avec `?v=N` dans `v3/index.html` : incrémenter celui du fichier modifié.
+
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran.
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/index.html` (3.0 du 09/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.10 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -143,11 +165,19 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Si le serveur `anoikis-live` refuse ces écritures sur la carte d'un autre, un message le dit (le serveur doit autoriser le propriétaire du site).
 - Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
   avec l'aperçu du trajet (`planDestination()` renvoie `sum` et `names`), puis on valide. Le mode choisi est gardé (`cfg.routeMode`).
-  Si le perso a des jump bridges (🌉 JB allumé, liste non vide), `destModes()` ajoute le mode `jb` « Via jump bridges » (portes + Ansiblex, `bfsRoute(..., useJb)`) ;
+  Si le perso a des jump bridges (`jbRouteList()` : permission JB accordée **ou** 🌉 JB allumé, liste lue pour le perso de l'onglet, même avec 🌉 JB éteint ;
+  lecture lancée au démarrage et à l'ouverture de Set destination, au plus une fois par minute, la fenêtre se redessine ensuite),
+  `destModes()` ajoute le mode `jb` « Via jump bridges » (portes + Ansiblex, `bfsRoute(..., useJb)` lit `AnoikisBridge.routeBridges`) ;
   les autres modes restent sans JB (« No jump bridge. »). Le plan renvoie `jb` et `bridges` (à prendre, affichés dans l'aperçu et le message) ; tracés en vert sur la galaxie et dans le widget de route.
   Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
   Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS), « Add waypoint » et « Delete system » ;
   clic droit sur une connexion : `linkMenu()` (Details, Delete connection). Suppressions : `deleteNode()` / `deleteLink()`.
+- Fin de vie des connexions (`linkDeadline()`, d'après ce qui est renseigné : EOL coché avec `eolAt` = 4 h, code du trou = `created` + durée du type ;
+  sinon `created` + la plus longue durée du catalogue, 48 h, `maxWhLife()`) : une fois dépassée, la connexion est dessinée en tirets rouges animés (`.link.expired`, libellé « EXPIRED · removed in … »)
+  pendant `LINK_GRACE` (30 min), puis `sweepExpired()` (toutes les 30 s, client qui peut modifier, données serveur chargées) la supprime et la note dans le journal
+  (« Expired (automatic) »). Après une suppression (auto ou à la main), `pruneIfAlone()` retire seulement les systèmes restés sans aucune connexion
+  (sauf Thera / Turnur et un système où se trouve un pilote) : le reste de la chaîne garde ses connexions.
+- Clic droit (menus `nodeMenu()` / `linkMenu()`, aussi dans la vue galaxie via `AnoikisBridge.nodeMenu/linkMenu` : système ou connexion du panneau W-space, système de la galaxie sans « Delete system » ; la courbe et l'étiquette vers un système k-space aussi). En vue globale, Delete ouvre la carte concernée puis supprime (`openMapThen()`, `delState()`) : les `pointerdown` du bouton droit sont ignorés (2D `svg`, 3D `#vol`), sinon la capture du pointeur et le nouveau rendu font perdre la cible ; en 3D un seul `contextmenu` sur `#vol` cherche le système puis la connexion sous le curseur.
 - Bouton Aa de la galaxie (`noText`) : masque seulement les noms de régions, de systèmes et de hubs de commerce de la carte de fond ; chaînes, sorties, routes, kills, pilotes, Thera / Turnur et panneaux restent.
 - Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms, kills zKillboard) ; WH, chaînes, Thera et routes gardent leur éclat.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), fermable par ✕ (`rtHide`, la route reste ; il se rouvre à la prochaine destination ou avec ⤢ Fit), se déplie quand une route est définie ;
@@ -157,6 +187,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Une écriture refusée par le serveur (autre que 401/403) affiche un message (« Not saved on the shared map »), sauf pour les positions des pilotes.
   Le panneau reste sur le système où l'on colle ou saisit (`sigPin`, 15 min, bouton Release ; un clic sur un système le libère), même si le pilote saute ; le brouillon du collage est gardé. En lecture seule, le panneau le dit.
   La fiche du système (et sa fiche sur la galaxie) indique les signatures relevées.
+  Le résultat d'Import s'affiche dans le panneau (`#sgMsg`, `sigSay()`). En vue globale (lecture seule, vue par défaut des persos du propriétaire),
+  Import ouvre la carte qui contient le système (`openMapForSigs()`) puis importe dès que les données du serveur sont là (`sigAfterOpen`).
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
 - Widget Fleet (`renderFleet()`, groupe Intel) : pilotes de la carte (liste de `renderPilots()`) avec leur vaisseau, case « dans la fleet », et en permanence « Who is where » :
@@ -170,5 +202,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## En cours
 - 09/12/2026 : `test` fusionnée dans `main` (site gratuit, v3 seule, nouveau guide et nouvel accueil, mode discret, widget de route, modes de route). Rien en attente.
+- 10/12/2026 (sur `test`, pas encore dans `main`) : script de la carte v3 découpé en `v3/map-*.js` ; route des assets : la page utilise le code du widget.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

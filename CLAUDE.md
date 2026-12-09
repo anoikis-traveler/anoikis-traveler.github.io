@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=25`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=26`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -105,7 +105,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   finit pas avec plus de fatigue et ne coûte pas plus de `FEWER_FUEL_MAX` (5 %) d'isotopes en plus.
 - Test hors navigateur : extraire `prepare/plan/legs/alternative` de `jp.js` et les lancer avec Node sur `systems.json` et `gates.json`.
 
-## Route des assets (`v3/asset-route/route.js` et widget `v3/asset-route-widget.js`)
+## Route des assets (un seul code : `v3/asset-route-widget.js`, 10/12/2026)
+- Le widget de la carte **et** la page `v3/asset-route/` utilisent le même fichier `v3/asset-route-widget.js` (l'ancien `route.js` de la page a été retiré).
+  Le widget écrit lui-même ses champs dans `[data-wid="assets"] .ar` (vide dans le HTML) ; style commun `v3/asset-route.css` (lié par les deux pages).
+- Il parle à son hôte par `window.AnoikisBridge` : `chars()`, `current(charId)` (peut être une promesse), `demo()`, `esi(charId, path, method)`,
+  `loginAssets(asAlt, charId)`, `toast()`. Dans la carte : le pont de `map-main.js`. Sur la page : `v3/asset-route/page.js` (connexion EVE de la page,
+  retour par l'appraisal avec `appr.back = 'route'`, `standalone: true` = bouton de connexion toujours visible).
+- La carte est en anglais ; sur la page, `v3/i18n.js` traduit les textes du widget (bloc « Asset route: the page runs the map's widget »).
+  Un texte ajouté ou modifié dans le widget = sa traduction fr/de/es dans ce bloc. Les phrases composées sont découpées en `<span>` (un nœud de texte par morceau).
 - « Systèmes autorisés » (`CFG.sec` dans `route.cfg`) : `hs` (défaut), `ls`, `ns`, cumulatifs. L'espace wormhole est toujours exclu.
 - Volumes emballés de `appraisal/data/types.json` (vaisseaux et modules montés exclus du volume), valeur estimée aux prix moyens ESI `/markets/prices/`.
 - Systèmes (`CFG.skipSys`) et stations (`CFG.skipStations`) décochés sortent de la route.
@@ -195,6 +202,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## En cours
 - 09/12/2026 : `test` fusionnée dans `main` (site gratuit, v3 seule, nouveau guide et nouvel accueil, mode discret, widget de route, modes de route). Rien en attente.
-- 10/12/2026 : script de la carte v3 découpé en `v3/map-*.js` (sur `test`, pas encore dans `main`).
+- 10/12/2026 (sur `test`, pas encore dans `main`) : script de la carte v3 découpé en `v3/map-*.js` ; route des assets : la page utilise le code du widget.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

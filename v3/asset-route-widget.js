@@ -1,19 +1,39 @@
 /* =====================================================================
-   ANOIKIS TRAVELER · WIDGET « ASSET ROUTE » (dock gauche)
-   Reprend la page v3/asset-route : toutes les stations NPC où le personnage
-   a des biens, et le trajet le plus court pour passer par toutes,
-   en high-sec seulement par défaut, région par région ou tout d'un coup.
-   - personnages et connexion : ceux de la carte (window.AnoikisBridge)
-   - carte du k-space : galaxy-data.js (déjà chargé par la carte)
+   ANOIKIS TRAVELER · ASSET ROUTE (widget de la carte ET page v3/asset-route)
+   Toutes les stations NPC où le personnage a des biens, et le trajet le plus
+   court pour passer par toutes, en high-sec seulement par défaut, région par
+   région ou tout d'un coup. Un seul code pour les deux endroits :
+   - dans la carte : [data-wid="assets"] du dock, pont window.AnoikisBridge de la carte ;
+   - sur la page v3/asset-route/ : même boîte, pont fourni par asset-route/page.js
+     (connexion EVE de la page, standalone:true).
+   Le pont donne : chars(), current(charId) (peut renvoyer une promesse), demo(),
+   esi(charId, path, method) -> Response, loginAssets(asAlt, charId), toast(m, err).
+   - carte du k-space : galaxy-data.js
    - volumes des objets : appraisal/data/types.json (si présent sur le site)
    - prix estimés : ESI /markets/prices (comme la fenêtre des biens du jeu)
-   Réglages partagés avec la page complète (clé « route.cfg »).
+   Style : v3/asset-route.css. Réglages communs (clé « route.cfg »).
    ===================================================================== */
 (function(){
   'use strict';
   const box = document.querySelector('[data-wid="assets"]');
   if (!box || !window.ANOIKIS_GALAXY) return;
   const $ = s => box.querySelector(s);
+  { const body = box.querySelector('.ar'); if (body && !body.children.length) body.innerHTML = `
+    <div class="ar-form">
+      <label class="f">Character<select id="arChar"></select></label>
+      <div class="ar-cs"><span id="arCharSt"></span><button type="button" class="small primary" id="arAllow" hidden>Allow assets access</button></div>
+      <label class="f">Start <span class="dim">(empty: where you are)</span><input id="arStart" list="arSysList" placeholder="e.g. Jita" autocomplete="off" spellcheck="false"></label>
+      <span class="ar-lbl">Route</span>
+      <div class="ar-seg" role="group" aria-label="Compute"><button type="button" data-armode="region">Region by region</button><button type="button" data-armode="all">All at once</button></div>
+      <label class="f">Region<select id="arRegion" aria-label="Region to visit"></select></label>
+      <span class="ar-lbl">Systems allowed</span>
+      <div class="ar-seg" role="group" aria-label="Systems allowed"><button type="button" data-arsec="hs" title="Stations and paths in high-sec only">High-sec</button><button type="button" data-arsec="ls" title="Also low-sec">+ Low</button><button type="button" data-arsec="ns" title="Also null-sec (never wormhole space)">+ Null</button></div>
+      <div class="ar-rad"><label><input type="checkbox" id="arRadOn"> Only within</label><input type="number" id="arRad" min="1" max="99" step="1" value="10" aria-label="Jumps around the start"><span>jumps of the start, any region</span></div>
+      <label class="ar-chk"><input type="checkbox" id="arRet"> Come back to the start</label>
+      <div class="row"><button type="button" class="primary" id="arGo">Read my assets &amp; route</button><span class="dim" id="arSt"></span></div>
+      <details id="arReg" class="ar-reg" hidden></details>
+    </div>
+    <div id="arOut" aria-live="polite"><p class="note">Every NPC station where the character has assets, in the systems allowed, and the shortest trip through them. Wormhole space is always left out.</p></div>`; }
   const ESI = 'https://esi.evetech.net/latest';
   const B = () => window.AnoikisBridge || null;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -74,7 +94,7 @@
   let TYPES = null, PRICES = null;
   async function loadTypes(){
     if (TYPES) return TYPES; TYPES = new Map();
-    for (const u of ['../appraisal/data/types.json', 'appraisal/data/types.json', '/appraisal/data/types.json']){
+    for (const u of ['/appraisal/data/types.json', '../appraisal/data/types.json', '../../appraisal/data/types.json']){
       try{ const r = await fetch(u); if (!r.ok) continue; const d = await r.json(), shipCat = Object.keys(d.c).find(k => d.c[k] === 'Ship');
         for (const [id, name, , , vol, grp] of d.t){ const g = d.g[grp]; TYPES.set(id, [Number(vol) || 0, !!g && String(g[1]) === String(shipCat), name]); } break; }catch(e){} }
     return TYPES;
@@ -174,8 +194,8 @@
     const b = B(); if (!list.length) return;
     const showRoute = () => { try{ const g = window.AnoikisGalaxy; if (g && g.route) list.forEach((x, i) => g.route(x.id, i > 0)); }catch(e){} };   // la tournée, dessinée sur la galaxie
     if (b.demo() || STATE.data.demo){ toast(`Demo: ${list.length} waypoint${list.length > 1 ? 's' : ''} would be sent to EVE`); showRoute(); return; }
-    const c = b.chars().find(x => x.id === String(CFG.char)); if (!c){ toast('Choose a character logged in on the map', true); return; }
-    if (!c.wp){ toast('Allow "Set destination" first: EVE login', true); b.loginAssets(c.id !== (b.chars()[0] || {}).id); return; }
+    const c = b.chars().find(x => x.id === String(CFG.char)); if (!c){ toast('Choose a logged-in character', true); return; }
+    if (!c.wp){ toast('Allow "Set destination" first: EVE login', true); b.loginAssets(c.id !== (b.chars()[0] || {}).id, c.id); return; }
     try{
       for (let i = 0; i < list.length; i++){
         if (list.length > 3) toast(`Sending to EVE… ${i + 1} / ${list.length}`);
@@ -189,7 +209,9 @@
   /* ---------- Affichage ---------- */
   const out = $('#arOut'), say = m => { $('#arSt').textContent = m; };
   const sysLoad = st => st.stations.reduce((o, x) => ({ vol:o.vol + (x.vol || 0), ships:o.ships + (x.ships || 0), unk:o.unk + (x.unk || 0), isk:o.isk + (x.isk || 0) }), { vol:0, ships:0, unk:0, isk:0 });
-  const volTxt = x => `${m3(x.vol || 0)} m³${x.unk ? '+' : ''}`;
+  // réglages en morceaux séparés (un nœud de texte chacun : la page complète les traduit avec v3/i18n.js)
+  const optTxt = () => ` · <span>${SEC_TXT[CFG.sec]}</span>${CFG.only ? ` · <span>${esc(regionName(CFG.only))}</span> <span>only</span>` : ''}${CFG.radOn ? ` · <span>within ${radius()} jumps</span>` : ''}${CFG.ret ? ' · <span>back to the start</span>' : ''}`;
+  const volTxt = x =>`${m3(x.vol || 0)} m³${x.unk ? '+' : ''}`;
   const pathTxt = p => p.map(sy => `<span style="color:${secColor(secOf(sy))}">${esc(nameOf(sy))}</span>`).join(' → ');
   function stationMarkup(station, included = true){
     return `<details class="ar-station" data-inventory="${station.id}">
@@ -208,7 +230,7 @@
     const bad = P.ignored;
     out.innerHTML = `
       <div class="ar-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>stops</span></div><div><b>${isk(all.isk)}</b><span>ISK est.</span></div><div><b>${volTxt(all).replace(' m³', '')}</b><span>m³${all.ships ? ` · ${all.ships} ship${all.ships > 1 ? 's' : ''}` : ''}</span></div></div>
-      <p class="ar-meta">From <b style="color:${secColor(secOf(start))}">${esc(nameOf(start))}</b> · ${SEC_TXT[CFG.sec]}${CFG.only ? ` · ${esc(regionName(CFG.only))} only` : ''}${CFG.radOn ? ` · within ${radius()} j` : ''}${CFG.ret ? ' · back to start' : ''} · ${fmt(data.total)} assets read${data.demo ? ' · <b class="ar-demo">demo data</b>' : ''}</p>
+      <p class="ar-meta">From <b style="color:${secColor(secOf(start))}">${esc(nameOf(start))}</b>${optTxt()} · <span>${fmt(data.total)} assets read</span>${data.demo ? ' · <b class="ar-demo">demo data</b>' : ''}</p>
       ${lowSys.size || nullSys.size ? `<div class="ar-warn">⚠ Leaves high-sec: ${lowSys.size ? `${lowSys.size} low-sec` : ''}${lowSys.size && nullSys.size ? ' and ' : ''}${nullSys.size ? `${nullSys.size} null-sec` : ''} system(s) on the way.</div>` : ''}
       <div class="row ar-send"><button type="button" class="primary small" id="arWpAll"${P.stations ? '' : ' disabled'} title="Clears your waypoints in EVE and sends the whole route">⤳ Send route to EVE</button><button type="button" class="small" id="arCopy">Copy</button>
         <label title="EVE plans each leg with your own autopilot setting. Sending every system keeps you on this route."><input type="checkbox" id="arFull"${CFG.full ? ' checked' : ''}> every system</label></div>
@@ -312,7 +334,7 @@
     const rows = P.legs.flatMap(l => l.seq.map(x => ({ l, x })));
     const tot = rows.map(r => sysLoad(r.x.stop)).reduce((o, x) => ({ vol:o.vol + x.vol, ships:o.ships + x.ships, unk:o.unk + x.unk, isk:o.isk + x.isk }), { vol:0, ships:0, unk:0, isk:0 });
     let n = 0, lastReg = null;
-    mb.innerHTML = `<p class="note">From <b style="color:${secColor(secOf(STATE.start))}">${esc(nameOf(STATE.start))}</b> · ${SEC_TXT[CFG.sec]}${CFG.only ? ' · ' + esc(regionName(CFG.only)) + ' only' : ''}${CFG.radOn ? ` · within ${radius()} jumps` : ''}${CFG.ret ? ' · back to the start' : ''}. Untick a system to leave it out: the route is computed again at once.</p>
+    mb.innerHTML = `<p class="note">From <b style="color:${secColor(secOf(STATE.start))}">${esc(nameOf(STATE.start))}</b>${optTxt()}. <span>Untick a system to leave it out: the route is computed again at once.</span></p>
       <div class="ar-tiles arm-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>systems</span></div><div><b>${volTxt(tot)}</b><span>items, ships left out</span></div><div><b>${fmt(tot.ships)}</b><span>ships</span></div><div><b>${isk(tot.isk)}</b><span>ISK est.</span></div></div>
       ${rows.length ? `<table class="arm-t"><thead><tr><th title="Untick to leave the system out">Go</th><th>#</th><th>System</th><th class="r" title="Packaged volume of the items, ships and their fitted modules left out">Items m³</th><th class="r">Ships</th><th class="r">Value</th><th class="r" title="Jumps from the previous stop">Jumps</th></tr></thead><tbody>
         ${rows.map(({ l, x }) => { const ld = sysLoad(x.stop), head = CFG.mode === 'region' && l.region !== lastReg ? (lastReg = l.region, `<tr class="arm-reg"><td colspan="7">${esc(regionName(l.region))} · ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${l.jumps} j</td></tr>`) : '';
@@ -335,20 +357,22 @@
     sel.innerHTML = cs.length ? cs.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('') : `<option value="">${demo ? 'Demo pilot' : 'Not logged in'}</option>`;
     if (cs.length){ if (!cs.some(c => c.id === String(CFG.char))) CFG.char = cs[0].id; sel.value = CFG.char; }
     const c = cs.find(x => x.id === String(CFG.char)), btn = $('#arAllow');
-    st.innerHTML = demo && !cs.length ? '<span class="dim">Demo: sample assets, no EVE login needed.</span>' : !c ? '<span class="dim">Log in with EVE on the map first.</span>' : c.assets ? '<span style="color:var(--ok)">✓ Assets access</span>' : '<span class="bad">No access to the assets yet.</span>';
-    btn.hidden = !c || c.assets; btn.onclick = () => b.loginAssets(cs.indexOf(c) > 0);
+    st.innerHTML = demo && !cs.length ? '<span class="dim">Demo: sample assets, no EVE login needed.</span>' : !c ? `<span class="dim">${b.standalone ? 'No character logged in on this browser yet.' : 'Log in with EVE on the map first.'}</span>` : c.assets ? '<span style="color:var(--ok)">✓ Assets access</span>' : '<span class="bad">No access to the assets yet.</span>';
+    // sur la page, le bouton de connexion reste toujours là (personnage choisi ou nouveau personnage)
+    btn.hidden = b.standalone ? false : !c || c.assets; btn.textContent = c && c.assets ? 'Log in again with EVE' : 'Allow assets access';
+    btn.onclick = () => b.loginAssets(cs.indexOf(c) > 0, c ? c.id : '');
   }
   async function startOf(){
     const typed = $('#arStart').value.trim();
     if (typed){ const id = BYNAME.get(typed.toLowerCase()); if (!id) throw new Error(`System "${typed}" not found`); return id; }
-    const b = B(), cur = b && b.current(); const id = cur && (BYNAME.get(String(cur.name).toLowerCase()) || Number(cur.id));
+    const b = B(), cur = b && await Promise.resolve(b.current(CFG.char)).catch(() => null); const id = cur && (BYNAME.get(String(cur.name || '').toLowerCase()) || Number(cur.id));
     if (id && IDX.has(Number(id))) return Number(id);
     throw new Error('Type your starting system');
   }
   async function run(){
     const b = B(); if (!b) return;
     const demo = b.demo() && !b.chars().length, c = b.chars().find(x => x.id === String(CFG.char));
-    if (!demo && !c){ toast('Log in with EVE on the map first', true); return; }
+    if (!demo && !c){ toast(b.standalone ? 'Log in with EVE first' : 'Log in with EVE on the map first', true); return; }
     if (!demo && !c.assets){ toast('Allow the access to the assets first', true); return; }
     CFG.start = $('#arStart').value.trim(); saveCfg(); bfsCache.clear();
     $('#arGo').disabled = true;

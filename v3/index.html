@@ -711,68 +711,9 @@ header.hud a.discord svg{width:17px;height:17px}
 .tr-b button{clip-path:none;padding:3px 8px;font-size:11px}
 .tr-safe{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--ok)}
 .tr-legs{font-size:11px}
-/* ---------- Widget Asset route ---------- */
-.ar-wait{display:grid;gap:6px;padding:8px;border:1px dashed var(--line-hi);font-size:12.5px}.ar-wait p{margin:0}
-.ar-mbox{width:min(860px,96vw);max-height:90vh;display:flex;flex-direction:column}
-#armBody{overflow:auto;min-height:0;flex:1}
-.ar-tiles.arm-tiles{grid-template-columns:repeat(5,1fr);margin:8px 0}
-.arm-t{width:100%;border-collapse:collapse;font-size:12.5px}
-.arm-t th{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:5px 6px;border-bottom:1px solid var(--line-hi);position:sticky;top:0;background:#0a1120}
-.arm-t td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
-.arm-t td.r,.arm-t th.r{text-align:right}
-.arm-t td small{display:block;color:var(--dim);font-size:10.5px}
-.arm-t tr.arm-reg td{font-family:var(--display);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--hud);background:rgba(56,200,255,.05)}
-.arm-off td{opacity:.7}
-.ar-mfoot{margin-top:10px;align-items:center}
-
-.ar{display:grid;gap:7px}
-.ar .f select,.ar .f input{width:100%}
-.ar-cs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px}
-.ar-seg{display:flex}
-.ar-seg button{flex:1;clip-path:none;font-size:11px;padding:4px 4px;letter-spacing:.04em}
-.ar-seg button+button{border-left:0}
-.ar-seg button[aria-pressed="true"]{background:rgba(242,167,75,.16);border-color:var(--accent);color:var(--accent)}
-.ar-rad{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
-.ar-rad label{display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--text)}
-.ar-rad input[type=number]{width:54px;text-align:center;font-family:var(--mono)}
-.ar-rad input[type=number]:disabled{opacity:.45}
-.ar-lbl{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:-4px}
-.ar-chk{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dim)}
-.ar-reg{border:1px solid var(--line);padding:4px 8px;font-size:12px}
-.ar-reg summary{cursor:pointer;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--hud)}
-.ar-ri{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;padding:1px 0}
-.ar-ri small{font-family:var(--mono);color:var(--dim);font-size:10px}
-.ar-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.ar-tiles div{display:grid;justify-items:center;padding:5px 2px;border:1px solid var(--line);background:rgba(2,5,10,.6)}
-.ar-tiles b{font-family:var(--display);font-size:15px;color:var(--accent);white-space:nowrap}
-.ar-tiles span{font-family:var(--mono);font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
-.ar-meta{margin:2px 0;font-size:11.5px;color:var(--dim)}
-.ar-demo{color:var(--warn)}
-.ar-warn{border-left:3px solid var(--warn);padding:5px 8px;font-size:11.5px;background:rgba(242,201,75,.07)}
-.ar-send{gap:6px;align-items:center}
-.ar-send label{display:flex;gap:4px;align-items:center;font-family:var(--mono);font-size:10px;color:var(--dim);margin-left:auto}
-.ar-leg{display:grid;gap:3px;margin-top:4px}
-.ar-lh{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--line-hi)}
-.ar-lh b{font-family:var(--display);font-size:13.5px;letter-spacing:.06em;text-transform:uppercase}
-.ar-lh span{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:auto}
-.ar-lh button,.ar-stop summary button{clip-path:none;padding:1px 6px;font-size:11px}
-.ar-stop{border:1px solid var(--line);background:rgba(10,17,30,.6)}
-.ar-stop[open]{border-color:var(--line-hi)}
-.ar-stop summary{display:grid;grid-template-columns:auto 18px minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 6px;cursor:pointer;list-style:none}
-.ar-stop summary::-webkit-details-marker{display:none}
-.ar-n{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:right}
-.ar-sys{min-width:0;font-size:12.5px}
-.ar-sys i{font-style:normal;font-family:var(--mono);font-size:10.5px}
-.ar-sys b{white-space:nowrap}
-.ar-sys small{display:block;font-family:var(--mono);font-size:10px;color:var(--ok);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ar-j{font-family:var(--mono);font-size:11px;color:var(--accent)}
-.ar-det{padding:2px 8px 7px;font-size:11.5px;display:grid;gap:3px}
-.ar-path{font-size:11px;line-height:1.5;color:var(--dim)}
-.ar-off .ar-offi{display:flex;gap:6px;align-items:center;font-size:12px}
-.ar-offi i{font-style:normal;font-family:var(--mono);font-size:10.5px}
-.ar-offi small{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--dim)}
-.ar-left{font-size:11.5px;color:var(--dim)}
-.ar-left summary{cursor:pointer;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em}
+</style>
+<link rel="stylesheet" href="asset-route.css?v=1">
+<style>
 /* ---------- Widget WH residents ---------- */
 .rw-form{display:flex}
 .rw-form input{flex:1;border-right:0;font-family:var(--mono);font-size:12px}
@@ -1047,11 +988,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #stage #adSlot{max-width:100%}
 @media(max-width:1500px){#stage #dockBottom{width:min(330px,100%)}}
 #stage #dockLeft{padding-bottom:var(--ad-height,0px)}
-.ar-station{margin:4px 0;padding:4px 6px;border:1px solid var(--line);border-radius:4px}
-.ar-station summary{cursor:pointer;overflow-wrap:anywhere}
-.ar-stock table{width:100%;margin-top:5px;border-collapse:collapse;font-size:11.5px}
-.ar-stock th,.ar-stock td{padding:3px 4px;border-top:1px solid var(--line);text-align:left}
-.ar-stock th:not(:first-child),.ar-stock td:not(:first-child){text-align:right;white-space:nowrap}
 #dockSupport{display:grid;flex:none;gap:3px;margin-top:auto;padding:5px;border-top:1px solid var(--line)}
 #dockSupport a,#dockSupport button{display:flex;align-items:center;gap:5px;min-height:22px;padding:3px 4px;color:var(--text);background:none;border:0;text-decoration:none;text-align:left;font:500 10.5px/1.2 var(--body);text-transform:none;letter-spacing:0;clip-path:none}
 #dockSupport a:hover,#dockSupport button:hover{color:var(--hud)}
@@ -1406,21 +1342,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       </section>
       <section class="widget" data-wid="assets">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Asset route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">10</span><h2>Asset route</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Asset route panel"><span class="chev">▾</span></button></div>
-        <div class="w-body ar">
-          <label class="f">Character<select id="arChar"></select></label>
-          <div class="ar-cs"><span id="arCharSt"></span><button type="button" class="small primary" id="arAllow" hidden>Allow assets access</button></div>
-          <label class="f">Start <span class="dim">(empty: where you are)</span><input id="arStart" list="arSysList" placeholder="e.g. Jita" autocomplete="off" spellcheck="false"></label>
-          <span class="ar-lbl">Route</span>
-          <div class="ar-seg" role="group" aria-label="Compute"><button type="button" data-armode="region">Region by region</button><button type="button" data-armode="all">All at once</button></div>
-          <label class="f">Region<select id="arRegion" aria-label="Region to visit"></select></label>
-          <span class="ar-lbl">Systems allowed</span>
-          <div class="ar-seg" role="group" aria-label="Systems allowed"><button type="button" data-arsec="hs" title="Stations and paths in high-sec only">High-sec</button><button type="button" data-arsec="ls" title="Also low-sec">+ Low</button><button type="button" data-arsec="ns" title="Also null-sec (never wormhole space)">+ Null</button></div>
-          <div class="ar-rad"><label><input type="checkbox" id="arRadOn"> Only within</label><input type="number" id="arRad" min="1" max="99" step="1" value="10" aria-label="Jumps around the start"><span>jumps of the start, any region</span></div>
-          <label class="ar-chk"><input type="checkbox" id="arRet"> Come back to the start</label>
-          <div class="row"><button type="button" class="primary" id="arGo">Read my assets &amp; route</button><span class="dim" id="arSt"></span></div>
-          <details id="arReg" class="ar-reg" hidden></details>
-          <div id="arOut" aria-live="polite"><p class="note">Every NPC station where the character has assets, in the systems allowed, and the shortest trip through them. Wormhole space is always left out.</p></div>
-        </div>
+        <div class="w-body ar"></div>
       </section>
       <section class="widget" data-wid="residents">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the WH residents panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">08</span><h2>WH residents</h2><span class="w-meta" id="rwSrc"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the WH residents panel"><span class="chev">▾</span></button></div>
@@ -2042,7 +1964,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
-<script src="asset-route-widget.js?v=5"></script>
+<script src="asset-route-widget.js?v=6"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){
