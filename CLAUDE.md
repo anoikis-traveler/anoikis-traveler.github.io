@@ -137,6 +137,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   aucune modification (`canEdit()` faux, et `remote()` bloque toute écriture). Une ancienne ligne Pilots laissée par une visite visible est effacée une fois.
   Toujours actif, **impossible à couper** (choix du propriétaire) ; la pastille d'état du partage (`#syncState`) affiche « 👁 Discreet · … ».
   Les actions du panneau Access (invitations, droits) restent possibles : ce sont des écritures volontaires. La vue globale (ADMIN › Global view) n'écrit déjà rien.
+- Trajet en cours (`renderTrack()` dans `v3/galaxy.js`) : après un Set destination, widget en bas de la carte (vue chaîne et galaxie) avec les systèmes de la route à la suite ;
+  la progression suit le système du pilote (cochés, « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
 - Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).

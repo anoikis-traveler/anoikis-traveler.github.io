@@ -1353,6 +1353,90 @@
     fitRoute();
   }
   function clearRoute(){ routeSt = null; renderRouteCard(); draw(); }
+
+  /* ---------- Widget « trajet en cours » ----------
+     Dès qu'une destination est envoyée au jeu, les systèmes de la route s'affichent à la queue leu leu, en bas de la carte
+     (vue chaîne comme vue galaxie). À chaque saut du pilote suivi, la progression avance : systèmes passés cochés,
+     système actuel cerclé, barre de progression, nombre de sauts restants. Hors de la route : signalé, la route reste. */
+  const trk = document.createElement('section');
+  trk.className = 'rt-track'; trk.hidden = true; trk.setAttribute('aria-label', 'Route in progress');
+  trk.innerHTML = `<div class="rt-h"><b>▶ ROUTE</b><span class="rt-t"></span><span class="rt-n" role="status"></span>
+      <button type="button" class="rt-min" title="Fold or unfold the route" aria-expanded="true">▾</button><button type="button" class="rt-x" title="Hide the route" aria-label="Hide the route">✕</button></div>
+    <div class="rt-row"><ol class="rt-list"></ol></div><div class="rt-bar"><i></i></div>`;
+  wrap.appendChild(trk);
+  const tst = document.createElement('style');
+  tst.textContent = `.rt-track{position:absolute;z-index:9;left:50%;bottom:50px;transform:translateX(-50%);width:min(700px,calc(100% - 880px));min-width:320px;
+      background:rgba(8,13,24,.94);border:1px solid #3a4a68;border-left:3px solid #ffd36b;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.55);font-family:var(--mono,monospace);color:#dfe6f2}
+    .rt-track[hidden]{display:none}
+    .rt-h{display:flex;align-items:center;gap:10px;padding:6px 8px 4px 10px;font-size:11.5px;letter-spacing:.04em}
+    .rt-h b{color:#ffd36b;letter-spacing:.18em;font-size:11px}.rt-t{color:#e9eef7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rt-n{margin-left:auto;color:#9fb0cc;white-space:nowrap}.rt-n .off{color:#ff7a6b}.rt-n .done{color:#7be08a}
+    .rt-h button{background:none;border:1px solid #2c3b58;color:#8fd8ff;padding:1px 7px;font-size:11px;border-radius:3px;cursor:pointer}
+    .rt-row{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:2px 8px 4px}
+    .rt-list{display:flex;list-style:none;margin:0;padding:10px 6px 6px;gap:0;width:max-content}
+    .rt-list li{position:relative;display:flex;flex-direction:column;align-items:center;width:78px;flex:none;font-size:10.5px;text-align:center}
+    .rt-list li::before{content:'';position:absolute;top:8px;left:-50%;width:100%;height:2px;background:#ffd36b;opacity:.55;z-index:0}
+    .rt-list li:first-child::before{display:none}.rt-list li.wh::before{background:none;border-top:2px dashed #c07cff;opacity:.9;height:0}
+    .rt-list li.past::before{background:#5d6b86;opacity:.6}.rt-list li.past.wh::before{background:none;border-color:#5d6b86}
+    .rt-dot{position:relative;z-index:1;width:14px;height:14px;border-radius:50%;border:2px solid #050810;box-shadow:0 0 0 1px #3a4a68}
+    .rt-list li.wp .rt-dot{box-shadow:0 0 0 2px #ffd36b}.rt-list li.dest .rt-dot{border-radius:2px;transform:rotate(45deg);box-shadow:0 0 0 2px #ffd36b}
+    .rt-nm{margin-top:5px;max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6ecf6}
+    .rt-sc{font-size:9.5px;opacity:.9}
+    .rt-list li.past{opacity:.42}.rt-list li.past .rt-dot::after{content:'✓';position:absolute;inset:-3px 0 0;font-size:10px;line-height:14px;color:#fff;font-weight:700}
+    .rt-list li.here .rt-dot{box-shadow:0 0 0 2px #38c8ff,0 0 12px 3px rgba(56,200,255,.7);animation:rtP 1.6s ease-in-out infinite}
+    .rt-list li.here .rt-nm{color:#38c8ff;font-weight:700}.rt-list li.here::after{content:'YOU';position:absolute;top:-11px;font-size:8.5px;letter-spacing:.14em;color:#38c8ff}
+    .rt-list li.next .rt-nm{color:#ffd36b}
+    @keyframes rtP{50%{box-shadow:0 0 0 4px #38c8ff,0 0 18px 6px rgba(56,200,255,.35)}}
+    @media (prefers-reduced-motion:reduce){.rt-list li.here .rt-dot{animation:none}}
+    .rt-bar{height:4px;margin:0 10px 8px;background:#1b253a;border-radius:2px;overflow:hidden}
+    .rt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38c8ff,#ffd36b);transition:width .6s ease}
+    .rt-track.min .rt-row,.rt-track.min .rt-bar{display:none}
+    @media (max-width:900px){.rt-track{width:calc(100% - 24px);bottom:12px}}`;
+  document.head.appendChild(tst);
+  let trkKey = '', trkAt = -1, trkOff = false;
+  const secTxt = i => ISWH[i] ? (whClass(i) || 'W-space') : isPoch(i) ? 'Pochven' : secRound(SEC[i]).toFixed(1);
+  const secCol = i => ISWH[i] || isPoch(i) ? colorOf(i) : SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))];
+  function renderTrack(){
+    const bd = B();
+    if (!(bd && bd.demo())) store.set({ route:routeSt ? { path:routeSt.path, wh:routeSt.wh, wps:routeSt.wps, t:Date.now() } : null });   // gardée après un rechargement (pas en démo)
+    if (!routeSt){ trk.hidden = true; trkKey = ''; return; }
+    const P = routeSt.path, key = P.join(',');
+    if (key !== trkKey){   // nouvelle route : on reconstruit la liste
+      trkKey = key; trkAt = 0; trkOff = false;
+      const wps = new Set(routeSt.wps), last = P[P.length - 1];
+      trk.querySelector('.rt-list').innerHTML = P.map((i, k) =>
+        `<li class="${routeSt.wh[k] ? 'wh' : ''}${i === last ? ' dest' : wps.has(i) ? ' wp' : ''}" title="${NAMES[i]} · ${secTxt(i)}${routeSt.wh[k] ? ' · through a wormhole' : ''}">
+          <span class="rt-dot" style="background:${secCol(i)}"></span><span class="rt-nm">${NAMES[i]}</span><span class="rt-sc" style="color:${secCol(i)}">${secTxt(i)}</span></li>`).join('');
+      trk.querySelector('.rt-t').textContent = `${NAMES[P[0]]} → ${NAMES[last]}`;
+    }
+    trk.hidden = false;
+    trackProgress(true);
+  }
+  function trackProgress(force){
+    if (!routeSt || trk.hidden) return;
+    const b = B(), c = b && (b.current() || (b.me() != null ? { id:String(b.me()) } : null));
+    const P = routeSt.path, i = c ? idxOf(c.id) : -1;
+    let at = trkAt, off = false;
+    if (i >= 0){
+      // la position la plus proche de l'étape actuelle (une route peut repasser par le même système)
+      let best = -1; for (let k = 0; k < P.length; k++) if (P[k] === i && (best < 0 || Math.abs(k - trkAt) < Math.abs(best - trkAt))) best = k;
+      if (best >= 0) at = best; else off = true;
+    }
+    if (!force && at === trkAt && off === trkOff) return;
+    const arrived = !off && at === P.length - 1 && P.length > 1;
+    if (arrived && trkAt !== at && !force && b) b.toast('Arrived: ' + NAMES[P[at]] + '.');
+    trkAt = at; trkOff = off;
+    const lis = trk.querySelectorAll('.rt-list li');
+    lis.forEach((li, k) => { li.classList.toggle('past', k < at); li.classList.toggle('here', k === at && !off); li.classList.toggle('next', k === at + 1 && !off); });
+    const total = P.length - 1, left = total - at;
+    trk.querySelector('.rt-bar i').style.width = (total ? at / total * 100 : 100) + '%';
+    trk.querySelector('.rt-n').innerHTML = off ? `<span class="off">⚠ Off route (${c && c.name ? String(c.name).replace(/[<>&"]/g, '') : 'unknown'})</span> · ${left} jump${left > 1 ? 's' : ''} left`
+      : arrived ? '<span class="done">✓ Arrived</span>' : `${at} / ${total} · ${left} jump${left > 1 ? 's' : ''} left`;
+    const cur = lis[at]; if (cur){ const row = trk.querySelector('.rt-row'); row.scrollTo({ left:Math.max(0, cur.offsetLeft - row.clientWidth / 2 + cur.offsetWidth / 2), behavior:force ? 'auto' : 'smooth' }); }
+  }
+  setInterval(() => trackProgress(false), 1000);
+  trk.querySelector('.rt-x').addEventListener('click', clearRoute);
+  trk.querySelector('.rt-min').addEventListener('click', e => { const m = trk.classList.toggle('min'); e.currentTarget.textContent = m ? '▴' : '▾'; e.currentTarget.setAttribute('aria-expanded', String(!m)); });
   function routeInfo(){
     const P = routeSt.path; let gates = 0, ls = 0, ns = 0, whs = 0;
     for (let k = 1; k < P.length; k++){ if (routeSt.wh[k]){ whs++; continue; } gates++; const v = P[k]; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
@@ -1360,6 +1444,7 @@
   }
   function renderRouteCard(){
     const box = hud.querySelector('#gxRoute');
+    renderTrack();
     if (!routeSt){ box.hidden = true; return; }
     const P = routeSt.path, inf = routeInfo(), dest = routeSt.wps[routeSt.wps.length - 1];
     box.hidden = false;
@@ -1917,6 +2002,12 @@
   });
   // Ouverture sur New Eden, en 2D ou 3D selon le dernier choix.
   const saved = store.get();
+  // trajet en cours avant un rechargement de la page (moins de 12 h, hors démo) : le widget revient
+  setTimeout(() => { const r = store.get().route, b = B();
+    if (routeSt || !r || !Array.isArray(r.path) || r.path.length < 2 || Date.now() - (r.t || 0) > 12 * 3600e3 || !b || b.demo()) return;
+    if (!r.path.every(i => Number.isInteger(i) && i >= 0 && i < N)) return;
+    routeSt = { path:r.path, wh:r.wh || r.path.map(() => 0), wps:r.wps || [r.path[r.path.length - 1]], start:r.path[0] };
+    renderRouteCard(); draw(); }, 2500);
   if (saved.d3){ mode3d = true; const b3 = hud.querySelector('#gx3d'); b3.setAttribute('aria-pressed', 'true'); b3.textContent = '2D'; legend.querySelector('#gxHelp').textContent = 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom'; }
   setOn(true);
 })();
