@@ -770,6 +770,36 @@
     for (const id of J) if (!out[id]) out[id] = ov[id] || raw(id);   // not reachable from the lead: unchanged
     return out;
   }
+  /* Thera / Turnur : le système en haut, puis ses connexions rangées par groupe (high-sec, low-sec, 0.0, Pochven, W-space),
+     chaque groupe en lignes de cartes sous son titre. Positions en pixels, origine en haut à gauche de la zone, largeur w. */
+  const HUB_GROUPS = [['HIGH-SEC', 'HS'], ['LOW-SEC', 'LS'], ['NULL-SEC 0.0', 'NS'], ['POCHVEN', 'POCH'], ['WORMHOLES', null]];
+  function hubLayout(c, w){
+    const nodes = overlay.nodes, cellW = (CW + 8) * 0.8, rowH = (CH + 8) * 0.8, labH = 15;
+    const cols = Math.max(1, Math.floor(w / cellW));
+    const grp = id => { const n = nodes[id];
+      if (isJn(n)) return 4;
+      const k = ['HS', 'LS', 'NS', 'POCH'].indexOf(n.cls); if (k >= 0) return k;
+      if (n.sec == null) return 2;
+      const r = Math.round(n.sec * 10) / 10; return r >= 0.5 ? 0 : r > 0 ? 1 : 2; };
+    const groups = HUB_GROUPS.map(() => []);
+    for (const id of c.ids) if (id !== c.hubId && nodes[id]) groups[grp(id)].push(id);
+    const nm = id => String(nodes[id].name || id);
+    groups.forEach((g, k) => g.sort((a, b) => (k === 4 ? String(nodes[a].cls).localeCompare(String(nodes[b].cls)) : 0) || nm(a).localeCompare(nm(b))));
+    const pos = { [c.hubId]:[w / 2, rowH / 2 + 2] }, labels = [];
+    let y = rowH + 8;
+    groups.forEach((g, k) => {
+      if (!g.length) return;
+      const [t, cls] = HUB_GROUPS[k];
+      labels.push({ t:t + ' · ' + g.length, y:y + labH / 2, col:cls ? CLS_COL[cls] : 'rgba(170,190,220,.95)' });
+      y += labH;
+      g.forEach((id, i) => {
+        const r = Math.floor(i / cols), ci = i % cols, rowN = Math.min(cols, g.length - r * cols);
+        pos[id] = [(w - rowN * cellW) / 2 + cellW * (ci + 0.5), y + r * rowH + rowH / 2];
+      });
+      y += Math.ceil(g.length / cols) * rowH + 6;
+    });
+    return { pos, labels, h:y };
+  }
   function drawPanel(chains, T, z, room, rad, FC){
     boxHits = []; cases = [];
     if (!chains.length && !expandKey) return;   // aucune chaîne cochée : panneau W-space masqué
@@ -784,7 +814,7 @@
     const wts = chains.map(c => c.kind === 'hub' ? 1 + Math.min(10, c.ids.length - 1) * 0.3 : 1 + Math.min(8, c.J.length) * 0.45), sum = wts.reduce((a, b) => a + b, 0) || 1;
     const fitAvail = viewH - gap * Math.max(0, chains.length - 1);
     const hs = chains.map((c, i) => {
-      const hubHeight = c.kind === 'hub' && !EX ? 120 + 2 * hubRings(c) * 84 : 0;
+      const hubHeight = c.kind === 'hub' && !EX ? 56 + hubLayout(c, pw - 36).h : 0;
       return Math.max(minH, fitAvail * wts[i] / sum, hubHeight);
     });
     const total = hs.reduce((a, b) => a + b, 0) + gap * Math.max(0, chains.length - 1);
@@ -798,20 +828,12 @@
       const radial = c.kind === 'hub';
       const ov = layoutOv(c.key), user = !radial && Object.keys(ov).length > 0;
       const exits = radial ? c.ids.filter(id => id !== c.hubId && nodes[id]) : [];
-      const rings = Math.max(1, hubRings(c));
-      const stepX = Math.max(35, (inner[2] - CW * 0.72) / (2 * rings));
-      const stepY = Math.max(52, (inner[3] - CH) / (2 * rings));
+      const HL = radial ? hubLayout(c, inner[2]) : null;
+      const hcx = inner[0] + inner[2] / 2, hcy = inner[1] + inner[3] / 2;
       const compact = !radial && !EX ? compactJ(c, ov) : null;
-      const pts = (radial ? [c.hubId, ...exits] : EX ? c.ids : c.J).filter(id => nodes[id]).map((id, i) => {
+      const pts = (radial ? [c.hubId, ...exits] : EX ? c.ids : c.J).filter(id => nodes[id]).map(id => {
         const n = nodes[id];
-        if (radial){
-          if (!i) return { id, n, x:0, y:0 };
-          const ring = Math.ceil((Math.sqrt(1 + 4 * i / 3) - 1) / 2);
-          const offset = 3 * (ring - 1) * ring;
-          const count = Math.min(6 * ring, exits.length - offset);
-          const angle = -Math.PI / 2 + (i - 1 - offset) * 2 * Math.PI / count + (ring - 1) * 0.33;
-          return { id, n, x:Math.cos(angle) * stepX * ring, y:Math.sin(angle) * stepY * ring };
-        }
+        if (radial){ const [hx, hy] = HL.pos[id]; return { id, n, x:inner[0] + hx - hcx, y:inner[1] + hy - hcy }; }   // relatif au centre de la case
         const [x, y] = ov[id] || (compact && compact[id]) || [(n.x || 0) + NW / 2, (n.y || 0) + NH / 2];
         return { id, n, x, y };
       });
@@ -836,7 +858,7 @@
       }
       zc = Math.max(0.7, zc);
       // si des cartes se touchent encore : on les écarte un peu (sans changer la carte de chaîne d'origine)
-      if (!user && !frameLock[vk]){ const cw = CW * zc + 6, chh = CH * zc + 4;
+      if (!user && !radial && !frameLock[vk]){ const cw = CW * zc + 6, chh = CH * zc + 4;
         for (let it = 0; it < 40; it++){
           let movedAny = false;
           for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++){
@@ -850,7 +872,9 @@
           if (!movedAny) break;
         } }
       // cadrage par défaut : le groupe de cartes reste dans sa case
-      if (!user && !frameLock[vk] && v.k === 1 && !v.x && !v.y && pts.length){
+      // titres des groupes de Thera / Turnur (suivent le zoom et le déplacement de la case)
+      const labels = HL ? HL.labels.map(l => ({ ...l, x:cx + (inner[0] + 4 - hcx) * v.k + v.x, y:cy + (inner[1] + l.y - hcy) * v.k + v.y })) : [];
+      if (!user && !radial && !frameLock[vk] && v.k === 1 && !v.x && !v.y && pts.length){
         const cw = CW * zc / 2, chh = CH * zc / 2;
         const x0 = Math.min(...pts.map(q => pos[q.id][0])) - cw, x1 = Math.max(...pts.map(q => pos[q.id][0])) + cw;
         const y0 = Math.min(...pts.map(q => pos[q.id][1])) - chh, y1 = Math.max(...pts.map(q => pos[q.id][1])) + chh;
@@ -858,7 +882,7 @@
         const sy = y1 - y0 <= inner[3] ? (y0 < inner[1] + 2 ? inner[1] + 2 - y0 : y1 > inner[1] + inner[3] - 2 ? inner[1] + inner[3] - 2 - y1 : 0) : 0;
         if (sx || sy) for (const q of pts){ pos[q.id][0] += sx; pos[q.id][1] += sy; }
       }
-      lay.push({ c, box, inner, pos, pts, visible, btns, z:zc });
+      lay.push({ c, box, inner, pos, pts, visible, btns, z:zc, labels });
       if (visible) cases.push({ key:vk, ckey:c.key, box, inner, btns, frame:fr, user, radial });
       y += hc + gap;
     });
@@ -1025,8 +1049,15 @@
       setLS(ctx, '0px');
       // contenu de la chaîne : découpé à la case, zoomable et déplaçable
       ctx.save(); ctx.beginPath(); ctx.rect(...inner); ctx.clip();
+      for (const lb of L.labels){   // Thera / Turnur : titre de chaque groupe
+        ctx.font = mono(9); setLS(ctx, '.12em'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = lb.col;
+        keepText(() => ctx.fillText(lb.t, lb.x, lb.y));
+        ctx.strokeStyle = 'rgba(44,68,104,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lb.x + ctx.measureText(lb.t).width + 6, lb.y + 0.5); ctx.lineTo(inner[0] + inner[2] - 4, lb.y + 0.5); ctx.stroke();
+      }
+      setLS(ctx, '0px');
       for (const l of c.links){
         const a = String(l.a), b = String(l.b); if (!pos[a] || !pos[b]) continue;
+        if (c.kind === 'hub' && (a === c.hubId || b === c.hubId)) continue;   // Thera / Turnur : les groupes suffisent, pas de traits en étoile
         const st = linkStyle(l);
         ctx.beginPath(); ctx.moveTo(pos[a][0], pos[a][1]); ctx.lineTo(pos[b][0], pos[b][1]);
         ctx.strokeStyle = st.col; ctx.setLineDash(st.dash); ctx.lineWidth = 1.8; ctx.stroke();
