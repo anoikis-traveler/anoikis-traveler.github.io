@@ -1,0 +1,287 @@
+/* Anoikis Traveler · Map v3 · map-tracking.js
+   Tracking: tick, alts, pilot publishing, nodes and links, hostile exits, follow, asset alerts, jump log.
+   Part of the v3 map script, split by theme: these files share one global scope and are loaded in order by v3/index.html,
+   then map-main.js runs the start-up code (state, event wiring, init) in its original order. */
+'use strict';
+
+
+/* =========================================================
+   Suivi du personnage
+   ========================================================= */
+function startTracking(){
+  stopTracking();
+  if (me.current != null) followTo(me.current);
+  tick();
+  pollTimer = setInterval(tick, (cfg.poll || 5) * 1000);
+  $('#pTrack').textContent = `Active, every ${cfg.poll || 5} s`;
+}
+function stopTracking(){ clearInterval(pollTimer); pollTimer = null; if (!demoMode) $('#pTrack').textContent = 'Stopped'; }
+async function tick(){
+  if (!tok || demoMode) return;
+  const character = tabChar;
+  try{
+    const now = Date.now();
+    if (now - lastOnlineCheck > 60000){ lastOnlineCheck = now; const o = await esi(`/characters/${tok.charId}/online/`, true); pilot.online = !!o.online; }
+    const loc = await esi(`/characters/${tok.charId}/location/`, true);
+    if (now - lastShipCheck > 15000){
+      lastShipCheck = now;
+      const sh = await esi(`/characters/${tok.charId}/ship/`, true);
+      let typeName = ''; try{ typeName = (await esi(`/universe/types/${sh.ship_type_id}/`)).name; }catch(e){}
+      // ESI renvoie parfois le nom du vaisseau sous une forme brute (u'\xb2…') : on l'ignore dans ce cas
+      let sn = String(sh.ship_name || '').trim();
+      if (/^u['"]|\\x[0-9a-f]{2}/i.test(sn)) sn = '';
+      pilot.ship = sn ? `${sn} (${typeName})` : typeName; pilot.shipType = typeName;
+    }
+    if (character !== tabChar || demoMode) return;
+    await arriveAt(loc.solar_system_id);
+    await tickAlts();
+    publishPilot();
+    renderPilot(); renderPilots();
+  }catch(e){
+    if (/Login refused/.test(e.message)){ logout(); toast('Session expired, log in again.', true); }
+    else toast(e.message, true);
+  }
+}
+async function tickAlts(){
+  if (!alts.length || !canMulti()) return;
+  const now = Date.now();
+  for (const a of alts.slice()){
+    const st = altState[a.charId] = altState[a.charId] || { current:me.alts[a.charId] ?? null, online:false, ship:'', shipType:'', lastOnline:0, lastShip:0 };
+    try{
+      if (now - st.lastOnline > 60000){ st.lastOnline = now; st.online = !!(await esiAs(a, `/characters/${a.charId}/online/`)).online; }
+      const loc = await esiAs(a, `/characters/${a.charId}/location/`);
+      if (now - st.lastShip > 15000){
+        st.lastShip = now;
+        const sh = await esiAs(a, `/characters/${a.charId}/ship/`);
+        let typeName = ''; try{ typeName = (await esi(`/universe/types/${sh.ship_type_id}/`)).name; }catch(e){}
+        let sn = String(sh.ship_name || '').trim(); if (/^u['"]|\\x[0-9a-f]{2}/i.test(sn)) sn = '';
+        st.ship = sn ? `${sn} (${typeName})` : typeName; st.shipType = typeName;
+      }
+      const id = loc.solar_system_id;
+      if (id != null && (st.current != id || (!map.nodes[id] && canEdit()))){
+        const prev = st.current;
+        await moveChar(prev, id, null, a.charName);
+        st.current = id; me.alts[a.charId] = id; saveMe();
+      }
+    }catch(e){
+      if (/Login refused/.test(e.message)){ alts = alts.filter(x => x.charId !== a.charId); saveAlts(); toast(`${a.charName}'s session expired: add this character again.`, true); }
+    }
+  }
+}
+function myAltsInfo(){
+  return alts.map(a => { const st = altState[a.charId] || {}; const cur = st.current ?? me.alts[a.charId] ?? null;
+    return { charId:a.charId, name:a.charName, sys:cur, ship:st.shipType || '', shipFull:st.ship || '', online:!!st.online }; });
+}
+let lastPilotPub = 0;
+function publishPilot(force){
+  if (!tok || !fb || !shared() || (locked() && lockState !== 'ok')) return;
+  const now = Date.now();
+  const p = map.pilots[fb.uid];
+  const altsObj = {};
+  if (canMulti()) for (const a of myAltsInfo()) altsObj[a.charId] = { name:a.name, sys:a.sys != null && map.nodes[a.sys] ? a.sys : null, ship:a.ship, online:a.online };
+  const changed = !p || p.sys != me.current || p.ship !== pilot.shipType || p.online !== pilot.online || JSON.stringify(p.alts || {}) !== JSON.stringify(altsObj);
+  if (!force && !changed && now - lastPilotPub < 60000) return;
+  lastPilotPub = now;
+  const rec = { name:tok.charName, sys:me.current != null && map.nodes[me.current] ? me.current : null, ship:pilot.shipType || '', online:pilot.online, t:now };
+  if (Object.keys(altsObj).length) rec.alts = altsObj;
+  // timestamp written by the Firebase server, not by this PC: a PC clock that is a few minutes off no longer makes a pilot look offline
+  setAt(map, ['pilots', fb.uid], JSON.parse(JSON.stringify(rec)));
+  remote('PUT', `pilots/${fb.uid}`, { ...rec, t:{ '.sv':'timestamp' } });
+  scheduleRender();
+}
+let srvOffset = 0, streamMode = '';   // Firebase server time minus this PC's time
+const srvNow = () => Date.now() + srvOffset;
+
+async function ensureNode(id, nearId, info){
+  if (map.nodes[id]) return map.nodes[id];
+  const d = info || await systemInfo(id);
+  const pos = freeSpot(nearId);
+  const n = { id, name:d.name, sec:d.sec, region:d.region, cls:d.cls, stargates:d.stargates || [], x:pos.x, y:pos.y, notes:'', sigs:[] };
+  put(`nodes/${id}`, n);
+  return map.nodes[id];
+}
+function freeSpot(nearId){
+  const base = map.nodes[nearId];
+  const taken = (x, y) => Object.values(map.nodes).some(n => Math.abs(n.x - x) < NW + 20 && Math.abs(n.y - y) < NH + 24);
+  if (!base){
+    const r = $('#map').getBoundingClientRect(), all = Object.values(map.nodes).filter(n => n && n.x != null);
+    // chain map hidden (galaxy view): its view says nothing, so a new group goes under the systems already placed
+    let x = Math.round((r.width / 2 - view.x) / view.k - NW / 2), y = Math.round((r.height / 2 - view.y) / view.k - NH / 2);
+    if ((!r.width || !r.height) && all.length){ x = Math.min(...all.map(n => n.x)); y = Math.max(...all.map(n => n.y)) + NH + 80; }
+    while (taken(x, y)) y += NH + 30;
+    return { x, y };
+  }
+  const offs = [[320,0],[320,110],[320,-110],[0,125],[0,-125],[320,220],[320,-220],[-320,0],[-320,110],[-320,-110],[640,0]];
+  for (const [dx, dy] of offs){ if (!taken(base.x + dx, base.y + dy)) return { x:base.x + dx, y:base.y + dy }; }
+  return { x:base.x + 320, y:base.y + 330 };
+}
+const linksArr = () => Object.values(map.links).filter(Boolean);
+const linkBetween = (a, b) => linksArr().find(l => (l.a == a && l.b == b) || (l.a == b && l.b == a));
+function addLink(a, b, gate){
+  const id = 'l' + uid();
+  const by = tok && !demoMode ? { id:String(tok.charId), name:tok.charName } : null;
+  put(`links/${id}`, { id, a, b, type:gate ? 'gate' : 'wh', mass:'fresh', eol:false, size:'?', wh:'', created:Date.now(), passes:[], ...(by ? { by } : {}) });
+  if (!gate && by) creditProbe(by);
+  if (!gate && liveMode() && shared()) checkHostileExit(slot.mapOwner, b);
+  return id;
+}
+
+let sovereigntyIntel;
+async function sovereignHolder(id){
+  if (!sovereigntyIntel || Date.now() >= sovereigntyIntel.expires){
+    sovereigntyIntel = { expires:Date.now() + 10 * 60000,
+      data:esi('/sovereignty/map/').then(rows => new Map(rows.map(row => [String(row.system_id), row])))
+        .catch(() => { sovereigntyIntel.expires = Date.now() + 60000; return new Map(); }) };
+  }
+  return (await sovereigntyIntel.data).get(String(id));
+}
+function certifiedResidents(id){
+  const sys = String(id);
+  const local = store.get('whmap.reg.holders', {})?.[sys];
+  const holders = Array.isArray(local?.holders) && local.holders.length ? local.holders : local?.holder ? [local.holder] : [];
+  const key = holder => holder.kind + '-' + holder.id;
+  const residents = new Map(holders.filter(Boolean).map(holder => [key(holder), holder]));
+  for (const entry of store.get('whmap.reg.holders.cert', []) || []){
+    if (String(entry?.sys) !== sys || !entry.h) continue;
+    const target = key(entry.h);
+    if (entry.op === 'add') residents.set(target, entry.h);
+    else if (entry.op === 'remove') residents.delete(target);
+  }
+  return [...residents.values()];
+}
+async function checkHostileExit(owner, destination){
+  const node = map.nodes[destination];
+  if (!node || !isRealId(destination)) return;
+  try{
+    const targets = new Set();
+    if (isJ(node.cls)){
+      const residents = certifiedResidents(destination);
+      for (const holder of residents) targets.add(holder.kind + '-' + holder.id);
+      const corporations = residents.filter(holder => holder.kind === 'corporation');
+      await Promise.all(corporations.map(async holder => {
+        const corporation = await esi('/corporations/' + Number(holder.id) + '/').catch(() => null);
+        if (corporation?.alliance_id) targets.add('alliance-' + corporation.alliance_id);
+      }));
+    }else if (node.cls === 'NS'){
+      const holder = await sovereignHolder(destination);
+      if (holder?.corporation_id) targets.add('corporation-' + holder.corporation_id);
+      if (holder?.alliance_id) targets.add('alliance-' + holder.alliance_id);
+    }
+    if (!targets.size || slot.mapOwner !== owner || overview) return;
+    await liveOpen();
+    const response = await liveSend({ op:'checkChainThreat', map:owner, targets:[...targets] });
+    if (!response.data.length || slot.mapOwner !== owner || overview) return;
+    const box = $('#hostileExitNotice');
+    $('#hostileExitText').textContent = node.name + ' · ' + response.data.map(row => row.name).join(', ');
+    box.hidden = false;
+  }catch(e){}
+}
+
+/* Historique des suppressions (menu Access) : qui a retiré quoi, gardé sur les 200 dernières entrées */
+function logRemoval(kind, info){
+  if (!canEdit()) return;
+  const who = tok ? tok.charName : (demoMode ? 'Demo pilot' : 'local user'), whoId = tok ? String(tok.charId) : '';
+  put(`dellog/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, { t:Date.now(), who, whoId, kind, ...info });
+  const keys = Object.keys(map.dellog || {}).sort((a, b) => (map.dellog[a].t || 0) - (map.dellog[b].t || 0));
+  if (keys.length > 200) keys.slice(0, keys.length - 200).forEach(k => put(`dellog/${k}`, null));
+}
+const linkInfo = l => { const A = map.nodes[l.a], B = map.nodes[l.b]; return { a:A ? A.name : String(l.a), b:B ? B.name : String(l.b), type:l.type || 'wh', wh:l.wh || '', size:l.size || '', age:l.created ? Math.round((Date.now() - l.created) / 60000) : null }; };
+/* Classement des probers : 1 point au premier pilote qui ouvre un trou de ver donné sur la carte (nouvelle connexion « wh »).
+   Rangé par mois : probe/<AAAA-MM>/<id du personnage> = { name, n, t } */
+const probeMonth = (d = new Date()) => d.toISOString().slice(0, 7);
+function creditProbe(by){
+  if (!canEdit()) return;
+  const m = probeMonth(), cur = ((map.probe || {})[m] || {})[by.id] || {};
+  put(`probe/${m}/${by.id}`, { name:by.name, n:(Number(cur.n) || 0) + 1, t:Date.now() });
+}
+async function arriveAt(id, info){
+  if (id == null || (me.current == id && (map.nodes[id] || !canEdit()))) return;
+  const prev = me.current, character = tabChar, demo = demoMode;
+  await moveChar(prev, id, info, tok ? tok.charName : (demoMode ? 'Demo' : ''));
+  if (character !== tabChar || demo !== demoMode) return;
+  me.current = id; saveMe();
+  followTo(id);
+  // assets within range: on request only (button « 📦 Nearby »), no longer after each wormhole jump
+}
+/* ---------- Follow me : après chaque saut, la chaîne (2D/3D) et la galaxie se centrent sur le système du pilote suivi ---------- */
+const followOn = () => cfg.follow !== false;
+let followTimer;
+function followTo(id){
+  clearTimeout(followTimer);
+  if (!followOn() || id == null) return;
+  const character = tabChar, demo = demoMode;
+  followTimer = setTimeout(() => {
+    if (!followOn() || character !== tabChar || demo !== demoMode || String(id) !== String(me.current)) return;
+    if (map.nodes[id]) focusSystem(id);
+    try{ if (window.AnoikisGalaxy?.on()) window.AnoikisGalaxy.follow(id); }catch(e){}
+  }, 250);
+}
+function renderFollow(){
+  $('#btnFollow').checked = followOn();
+}
+function renderFollowCharacter(characters){
+  const select = $('#followCharSel'), name = $('#followWho');
+  select.hidden = demoMode || !characters.length;
+  name.hidden = !select.hidden;
+  name.textContent = demoMode ? 'Demo pilot' : tok?.charName || 'No character';
+  if (select.hidden) return;
+  const current = tok ? String(tok.charId) : '';
+  const key = JSON.stringify([current, characters]);
+  if (select.dataset.key === key) return;
+  select.dataset.key = key;
+  select.replaceChildren(...characters.map(c => new Option(c.charName, String(c.charId))));
+  if (!current) select.prepend(new Option('Choose a character', ''));
+  select.value = current;
+}
+/* ---------- "Assets within range" window, on request (button « 📦 Nearby ») ---------- */
+let assetCheckN = 0;
+async function assetCheck(sysId, keepOpen){
+  const run = ++assetCheckN, range = Math.max(0, Number(cfg.assetRange ?? 5));
+  await loadAssets(false);
+  const all = {};
+  for (const c of assetChars()){ const d = assetData[c.id]; if (!d || !d.bySys) continue; for (const sys in d.bySys) (all[sys] = all[sys] || []).push({ name:d.name, n:d.bySys[sys] }); }
+  const systems = Object.keys(all);
+  if (!systems.length){ if (keepOpen) showAssetAlert(sysId, range, [], 'none'); return; }
+  const res = await pool(systems.map(sys => async () => {
+    if (String(sys) === String(sysId)) return { sys, cost:0, legs:[] };
+    const r = await reachK(Number(sys)).catch(() => null);
+    return r ? { sys, cost:r.cost, legs:r.legs } : null;
+  }));
+  if (run !== assetCheckN) return;   // a newer jump already started another check
+  const near = res.filter(x => x && x.cost <= range).sort((a, b) => a.cost - b.cost).slice(0, 12);
+  for (const x of near){ x.who = all[x.sys]; try{ x.info = map.nodes[x.sys] || await systemInfo(x.sys); }catch(e){ x.info = { name:String(x.sys), cls:'?' }; } }
+  if (near.length || keepOpen) showAssetAlert(sysId, range, near);
+}
+function showAssetAlert(sysId, range, near, why){
+  const box = $('#assetAlert'), here = nm(sysId);
+  box.hidden = false;
+  box.innerHTML = `<h4>📦 Assets within ${range} jump${range > 1 ? 's' : ''} of ${esc(here)}<button type="button" class="small x" id="aaClose" aria-label="Close">×</button></h4>
+    ${near.length ? `<table>${near.map(x => { const c = CLASS[x.info.cls] || CLASS['?'], items = x.who.reduce((s, w) => s + w.n, 0);
+      return `<tr><td><b>${esc(x.info.name)}</b> <span style="color:${c.color}">${esc(c.label)}</span><br><span class="dim">${x.who.map(w => esc(w.name)).join(', ')} · ${items} item${items > 1 ? 's' : ''}</span></td>
+        <td class="mono r" style="white-space:nowrap"><b>${x.cost}</b> jump${x.cost > 1 ? 's' : ''}${isK(x.info.cls) ? `<br><button type="button" class="small" data-aadest="${esc(x.sys)}">Set destination</button>` : ''}</td></tr>`; }).join('')}</table>`
+      : `<p class="dim" style="margin:0">${why === 'none' ? 'No assets loaded: check the 📦 Assets permissions.' : 'None of your assets within this range.'}</p>`}
+    <label class="rng">Range <input type="number" id="aaRange" min="0" max="50" value="${range}"> jumps <span class="dim">(set by you, kept for next time)</span></label>`;
+  $('#aaClose').addEventListener('click', () => { box.hidden = true; });
+  $('#aaRange').addEventListener('change', e => { cfg.assetRange = Math.max(0, Math.min(50, Number(e.target.value) || 0)); saveCfg(); assetCheck(sysId, true); });
+  box.querySelectorAll('[data-aadest]').forEach(b => b.addEventListener('click', () => setDestination(Number(b.dataset.aadest), false)));
+}
+/* Ajoute le système, la connexion depuis le système précédent et une ligne de journal (si le droit de modifier le permet) */
+async function moveChar(prev, id, info, who){
+  if (!canEdit()) return;
+  // entrée dans un WH depuis un système qui n'est pas sur la carte : on ajoute aussi ce système (la sortie), pour que le trou soit relié
+  if (prev != null && prev != id && !map.nodes[prev] && !map.nodes[id]){
+    try{ const d = info || await systemInfo(id); if (isJ(d.cls)) await ensureNode(prev, null); }catch(e){}
+  }
+  await ensureNode(id, map.nodes[prev] ? prev : (map.nodes[me.current] ? me.current : null), info);
+  if (prev != null && map.nodes[prev] && prev != id && !linkBetween(prev, id)){
+    const gate = info ? !!info.gate : await gateConnected(prev, id);
+    addLink(prev, id, gate);
+  }
+  const from = prev != null && map.nodes[prev] ? map.nodes[prev].name : '–';
+  put(`log/${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`, { t:Date.now(), who, from, to:map.nodes[id].name });
+  trimLog();
+}
+function trimLog(){
+  const keys = Object.keys(map.log).sort((a, b) => (map.log[a].t || 0) - (map.log[b].t || 0));
+  if (keys.length > 80) keys.slice(0, keys.length - 80).forEach(k => put(`log/${k}`, null));
+}

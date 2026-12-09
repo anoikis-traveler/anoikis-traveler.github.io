@@ -64,7 +64,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
 - Connexions EVE (SSO) et réglages restent dans le `localStorage` du navigateur ; le serveur de la carte garde la carte partagée et les positions.
 - `site.json` : `clientId` SSO, worker Cloudflare, Firebase. Clés publiques côté client, à ne pas changer sans raison.
-- Persos du propriétaire du site : cloporte, Sava Yesh, Calimeroombrageux, le bourdon (`SITE_CHARS` = identifiants EVE dans `v3/index.html`,
+- Persos du propriétaire du site : cloporte, Sava Yesh, Calimeroombrageux, le bourdon (`SITE_CHARS` = identifiants EVE dans `v3/map-access.js`,
   `OWNERS` dans `site-nav.js` et `v3/gate.js`, `SITE_OWNERS` dans `v3/appraisal/app.js`, `STATS_VIEWERS` dans `anoikis-live`). Un perso ajouté ou retiré : changer toutes ces listes.
   Ils ont le menu ADMIN de la v3, la vue globale des chaînes, le portefeuille (`/v3/wallet/`, seule page encore protégée par `v3/gate.js`) et l'explorateur de région du prix d'achat max.
 
@@ -127,9 +127,24 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Appli Android (TWA, projet `Desktop\Android studio\DonsISK` sur le PC du propriétaire) : `/.well-known/assetlinks.json` déclare la clé de signature ;
   `_config.yml` (`include: [".well-known"]`) fait publier ce dossier.
 
+## Carte v3 : fichiers du script (découpé le 10/12/2026)
+- `v3/index.html` ne garde que le HTML et le CSS. Le script de la carte est réparti par thème dans `v3/map-*.js`, chargés dans cet ordre :
+  `map-util` (constantes, stockage, réglages, toasts) · `map-sync` (serveur de la carte, connexion live, écritures, vue globale, `connectShared`) ·
+  `map-systems` (ESI, routes par portes, hubs de commerce, repères, navigation, activité, kills) · `map-auth` (connexion EVE, jetons, alts, logout) ·
+  `map-assets` (assets, jump bridges) · `map-request` (demande de carte, verrou du site) · `map-dest` (Set destination, modes, menus clic droit, suppressions) ·
+  `map-tracking` (tick, pilotes, nœuds et liens, sorties hostiles, follow, journal) · `map-demo` (démo, visite guidée) ·
+  `map-render` (fin de vie des liens, dessin 2D/3D, zoom, sélection, chemins) · `map-postits` · `map-panels` (fiches système, connexion, sorties, pilote, Fleet, Pilots, log) ·
+  `map-sigs` (signatures) · `map-access` (Setup, partage, Access, ACL, suppression de carte, stats) · puis **`map-main.js`** en dernier.
+- Ce sont des scripts classiques en `'use strict'` qui partagent **une seule portée globale** (plus d'IIFE) : un nom déclaré au niveau du fichier est visible partout,
+  il doit donc rester unique dans tous les `map-*.js`.
+- Les fichiers thématiques ne contiennent **que des fonctions et des constantes sans effet** (valeurs littérales, fonctions fléchées). Tout ce qui s'exécute
+  au chargement (lecture du `localStorage`, état, `addEventListener`, démarrage) est dans `map-main.js`, dans l'ordre d'origine. Une nouvelle instruction qui s'exécute
+  au chargement va dans `map-main.js`, sinon une fonction appelée trop tôt (définie dans un fichier chargé plus tard) ou une constante pas encore déclarée casse la page.
+- Chaque `map-*.js` est chargé avec `?v=N` dans `v3/index.html` : incrémenter celui du fichier modifié.
+
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran.
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/index.html` (3.0 du 09/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.10 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -180,5 +195,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## En cours
 - 09/12/2026 : `test` fusionnée dans `main` (site gratuit, v3 seule, nouveau guide et nouvel accueil, mode discret, widget de route, modes de route). Rien en attente.
+- 10/12/2026 : script de la carte v3 découpé en `v3/map-*.js` (sur `test`, pas encore dans `main`).
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
