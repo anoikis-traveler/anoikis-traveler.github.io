@@ -58,7 +58,8 @@
   }
   kx /= kn; ky /= kn; kh /= kn;
   const ISWH = new Uint8Array(N); for (let i = 0; i < N; i++) ISWH[i] = REGIONS[REG[i]].wh ? 1 : 0;
-  const theraIndex = byName.get('thera');
+  const theraIndex = byName.get('thera'), turnurIndex = byName.get('turnur');
+  const isHubSys = i => i === theraIndex || (turnurIndex != null && i === turnurIndex);   // Thera et Turnur : même icône, jamais estompés
   let kMinX = Infinity, kMaxX = -Infinity, kMinY = Infinity, kMaxY = -Infinity;
   for (let i = 0; i < N; i++) if (!ISWH[i]){ kMinX = Math.min(kMinX, X[i]); kMaxX = Math.max(kMaxX, X[i]); kMinY = Math.min(kMinY, Y[i]); kMaxY = Math.max(kMaxY, Y[i]); }
 
@@ -533,17 +534,18 @@
       ctx.fill();
     }
     if (theraIndex != null && VIS[theraIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[theraIndex]; ctx.beginPath(); ctx.arc(SX[theraIndex], SY[theraIndex], rad(theraIndex), 0, 6.2832); ctx.fill(); }   // Thera : W-space, jamais estompé
+    if (turnurIndex != null && VIS[turnurIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[turnurIndex]; ctx.beginPath(); ctx.arc(SX[turnurIndex], SY[turnurIndex], rad(turnurIndex), 0, 6.2832); ctx.fill(); }   // Turnur : comme Thera, jamais estompé
 
     // 7. hubs commerciaux et Thera / Turnur (prioritaires pour la place)
     ctx.font = font(700, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; setLS(ctx, '.12em');
     for (const i of HUB_IDX){
       if (!VIS[i]) continue;
       const sx = SX[i], sy = SY[i], ri = rad(i);
-      ctx.globalAlpha = i === theraIndex ? 1 : DIM * kDim;
-      ctx.strokeStyle = i === theraIndex ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
+      ctx.globalAlpha = isHubSys(i) ? 1 : DIM * kDim;
+      ctx.strokeStyle = isHubSys(i) ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
       const tw = ctx.measureText(NAMES[i]).width + 14;
-      if ((z <= 7 || i === theraIndex) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = i === theraIndex ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
+      if ((z <= 7 || isHubSys(i)) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = isHubSys(i) ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
     }
     ctx.globalAlpha = DIM * kDim;
     setLS(ctx, '0px');
@@ -1143,12 +1145,13 @@
       }
       ctx.setLineDash([]);
       for (const id of c.ids){
-        if (isJn(nodes[id]) || c.exits.includes(id)) continue;
+        if (isJn(nodes[id]) || c.exits.includes(id) || id === c.hubId) continue;   // Turnur garde son icône (losange), comme Thera
         const i = overlay.idx[id]; if (i == null || i < 0 || !SF[i] || !VIS[i]) continue;
         ctx.beginPath(); ctx.arc(SX[i], SY[i], rad(i) + 4, 0, 6.2832); ctx.strokeStyle = 'rgba(242,167,75,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
       }
       ctx.globalAlpha = FC && FC.kind === 'hub' ? 1 : fade;   // Thera / Turnur sélectionné : les sorties (WH d'entrée) des autres chaînes restent affichées
       for (const id of c.exits){
+        if (id === c.hubId) continue;
         const i = overlay.idx[id]; if (i == null || i < 0 || !SF[i] || !VIS[i]) continue;
         const sx = SX[i], sy = SY[i], ri = rad(i), n = nodes[id], col = CLS_COL[n.cls] || '#ffcf8a';
         if (isF){
