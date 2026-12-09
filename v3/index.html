@@ -196,6 +196,9 @@ svg#vol.panning{cursor:grabbing}
 .link.reduced{stroke:var(--lk-reduced);stroke-dasharray:10 5}
 .link.critical{stroke:var(--lk-critical);stroke-dasharray:4 4}
 .link.eol{stroke:var(--eol)}
+.link.expired{stroke:#ff4d4d;stroke-width:3;stroke-dasharray:7 6;animation:lkExp 1.2s linear infinite}
+@keyframes lkExp{to{stroke-dashoffset:-26}}
+@media (prefers-reduced-motion:reduce){.link.expired{animation:none}}
 .link.sel{filter:drop-shadow(0 0 4px var(--accent))}
 .lt{font-family:var(--mono);font-size:10px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 .mpanel{position:absolute;left:12px;top:12px;width:250px;max-height:calc(100% - 200px);overflow:auto;background:rgba(14,20,36,.92);border:1px solid var(--line);border-radius:4px;z-index:5;backdrop-filter:blur(4px)}
@@ -1670,7 +1673,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.2';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.3';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -3416,6 +3419,8 @@ function deleteNode(id){
 function deleteLink(id){
   const l = map.links[id]; if (!l || !canEdit()) return;
   logRemoval('link', linkInfo(l)); put(`links/${l.id}`, null); sel = null; lastSelKey = '';
+  // seuls les systèmes restés sans connexion partent : le reste de la chaîne garde ses connexions
+  pruneIfAlone(l.a); pruneIfAlone(l.b);
 }
 /* Clic droit sur une connexion : détails ou suppression */
 function linkMenu(id, x, y){
@@ -4056,7 +4061,43 @@ function stopDemo(){
 /* =========================================================
    Calculs : fin de vie et masse
    ========================================================= */
+/* Fin de vie d'une connexion d'après ce qui est renseigné (EOL coché, code du trou, EVE-Scout) ; null = inconnue, jamais supprimée seule.
+   Une fois dépassée : affichage « EXPIRED » pendant LINK_GRACE, puis suppression automatique (sweepExpired). */
+const LINK_GRACE = 30 * 60e3;
+function linkDeadline(l){
+  if (!l || l.type === 'gate') return null;
+  if (l.src === 'eve-scout') return l.expires || null;
+  const d = [], t = typeInfo(l.wh);
+  if (l.eol && l.eolAt) d.push(l.eolAt + 4 * 3600e3);
+  if (t && t.life && l.created) d.push(l.created + t.life * 3600e3);
+  return d.length ? Math.min(...d) : null;
+}
+function linkExpired(l){ const d = linkDeadline(l); return d != null && Date.now() >= d ? { since:Date.now() - d, left:d + LINK_GRACE - Date.now() } : null; }
+/* Un système qui n'a plus aucune connexion quitte la carte (sauf Thera / Turnur et un système où se trouve un pilote) */
+function pruneIfAlone(id){
+  const n = map.nodes[id]; if (!n || HUB_IDS.includes(Number(id))) return;
+  if (linksArr().some(x => String(x.a) === String(id) || String(x.b) === String(id))) return;
+  if (String(id) === String(me.current) || activePilots().some(p => p.live && String(p.sys) === String(id))) return;
+  put(`nodes/${id}`, null);
+  if (sel && sel.kind === 'node' && String(sel.id) === String(id)){ sel = null; lastSelKey = ''; }
+}
+function sweepExpired(){
+  if (!canEdit() || overview || demoMode) return;
+  if (shared() && !$('#syncState').classList.contains('on')) return;   // données du serveur pas encore là
+  for (const l of linksArr()){
+    if (l.src === 'eve-scout') continue;   // gérées par syncHubLinks
+    const ex = linkExpired(l); if (!ex || ex.left > 0) continue;
+    if (!map.links[l.id]) continue;
+    logRemoval('link', { ...linkInfo(l), who:'Expired (automatic)', whoId:'' });
+    put(`links/${l.id}`, null);
+    if (sel && sel.kind === 'link' && sel.id === l.id){ sel = null; lastSelKey = ''; }
+    pruneIfAlone(l.a); pruneIfAlone(l.b);
+  }
+}
+setInterval(sweepExpired, 30e3);
 function lifeInfo(l){
+  const ex = linkExpired(l);
+  if (ex) return { label:'EXPIRED · removed in ' + fmtDur(Math.max(0, ex.left / 60000)), remain:0, eol:true, expired:true, left:ex.left };
   const now = Date.now(), t = typeInfo(l.wh);
   const ageMin = l.created ? (now - l.created) / 60000 : null;
   if (l.src === 'eve-scout' && l.expires){
@@ -4329,7 +4370,7 @@ function render(){
     const x1 = a.x + NW/2, y1 = a.y + NH/2, x2 = b.x + NW/2, y2 = b.y + NH/2;
     const isSel = sel && sel.kind === 'link' && sel.id === l.id;
     const pl = isPairLink(l), onr = !!(route && route.links.includes(l.id));
-    const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '');
+    const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '');
     if (onr) el('line', { x1, y1, x2, y2, class:'routeglow', 'stroke-width':12 }, gl);
     el('line', { x1, y1, x2, y2, class:cls }, gl);
     const hit = el('line', { x1, y1, x2, y2, class:'link-hit' }, gl);
@@ -4347,7 +4388,7 @@ function render(){
       const lines = [l1.join(' · '), l2.join(' · ')].filter(Boolean);
       lines.forEach((txt, i) => {
         const f = l.src === 'eve-scout' ? (HUB_IDS.includes(Number(l.a)) ? 0.7 : 0.3) : 0.5;
-        const t = el('text', { x:x1 + (x2 - x1) * f, y:y1 + (y2 - y1) * f - 8 - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:l.eol ? 'var(--eol)' : '#a9c1e0' }, glab);
+        const t = el('text', { x:x1 + (x2 - x1) * f, y:y1 + (y2 - y1) * f - 8 - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:linkExpired(l) ? '#ff4d4d' : l.eol ? 'var(--eol)' : '#a9c1e0' }, glab);
         t.textContent = txt;
       });
     }
@@ -4553,7 +4594,7 @@ function renderVolume(){
       const l = it.l, w = Math.max(1.2, 3 * (it.a.s + it.b.s) / 2);
       const isSel = sel && sel.kind === 'link' && sel.id === l.id;
       const pl = isPairLink(l), onr = !!(routeV && routeV.links.includes(l.id));
-      const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '');
+      const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '');
       if (onr) el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'routeglow', 'stroke-width':(w * 4).toFixed(1) }, scene);
       el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:cls, style:`stroke-width:${w.toFixed(2)}px` }, scene);
       const hit = el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'link-hit' }, scene); hit.dataset.link = l.id;
@@ -5013,7 +5054,8 @@ function renderLinkPanel(box){
   const passRows = (l.passes || []).slice(-8).reverse().map(p => `<tr><td>${esc(p.who || '?')}</td><td>${esc(p.ship || '')}</td><td class="mono r">${fmtMkg(p.mass)}</td><td class="mono">${p.hot ? 'hot' : 'cold'}</td></tr>`).join('');
   box.innerHTML = `
     <div class="big" style="font-size:1.5rem">${esc(a ? a.name : '?')} ↔ ${esc(b ? b.name : '?')}</div>
-    ${ageMin != null ? `<div class="dim">Found ${fmtDur(ageMin)} ago${li && li.remain != null ? ` · <b style="color:${li.eol ? 'var(--eol)' : 'var(--text)'}">${li.eol ? 'closes in under ' + fmtDur(li.remain) : 'at most ' + fmtDur(li.remain) + ' of life left'}</b>` : ''}</div>` : ''}
+    ${li && li.expired ? `<div class="badline"><b>Expired</b>: its life (as entered) is over. Removed automatically in ${fmtDur(Math.max(0, li.left / 60000))}, with the systems left without any connection. Untick EOL or change the hole code if it is still up.</div>` : ''}
+    ${ageMin != null ? `<div class="dim">Found ${fmtDur(ageMin)} ago${li && li.remain != null && !li.expired ? ` · <b style="color:${li.eol ? 'var(--eol)' : 'var(--text)'}">${li.eol ? 'closes in under ' + fmtDur(li.remain) : 'at most ' + fmtDur(li.remain) + ' of life left'}</b>` : ''}</div>` : ''}
     <div class="grid2">
       <label class="f">Type<select id="lType"><option value="wh">Wormhole</option><option value="gate">Stargate</option></select></label>
       <label class="f">Hole code

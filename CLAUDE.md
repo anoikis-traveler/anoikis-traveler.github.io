@@ -146,6 +146,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
   Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS), « Add waypoint » et « Delete system » ;
   clic droit sur une connexion : `linkMenu()` (Details, Delete connection). Suppressions : `deleteNode()` / `deleteLink()`.
+- Fin de vie des connexions (`linkDeadline()`, d'après ce qui est renseigné : EOL coché avec `eolAt` = 4 h, code du trou = `created` + durée du type ;
+  sinon inconnue et jamais supprimée seule) : une fois dépassée, la connexion est dessinée en tirets rouges animés (`.link.expired`, libellé « EXPIRED · removed in … »)
+  pendant `LINK_GRACE` (30 min), puis `sweepExpired()` (toutes les 30 s, client qui peut modifier, données serveur chargées) la supprime et la note dans le journal
+  (« Expired (automatic) »). Après une suppression (auto ou à la main), `pruneIfAlone()` retire seulement les systèmes restés sans aucune connexion
+  (sauf Thera / Turnur et un système où se trouve un pilote) : le reste de la chaîne garde ses connexions.
 - Bouton Aa de la galaxie (`noText`) : masque seulement les noms de régions, de systèmes et de hubs de commerce de la carte de fond ; chaînes, sorties, routes, kills, pilotes, Thera / Turnur et panneaux restent.
 - Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms, kills zKillboard) ; WH, chaînes, Thera et routes gardent leur éclat.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), se déplie quand une route est définie ;
