@@ -60,6 +60,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
   - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=25`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
+- Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
+  la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
 - Connexions EVE (SSO) et réglages restent dans le `localStorage` du navigateur ; le serveur de la carte garde la carte partagée et les positions.
 - `site.json` : `clientId` SSO, worker Cloudflare, Firebase. Clés publiques côté client, à ne pas changer sans raison.
 - Persos du propriétaire du site : cloporte, Sava Yesh, Calimeroombrageux, le bourdon (`SITE_CHARS` = identifiants EVE dans `v3/index.html`,

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/esi-en.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anoikis Traveler · Map v3</title>
@@ -1782,10 +1783,20 @@ function normalize(m){
   const out = { nodes:m.nodes || {}, links:m.links || {}, pilots:m.pilots || {}, log:m.log || {}, exit:m.exit || null, enter:m.enter || null, chainNames:m.chainNames || null, probe:m.probe || {}, dellog:m.dellog || {}, title:typeof m.title === 'string' ? m.title : '', postit:m.postit && m.postit.text ? m.postit : null, postits:m.postits || {} };
   if (Array.isArray(m.links)) { out.links = {}; m.links.forEach(l => { if (l) out.links[l.id] = l; }); }
   if (Array.isArray(m.log)) { out.log = {}; m.log.forEach((e, i) => { if (e) out.log['k' + i] = e; }); }
-  for (const id in out.nodes){ const n = out.nodes[id]; n.sigs = arr(n.sigs); }
+  for (const id in out.nodes){ const n = out.nodes[id]; n.sigs = arr(n.sigs); const r = n && regionEn(id); if (r) n.region = r; }   // région : toujours le nom anglais d'EVE
   for (const id in out.links){ const l = out.links[id]; l.passes = arr(l.passes); }
   return out;
 }
+/* Nom anglais de la région d'un système (données de la galaxie) : corrige les noms traduits par ESI déjà enregistrés sur une carte
+   (ex. « La Flèche » au lieu de « The Spire »). Affichage seulement : rien n'est réécrit sur la carte partagée. */
+let regionEnIdx = null;
+function regionEn(id){
+  const G = window.ANOIKIS_GALAXY; if (!G || !G.id) return '';
+  if (!regionEnIdx){ regionEnIdx = new Map(); for (let i = 0; i < G.id.length; i++) regionEnIdx.set(String(G.id[i]), i); }
+  const i = regionEnIdx.get(String(id)); return i == null ? '' : (G.regions[G.r[i]] || [])[0] || '';
+}
+// galaxy-data.js arrive après ce script : à la fin du chargement, on corrige aussi la carte déjà affichée
+addEventListener('load', () => { let ch = false; for (const id in map.nodes){ const n = map.nodes[id], r = n && regionEn(id); if (r && n.region !== r){ n.region = r; ch = true; } } if (ch) renderAll(); });
 function arr(v){ return Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []); }
 function toast(msg, err, duration = err ? 6500 : 3000){
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
