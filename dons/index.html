@@ -185,9 +185,6 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <div class="card" id="donTop"></div>
       <div class="card">
         <h3>🧾 Tous les dons</h3>
-        <div class="chips" id="donFilter">
-          <button data-f="all" aria-pressed="true">Tous</button><button data-f="pay" aria-pressed="false">Paiements de carte</button><button data-f="gift" aria-pressed="false">Dons libres</button>
-        </div>
         <div id="list"><span class="note">Aucun don reçu pour l'instant.</span></div>
       </div>
       <p class="note">CCP met à jour le portefeuille environ une fois par heure : un don peut mettre jusqu'à une heure à apparaître.</p>
@@ -195,7 +192,6 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 
     <section data-panel="maps" hidden>
       <div class="card" id="cartes" hidden></div>
-      <div class="card" id="mapsPaid" hidden></div>
       <div class="card" id="mapsList" hidden></div>
     </section>
 
@@ -385,16 +381,10 @@ function donFigures(){
   const now = Date.now(), inR = (a, b) => ds.filter(d => d.t > now - a && d.t <= now - b);
   const sum = l => l.reduce((s, d) => s + (Number(d.amount) || 0), 0);
   const d7 = inR(7 * DAY, 0), d30 = inR(30 * DAY, 0), p7 = inR(14 * DAY, 7 * DAY), p30 = inR(60 * DAY, 30 * DAY);
-  const pays = ds.filter(d => d.map), gifts = ds.filter(d => !d.map);
   const donors = new Map(); for (const d of ds){ const k = d.from || 'Pilote'; const o = donors.get(k) || donors.set(k, { name:k, sum:0, n:0, last:0 }).get(k); o.sum += Number(d.amount) || 0; o.n++; o.last = Math.max(o.last, d.t); }
-  // paid maps: each payment adds its days after the end of the previous one
-  const paid = new Map();
-  for (const d of pays.slice().sort((a, b) => a.t - b.t)){ const k = d.map, o = paid.get(k) || paid.set(k, { map:k, name:d.mapName || k, until:0, sum:0, n:0 }).get(k);
-    o.until = Math.max(o.until, d.t) + (Number(d.days) || 0) * DAY; o.sum += Number(d.amount) || 0; o.n++; if (d.mapName) o.name = d.mapName; }
   const best = ds.reduce((m, d) => (Number(d.amount) || 0) > (m ? Number(m.amount) : 0) ? d : m, null);
   return { ds, total:sum(ds), s7:sum(d7), s30:sum(d30), sp7:sum(p7), sp30:sum(p30), n30:d30.length, n:ds.length, avg:ds.length ? sum(ds) / ds.length : 0, best,
-    pays:sum(pays), gifts:sum(gifts), npays:pays.length, ngifts:gifts.length, donors:[...donors.values()].sort((a, b) => b.sum - a.sum),
-    paid:[...paid.values()].sort((a, b) => b.until - a.until), active:[...paid.values()].filter(p => p.until > now).length,
+    donors:[...donors.values()].sort((a, b) => b.sum - a.sum),
     first:ds.length ? Math.min(...ds.map(d => d.t)) : 0 };
 }
 /* ---------- Maps: figures ---------- */
@@ -406,7 +396,7 @@ function mapFigures(){
   const wk = weeks(12, maps, born, () => 1);
   // total maps at the end of each week (maps without a date count from the start)
   const old = maps.filter(m => !born(m)).length, cum = Array.from({ length:12 }, (_, i) => old + maps.filter(m => born(m) && born(m) <= now - (11 - i) * WEEK).length);
-  return { maps, now, corps:corps.size, n7, n30, p30, wk, cum, quote:maps.filter(m => Number(m.maxOverride) > 10).length };
+  return { maps, now, corps:corps.size, n7, n30, p30, wk, cum };
 }
 /* ---------- Visits: figures ---------- */
 const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit' }).format(d);
@@ -422,7 +412,7 @@ function visitFigures(){
 }
 
 /* ---------- Screen ---------- */
-let TAB = ['over', 'dons', 'maps', 'demandes', 'visits'].includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('dons.tab', 'over'), FILTER = 'all', MAPQ = '';
+let TAB = ['over', 'dons', 'maps', 'demandes', 'visits'].includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('dons.tab', 'over'), MAPQ = '';
 function showTab(t){ TAB = t; store.set('dons.tab', t);
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t); }
@@ -453,7 +443,6 @@ function renderOverview(D, M, V){
       ${kpi(isk(D.s30), 'ISK reçus · 30 j', trend(D.s30, D.sp30))}
       ${kpi(isk(D.total), `ISK au total · ${D.n} don${D.n > 1 ? 's' : ''}`)}
       ${kpi(num(M.maps.length), 'cartes au total', `<i class="up">+${M.n7} cette semaine</i>`)}
-      ${kpi(num(D.active), 'cartes payantes actives')}
       ${V ? kpi(num(V.t), 'visites aujourd\'hui', trend(V.t, V.yest).replace('</i>', ' vs hier</i>')) : ''}
       ${V ? kpi(num(V.s7), 'visites · 7 j', trend(V.s7, V.sp7)) : ''}
     </div>
@@ -466,30 +455,28 @@ function renderOverview(D, M, V){
   $('#overview').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { showTab(b.dataset.go); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
 }
 function donHtml(d){
-  return `<div class="don"><b>${esc(d.from || 'Pilote')}${d.map ? '<span class="tag">carte</span>' : ''}</b><span class="amt">+${isk(Number(d.amount) || 0)}</span>
+  return `<div class="don"><b>${esc(d.from || 'Pilote')}</b><span class="amt">+${isk(Number(d.amount) || 0)}</span>
     <span class="when">${when(d.date)}</span><span></span>
-    ${d.reason ? `<span class="why">« ${esc(d.reason)} »</span><span></span>` : ''}${d.map ? `<span class="why">💳 carte de ${esc(d.mapName || d.map)} · ${d.days >= 1 ? Math.round(d.days * 10) / 10 + ' j' : Math.round((d.days || 0) * 24) + ' h'}</span>` : ''}</div>`;
+    ${d.reason ? `<span class="why">« ${esc(d.reason)} »</span><span></span>` : ''}</div>`;
 }
 function renderDons(D){
   $('#total').innerHTML = `${isk(D.total)} <small style="font-size:14px;color:var(--dim);font-weight:400">ISK</small>`;
   $('#totalNote').textContent = D.first ? `depuis le ${dshort(D.first)} · ${D.n} dons` : '100 derniers dons';
   $('#donStats').innerHTML = `<div class="kpis k3" style="margin-top:8px">${kpi(isk(D.s7), '7 jours', trend(D.s7, D.sp7))}${kpi(isk(D.s30), '30 jours', trend(D.s30, D.sp30))}${kpi(isk(D.avg), 'don moyen')}</div>
     <div class="kpis k3">${kpi(D.best ? isk(Number(D.best.amount)) : '—', D.best ? `record · ${esc(D.best.from || 'Pilote')}` : 'record')}${kpi(num(D.donors.length), 'donateurs')}${kpi(num(D.n30), 'dons · 30 j')}</div>
-    ${D.total ? `<div class="split" title="Paiements de carte / dons libres"><i style="width:${D.pays / D.total * 100}%;background:var(--wh)"></i><i style="width:${D.gifts / D.total * 100}%;background:var(--gold)"></i></div>
-    <div class="legend"><span style="--c:var(--wh)">Paiements de carte ${isk(D.pays)} (${D.npays})</span><span style="--c:var(--gold)">Dons libres ${isk(D.gifts)} (${D.ngifts})</span></div>` : ''}`;
+`;
   const wk = weeks(12, D.ds, d => d.t, d => Number(d.amount) || 0), lb = weekLabels(12);
   $('#donChart').innerHTML = `<h3>📊 ISK reçus par semaine <span class="r">12 semaines</span></h3>${barsHtml(wk, v => isk(v) + ' ISK', lb)}
     <div class="axis"><span>${lb[0].replace('sem. du ', '')}</span><span>cette semaine : <b class="gold">${isk(wk[11])} ISK</b></span></div>`;
   const top = D.donors.slice(0, 6), mx = top.length ? top[0].sum : 1;
   $('#donTop').innerHTML = `<h3>🏆 Meilleurs donateurs</h3>${top.length ? top.map(o => `<div class="hbar"><span>${esc(o.name)}</span><span class="tr"><i style="width:${Math.max(3, o.sum / mx * 100)}%"></i></span><span class="v">${isk(o.sum)} · ${o.n}×</span></div>`).join('') : '<div class="empty">Personne pour l\'instant.</div>'}`;
-  document.querySelectorAll('#donFilter [data-f]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.f === FILTER)); b.onclick = () => { FILTER = b.dataset.f; renderDons(D); }; });
-  const list = D.ds.slice().sort((a, b) => b.t - a.t).filter(d => FILTER === 'all' || (FILTER === 'pay' ? d.map : !d.map));
+  const list = D.ds.slice().sort((a, b) => b.t - a.t);
   $('#list').innerHTML = list.length ? list.map(donHtml).join('') : '<span class="note">Aucun don de ce type pour l\'instant.</span>';
 }
 /* ---------- Maps ---------- */
 function renderMaps(M, D){
   const box = $('#cartes');
-  if (!subs || !subs.maps){ box.hidden = true; $('#mapsPaid').hidden = true; $('#mapsList').hidden = true; return; }
+  if (!subs || !subs.maps){ box.hidden = true; $('#mapsList').hidden = true; return; }
   const lb = weekLabels(12);
   box.innerHTML = `<h3>🗺️ Cartes</h3>
     <div class="kpis k4">${kpi(num(M.maps.length), 'au total')}${kpi(num(M.n7), '7 jours')}${kpi(num(M.n30), '30 jours', trend(M.n30, M.p30))}${kpi(num(M.corps), 'corporations')}</div>
@@ -497,38 +484,21 @@ function renderMaps(M, D){
     <div class="axis"><span>${num(M.cum[0])}</span><span>aujourd'hui : <b class="gold">${num(M.cum[11])}</b></span></div>
     <h3 style="margin-top:12px">🆕 Créées par semaine</h3>${barsHtml(M.wk, v => v + ' carte(s)', lb)}
     <div class="axis"><span>${lb[0].replace('sem. du ', '')}</span><span>cette semaine : <b class="gold">${M.wk[11]}</b></span></div>
-    <p class="note" style="margin:10px 0 0">Gratuit jusqu'à 5 personnages par carte ; au-delà, 50 M ISK par semaine par bloc de 5. ${M.quote ? `${M.quote} carte(s) avec une limite sur devis.` : ''}</p>`;
+    <p class="note" style="margin:10px 0 0">Le site est entièrement gratuit, sans limite de personnages par carte.</p>`;
   box.hidden = false;
-  const now = Date.now(), act = D.paid.filter(p => p.until > now), past = D.paid.filter(p => p.until <= now);
-  const pb = $('#mapsPaid');
-  pb.innerHTML = `<h3>💳 Cartes payantes <span class="r">${act.length} active${act.length > 1 ? 's' : ''}</span></h3>
-    ${D.paid.length ? act.concat(past).slice(0, 20).map(p => { const left = (p.until - now) / DAY;
-      return `<div class="hist"><span><b style="color:var(--text)">${esc(p.name)}</b> <small>${isk(p.sum)} ISK · ${p.n} paiement${p.n > 1 ? 's' : ''}</small></span><span class="${left > 0 ? 'ok' : 'bad'}">${left > 0 ? (left >= 1 ? 'encore ' + Math.floor(left) + ' j' : 'encore ' + Math.round(left * 24) + ' h') : 'finie le ' + dshort(p.until)}</span></div>`; }).join('')
-      : '<div class="empty">Aucun paiement de carte dans les 100 derniers dons.</div>'}
-    <p class="note" style="margin:6px 0 0">D'après les dons avec un code Anoikis- (100 derniers dons).</p>`;
-  pb.hidden = false;
   const lst = $('#mapsList'), q = MAPQ.toLowerCase(), shown = M.maps.filter(m => !q || `${m.name} ${m.corp} ${m.code} ${m.uid}`.toLowerCase().includes(q));
   lst.innerHTML = `<h3>📋 Toutes les cartes <span class="r">${shown.length} / ${M.maps.length}</span></h3>
     <input type="search" id="mapQ" placeholder="Chercher un pilote, une corporation…" value="${esc(MAPQ)}" aria-label="Chercher une carte">
-    ${shown.length ? shown.slice(0, 80).map(m => { const p = D.paid.find(x => x.map === m.uid || x.name === m.name), left = p ? (p.until - now) / DAY : 0;
+    ${shown.length ? shown.slice(0, 80).map(m => {
       return `<div class="mapi"><div><div class="nm">${esc(m.name || m.uid)}</div>
         <div class="co">${esc(m.corp || 'corporation inconnue')}${m.code ? ' · code ' + esc(m.code) : ''}</div>
-        <div class="co">${m.created ? 'Créée le ' + when(Number(m.created)) : 'Carte ancienne'} · limite <b>${Number(m.maxOverride) > 10 ? m.maxOverride + ' persos (sur devis)' : '10 persos'}</b></div></div>
-        <div class="side">${p && left > 0 ? `<b>payée</b>encore ${Math.floor(left)} j` : 'gratuite'}<div style="margin-top:6px"><button class="small" data-max="${esc(m.uid)}">Limite</button></div></div></div>`; }).join('')
+        <div class="co">${m.created ? 'Créée le ' + when(Number(m.created)) : 'Carte ancienne'}</div></div>
+        </div>`; }).join('')
       + (shown.length > 80 ? `<p class="note">… et ${shown.length - 80} autre(s) : affinez la recherche.</p>` : '')
       : '<p class="note">Aucune carte ne correspond.</p>'}`;
   lst.hidden = false;
   const qi = $('#mapQ'); qi.oninput = () => { MAPQ = qi.value; const pos = qi.selectionStart; renderMaps(M, D); const n = $('#mapQ'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} };
 }
-$('#mapsList').addEventListener('click', async e => {
-  const b = e.target.closest('button[data-max]'); if (!b) return;
-  const m = (subs.maps || []).find(x => x.uid === b.dataset.max); if (!m) return;
-  const v = prompt(`Nombre de personnages autorisés sur la carte de ${m.name || m.uid} (10 = par défaut, plus = sur devis) :`, String(Number(m.maxOverride) || 10));
-  if (v === null) return;
-  const n = Math.round(Number(v)); if (!(n >= 1 && n <= 500)){ err('Nombre invalide (1 à 500).'); return; }
-  err(''); b.disabled = true;
-  try{ await api('/grant', { appKey:dev.appKey, uid:m.uid, maxOverride:n > 10 ? n : 0 }); await refreshList(); render(); }catch(x){ err(x.message); b.disabled = false; }
-});
 /* ---------- Guide visits ---------- */
 function renderVisits(V){
   const box = $('#visites'), more = $('#visitsMore');

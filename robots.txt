@@ -1,7 +1,10 @@
 User-agent: *
 Disallow: /admin/
-Disallow: /pay/
-Disallow: /v2/wallet/
+Disallow: /private-stats/
+Disallow: /dons/
+Disallow: /v3/wallet/
 Disallow: /home/
+Disallow: /map/
+Disallow: /pay/
 
 Sitemap: https://anoikistraveler.com/sitemap.xml

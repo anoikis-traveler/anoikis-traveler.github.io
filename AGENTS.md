@@ -1,0 +1,133 @@
+# Notes du dépôt : à lire en premier
+
+Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.io, redirigée) : carte partagée des wormholes d'EVE Online
+(**carte v3**, `/v3/`) et ses outils. Pas de build, pas de framework : HTML + JS « vanilla », servi tel quel par GitHub Pages.
+
+## Règles absolues (09/12/2026)
+- **Le site est entièrement gratuit.** Pas d'abonnement, pas d'offre payante, pas de limite de personnages, aucun outil réservé à un « palier ».
+  Les dons en ISK à Sava Yesh sont facultatifs et ne donnent aucun accès en plus. La publicité AdSense est la seule source de revenus.
+  Ne jamais réintroduire de tarif, de « pricing », d'essai gratuit ou de barrière d'accès payante, ni dans le code, ni dans les textes, ni dans le guide.
+- **Seule la v3 existe.** La v2 et la carte v1 ont été retirées du site le 09/12/2026 (branche `archive/v2` pour mémoire, jamais servie).
+  Aucun lien, texte ou fichier ne doit renvoyer vers `/v2/`. Les anciennes adresses `/map/`, `/regions/`, `/appraisal/`, `/pay/`, `/home/`
+  et `/guide/v1/` ne sont plus que de petites redirections vers la v3 (ou le guide).
+  Attention : `login.eveonline.com/v2/oauth` et `api.eve-scout.com/v2/` sont des adresses officielles d'EVE et d'EVE-Scout, pas notre v2 : les garder.
+- **Branches** : `main` = site officiel (GitHub Pages, chaque push sur `main` part en ligne). `test` = version de test des modifications à venir.
+  On travaille sur `test` ; on ne fusionne `test` dans `main` que quand le propriétaire le décide.
+
+## Déploiement
+- GitHub Pages sert la branche `main` à la racine : un push sur `main` = mise en ligne (1-2 min).
+- Pousser : `git -c push.negotiate=true push origin <branche>` (évite un « 413 » depuis un clone peu profond).
+- Si le push est refusé (le bot a poussé entre-temps) : `git pull --rebase origin <branche>` puis on repousse.
+- Cache des navigateurs : quand on change un `.js`/`.json` chargé avec `?v=N`, on incrémente `N` dans le HTML qui le charge.
+  GitHub Pages garde le HTML 10 min en cache : les cadres de la v3 (`jump-planner/?v=`, `pi-planner/?v=`, `appraisal/?v=`, `../mail/?v=`) s'incrémentent aussi.
+
+## Domaine anoikistraveler.com (06/12/2026)
+- Acheté chez Cloudflare Registrar (zone `anoikistraveler.com`). DNS « DNS only » (pas de proxy, sinon le certificat
+  GitHub échoue) : A 185.199.108-111.153, AAAA 2606:50c0:8000-8003::153, CNAME `www` → anoikis-traveler.github.io, TXT `_github-pages-challenge-anoikis-traveler`
+  (domaine vérifié par l'organisation GitHub : ne pas supprimer). Fichier `CNAME` à la racine du dépôt : `anoikistraveler.com`.
+- Applications EVE (developers.eveonline.com, une seule adresse de retour chacune) : « moi » (`6b55e548…`, site) → `https://anoikistraveler.com/`,
+  « Anoikis Fitting » (`5a46c9a7…`) → `https://anoikistraveler.com/fitting/`. L'appli Dons (`1bce6c60…`, autre compte EVE) → `https://anoikistraveler.com/dons/`.
+- Workers Cloudflare `petit-poucet`, `anoikis-live`, `petit-poucet-dons` : variable `ALLOWED_ORIGIN` =
+  `https://anoikis-traveler.github.io,https://anoikistraveler.com,https://www.anoikistraveler.com` (ajouter l'adresse de la version de test si elle doit parler aux serveurs).
+- Serveur de la carte `anoikis-live` (dépôt privé) : `FREE_MODE = true`, variable `FREE_MAX` = `100000` (pas de limite de personnages en pratique).
+
+## Arborescence
+- `index.html` accueil (présente la v3 ; redirige les retours de connexion EVE selon le préfixe du `state`, voir plus bas)
+- `guide/` guide de la v3 (4 langues, captures dans `/img/home/`)
+- `v3/` la carte (`index.html`, `galaxy.js`, `galaxy-data.js`, widgets `*-widget.js`, `i18n.js`, `anoikis-roll.html`) et ses outils :
+  `appraisal/`, `asset-route/`, `buy-to-reprocess/`, `contracts/`, `jump-planner/`, `max-buy/`, `pi-planner/`, `trade-routes/`, `wallet/`, `wh-residents/`
+- `fitting/`, `mail/` outils à part · `dons/` appli du propriétaire (PWA) · `admin/`, `private-stats/` pages du propriétaire · `privacy/`
+- `appraisal/data/` et `regions/data/` : **données** utilisées par les outils v3 (types, portes, systèmes, régions) — ne pas supprimer.
+- `tools/wh-residency/update.py` + `.github/workflows/wh-residents.yml` : le bot met à jour `v3/wh-residents/data/residents.json`
+  chaque lundi à 04:23 UTC (commits « WH residents: data update »). On ne modifie pas ces fichiers de données à la main.
+
+## Règles du site
+- Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js">` juste après `<body>`), sauf sur l'accueil et la v3 qui ont leur propre barre.
+  `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
+- Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
+  - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=25`).
+  - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
+- Connexions EVE (SSO) et réglages restent dans le `localStorage` du navigateur ; le serveur de la carte garde la carte partagée et les positions.
+- `site.json` : `clientId` SSO, worker Cloudflare, Firebase. Clés publiques côté client, à ne pas changer sans raison.
+- Persos du propriétaire du site : cloporte, Sava Yesh, Calimeroombrageux, le bourdon (`SITE_CHARS` = identifiants EVE dans `v3/index.html`,
+  `OWNERS` dans `site-nav.js` et `v3/gate.js`, `SITE_OWNERS` dans `v3/appraisal/app.js`, `STATS_VIEWERS` dans `anoikis-live`). Un perso ajouté ou retiré : changer toutes ces listes.
+  Ils ont le menu ADMIN de la v3, la vue globale des chaînes, le portefeuille (`/v3/wallet/`, seule page encore protégée par `v3/gate.js`) et l'explorateur de région du prix d'achat max.
+
+## Retours de connexion EVE (`index.html`, racine)
+- `redirect_uri` = racine du site. Le préfixe du `state` dit où renvoyer : `m3` → `v3/`, `a3` → `v3/appraisal/` (aussi utilisé par asset route et wallet),
+  `p3` → `v3/pi-planner/`, `ml` → `mail/`, `ad` → `admin/`, `ps` → `private-stats/`. Anciens préfixes `rv`/`rg` et anciens liens `?…`/`#config=` → `v3/`. `?demo` → `v3/?demo`.
+
+## Google Search Console
+- Fichiers de vérification `googledc1d30a36613b139.html` à la racine et dans `guide/`. **Ne jamais les supprimer**.
+- `sitemap.xml` (pages publiques de la v3, du guide, fitting, mail, confidentialité) et `robots.txt` (exclut admin, private-stats, dons, wallet, et les redirections).
+  Un nouvel outil = une ligne dans `sitemap.xml` (et mettre à jour `lastmod` des pages modifiées).
+
+## Page d'accueil
+- `index.html` présente **uniquement la v3**. Pas de `site-nav.js`. Liens : Discord, Guide, Ouvrir la carte, Demander une carte (`/v3/?request-map`).
+- Visage animé `img/home/face.mp4` (+ `face.jpg`), captures `img/home/galaxy.jpg`, `chain.jpg`, `route.jpg`, `jumps.jpg` (démo v3, 1600×900), aussi utilisées par le guide.
+- Une fonction ajoutée ou retirée de la v3 = mettre à jour les cartes de l'accueil **et** le guide (4 langues).
+
+## Guide (`guide/index.html`, refait le 09/12/2026)
+- Une seule page, sections : démarrer, l'écran, carte de chaîne, galaxie, cartes et partage, intel, roll, trajets, marché et industrie, fitting et mail, données, FAQ.
+- Anglais dans le HTML (pour Google), `T.fr/de/es` en bas de page avec les mêmes clés que `data-i18n`. Ne décrire que ce qui existe vraiment dans la v3.
+- Charge `site-nav.js` (bannière + compteur d'audience) et `/visit.js` (beacon de visite).
+
+## Publicité Google AdSense (compte ca-pub-9320427071067417)
+- Tout est dans `/ads.js` (`?v=5`) : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
+  Emplacements : `[data-ad="home"]` (accueil), `#adZone` `[data-ad="v3"]` (v3, fixe en bas à gauche), `[data-ad="tool"]` (mail, jump planner, asset route, appraisal, PI planner, WH residents).
+- Règles AdSense : pas de rafraîchissement des annonces, pas d'annonces automatiques sur la v3, consentement UE via le message RGPD d'AdSense.
+- Page `privacy/` (4 langues) liée en pied de l'accueil, du guide et de la v3.
+
+## Planificateur de sauts (`v3/jump-planner/jp.js`) : à savoir
+- **Règle absolue** : un trajet de gate à gate reste en high-sec (`!HS[v]` dans `plan()`). Ne jamais l'assouplir.
+- Un JF ou un black ops peut **sauter depuis** n'importe quel système high-sec mais jamais **arriver** en high-sec par saut (`prepare()`, tableau `SRC`).
+- `alternative()` propose l'encadré orange avec au plus `alt` gates (6 par défaut) : moins de sauts (`why = 'jumps'`), sinon au moins `FUEL_MIN` (40 %)
+  d'isotopes en moins (`why = 'fuel'`), chaque gate en plus devant faire gagner au moins `GATE_MIN` (5 %). « Moins de sauts » n'est retenu que s'il ne
+  finit pas avec plus de fatigue et ne coûte pas plus de `FEWER_FUEL_MAX` (5 %) d'isotopes en plus.
+- Test hors navigateur : extraire `prepare/plan/legs/alternative` de `jp.js` et les lancer avec Node sur `systems.json` et `gates.json`.
+
+## Route des assets (`v3/asset-route/route.js` et widget `v3/asset-route-widget.js`)
+- « Systèmes autorisés » (`CFG.sec` dans `route.cfg`) : `hs` (défaut), `ls`, `ns`, cumulatifs. L'espace wormhole est toujours exclu.
+- Volumes emballés de `appraisal/data/types.json` (vaisseaux et modules montés exclus du volume), valeur estimée aux prix moyens ESI `/markets/prices/`.
+- Systèmes (`CFG.skipSys`) et stations (`CFG.skipStations`) décochés sortent de la route.
+
+## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
+- Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).
+- `match()` associe les ventes les moins chères d'une station aux achats les plus hauts d'une autre, unité par unité. `checkTop()` vérifie les meilleures routes.
+
+## Son et voix (`site-nav.js`)
+- Web Speech API, phrases en 4 langues selon `at.lang`. `localStorage` `at.voice` (`"mute"` = coupé), `at.voice.vol`. `?voice=0` / `?voice=1`.
+- Tout nouveau son respecte `window.atSoundOn()` et `window.atVolume()`. Un nouvel envoi de destination vers EVE appelle `window.atVoice('sent' | 'waypoint' | 'fail', nom)`.
+
+## Appli Dons ISK (`dons/`, PWA du propriétaire)
+- Worker `petit-poucet-dons` (`config.json`) : endpoints `/stats`, `/subs`, `/donations`, `/check`, `/test`, `/register`, `/subscribe`, `/vapid`, `/decide`.
+  Clé du téléphone : `localStorage` `dons.dev` (ne pas renommer). Onglets Aperçu · Dons · Cartes · Demandes · Visites.
+- Onglet « Demandes » : les demandes de carte envoyées depuis la v3 (« Request a map »), à accepter ou refuser ; notifications via `dons/map-request-push.js`.
+- Visites : beacon `/hit` (`{lang, isNew}`, une fois par navigateur et par jour, clé `at.counted` ; `at.nocount` exclut le téléphone du propriétaire),
+  envoyé par `/visit.js` (accueil, guide, v3, PI planner).
+- Appli Android (TWA, projet `Desktop\Android studio\DonsISK` sur le PC du propriétaire) : `/.well-known/assetlinks.json` déclare la clé de signature ;
+  `_config.yml` (`include: [".well-known"]`) fait publier ce dossier.
+
+## Carte v3 : repères techniques
+- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/index.html` (3.0 du 09/12/2026) : à augmenter à chaque mise à jour.
+- Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
+  bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
+- Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
+  scopes `esi-search.search_structures.v1` et `esi-universe.read_structures.v1`) ; kills zKillboard en direct ; pilotes de la carte.
+- Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
+- Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
+  `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
+- Notes (`localStorage` `anoikis.notes`) et post-its (personnels ou pour toute la carte).
+- Certification des résidents WH : la v3 n'affiche pas encore les holders certifiés sur la carte (à porter si besoin).
+
+## Promotion
+- Vidéo Reddit (30/11/2026) : pages filmées avec Playwright, voix off Kokoro, musique synthétisée en Python, montage ffmpeg.
+  Démo de la carte : bloquer les `setTimeout` scriptés, couper « Follow me » et ralentir le temps de la page pendant la capture.
+
+## En cours
+- Branche `test` : nettoyage « site gratuit, v3 seule » et nouveau guide (09/12/2026), en attente de validation avant fusion dans `main`.
+
+_Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

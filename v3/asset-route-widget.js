@@ -1,6 +1,6 @@
 /* =====================================================================
    ANOIKIS TRAVELER · WIDGET « ASSET ROUTE » (dock gauche)
-   Reprend la page v2/asset-route : toutes les stations NPC où le personnage
+   Reprend la page v3/asset-route : toutes les stations NPC où le personnage
    a des biens, et le trajet le plus court pour passer par toutes,
    en high-sec seulement par défaut, région par région ou tout d'un coup.
    - personnages et connexion : ceux de la carte (window.AnoikisBridge)

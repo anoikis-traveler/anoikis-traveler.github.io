@@ -1101,7 +1101,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       <ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#f2a74b" stroke-width="1.6" transform="rotate(-28 20 20)"/>
       <circle cx="20" cy="20" r="7" fill="url(#lgG)"/><circle cx="20" cy="20" r="2.4" fill="#03050a"/></svg>
     <div class="bt">
-      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v2.3</span></h1>
+      <h1>Anoikis <b>Traveler</b> <span class="ver" id="appVersion" title="Map version">v3.0</span></h1>
       <span class="sync" id="syncState" title="Sharing status">Local map</span>
     </div>
   </div>
@@ -1150,10 +1150,10 @@ body::after{bottom:var(--ads-clearance,0px)}
   <div class="hgroup hmenu" data-menu="admin" id="adminMenu" hidden>
     <div class="hb"><button type="button" id="adminToggle" aria-expanded="false" aria-controls="hm-admin">ADMIN</button></div>
     <div class="hm-pop" id="hm-admin" hidden>
-      <button type="button" data-window="globalChainWidget" aria-expanded="false" hidden>Vue globale</button>
-      <button type="button" data-admin-action="btnAccess" hidden>Accès et administration des cartes</button>
-      <button type="button" data-admin-action="btnSetup">Paramètres</button>
-      <button type="button" data-admin-action="btnClear" class="danger" hidden>Effacer la carte</button>
+      <button type="button" data-window="globalChainWidget" aria-expanded="false" hidden>Global view</button>
+      <button type="button" data-admin-action="btnAccess" hidden>Map access and admin</button>
+      <button type="button" data-admin-action="btnSetup">Settings</button>
+      <button type="button" data-admin-action="btnClear" class="danger" hidden>Clear map</button>
     </div>
   </div>
 
@@ -1176,31 +1176,31 @@ body::after{bottom:var(--ads-clearance,0px)}
 
 <main class="stage" id="stage">
 
-  <aside class="dock" id="dockLeft" data-dock="left" aria-label="Outils de la carte">
-    <button type="button" id="toolsToggle" aria-expanded="true" aria-controls="toolMenu"><span aria-hidden="true">☰</span><span class="tools-label"> Outils</span></button>
+  <aside class="dock" id="dockLeft" data-dock="left" aria-label="Map tools">
+    <button type="button" id="toolsToggle" aria-expanded="true" aria-controls="toolMenu"><span aria-hidden="true">☰</span><span class="tools-label"> Tools</span></button>
     <nav id="toolMenu" aria-label="Widgets">
-        <div class="tool-group" role="group" aria-label="Carte"><h2>Carte</h2>
-<button type="button" data-window="selection" aria-expanded="false">Système sélectionné</button>
+        <div class="tool-group" role="group" aria-label="Map"><h2>Map</h2>
+<button type="button" data-window="selection" aria-expanded="false">Selected system</button>
 <button type="button" data-window="sigs" aria-expanded="false">Signatures</button>
-<button type="button" data-window="hubs" aria-expanded="false">Thera et Turnur</button>
-<button type="button" data-window="legend" aria-expanded="false">Légende</button>
+<button type="button" data-window="hubs" aria-expanded="false">Thera &amp; Turnur</button>
+<button type="button" data-window="legend" aria-expanded="false">Legend</button>
         </div>
         <div class="tool-group" role="group" aria-label="Intel"><h2>Intel</h2>
-<button type="button" data-window="activity" aria-expanded="false">Activité</button>
-<button type="button" data-window="intel" aria-expanded="false">Alarmes intel</button>
-<button type="button" data-window="pilots" aria-expanded="false">Pilotes</button>
-<button type="button" data-window="probers" aria-expanded="false">Sondeurs</button>
-<button type="button" data-window="residents" aria-expanded="false">Résidents WH</button>
-<button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Registre des résidents</button>
+<button type="button" data-window="activity" aria-expanded="false">Activity</button>
+<button type="button" data-window="intel" aria-expanded="false">Intel alarm</button>
+<button type="button" data-window="pilots" aria-expanded="false">Pilots</button>
+<button type="button" data-window="probers" aria-expanded="false">Top probers</button>
+<button type="button" data-window="residents" aria-expanded="false">WH residents</button>
+<button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Residents register</button>
         </div>
-        <div class="tool-group" role="group" aria-label="Outils"><h2>Outils</h2>
-<button type="button" data-window="roll" aria-expanded="false">Calculateur de roll</button>
-<button type="button" data-window="jp" aria-expanded="false">Planificateur de sauts</button>
+        <div class="tool-group" role="group" aria-label="Tools"><h2>Tools</h2>
+<button type="button" data-window="roll" aria-expanded="false">Roll calculator</button>
+<button type="button" data-window="jp" aria-expanded="false">Jump planner</button>
 <button type="button" data-window="assets" aria-expanded="false">Assets</button>
 <button type="button" data-window="trade" aria-expanded="false">Trade hubs</button>
-<button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Appraisal: paste any item list, get Jita, Amarr, Dodixie, Rens or Hek values (full screen)">Estimation des prix</button>
-<button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">Planificateur PI</button>
-<button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail for all your characters (full screen)">Courrier EVE</button>
+<button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Appraisal: paste any item list, get Jita, Amarr, Dodixie, Rens or Hek values (full screen)">Appraisal</button>
+<button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">PI planner</button>
+<button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail for all your characters (full screen)">EVE mail</button>
 <button type="button" data-window="notes" aria-expanded="false">Notes</button>
         </div>
     </nav>
@@ -1314,8 +1314,8 @@ body::after{bottom:var(--ads-clearance,0px)}
         <div class="w-body"><div id="selBody" class="empty">Click a system or a connection on the map.</div></div>
       </section>
       <section class="widget window-wide" data-wid="roll" id="rollWidget">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the roll calculator (arrow keys)" title="Drag to reorder">⠿</button><h2>Roll calculator</h2><button type="button" class="w-set" id="rollFull" aria-pressed="true">Réduire</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the roll calculator"><span class="chev">▾</span></button></div>
-        <div class="w-body"><iframe id="rollFrame" title="Calculateur de roll" src="anoikis-roll.html?embed=1&v=5" loading="lazy"></iframe></div>
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the roll calculator (arrow keys)" title="Drag to reorder">⠿</button><h2>Roll calculator</h2><button type="button" class="w-set" id="rollFull" aria-pressed="true">Reduce</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the roll calculator"><span class="chev">▾</span></button></div>
+        <div class="w-body"><iframe id="rollFrame" title="Roll calculator" src="anoikis-roll.html?embed=1&v=5" loading="lazy"></iframe></div>
       </section>
       <section class="widget" data-wid="activity" id="actWidget">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Activity panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">14</span><h2>Activity</h2><span class="w-meta" id="actMeta" title="Most active system around you"></span><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Activity panel"><span class="chev">▾</span></button></div>
@@ -1618,8 +1618,8 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '2.3';         // à augmenter à chaque mise à jour du fichier
-const APP_DATE = '07/12/2026';
+const APP_VERSION = '3.0';         // à augmenter à chaque mise à jour du fichier
+const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
 const SSO = 'https://login.eveonline.com/v2/oauth';
@@ -5780,7 +5780,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
   const toggle = document.getElementById('rollFull');
   function syncRollSize() {
     const expanded = widget.classList.contains('window-wide');
-    toggle.textContent = expanded ? 'Réduire' : 'Agrandir';
+    toggle.textContent = expanded ? 'Reduce' : 'Expand';
     toggle.setAttribute('aria-pressed', String(expanded));
     frame.contentDocument?.documentElement?.classList.toggle('embedded', !expanded);
   }
@@ -6034,7 +6034,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
     stage.classList.toggle('tools-collapsed', collapsed);
     menu.hidden = collapsed;
     toggle.setAttribute('aria-expanded', String(!collapsed));
-    toggle.setAttribute('aria-label', collapsed ? 'Afficher les outils' : 'Masquer les outils');
+    toggle.setAttribute('aria-label', collapsed ? 'Show the tools' : 'Hide the tools');
     requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   }
 

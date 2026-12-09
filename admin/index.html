@@ -34,20 +34,16 @@ tr.hist td{background:#0b1120}
     <div class="kpis" id="kpis"></div>
     <h2>Every map <button type="button" id="bRefresh" style="float:right">Refresh</button></h2>
     <div class="card" style="padding:6px 10px"><table id="maps"></table></div>
-    <h2>Payments waiting for a map</h2>
-    <div class="card" id="pending"></div>
   </div>
 </main>
 <script>
 const $ = s => document.querySelector(s);
 const SSO = 'https://login.eveonline.com/v2/oauth';
 const ROOT = location.origin + location.pathname.replace(/admin\/(index\.html)?$/, '');
-let site = {}, ws = null, seq = 0, data = null, sortK = 'until', open = new Set(); const wait = new Map();
+let site = {}, ws = null, seq = 0, data = null, sortK = 'seen'; const wait = new Map();
 const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
-const isk = n => (Math.round(n / 1e5) / 10).toLocaleString() + ' M';
 const when = t => t ? new Date(t).toLocaleString(undefined, { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
-const left = ms => { if (ms <= 0) return 'ended'; const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5); return d ? `${d} d ${h} h` : `${h} h ${Math.floor(ms % 36e5 / 6e4)} min`; };
 
 async function login(){
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -69,40 +65,22 @@ function connect(access){
 }
 async function load(){
   data = (await send({ op:'adminMaps' })).data;
-  const now = data.now, maps = data.maps, paid = maps.filter(m => m.paidUntil && m.paidUntil > now);
-  $('#kpis').innerHTML = `<div class="kpi"><b>${maps.length}</b>maps</div><div class="kpi"><b>${paid.length}</b>paid now</div>
-    <div class="kpi"><b>${maps.reduce((s, m) => s + m.members, 0)}</b>characters invited in all</div><div class="kpi"><b>${data.freeMax}</b>free characters per map</div>
-    <div class="kpi"><b>${data.pending.length}</b>payments waiting</div><div class="kpi"><b style="font-size:15px">${data.status ? when(data.status.t) : '—'}</b>last wallet check</div>`;
+  const maps = data.maps;
+  $('#kpis').innerHTML = `<div class="kpi"><b>${maps.length}</b>maps</div>
+    <div class="kpi"><b>${maps.reduce((s, m) => s + m.members, 0)}</b>characters invited in all</div><div class="kpi"><b>∞</b>characters per map (the site is free)</div>`;
   render();
-  $('#pending').innerHTML = data.pending.length ? `<table><tr><th>Date</th><th>From</th><th>Amount</th><th>Reason</th></tr>${data.pending.map(p => `<tr><td>${when(p.date)}</td><td>${esc(p.from || p.fromId)}</td><td class="n">${isk(p.amount)}</td><td><code>${esc(p.reason)}</code>${p.note ? `<div class="dim">${esc(p.note)}</div>` : ''}</td></tr>`).join('')}</table><p class="dim" style="margin:8px 0 0">Assign them from the <a href="../pay/" style="color:var(--accent)">/pay/</a> page (Sava Yesh).</p>` : '<span class="dim">Nothing waiting.</span>';
 }
 function render(){
-  const now = data.now, key = { name:m => m.name.toLowerCase(), members:m => -m.members, max:m => -(m.max ?? 1e9), until:m => m.site ? -2e15 : -(m.paidUntil || 0), seen:m => -(m.lastSeen || 0) }[sortK];
+  const key = { name:m => m.name.toLowerCase(), members:m => -m.members, seen:m => -(m.lastSeen || 0) }[sortK] || (m => -(m.lastSeen || 0));
   const maps = data.maps.slice().sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
   const th = (k, t) => `<th data-k="${k}">${t}${sortK === k ? ' ▾' : ''}</th>`;
-  let html = `<tr>${th('name', 'Map (owner)')}${th('members', 'Characters on it')}${th('max', 'Allowed')}<th>Plan</th>${th('until', 'Paid until')}<th>Time left</th>${th('seen', 'Last activity')}<th>Payments</th></tr>`;
+  let html = `<tr>${th('name', 'Map (owner)')}${th('members', 'Characters on it')}${th('seen', 'Last activity')}</tr>`;
   for (const m of maps){
-    const active = m.paidUntil && m.paidUntil > now, over = m.max != null && m.members > m.max;
-    html += `<tr><td><b>${esc(m.name)}</b><div class="dim" style="font-size:11.5px">${m.owner}</div></td>
-      <td class="n${over ? ' bad' : ''}">${m.members}</td><td class="n">${m.site ? '∞' : m.max}</td>
-      <td>${m.site ? '<span class="ok">site owner · free, no limit</span>' : active ? `<span class="ok">paid · up to ${m.paidMax}</span>` : m.paidUntil ? '<span class="warn">paid plan ended</span>' : '<span class="dim">free tier</span>'}</td>
-      <td>${m.site ? '—' : when(m.paidUntil)}</td><td class="${active && m.paidUntil - now < 3 * 864e5 ? 'warn' : ''}">${m.site ? '—' : m.paidUntil ? left(m.paidUntil - now) : '—'}</td>
-      <td>${when(m.lastSeen)}</td><td>${m.pays ? `<button type="button" data-h="${m.owner}">${open.has(m.owner) ? 'Hide' : 'History'} (${m.pays})</button>` : '<span class="dim">none</span>'}</td></tr>`;
-    if (open.has(m.owner)) html += `<tr class="hist"><td colspan="8" id="h-${m.owner}"><span class="dim">Loading…</span></td></tr>`;
+    html += `<tr><td><b>${esc(m.name)}</b>${m.site ? ' <span class="ok">· site map</span>' : ''}<div class="dim" style="font-size:11.5px">${m.owner}</div></td>
+      <td class="n">${m.members}</td><td>${when(m.lastSeen)}</td></tr>`;
   }
   $('#maps').innerHTML = html;
   $('#maps').querySelectorAll('th[data-k]').forEach(t => t.onclick = () => { sortK = t.dataset.k; render(); });
-  $('#maps').querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const o = b.dataset.h; open.has(o) ? open.delete(o) : open.add(o); render(); });
-  for (const o of open) loadHistory(o);
-}
-async function loadHistory(o){
-  const box = document.getElementById('h-' + o); if (!box) return;
-  try{
-    const d = (await send({ op:'payHistory', owner:o })).data, total = d.pays.reduce((s, p) => s + p.amount, 0);
-    box.innerHTML = `<b>Payments of ${esc(d.name)}</b> <span class="dim">· ${d.pays.length} · ${isk(total)} ISK in all</span>
-      <table style="margin-top:6px"><tr><th>Date</th><th>Paid by</th><th>Amount</th><th>Reason</th><th>For</th><th>Weeks</th><th>Map paid until</th></tr>
-      ${d.pays.map(p => `<tr><td>${when(p.date)}</td><td>${esc(p.from || p.fromId)}</td><td class="n">${isk(p.amount)}</td><td><code>${esc(p.reason)}</code></td><td>${p.max} characters</td><td class="n">${p.weeks}</td><td>${when(p.until)}</td></tr>`).join('')}</table>`;
-  }catch(e){ box.innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
 }
 (async function init(){
   site = await (await fetch('../site.json', { cache:'no-store' })).json();

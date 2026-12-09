@@ -60,14 +60,12 @@ main{max-width:1180px}
 <h2>Wallet de Sava Yesh</h2>
 <p id="coverage" class="dim"></p>
 <dl id="wallet-metrics" class="metrics"></dl>
-<h3>Encaissements sur quatre semaines glissantes</h3>
-<p class="dim">Paiements crédités, regroupés à la date du transfert. Une semaine incomplète pour les dons reste sans barre.</p>
-<div class="legend"><b>Dons</b><b class="paid">Paiements crédités</b></div>
+<h3>Dons sur quatre semaines glissantes</h3>
+<p class="dim">Dons regroupés à la date du transfert. Une semaine incomplète reste sans barre.</p>
+<div class="legend"><b>Dons</b></div>
 <div class="chart" id="cash-chart"></div>
 <details><summary>Dons récents · 100 maximum</summary>
 <div class="scroll"><table><thead><tr><th>Date</th><th>Donateur (ID EVE)</th><th class="number">Montant</th><th>Motif</th></tr></thead><tbody id="donations"></tbody></table></div></details>
-<details><summary>Paiements des cartes · 100 maximum</summary>
-<div class="scroll"><table><thead><tr><th>Date</th><th>Émetteur</th><th class="number">Montant</th><th>Carte</th><th>État</th><th>Motif</th></tr></thead><tbody id="payments"></tbody></table></div></details>
 </section>
 <section class="card">
 <h2>Ouverture et fréquentation des cartes</h2>
@@ -76,8 +74,8 @@ main{max-width:1180px}
 <p id="map-coverage" class="dim"></p>
 <dl id="map-metrics" class="metrics"></dl>
 <label for="map-filter">Filtrer les cartes</label>
-<select id="map-filter"><option value="all">Toutes</option><option value="free">Accès gratuit sans extension active</option><option value="freeVisited">Cartes gratuites visitées</option><option value="freeOwner">Cartes gratuites visitées par le propriétaire</option><option value="recent">Cartes visitées sur 30 jours</option><option value="visited">Cartes visitées depuis le début du suivi</option><option value="soon">Extensions à échéance sous 7 jours</option><option value="paid">Extension payée active</option><option value="unopened">Aucune ouverture enregistrée</option></select>
-<div class="scroll"><table><thead><tr><th>Carte et visiteurs</th><th>Offre</th><th>Création</th><th>Dernière ouverture par le propriétaire</th><th>Dernière ouverture</th><th class="number">Personnages distincts</th><th class="number">Hors propriétaire</th><th class="number">Sur 7 j</th><th class="number">Sur 30 j</th><th class="number">En ligne</th><th class="number">Connexions</th><th class="number">Capacité</th><th>Échéance de l’extension</th></tr></thead><tbody id="maps"></tbody></table></div>
+<select id="map-filter"><option value="all">Toutes</option><option value="recent">Cartes visitées sur 30 jours</option><option value="visited">Cartes visitées depuis le début du suivi</option><option value="unopened">Aucune ouverture enregistrée</option></select>
+<div class="scroll"><table><thead><tr><th>Carte et visiteurs</th><th>Création</th><th>Dernière ouverture par le propriétaire</th><th>Dernière ouverture</th><th class="number">Personnages distincts</th><th class="number">Hors propriétaire</th><th class="number">Sur 7 j</th><th class="number">Sur 30 j</th><th class="number">En ligne</th><th class="number">Connexions</th></tr></thead><tbody id="maps"></tbody></table></div>
 <h3>Ouvertures de cartes par semaine UTC</h3>
 <p id="weekly-coverage" class="dim"></p>
 <div class="legend"><b>Cartes visitées</b><b class="paid">Visitées par leur propriétaire</b></div>
@@ -132,7 +130,7 @@ function connect(){
 }
 function clearDashboard(){
   $('dashboard').hidden = true; $('login').hidden = false; mapData = null;
-  for (const id of ['audience','audience-coverage','wallet-metrics','map-metrics','cash-chart','donations','payments','maps','coverage','free-mode','map-coverage','weekly-coverage','opening-chart']) $(id).replaceChildren();
+  for (const id of ['audience','audience-coverage','wallet-metrics','map-metrics','cash-chart','donations','maps','coverage','free-mode','map-coverage','weekly-coverage','opening-chart']) $(id).replaceChildren();
 }
 function element(tag, value){
   const node = document.createElement(tag); node.textContent = value; return node;
@@ -157,11 +155,11 @@ function table(id, rows, numeric, columns){
   }
 }
 function chart(weeks){
-  const limit = Math.max(1,...weeks.flatMap(w => [w.donations || 0,w.credited]));
+  const limit = Math.max(1,...weeks.map(w => w.donations || 0));
   const rows = weeks.map(week => {
     const row = document.createElement('div'); row.className = 'week';
     const series = document.createElement('div'); series.className = 'series';
-    [[week.donations,'Dons',''],[week.credited,'Paiements crédités','paid']].forEach(([value,label,cls]) => {
+    [[week.donations,'Dons','']].forEach(([value,label,cls]) => {
       const track = document.createElement('div'); track.className = 'track'; track.setAttribute('aria-hidden','true');
       if (value !== null){
         const bar = document.createElement('span'); bar.className = cls; bar.style.width = (100 * value / limit) + '%'; track.append(bar);
@@ -235,27 +233,19 @@ function render(data){
     const counts = data.audience?.[key];
     return [label,counts?.day || 0,counts?.week || 0,counts?.month || 0];
   }),[1,2,3],4);
-  $('coverage').textContent = data.sampledAt ? 'Wallet synchronisé le ' + when(data.sampledAt) + '. Journal consulté depuis le ' + when(data.oldest) + '.' : 'Aucun relevé du wallet disponible. Sava Yesh peut le lier sur la page Payments.';
-  metrics('wallet-metrics', [['Dons dans le journal consulté',isk(summary.donations)],['Paiements crédités sur 30 j',isk(summary.credited30)],['En attente · '+summary.pendingCount+' paiements',isk(summary.pending)]]);
-  const active = maps.filter(m => m.paidUntil > data.now);
-  const free = maps.filter(m => m.free && !(m.paidUntil > data.now));
-  $('free-mode').textContent = data.freeMode ? 'Le site est en mode gratuit. Une extension payée peut augmenter la capacité d’une carte.' : '';
+  $('coverage').textContent = data.sampledAt ? 'Wallet synchronisé le ' + when(data.sampledAt) + '. Journal consulté depuis le ' + when(data.oldest) + '.' : 'Aucun relevé du wallet disponible.';
+  metrics('wallet-metrics', [['Dons dans le journal consulté',isk(summary.donations)]]);
+  $('free-mode').textContent = 'Le site est entièrement gratuit : aucune limite de personnages par carte.';
   $('map-coverage').textContent = 'Les ouvertures individuelles sont suivies depuis le 1er décembre 2026.';
   mapMetrics([
     ['Cartes existantes',maps.length,'all'],
-    ['Cartes gratuites sans extension',free.length,'free'],
-    ['Cartes gratuites visitées depuis le début du suivi',free.filter(m => m.visitors > 0).length,'freeVisited'],
-    ['Cartes gratuites visitées par leur propriétaire',free.filter(m => m.ownerLastSeen).length,'freeOwner'],
     ['Cartes sans ouverture enregistrée',maps.filter(m => !m.visitors).length,'unopened'],
     ['Personnages distincts sur 30 j',users.recent,'recent'],
-    ['Personnages distincts enregistrés',users.all_pilots,'visited'],
-    ['Extensions payées actives',active.length,'paid'],
-    ['Extensions à échéance sous 7 j',active.filter(m => m.paidUntil <= data.now + 7 * 864e5).length,'soon']
+    ['Personnages distincts enregistrés',users.all_pilots,'visited']
   ]);
   if (data.openingWeeks) openingsChart(data.openingWeeks,data.dailySince);
   chart(data.weeks);
   table('donations',data.donations.map(d => [when(d.date),d.sender,isk(d.amount),d.reason || '—']),[2],4);
-  table('payments',data.payments.map(d => [when(d.date),d.sender,isk(d.amount),d.map,d.status,d.reason || '—']),[2],6);
   mapData = {maps, now:data.now};
   renderMaps();
 }
@@ -264,18 +254,13 @@ function renderMaps(){
   const {maps, now} = mapData;
   const filter = $('map-filter').value;
   $('map-metrics').querySelectorAll('[data-filter]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.filter === filter)));
-  const paid = m => m.paidUntil > now;
-  const free = m => m.free && !paid(m);
-  const filtered = maps.filter(m => filter === 'all' ||
-    (filter === 'free' && free(m)) || (filter === 'freeVisited' && free(m) && m.visitors) ||
-    (filter === 'freeOwner' && free(m) && m.ownerLastSeen) || (filter === 'recent' && m.recent) ||
-    (filter === 'visited' && m.visitors) || (filter === 'soon' && paid(m) && m.paidUntil <= now + 7 * 864e5) ||
-    (filter === 'paid' && paid(m)) || (filter === 'unopened' && !m.visitors));
+  const filtered = maps.filter(m => filter === 'all' || (filter === 'recent' && m.recent) ||
+    (filter === 'visited' && m.visitors) || (filter === 'unopened' && !m.visitors));
   table('maps',filtered.sort((a,b) => b.recent - a.recent || a.name.localeCompare(b.name)).map(m => [
-    visitorDetails(m),m.site ? 'Carte du site' : paid(m) ? 'Extension payée' : m.free ? 'Gratuite' : m.trial ? 'Essai' : 'Standard',
+    visitorDetails(m),
     when(m.created),when(m.ownerLastSeen),when(m.lastSeen),m.visitors,m.guests,m.recent7,m.recent,
-    m.online,m.sockets,m.site ? 'Sans limite' : m.capacity,when(m.paidUntil)
-  ]),[5,6,7,8,9,10,11],13);
+    m.online,m.sockets
+  ]),[4,5,6,7,8,9],10);
 }
 $('map-filter').onchange = renderMaps;
 async function refresh(){

@@ -3,22 +3,18 @@
 <head>
 <meta charset="utf-8">
 <script>
-/* Old addresses and the EVE login land here: a login started from the map goes back to it, ?demo opens the map's demo,
-   anything else with parameters (?code=…, ?sys=…, #config=…) belongs to the mapper */
+/* The EVE login lands here: the "state" prefix tells which page started it, ?demo opens the map's demo,
+   anything else with parameters (old links ?sys=…, #config=…) goes to the map (v3) */
 (function(){
-  const q = new URLSearchParams(location.search);
-  if (/^a3/.test(q.get('state') || '')) location.replace('v3/appraisal/' + location.search);   // login started from the Appraisal inside the v3 map
-  else if (/^ap/.test(q.get('state') || '')) location.replace('v3/appraisal/' + location.search);   // login started from the Appraisal v2 (skills)
-  else if (/^rv/.test(q.get('state') || '')) location.replace('v3/' + location.search);                    // login started from the new map (v2, being rebuilt)
-  else if (/^rg/.test(q.get('state') || '')) location.replace('regions/' + location.search);              // login started from the map
-  else if (/^ps/.test(q.get('state') || '')) location.replace('private-stats/' + location.search);
-  else if (/^py/.test(q.get('state') || '')) location.replace('pay/' + location.search);            // the payee linking the wallet
-  else if (/^ad/.test(q.get('state') || '')) location.replace('admin/' + location.search);          // the site owner's map list
-  else if (/^ml/.test(q.get('state') || '')) location.replace('mail/' + location.search);           // EVE mail
-  else if (/^m3/.test(q.get('state') || '')) location.replace('v3/' + location.search);             // login started from the v3 mapper
-  else if (/^p3/.test(q.get('state') || '')) location.replace('v3/pi-planner/' + location.search);   // login started from the v3 PI planner
-  else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v3/?demo');               // the demo is the map's (v3)
-  else if ((location.search && !(q.has('lang') && [...q.keys()].length === 1)) || /^#(config|a)=/.test(location.hash)) location.replace('map/' + location.search + location.hash);
+  const q = new URLSearchParams(location.search), st = q.get('state') || '';
+  if (/^a3/.test(st)) location.replace('v3/appraisal/' + location.search);          // Appraisal (and the v3 tools that share its login)
+  else if (/^ps/.test(st)) location.replace('private-stats/' + location.search);     // the site owner's statistics
+  else if (/^ad/.test(st)) location.replace('admin/' + location.search);             // the site owner's map list
+  else if (/^ml/.test(st)) location.replace('mail/' + location.search);              // EVE mail
+  else if (/^p3/.test(st)) location.replace('v3/pi-planner/' + location.search);     // PI planner
+  else if (/^(m3|rv|rg)/.test(st)) location.replace('v3/' + location.search);        // the map
+  else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v3/?demo'); // the map's demo
+  else if ((location.search && !(q.has('lang') && [...q.keys()].length === 1)) || /^#(config|a)=/.test(location.hash)) location.replace('v3/' + location.search + location.hash);
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -137,6 +133,7 @@ footer a{color:var(--accent)}
       <button type="button" data-l="en">EN</button><button type="button" data-l="fr">FR</button><button type="button" data-l="de">DE</button><button type="button" data-l="es">ES</button>
     </div>
     <a class="tlink tdiscord" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg><span data-i18n="top_discord">Join Discord</span></a>
+    <a class="tlink hide-s" href="/guide/" data-i18n="top_guide">Guide</a>
     <a class="tlink" href="/v3/" data-i18n="top_open">Open the map</a>
   </header>
 
@@ -218,6 +215,7 @@ const T = {
     "s4_p": "Compare routes and fuel use for your ship.",
     "top_discord": "Join Discord",
     "top_open": "Open the map",
+    "top_guide": "Guide",
     "cta_open": "Open the map",
     "cta_request": "Request a map",
     "free_title": "Free to use",
@@ -263,6 +261,7 @@ const T = {
     "s4_p": "Comparez les itinéraires et la consommation de carburant de votre vaisseau.",
     "top_discord": "Rejoindre le Discord",
     "top_open": "Ouvrir la carte",
+    "top_guide": "Guide",
     "cta_open": "Ouvrir la carte",
     "cta_request": "Demander une carte",
     "free_title": "Accès gratuit",
@@ -308,6 +307,7 @@ const T = {
     "s4_p": "Vergleiche Routen und den Treibstoffbedarf deines Schiffs.",
     "top_discord": "Discord beitreten",
     "top_open": "Karte öffnen",
+    "top_guide": "Anleitung",
     "cta_open": "Karte öffnen",
     "cta_request": "Karte beantragen",
     "free_title": "Kostenlos nutzbar",
@@ -353,6 +353,7 @@ const T = {
     "s4_p": "Compara rutas y consumo de combustible para tu nave.",
     "top_discord": "Únete a Discord",
     "top_open": "Abrir el mapa",
+    "top_guide": "Guía",
     "cta_open": "Abrir el mapa",
     "cta_request": "Solicitar un mapa",
     "free_title": "Acceso gratuito",

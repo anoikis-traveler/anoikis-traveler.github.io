@@ -143,7 +143,7 @@ tr.spotHi td{background:#f2a74b1c}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line);padding:8px 14px;border-radius:4px;display:none;z-index:9}
 #toast.err{border-color:var(--bad)}
 .snap{border:1px solid var(--line);border-left:3px solid var(--split);background:var(--panel);border-radius:5px;padding:8px 12px;font-size:13px;margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-/* v2: tabs, panels, verdict, history */
+/* tabs, panels, verdict, history */
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:14px 0 12px}
 .tabs button{background:none;border:none;border-bottom:2px solid transparent;border-radius:0;padding:8px 14px;font-family:var(--display);font-size:1.05rem;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}

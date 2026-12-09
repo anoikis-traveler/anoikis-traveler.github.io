@@ -1,4 +1,4 @@
-/* Anoikis Traveler v2 · languages (EN, FR, DE, ES)
+/* Anoikis Traveler v3 · languages (EN, FR, DE, ES)
    The pages are written in English. This file translates what is on screen, as it appears:
    - text and the title / placeholder / aria-label of every element, matched on the whole English phrase;
    - a few phrases with numbers or names in them, through patterns (RX).
@@ -98,11 +98,9 @@ const D = {
   'Allow reading standings (contacts)':['Autoriser la lecture des contacts', 'Kontakte lesen erlauben', 'Permitir leer los contactos'], 'Allow importing jump bridges':['Autoriser l\'import des jump bridges', 'Import von Sprungbrücken erlauben', 'Permitir importar puentes de salto'],
   'Everything here is simulated.':['Tout ici est simulé.', 'Alles hier ist simuliert.', 'Todo aquí es simulado.'],
   'One login for the whole site. Tokens stay in this browser.':['Une seule connexion pour tout le site. Les jetons restent dans ce navigateur.', 'Ein Login für die ganze Seite. Die Tokens bleiben im Browser.', 'Un solo inicio de sesión para todo el sitio. Los tokens se quedan en este navegador.'],
-  'Map of':['Carte de', 'Karte von', 'Mapa de'], 'free, no limit on characters':['gratuite, sans limite de persos', 'kostenlos, ohne Charakterlimit', 'gratis, sin límite de personajes'], '. Nothing to pay.':['. Rien à payer.', '. Nichts zu zahlen.', '. Nada que pagar.'],
-  ': send ISK to':[' : envoie des ISK à', ': sende ISK an', ': envía ISK a'], 'for':['pour', 'für', 'para'], 'with this reason:':['avec cette raison :', 'mit diesem Grund:', 'con este motivo:'], 'Copy':['Copier', 'Kopieren', 'Copiar'],
-  'pays for the whole map, whoever sends it':['paie pour toute la carte, peu importe qui envoie', 'bezahlt für die ganze Karte, egal wer sendet', 'paga todo el mapa, lo envíe quien lo envíe'], 'pricing':['tarifs', 'Preise', 'precios'],
+  'Map of':['Carte de', 'Karte von', 'Mapa de'], 'free, no limit on characters':['gratuite, sans limite de persos', 'kostenlos, ohne Charakterlimit', 'gratis, sin límite de personajes'],
+  'for':['pour', 'für', 'para'], 'with this reason:':['avec cette raison :', 'mit diesem Grund:', 'con este motivo:'], 'Copy':['Copier', 'Kopieren', 'Copiar'],
   'Connecting to your shared map…':['Connexion à ta carte partagée…', 'Verbinde mit deiner geteilten Karte…', 'Conectando con tu mapa compartido…'],
-  'No shared map for this character: nothing to pay.':['Pas de carte partagée pour ce perso : rien à payer.', 'Keine geteilte Karte für diesen Charakter: nichts zu zahlen.', 'Sin mapa compartido para este personaje: nada que pagar.'],
   // Pilots
   'Map open':['Carte ouverte', 'Karte offen', 'Mapa abierto'], 'Map closed':['Carte fermée', 'Karte geschlossen', 'Mapa cerrado'], 'Nobody has the map open.':['Personne n\'a la carte ouverte.', 'Niemand hat die Karte offen.', 'Nadie tiene el mapa abierto.'],
   '(you)':['(toi)', '(du)', '(tú)'], 'Position unknown':['Position inconnue', 'Position unbekannt', 'Posición desconocida'], 'position unknown':['position inconnue', 'Position unbekannt', 'posición desconocida'],
@@ -209,7 +207,7 @@ const D = {
   'Counters':['Compteurs', 'Zähler', 'Contadores'], 'site owner':['site owner', 'Seitenbesitzer', 'propietario'], '🗺️ Maps':['🗺️ Cartes', '🗺️ Karten', '🗺️ Mapas'], '💰 Donations':['💰 Dons', '💰 Spenden', '💰 Donaciones'],
   'in all':['au total', 'insgesamt', 'en total'], 'paid now':['payées en ce moment', 'aktuell bezahlt', 'pagados ahora'], 'new · 7 days':['nouvelles · 7 jours', 'neu · 7 Tage', 'nuevos · 7 días'], 'new · 30 days':['nouvelles · 30 jours', 'neu · 30 Tage', 'nuevos · 30 días'],
   'ISK in all':['ISK au total', 'ISK insgesamt', 'ISK en total'], 'ISK · 30 days':['ISK · 30 jours', 'ISK · 30 Tage', 'ISK · 30 días'], 'ISK · 7 days':['ISK · 7 jours', 'ISK · 7 Tage', 'ISK · 7 días'], 'donations':['dons', 'Spenden', 'donaciones'], '↻ Refresh':['↻ Actualiser', '↻ Aktualisieren', '↻ Actualizar'],
-  // v2 banner
+  // site banner
   'New version, being rebuilt':['Nouvelle version, en cours de refonte', 'Neue Version, im Umbau', 'Nueva versión, en reconstrucción'], 'Back to the current map':['Retour à la carte actuelle', 'Zurück zur aktuellen Karte', 'Volver al mapa actual'],
 };
 // phrases with numbers or names: [pattern, fr, de, es] ($1, $2 … are the parts in brackets)
@@ -541,7 +539,7 @@ const RX = [
   X('The site reads the assets of your character, keeps the high-sec stations and finds the shortest trip through them, region after region, without ever leaving high-sec.', 'Le site lit les assets de ton personnage, garde les stations high-sec et trouve le trajet le plus court qui les traverse, région après région, sans jamais quitter le high-sec.', 'Die Seite liest den Besitz deines Charakters, behält die High-Sec-Stationen und findet die kürzeste Reise durch sie, Region für Region, ohne je das High-Sec zu verlassen.', 'El sitio lee los activos de tu personaje, conserva las estaciones high-sec y encuentra el viaje más corto a través de ellas, región por región, sin salir nunca del high-sec.');
 }
 { const X = (en, fr, de, es) => { D[en] = [fr, de, es]; }, R = (re, fr, de, es) => { RX.push([re, fr, de, es]); };
-  // Maps & access (v2, 02/12/2026)
+  // Maps & access (02/12/2026)
   X('Maps & access', 'Cartes & accès', 'Karten & Zugang', 'Mapas y acceso'); X('🗺 Maps & access', '🗺 Cartes & accès', '🗺 Karten & Zugang', '🗺 Mapas y acceso');
   X('Maps & access: choose the map, invite players', 'Cartes & accès : choisir la carte, inviter des joueurs', 'Karten & Zugang: Karte wählen, Spieler einladen', 'Mapas y acceso: elegir el mapa, invitar jugadores');
   X('Create my own map', 'Créer ma propre carte', 'Eigene Karte erstellen', 'Crear mi propio mapa'); X('Create my own map (free)', 'Créer ma propre carte (gratuit)', 'Eigene Karte erstellen (kostenlos)', 'Crear mi propio mapa (gratis)');
@@ -560,7 +558,6 @@ const RX = [
   X('Your own map', 'Ta propre carte', 'Deine eigene Karte', 'Tu propio mapa');
   X('Create a separate, private map owned by', 'Crée une carte privée et séparée, appartenant à', 'Erstelle eine eigene, private Karte im Besitz von', 'Crea un mapa privado y separado, propiedad de');
   X(', then invite your friends. Nobody on your other maps sees it.', ', puis invite tes amis. Personne sur tes autres cartes ne la voit.', ' und lade dann deine Freunde ein. Niemand auf deinen anderen Karten sieht sie.', ', y luego invita a tus amigos. Nadie en tus otros mapas lo ve.');
-  X('Free up to 5 characters; beyond that, 50 M ISK a week per block of 5.', 'Gratuit jusqu\'à 5 persos ; au-delà, 50 M ISK par semaine par bloc de 5.', 'Kostenlos bis 5 Charaktere; darüber 50 Mio. ISK pro Woche je 5er-Block.', 'Gratis hasta 5 personajes; más allá, 50 M ISK por semana por bloque de 5.');
   X('Players on your map', 'Joueurs sur ta carte', 'Spieler auf deiner Karte', 'Jugadores en tu mapa');
   X('In-game character name', 'Nom du perso en jeu', 'Charaktername im Spiel', 'Nombre del personaje en el juego'); X('Character name', 'Nom du perso', 'Charaktername', 'Nombre del personaje');
   X('Access right', 'Droit d\'accès', 'Zugriffsrecht', 'Derecho de acceso'); X('Can edit', 'Peut modifier', 'Darf bearbeiten', 'Puede editar'); X('Read only', 'Lecture seule', 'Nur lesen', 'Solo lectura');
@@ -594,6 +591,15 @@ const RX = [
   R(/^(.+) can now create their own map\.$/, '$1 peut maintenant créer sa propre carte.', '$1 kann jetzt eine eigene Karte erstellen.', '$1 ya puede crear su propio mapa.');
   R(/^Character "(.+)" not found\. Check the exact in-game spelling\.$/, 'Perso « $1 » introuvable. Vérifie l\'orthographe exacte en jeu.', 'Charakter „$1“ nicht gefunden. Prüfe die genaue Schreibweise im Spiel.', 'Personaje «$1» no encontrado. Revisa la ortografía exacta en el juego.');
   R(/^Your map is limited to (\d+) characters \(you \+ (\d+)\)\. Remove someone first\.$/, 'Ta carte est limitée à $1 persos (toi + $2). Retire quelqu\'un d\'abord.', 'Deine Karte ist auf $1 Charaktere begrenzt (du + $2). Entferne zuerst jemanden.', 'Tu mapa está limitado a $1 personajes (tú + $2). Quita a alguien primero.');
+  // v3 tools dock and owner menu (09/12/2026)
+  X('Tools', 'Outils', 'Werkzeuge', 'Herramientas'); X('Map tools', 'Outils de la carte', 'Karten-Werkzeuge', 'Herramientas del mapa'); X('Intel', 'Intel', 'Intel', 'Intel');
+  X('Selected system', 'Système sélectionné', 'Gewähltes System', 'Sistema seleccionado'); X('Thera & Turnur', 'Thera et Turnur', 'Thera & Turnur', 'Thera y Turnur');
+  X('Legend', 'Légende', 'Legende', 'Leyenda'); X('Intel alarm', 'Alarme intel', 'Intel-Alarm', 'Alarma de intel'); X('Top probers', 'Meilleurs sondeurs', 'Beste Scanner', 'Mejores escaneadores');
+  X('Residents register', 'Registre des résidents', 'Bewohnerregister', 'Registro de residentes'); X('Roll calculator', 'Calculateur de roll', 'Roll-Rechner', 'Calculadora de roll');
+  X('Trade hubs', 'Trade hubs', 'Trade Hubs', 'Trade hubs'); X('EVE mail', 'Courrier EVE', 'EVE-Mail', 'Correo de EVE');
+  X('Global view', 'Vue globale', 'Gesamtansicht', 'Vista global'); X('Map access and admin', 'Accès et administration des cartes', 'Kartenzugang und Verwaltung', 'Acceso y administración de mapas');
+  X('Clear map', 'Effacer la carte', 'Karte leeren', 'Borrar el mapa'); X('Reduce', 'Réduire', 'Verkleinern', 'Reducir'); X('Expand', 'Agrandir', 'Vergrößern', 'Ampliar');
+  X('Show the tools', 'Afficher les outils', 'Werkzeuge zeigen', 'Mostrar las herramientas'); X('Hide the tools', 'Masquer les outils', 'Werkzeuge ausblenden', 'Ocultar las herramientas');
 }
 const li = { fr:0, de:1, es:2 }[lang];
 function t(s){

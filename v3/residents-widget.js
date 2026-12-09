@@ -4,7 +4,7 @@
    un an de killmails (fichier residents.json, mis à jour chaque lundi).
    - suit le système sélectionné (carte de chaîne ou galaxie), sinon le vôtre
    - recherche : J-code, id de système, corporation ou alliance
-   - « Certify » : même file d'attente que la page V2 (la carte V2 la reprend)
+   - « Certify » : même file d'attente que la page v3/wh-residents
    Les alliances sont lues en direct chez CCP (ESI).
    ===================================================================== */
 (function(){
@@ -62,7 +62,7 @@
   const allianceTxt = id => { const c = corpInfo.get(id); if (!c) return '<span class="dim">alliance…</span>'; if (c.off) return '<span class="dim">alliance: offline</span>'; if (c.gone) return '<span class="dim">closed corporation?</span>';
     if (!c.aid) return '<span class="dim">no alliance</span>'; const a = ally.get(c.aid); return `<a href="https://zkillboard.com/alliance/${c.aid}/" target="_blank" rel="noopener">${esc(a ? a.name : 'alliance ' + c.aid)}</a>`; };
 
-  /* ---------- Certification (même file que la page V2) ---------- */
+  /* ---------- Certification (même file que la page v3/wh-residents) ---------- */
   const KCERT = 'whmap.reg.holders.cert', KHOLD = 'whmap.reg.holders';
   const lj = (k, d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } };
   function isCert(sys, kind, id){

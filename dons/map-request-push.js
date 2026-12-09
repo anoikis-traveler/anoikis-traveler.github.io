@@ -1,4 +1,4 @@
-/* Notifications de demandes de carte, dans un abonnement distinct de celui des dons. */
+/* Notifications de demandes de carte (inscription push distincte de celle des dons). */
 self.addEventListener('install', event => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification('Nouvelle demande de carte', {
