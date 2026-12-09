@@ -662,6 +662,12 @@ header.hud a.discord svg{width:17px;height:17px}
 .destination-dialog::backdrop{background:rgba(3,5,10,.78)}
 .destination-dialog h2,.destination-dialog p{margin:0 0 12px}
 .destination-dialog .row{flex-wrap:wrap;margin-bottom:12px}
+.dd-modes{display:grid;gap:6px;margin:0 0 12px;border:0;padding:0}
+.dd-modes label{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;padding:8px 10px;border:1px solid var(--line);cursor:pointer;background:rgba(4,8,16,.5)}
+.dd-modes label:has(input:checked){border-color:#ffd36b;background:rgba(255,211,107,.07)}
+.dd-modes input{grid-row:span 2;margin-top:3px}.dd-modes b{font-weight:600}.dd-modes small{color:var(--dim);font-size:11.5px}
+.dd-prev{min-height:2.6em;font-family:var(--mono);font-size:12px;color:var(--dim);margin:0 0 12px;padding:8px 10px;border-left:2px solid #ffd36b;background:rgba(4,8,16,.5)}
+.dd-prev .warn{color:#ff9a5c}.dd-prev .ok{color:#7be08a}.dd-prev .err{color:#ff7a6b}
 .tr-b button{clip-path:none;padding:3px 8px;font-size:11px}
 .tr-safe{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--ok)}
 .tr-legs{font-size:11px}
@@ -3308,22 +3314,58 @@ function chooseDestination(id){
     destinationDialog = document.createElement('dialog');
     destinationDialog.className = 'destination-dialog';
     destinationDialog.setAttribute('aria-labelledby', 'destinationTitle');
-    destinationDialog.innerHTML = '<form method="dialog" class="mbox"><h2 id="destinationTitle">Set destination</h2><p id="destinationSystem"></p><div class="row"><button class="primary" value="shorter">Shorter</button><button value="safer">Safer</button><button value="wh">With wormholes</button><button value="cancel">Cancel</button></div><p class="note">Wormhole routes set the in-game waypoint to the next entrance. Cross the wormhole manually.</p></form>';
+    // 1. choisir le mode (aperçu du trajet pour chacun), 2. valider : rien n'est envoyé au jeu avant « Set destination »
+    destinationDialog.innerHTML = '<form method="dialog" class="mbox"><h2 id="destinationTitle">Set destination</h2><p id="destinationSystem"></p>'
+      + '<fieldset class="dd-modes" aria-label="Route mode">'
+      + DEST_MODES.map(([v, t, d]) => `<label><input type="radio" name="ddMode" value="${v}"><b>${t}</b><small>${d}</small></label>`).join('')
+      + '</fieldset><p class="dd-prev" id="ddPrev" role="status"></p>'
+      + '<div class="row"><button class="primary" value="go" id="ddGo">Set destination</button><button value="cancel">Cancel</button></div>'
+      + '<p class="note">Wormhole routes set the in-game waypoint to the next entrance. Cross the wormhole manually.</p></form>';
+    destinationDialog.querySelectorAll('input[name="ddMode"]').forEach(r => r.addEventListener('change', () => { cfg.routeMode = r.value; saveCfg(); previewDestination(); }));
     destinationDialog.addEventListener('close', () => {
-      const mode = destinationDialog.returnValue;
-      if (['shorter', 'safer', 'wh'].includes(mode)) setDestination(destinationTarget, false, mode);
+      const mode = destinationDialog.querySelector('input[name="ddMode"]:checked')?.value;
+      if (destinationDialog.returnValue === 'go' && DEST_MODES.some(m => m[0] === mode)) setDestination(destinationTarget, false, mode);
     });
     document.body.append(destinationDialog);
   }
   destinationTarget = id;
-  destinationDialog.querySelector('#destinationSystem').textContent = nm(id);
+  destinationDialog.querySelector('#destinationSystem').textContent = (map.nodes[id] && map.nodes[id].name) || window.AnoikisGalaxy?.nameOf(id) || nm(id);
+  const mode = DEST_MODES.some(m => m[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
+  destinationDialog.querySelector(`input[name="ddMode"][value="${mode}"]`).checked = true;
   destinationDialog.returnValue = '';
   if (!destinationDialog.open) destinationDialog.showModal();
+  previewDestination();
+}
+const DEST_MODES = [
+  ['shorter', 'Shorter', 'Fewest stargate jumps, like the in-game autopilot.'],
+  ['safer', 'Safer', 'Stays in high-sec whenever it can (EVE "safer" route).'],
+  ['wh', 'With wormholes', 'Uses the wormholes of your map, Thera and Turnur when they save jumps.'],
+  ['whhs', 'Wormholes, no low-sec', 'Wormholes allowed, but never through low-sec or null-sec systems.']
+];
+let previewSeq = 0;
+async function previewDestination(){
+  const box = destinationDialog.querySelector('#ddPrev'), go = destinationDialog.querySelector('#ddGo');
+  const mode = destinationDialog.querySelector('input[name="ddMode"]:checked')?.value, seq = ++previewSeq;
+  box.textContent = 'Working out the route…'; go.disabled = false;
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+  try{
+    const plan = await window.AnoikisGalaxy.planDestination(destinationTarget, mode);
+    if (seq !== previewSeq) return;
+    const s = plan.sum, bits = [`${s.gates} jump${s.gates === 1 ? '' : 's'}`];
+    if (s.whs) bits.push(`${s.whs} wormhole jump${s.whs === 1 ? '' : 's'}`);
+    const risk = [s.ls ? s.ls + ' low-sec' : '', s.ns ? s.ns + ' null-sec' : ''].filter(Boolean).join(', ');
+    const via = plan.names.length > 8 ? [...plan.names.slice(0, 4), '…', ...plan.names.slice(-3)] : plan.names;
+    box.innerHTML = bits.join(' · ') + (risk ? ` · <span class="warn">⚠ ${risk}</span>` : ' · <span class="ok">high-sec only</span>') + '<br>' + esc(via.join(' → '))
+      + (plan.entranceName ? '<br>Waypoint sent to EVE: ' + esc(plan.entranceName) + ', then cross the wormhole.' : '');
+  }catch(e){
+    if (seq !== previewSeq) return;
+    box.innerHTML = '<span class="err">' + esc(e.message || e) + '</span>'; go.disabled = true;
+  }
 }
 async function setDestination(id, add, mode){
   if (!add && !mode){ chooseDestination(id); return; }
   if (destinationBusy) return;
-  const n = map.nodes[id], name = (n && n.name) || nm(id);
+  const n = map.nodes[id], name = (n && n.name) || window.AnoikisGalaxy?.nameOf(id) || nm(id);
   if (!tok && !demoMode){ toast('Log in with EVE first.', true); return; }
   if (tok && !isRealId(id)){ toast('This system cannot be sent to the game.', true); return; }
   if (tok && !hasScope(tok, WP_SCOPE)){
@@ -3355,7 +3397,7 @@ async function setDestination(id, add, mode){
       }
     }
     showRoute();
-    if (mode === 'wh') toast(waypoints.length ? 'Waypoint set to ' + plan.entranceName + '. Cross the wormhole there.' : 'You are at the wormhole entrance. Cross it manually.');
+    if ((mode === 'wh' || mode === 'whhs') && plan.entranceName !== undefined && (plan.jumps || []).length) toast(waypoints.length ? 'Waypoint set to ' + plan.entranceName + '. Cross the wormhole there.' : 'You are at the wormhole entrance. Cross it manually.');
     else toast((add ? 'Waypoint added in game: ' : 'Destination set in game: ') + name + ' (' + tok.charName + ').');
   }catch(e){ toast(e.message + (sent ? ' Waypoints sent before the error: ' + sent + '.' : ''), true); }
   finally{ destinationBusy = false; }
@@ -6140,7 +6182,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=37-fixed-thera"></script>
+<script src="galaxy.js?v=39-fixed-thera"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>

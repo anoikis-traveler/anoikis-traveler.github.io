@@ -137,7 +137,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   aucune modification (`canEdit()` faux, et `remote()` bloque toute écriture). Une ancienne ligne Pilots laissée par une visite visible est effacée une fois.
   Toujours actif, **impossible à couper** (choix du propriétaire) ; la pastille d'état du partage (`#syncState`) affiche « 👁 Discreet · … ».
   Les actions du panneau Access (invitations, droits) restent possibles : ce sont des écritures volontaires. La vue globale (ADMIN › Global view) n'écrit déjà rien.
-- Trajet en cours (`renderTrack()` dans `v3/galaxy.js`) : après un Set destination, widget en bas de la carte (vue chaîne et galaxie) avec les systèmes de la route à la suite ;
+- Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
+  avec l'aperçu du trajet (`planDestination()` renvoie `sum` et `names`), puis on valide. Le mode choisi est gardé (`cfg.routeMode`).
+- Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms) ; WH, chaînes, Thera et routes gardent leur éclat.
+- Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), se déplie quand une route est définie ;
+  il prend la largeur libre entre la publicité et les boutons du bas (`placeTrack()`), le panneau W-space et la légende s'arrêtent au-dessus. Systèmes de la route à la suite ;
   la progression suit le système du pilote (cochés, « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
 - Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),

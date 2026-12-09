@@ -71,6 +71,7 @@
   /* Bouton « Aa » : carte sans texte. Tout le texte dessiné passe par fillText / strokeText ;
      quand il est coupé, seuls les noms des joueurs (et les boutons du cadre) restent, via keepText(). */
   let noText = false, keepOn = 0;
+  let kDim = Math.max(0.1, Math.min(1, Number(store.get().kDim) || 1));   // éclat du k-space (curseur ☀), les WH ne changent pas
   { const f = ctx.fillText.bind(ctx), s = ctx.strokeText.bind(ctx);
     ctx.fillText = (...a) => { if (!noText || keepOn) f(...a); };
     ctx.strokeText = (...a) => { if (!noText || keepOn) s(...a); }; }
@@ -85,6 +86,7 @@
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
       <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide all text on the map except player names">Aa</button>
+      <label class="gx-kdim" title="Brightness of k-space systems, gates and names. Wormholes, your chain, Thera and routes stay bright.">☀<input type="range" id="gxKDim" min="10" max="100" step="5" aria-label="Brightness of k-space systems"><output id="gxKDimV"></output></label>
     </div>
     <div class="gx-route" id="gxRoute" hidden>
       <div class="gx-rh"><b>▶ Route</b><span id="gxRtTxt"></span></div>
@@ -188,6 +190,8 @@
                   : { x:cx, y:cy + 40, h:0, k:kFit, pitch:TOP, ps:0, yaw:0 };
   }
   /* Panneau W-space : fixe à l'écran (à droite, ou en bas sur petit écran) */
+  // haut du widget de route (en bas de la carte) : le panneau W-space s'arrête au-dessus
+  const trackTop = wr => { const t = wrap.querySelector('.rt-track'); if (!t) return Infinity; const r = t.getBoundingClientRect(); return r.height ? r.top - wr.top : Infinity; };
   function panelRect(){
     if (!shownChains().length) return [W, 34, 0, 0];   // aucune chaîne cochée : pas de panneau W-space, la galaxie prend toute la place
     if (W < 720){
@@ -198,7 +202,7 @@
     let top = 34;
     const ka = wrap.querySelector('#killAlarm'), wr = wrap.getBoundingClientRect();
     if (ka && ka.childElementCount){ const r = ka.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - wr.top + 10); }
-    const hc = wrap.querySelector('.hudctl'), bottom = hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60;
+    const hc = wrap.querySelector('.hudctl'), bottom = Math.min(hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60, trackTop(wr) - 10);
     return [W - pw - 16, top, pw, Math.max(160, bottom - top)];
   }
   function flyTo(t, ms = 650){
@@ -469,7 +473,7 @@
       for (let a = 0; a < 12; a++){ const ang = a / 12 * 6.2832, p0 = proj(kx, ky, 0), p1 = proj(kx + Math.cos(ang) * 6000, ky + Math.sin(ang) * 6000, 0); if (p0[2] && p1[2]){ ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); } }
       ctx.stroke(); ctx.restore();
     }
-    ctx.globalAlpha = DIM;
+    ctx.globalAlpha = DIM * kDim;   // curseur ☀ : k-space estompé (portails, systèmes, noms), les WH gardent leur éclat
     // 3. portails
     ctx.lineWidth = Math.max(0.5, Math.min(2.2, 0.35 * z));
     const g = G.g, cross = [];
@@ -521,25 +525,27 @@
     const r = Math.max(0.9, Math.min(4.2, 0.55 * z + 0.5));
     const rad = i => T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
     const buckets = new Map();
-    for (let i = 0; i < N; i++){ if (!VIS[i]) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
+    ctx.globalAlpha = DIM * kDim;
+    for (let i = 0; i < N; i++){ if (!VIS[i] || i === theraIndex) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
     for (const [c, list] of buckets){
       ctx.fillStyle = c; ctx.beginPath();
       for (const i of list){ const ri = rad(i); ctx.moveTo(SX[i] + ri, SY[i]); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); }
       ctx.fill();
     }
+    if (theraIndex != null && VIS[theraIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[theraIndex]; ctx.beginPath(); ctx.arc(SX[theraIndex], SY[theraIndex], rad(theraIndex), 0, 6.2832); ctx.fill(); }   // Thera : W-space, jamais estompé
 
     // 7. hubs commerciaux et Thera / Turnur (prioritaires pour la place)
     ctx.font = font(700, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; setLS(ctx, '.12em');
     for (const i of HUB_IDX){
       if (!VIS[i]) continue;
       const sx = SX[i], sy = SY[i], ri = rad(i);
-      ctx.globalAlpha = i === theraIndex ? 1 : DIM;
+      ctx.globalAlpha = i === theraIndex ? 1 : DIM * kDim;
       ctx.strokeStyle = i === theraIndex ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
       const tw = ctx.measureText(NAMES[i]).width + 14;
       if ((z <= 7 || i === theraIndex) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = i === theraIndex ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
     }
-    ctx.globalAlpha = DIM;
+    ctx.globalAlpha = DIM * kDim;
     setLS(ctx, '0px');
     // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
     const ra = Math.max(0, Math.min(1, 1.5 - z * 0.12));
@@ -696,7 +702,7 @@
   const expandedChain = () => expandKey ? shownChains().find(c => c.key === expandKey) || null : null;
   function expandedRect(){
     const wr = wrap.getBoundingClientRect(), hc = wrap.querySelector('.hudctl');
-    const bottom = hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60;
+    const bottom = Math.min(hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60, trackTop(wr) - 10);
     let top = 34; const ka = wrap.querySelector('#killAlarm');
     if (ka && ka.childElementCount){ const r = ka.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - wr.top + 10); }
     return [16, top, W - 32, Math.max(200, bottom - top)];
@@ -1298,7 +1304,7 @@
     const j = n && n.name ? byName.get(plainName(n).toLowerCase()) ?? byName.get(String(n.name).toLowerCase()) : null;
     return j == null ? -1 : j;
   }
-  function bfsRoute(s, t, useWh){
+  function bfsRoute(s, t, useWh, avoid){   // avoid(i) : système à éviter (sauf le départ et l'arrivée)
     const adj = gateAdj(), wh = new Map();
     if (useWh){
       const b = B(), L = (b && b.links()) || {};
@@ -1308,8 +1314,8 @@
     const prev = new Int32Array(N).fill(-2), viaWh = new Uint8Array(N), q = [s]; prev[s] = -1;
     for (let h = 0; h < q.length; h++){
       const u = q[h]; if (u === t) break;
-      for (const v of adj[u]) if (prev[v] === -2){ prev[v] = u; q.push(v); }
-      for (const v of (wh.get(u) || [])) if (prev[v] === -2){ prev[v] = u; viaWh[v] = 1; q.push(v); }
+      for (const v of adj[u]) if (prev[v] === -2 && !(avoid && v !== t && avoid(v))){ prev[v] = u; q.push(v); }
+      for (const v of (wh.get(u) || [])) if (prev[v] === -2 && !(avoid && v !== t && avoid(v))){ prev[v] = u; viaWh[v] = 1; q.push(v); }
     }
     if (prev[t] === -2) return null;
     const path = [], whs = []; for (let v = t; v !== -1; v = prev[v]){ path.push(v); whs.push(viaWh[v]); }
@@ -1327,6 +1333,8 @@
       const ids = await b.saferRoute(IDS[s], IDS[t]);
       const path = (ids || []).map(idxOf);
       if (path[0] === s && path.at(-1) === t && path.every(i => i >= 0)) route = { path, wh:path.map(() => 0) };
+    }else if (mode === 'whhs'){   // trous de ver, sans low-sec ni null-sec (ni Pochven) en k-space
+      route = bfsRoute(s, t, true, v => !ISWH[v] && (isPoch(v) || secRound(SEC[v]) < 0.45));
     }else route = bfsRoute(s, t, mode === 'wh');
     if (!route) throw new Error('No route found for this routing mode.');
     const firstWh = route.wh.indexOf(1);
@@ -1335,7 +1343,9 @@
     const jumps = route.path.flatMap((i, k) => route.wh[k] ? [NAMES[route.path[k - 1]] + ' → ' + NAMES[i]] : []);
     const waypoints = firstWh < 0 ? route.path.slice(1).map(i => IDS[i])
       : route.path.slice(1, firstWh).map(i => IDS[i]);
-    return { ...route, waypoints, jumps, entranceName:entrance === null ? '' : NAMES[entrance] };
+    let gates = 0, whs = 0, ls = 0, ns = 0;   // résumé pour le choix du mode avant validation
+    for (let k = 1; k < route.path.length; k++){ const v = route.path[k]; if (route.wh[k]) whs++; else gates++; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
+    return { ...route, waypoints, jumps, entranceName:entrance === null ? '' : NAMES[entrance], sum:{ gates, whs, ls, ns }, names:route.path.map(i => NAMES[i]) };
   }
   function setRoute(destId, add, plan){
     const b = B(); const t = idxOf(destId);
@@ -1360,13 +1370,14 @@
      (vue chaîne comme vue galaxie). À chaque saut du pilote suivi, la progression avance : systèmes passés cochés,
      système actuel cerclé, barre de progression, nombre de sauts restants. Hors de la route : signalé, la route reste. */
   const trk = document.createElement('section');
-  trk.className = 'rt-track'; trk.hidden = true; trk.setAttribute('aria-label', 'Route in progress');
+  trk.className = 'rt-track'; trk.setAttribute('aria-label', 'Route in progress');
   trk.innerHTML = `<div class="rt-h"><b>▶ ROUTE</b><span class="rt-t"></span><span class="rt-n" role="status"></span>
       <button type="button" class="rt-min" title="Fold or unfold the route" aria-expanded="true">▾</button><button type="button" class="rt-x" title="Hide the route" aria-label="Hide the route">✕</button></div>
-    <div class="rt-row"><ol class="rt-list"></ol></div><div class="rt-bar"><i></i></div>`;
+    <div class="rt-row"><ol class="rt-list"></ol></div><div class="rt-bar"><i></i></div>
+    <div class="rt-empty">No route. Set a destination on a system: its jumps show here and tick off as you travel.</div>`;
   wrap.appendChild(trk);
   const tst = document.createElement('style');
-  tst.textContent = `.rt-track{position:absolute;z-index:9;left:50%;bottom:50px;transform:translateX(-50%);width:min(700px,calc(100% - 880px));min-width:320px;
+  tst.textContent = `.rt-track{position:absolute;z-index:9;left:12px;right:12px;bottom:14px;
       background:rgba(8,13,24,.94);border:1px solid #3a4a68;border-left:3px solid #ffd36b;border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.55);font-family:var(--mono,monospace);color:#dfe6f2}
     .rt-track[hidden]{display:none}
     .rt-h{display:flex;align-items:center;gap:10px;padding:6px 8px 4px 10px;font-size:11.5px;letter-spacing:.04em}
@@ -1392,29 +1403,61 @@
     .rt-bar{height:4px;margin:0 10px 8px;background:#1b253a;border-radius:2px;overflow:hidden}
     .rt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38c8ff,#ffd36b);transition:width .6s ease}
     .rt-track.min .rt-row,.rt-track.min .rt-bar{display:none}
-    @media (max-width:900px){.rt-track{width:calc(100% - 24px);bottom:12px}}`;
+    .rt-empty{padding:2px 12px 10px;font-size:11px;color:#8b98b0}.rt-track.has .rt-empty,.rt-track:not(.has) .rt-row,.rt-track:not(.has) .rt-bar,.rt-track:not(.has) .rt-x{display:none}
+    .rt-track.min .rt-empty{display:none}.rt-track:not(.has) .rt-t{color:#8b98b0}
+    .gx-kdim{display:flex;align-items:center;gap:5px;padding:0 8px;border:1px solid var(--line-hi,#2c3b58);background:rgba(4,8,16,.85);color:#ffd36b;font-family:var(--mono,monospace);font-size:12px;cursor:default}
+    .gx-kdim input{width:90px;accent-color:#ffd36b}.gx-kdim output{min-width:34px;color:#9fb0cc;font-size:10.5px}
+    #mapwrap .gx-legend{left:var(--rt-l,44px);bottom:calc(14px + var(--rt-h,0px))}`;
   document.head.appendChild(tst);
   let trkKey = '', trkAt = -1, trkOff = false;
   const secTxt = i => ISWH[i] ? (whClass(i) || 'W-space') : isPoch(i) ? 'Pochven' : secRound(SEC[i]).toFixed(1);
   const secCol = i => ISWH[i] || isPoch(i) ? colorOf(i) : SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))];
-  function renderTrack(){
+  function renderTrack(save){
     const bd = B();
-    if (!(bd && bd.demo())) store.set({ route:routeSt ? { path:routeSt.path, wh:routeSt.wh, wps:routeSt.wps, t:Date.now() } : null });   // gardée après un rechargement (pas en démo)
-    if (!routeSt){ trk.hidden = true; trkKey = ''; return; }
+    if (save && !(bd && bd.demo())) store.set({ route:routeSt ? { path:routeSt.path, wh:routeSt.wh, wps:routeSt.wps, t:Date.now() } : null });   // gardée après un rechargement (pas en démo)
+    if (!routeSt){   // pas de route : le widget reste là, vide (repliable)
+      trkKey = ''; trk.classList.remove('has');
+      trk.querySelector('.rt-t').textContent = 'No route'; trk.querySelector('.rt-n').textContent = '';
+      trk.querySelector('.rt-list').innerHTML = ''; placeTrack(); return;
+    }
     const P = routeSt.path, key = P.join(',');
-    if (key !== trkKey){   // nouvelle route : on reconstruit la liste
+    if (key !== trkKey){   // nouvelle route : on reconstruit la liste et le widget se déplie
       trkKey = key; trkAt = 0; trkOff = false;
+      trk.classList.add('has'); setTrackMin(false);
       const wps = new Set(routeSt.wps), last = P[P.length - 1];
       trk.querySelector('.rt-list').innerHTML = P.map((i, k) =>
         `<li class="${routeSt.wh[k] ? 'wh' : ''}${i === last ? ' dest' : wps.has(i) ? ' wp' : ''}" title="${NAMES[i]} · ${secTxt(i)}${routeSt.wh[k] ? ' · through a wormhole' : ''}">
           <span class="rt-dot" style="background:${secCol(i)}"></span><span class="rt-nm">${NAMES[i]}</span><span class="rt-sc" style="color:${secCol(i)}">${secTxt(i)}</span></li>`).join('');
       trk.querySelector('.rt-t').textContent = `${NAMES[P[0]]} → ${NAMES[last]}`;
     }
-    trk.hidden = false;
+    placeTrack();
     trackProgress(true);
   }
+  function setTrackMin(m){
+    trk.classList.toggle('min', m);
+    const b = trk.querySelector('.rt-min'); b.textContent = m ? '▴' : '▾'; b.setAttribute('aria-expanded', String(!m));
+    store.set({ rtMin:m }); placeTrack();
+  }
+  /* Largeur : tout le bas de la carte, entre la publicité (si elle déborde sur la carte) et les boutons du bas à droite.
+     La légende de la galaxie remonte au-dessus (--rt-h) et le panneau W-space s'arrête au-dessus du widget. */
+  function placeTrack(){
+    const wr = wrap.getBoundingClientRect(); if (!wr.width) return;
+    let left = 12, right = wr.width - 12;
+    const ad = document.getElementById('adZone');
+    if (ad && !ad.hidden){ const r = ad.getBoundingClientRect();
+      if (r.width && r.height && r.left < wr.left + wr.width / 2 && r.right > wr.left && r.top < wr.bottom && r.bottom > wr.bottom - 160) left = Math.max(left, r.right - wr.left + 10); }
+    const hc = wrap.querySelector('.hudctl');
+    if (hc){ const r = hc.getBoundingClientRect(); if (r.width && r.height && r.left > wr.left + wr.width / 2) right = Math.min(right, r.left - wr.left - 10); }
+    if (right - left < 260){ left = 12; right = wr.width - 12; }   // trop étroit : toute la largeur
+    trk.style.left = left + 'px'; trk.style.right = (wr.width - right) + 'px';
+    wrap.style.setProperty('--rt-h', (trk.offsetHeight + 8) + 'px'); wrap.style.setProperty('--rt-l', left + 'px');   // légende de la galaxie : juste au-dessus
+  }
+  new ResizeObserver(() => placeTrack()).observe(wrap);
+  setInterval(placeTrack, 2000);   // la publicité et les boutons du bas peuvent apparaître après coup
+  setTrackMin(!!store.get().rtMin);
+  renderTrack();
   function trackProgress(force){
-    if (!routeSt || trk.hidden) return;
+    if (!routeSt) return;
     const b = B(), c = b && (b.current() || (b.me() != null ? { id:String(b.me()) } : null));
     const P = routeSt.path, i = c ? idxOf(c.id) : -1;
     let at = trkAt, off = false;
@@ -1437,7 +1480,7 @@
   }
   setInterval(() => trackProgress(false), 1000);
   trk.querySelector('.rt-x').addEventListener('click', clearRoute);
-  trk.querySelector('.rt-min').addEventListener('click', e => { const m = trk.classList.toggle('min'); e.currentTarget.textContent = m ? '▴' : '▾'; e.currentTarget.setAttribute('aria-expanded', String(!m)); });
+  trk.querySelector('.rt-min').addEventListener('click', () => setTrackMin(!trk.classList.contains('min')));
   function routeInfo(){
     const P = routeSt.path; let gates = 0, ls = 0, ns = 0, whs = 0;
     for (let k = 1; k < P.length; k++){ if (routeSt.wh[k]){ whs++; continue; } gates++; const v = P[k]; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
@@ -1445,7 +1488,7 @@
   }
   function renderRouteCard(){
     const box = hud.querySelector('#gxRoute');
-    renderTrack();
+    renderTrack(true);
     if (!routeSt){ box.hidden = true; return; }
     const P = routeSt.path, inf = routeInfo(), dest = routeSt.wps[routeSt.wps.length - 1];
     box.hidden = false;
@@ -1533,6 +1576,9 @@
     store.set({ noText }); kick(); draw();
   }
   hud.querySelector('#gxTxt').addEventListener('click', () => setNoText(!noText));
+  { const s = hud.querySelector('#gxKDim'), o = hud.querySelector('#gxKDimV');
+    const show = () => { s.value = Math.round(kDim * 100); o.textContent = Math.round(kDim * 100) + '%'; };
+    s.addEventListener('input', () => { kDim = Math.max(0.1, Math.min(1, s.value / 100)); store.set({ kDim }); show(); draw(); }); show(); }
   if (store.get().noText) setNoText(true);
 
   /* ---------- Souris, tactile, clavier ---------- */
