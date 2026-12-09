@@ -902,7 +902,7 @@
     ctx.save(); ctx.lineCap = 'round';
     for (const L of lay){
       if (EX) break;
-      const { c, pos } = L, fade = FC && FC !== c ? 0.1 : 1;
+      const { c, pos } = L, fade = FC && FC !== c && FC.kind !== 'hub' ? 0.1 : 1;   // Thera / Turnur sélectionné : les liens des autres chaînes restent visibles
       if (c.kind === 'hub') continue;
       const links = c.links;
       // liens à tracer pour cette chaîne (et combien partent de chaque système, pour les décaler)
@@ -1147,6 +1147,7 @@
         const i = overlay.idx[id]; if (i == null || i < 0 || !SF[i] || !VIS[i]) continue;
         ctx.beginPath(); ctx.arc(SX[i], SY[i], rad(i) + 4, 0, 6.2832); ctx.strokeStyle = 'rgba(242,167,75,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
       }
+      ctx.globalAlpha = FC && FC.kind === 'hub' ? 1 : fade;   // Thera / Turnur sélectionné : les sorties (WH d'entrée) des autres chaînes restent affichées
       for (const id of c.exits){
         const i = overlay.idx[id]; if (i == null || i < 0 || !SF[i] || !VIS[i]) continue;
         const sx = SX[i], sy = SY[i], ri = rad(i), n = nodes[id], col = CLS_COL[n.cls] || '#ffcf8a';
@@ -1165,7 +1166,7 @@
           continue;
         }
         ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#f2a74b'; ctx.lineWidth = 1.8; ctx.stroke();
-        if (FC) continue;
+        if (FC && FC.kind !== 'hub') continue;
         const txt = '▲ ' + n.name;
         ctx.font = font(700, 12); setLS(ctx, '.08em'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         const tw = ctx.measureText(txt).width; room(sx + ri + 7, sy + 4, tw + 6, 16);
