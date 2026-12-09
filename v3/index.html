@@ -665,17 +665,20 @@ header.hud a.discord svg{width:17px;height:17px}
 #flPickToggle{margin-top:4px}#flPick{margin-top:6px}
 .fl-bar{display:flex;gap:6px;align-items:center;margin-bottom:6px}.fl-off{margin-left:auto;font-size:11px;color:var(--dim);display:flex;gap:5px;align-items:center}
 .fl-list{display:grid;gap:3px;max-height:320px;overflow:auto}
-.fl-row{display:grid;grid-template-columns:auto auto 1fr;grid-template-areas:"c d n" "c . s";gap:1px 7px;align-items:center;padding:5px 7px;border:1px solid var(--line);cursor:pointer;font-size:12px}
+.fl-row{display:grid;grid-template-columns:auto auto minmax(0,1fr) 82px 64px;gap:0 6px;align-items:center;padding:2px 6px;border:1px solid var(--line);cursor:pointer;font-size:11px;line-height:1.3}
 .fl-row:has(input:checked){border-color:#ffd36b;background:rgba(255,211,107,.06)}.fl-row.off{opacity:.55}
-.fl-row input{grid-area:c}.fl-row .dot{grid-area:d}.fl-row b{grid-area:n;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fl-row .fl-ship{grid-area:s;color:#8fd8ff;font-family:var(--mono);font-size:11px}.fl-row .fl-sys{grid-column:3;grid-row:1;justify-self:end;color:var(--dim);font-family:var(--mono);font-size:10.5px}
-.fl-grp{border:1px solid var(--line);border-left:3px solid #38c8ff;margin-bottom:6px;padding:4px 7px 6px;background:rgba(4,8,16,.45)}
-.fl-gh{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;padding:2px 0;text-align:left;cursor:pointer;color:var(--text)}
-.fl-gh b{font-size:13px}.fl-sec{font-family:var(--mono);font-size:10.5px;color:var(--dim)}.fl-n{margin-left:auto;font-family:var(--mono);color:#ffd36b;font-weight:700}
+.fl-row input{margin:0}.fl-row b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-row .fl-ship{color:#8fd8ff;font-family:var(--mono);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fl-row .fl-sys{text-align:right;color:var(--dim);font-family:var(--mono);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-list{gap:2px!important;max-height:360px}
+.fl-grp{border:1px solid var(--line);border-left:3px solid #38c8ff;margin-bottom:4px;padding:2px 6px 3px;background:rgba(4,8,16,.45)}
+.fl-gh{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;padding:1px 0;text-align:left;cursor:pointer;color:var(--text);min-height:0}
+.fl-gh b{font-size:12px}.fl-sec{font-family:var(--mono);font-size:10.5px;color:var(--dim)}.fl-n{margin-left:auto;font-family:var(--mono);color:#ffd36b;font-weight:700}
 .fl-you{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:#38c8ff;border:1px solid #38c8ff;padding:0 4px}
-.fl-sum{font-family:var(--mono);font-size:10.5px;color:#ffd36b;margin:1px 0 4px}
-.fl-p{display:flex;gap:8px;align-items:baseline;font-size:12px;padding:1px 0 1px 6px}.fl-p.off{opacity:.55}
-.fl-p .fl-ship{min-width:96px;color:#8fd8ff;font-family:var(--mono);font-size:11.5px;font-weight:600}
+.fl-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:0 10px}
+.fl-p{display:flex;gap:6px;align-items:center;font-size:11px;line-height:1.35;min-width:0}.fl-p.off{opacity:.55}
+.fl-p .fl-ship{flex:0 0 82px;color:#8fd8ff;font-family:var(--mono);font-size:10.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-p .fl-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-g{flex:none;width:6px;height:6px;border-radius:50%;background:#3a4560}.fl-g.on{background:#3ddc97;box-shadow:0 0 4px #3ddc97}
 .fl-note{font-size:10.5px;color:var(--dim);margin:8px 0 0}
 .destination-dialog h2,.destination-dialog p{margin:0 0 12px}
 .destination-dialog .row{flex-wrap:wrap;margin-bottom:12px}
@@ -5059,13 +5062,10 @@ function renderFleet(list){
   const order = [...groups.keys()].sort((a, b) => (b === String(me.current)) - (a === String(me.current)) || (!a) - (!b) || groups.get(b).length - groups.get(a).length || sysName(a).localeCompare(sysName(b)));
   $('#flView').innerHTML = inFleet.length ? order.map(k => {
     const ps = groups.get(k), n = k ? map.nodes[k] : null;
-    const ships = {}; for (const p of ps) ships[p.ship || '?'] = (ships[p.ship || '?'] || 0) + 1;
-    const sum = Object.entries(ships).sort((a, b) => b[1] - a[1]).map(([s, c]) => (c > 1 ? c + '× ' : '') + esc(s === '?' ? 'unknown ship' : s)).join(', ');
     const cls = n ? (n.cls || '') : '', sec = n && n.sec != null && !/^C\d|THERA|DRIFT/.test(cls) ? ' ' + (Math.round(n.sec * 10) / 10).toFixed(1) : cls && /^C\d|THERA|DRIFT/.test(cls) ? ' ' + cls : '';
     return `<div class="fl-grp"><button type="button" class="fl-gh" ${n ? `data-sys="${esc(k)}"` : 'disabled'} title="${n ? 'Center the map on ' + esc(n.name) : 'Not on the map'}">
         <b>${n ? esc(n.name) : 'Off map / unknown'}</b><span class="fl-sec">${esc(sec)}</span>${k === String(me.current) ? '<span class="fl-you">YOU</span>' : ''}<span class="fl-n">${ps.length}</span></button>
-      <div class="fl-sum">${sum}</div>
-      ${ps.map(p => `<div class="fl-p${p.live ? '' : ' off'}"><span class="fl-ship">${p.ship ? esc(p.ship) : '<i>ship unknown</i>'}</span><span>${esc(p.name)}</span>${p.ingame ? '<span class="evebadge" title="Connected in EVE">EVE</span>' : ''}</div>`).join('')}
+      <div class="fl-ps">${ps.sort((a, b) => String(a.ship).localeCompare(String(b.ship)) || String(a.name).localeCompare(String(b.name))).map(p => `<div class="fl-p${p.live ? '' : ' off'}" title="${esc(p.name)} · ${p.ship ? esc(p.ship) : 'ship unknown'}${p.ingame ? ' · in game' : ' · not in game'}"><i class="fl-g${p.ingame ? ' on' : ''}"></i><span class="fl-ship">${p.ship ? esc(p.ship) : '?'}</span><span class="fl-nm">${esc(p.name)}</span></div>`).join('')}</div>
     </div>`; }).join('') : '<span class="empty">Nobody in the fleet yet: tick pilots below.</span>';
   $('#flView').querySelectorAll('.fl-gh[data-sys]').forEach(b => b.addEventListener('click', () => focusSystem(b.dataset.sys)));
 }
@@ -6260,7 +6260,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=39-fixed-thera"></script>
+<script src="galaxy.js?v=40-fixed-thera"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>

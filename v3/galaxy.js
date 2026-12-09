@@ -86,7 +86,7 @@
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
       <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide all text on the map except player names">Aa</button>
-      <label class="gx-kdim" title="Brightness of k-space systems, gates and names. Wormholes, your chain, Thera and routes stay bright.">☀<input type="range" id="gxKDim" min="10" max="100" step="5" aria-label="Brightness of k-space systems"><output id="gxKDimV"></output></label>
+      <label class="gx-kdim" title="Brightness of k-space systems, gates, names and kills. Wormholes, your chain, Thera and routes stay bright.">☀<input type="range" id="gxKDim" min="10" max="100" step="5" aria-label="Brightness of k-space systems"><output id="gxKDimV"></output></label>
     </div>
     <div class="gx-route" id="gxRoute" hidden>
       <div class="gx-rh"><b>▶ Route</b><span id="gxRtTxt"></span></div>
@@ -1898,7 +1898,7 @@
     for (const k of lkMatched()){ const i = k.i; if (i < 0 || !VIS[i] || !SF[i] || underPanel(i)) continue;
       const o = by.get(i) || { n:0, t:0 }; o.n++; if (k.t > o.t) o.t = k.t; by.set(i, o); }
     if (!by.size) return;
-    ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.globalAlpha = kDim;   // curseur ☀ : les kills (k-space) s'estompent comme les systèmes
     const far = cam.k / kFit < 4;   // vue d'ensemble : simples points rouges, sans croix ni compteur
     for (const [i, o] of by){
       const age = wall - o.t, a = Math.max(0.35, 1 - age / lkWin()), sx = SX[i], sy = SY[i], grow = Math.sqrt(o.n - 1);   // plusieurs kills dans le même système : le point grossit
