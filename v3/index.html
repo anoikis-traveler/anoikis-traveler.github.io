@@ -3548,8 +3548,10 @@ function freeSpot(nearId){
   const base = map.nodes[nearId];
   const taken = (x, y) => Object.values(map.nodes).some(n => Math.abs(n.x - x) < NW + 20 && Math.abs(n.y - y) < NH + 24);
   if (!base){
-    const r = $('#map').getBoundingClientRect();
+    const r = $('#map').getBoundingClientRect(), all = Object.values(map.nodes).filter(n => n && n.x != null);
+    // chain map hidden (galaxy view): its view says nothing, so a new group goes under the systems already placed
     let x = Math.round((r.width / 2 - view.x) / view.k - NW / 2), y = Math.round((r.height / 2 - view.y) / view.k - NH / 2);
+    if ((!r.width || !r.height) && all.length){ x = Math.min(...all.map(n => n.x)); y = Math.max(...all.map(n => n.y)) + NH + 80; }
     while (taken(x, y)) y += NH + 30;
     return { x, y };
   }
@@ -6124,7 +6126,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=33-fixed-thera"></script>
+<script src="galaxy.js?v=34-fixed-thera"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>

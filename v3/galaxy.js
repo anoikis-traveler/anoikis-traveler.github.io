@@ -741,6 +741,35 @@
     ctx.restore();
   }
 
+  /* Positions of the W-space systems of a chain in its panel box. The panel shows only the wormholes, but they keep the
+     layout of the 2D chain map, where the k-space systems between two holes (exit, gates…) take room: a hole opened
+     behind them ended up far from the others. Here each hole is placed from the hole it hangs from (nearest one back
+     towards the lead system), at most one step away, in the same direction as on the 2D map. Systems moved by hand
+     in the panel (ov) keep their place; the holes behind them follow. */
+  function compactJ(c, ov){
+    const nodes = overlay.nodes, STEP = 320, MAX = 420;
+    const raw = id => { const n = nodes[id] || {}; return [(n.x || 0) + NW / 2, (n.y || 0) + NH / 2]; };
+    const adj = {}; c.ids.forEach(id => adj[String(id)] = []);
+    for (const l of c.links || []){ const a = String(l.a), b = String(l.b); if (adj[a] && adj[b]){ adj[a].push(b); adj[b].push(a); } }
+    const J = c.J.map(String).filter(id => nodes[id]); if (!J.length) return null;
+    const root = c.hasMe && J.includes(String(overlay.meId)) ? String(overlay.meId) : J.slice().sort((a, b) => adj[b].length - adj[a].length)[0];
+    const out = {}, upJ = { [root]: null }, seen = new Set([root]), q = [root];
+    out[root] = ov[root] || raw(root);
+    for (let i = 0; i < q.length; i++){
+      const u = q[i], back = isJn(nodes[u]) ? u : upJ[u];
+      for (const v of adj[u]){
+        if (seen.has(v)) continue; seen.add(v); q.push(v); upJ[v] = back;
+        if (!isJn(nodes[v]) || back == null) continue;
+        if (ov[v]){ out[v] = ov[v]; continue; }
+        const [px, py] = raw(back), [vx, vy] = raw(v);
+        let dx = vx - px, dy = vy - py; const len = Math.hypot(dx, dy);
+        if (len < 1){ dx = STEP; dy = 0; } else if (len > MAX){ dx *= STEP / len; dy *= STEP / len; }
+        out[v] = [out[back][0] + dx, out[back][1] + dy];
+      }
+    }
+    for (const id of J) if (!out[id]) out[id] = ov[id] || raw(id);   // not reachable from the lead: unchanged
+    return out;
+  }
   function drawPanel(chains, T, z, room, rad, FC){
     boxHits = []; cases = [];
     if (!chains.length && !expandKey) return;   // aucune chaîne cochée : panneau W-space masqué
@@ -772,6 +801,7 @@
       const rings = Math.max(1, hubRings(c));
       const stepX = Math.max(35, (inner[2] - CW * 0.72) / (2 * rings));
       const stepY = Math.max(52, (inner[3] - CH) / (2 * rings));
+      const compact = !radial && !EX ? compactJ(c, ov) : null;
       const pts = (radial ? [c.hubId, ...exits] : EX ? c.ids : c.J).filter(id => nodes[id]).map((id, i) => {
         const n = nodes[id];
         if (radial){
@@ -782,7 +812,7 @@
           const angle = -Math.PI / 2 + (i - 1 - offset) * 2 * Math.PI / count + (ring - 1) * 0.33;
           return { id, n, x:Math.cos(angle) * stepX * ring, y:Math.sin(angle) * stepY * ring };
         }
-        const [x, y] = ov[id] || [(n.x || 0) + NW / 2, (n.y || 0) + NH / 2];
+        const [x, y] = ov[id] || (compact && compact[id]) || [(n.x || 0) + NW / 2, (n.y || 0) + NH / 2];
         return { id, n, x, y };
       });
       let fr = frameLock[vk];
