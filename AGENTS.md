@@ -136,7 +136,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   scopes `esi-search.search_structures.v1` et `esi-universe.read_structures.v1`) ; kills zKillboard en direct ; pilotes de la carte.
 - **Mode discret** (09/12/2026, `stealthOn()` dans `v3/index.html`) : un perso du propriétaire du site (`isSiteChar()`) sur la carte d'un autre joueur
   (`slot.mapOwner` ni `SITE_LOCK.owner` ni dans `SITE_CHARS`) n'envoie **rien** à cette carte : pas de ligne Pilots (`publishPilot`), pas de saut ajouté,
-  aucune modification (`canEdit()` faux, et `remote()` bloque toute écriture). Une ancienne ligne Pilots laissée par une visite visible est effacée une fois.
+  aucune écriture automatique (`autoEdit()` faux : sauts, sorties Thera/Turnur, classement des probers). Une ancienne ligne Pilots laissée par une visite visible est effacée une fois.
+  Si le propriétaire de la carte lui a donné « Can edit » (`myRole === 'edit'`), ses modifications faites à la main (signatures, notes, connexions…) sont enregistrées (choix du 09/12/2026) ;
+  sinon `canEdit()` est faux et `remote()` n'écrit rien. La ligne Pilots n'est jamais écrite.
   Toujours actif, **impossible à couper** (choix du propriétaire) ; la pastille d'état du partage (`#syncState`) affiche « 👁 Discreet · … ».
   Les actions du panneau Access (invitations, droits) restent possibles : ce sont des écritures volontaires. La vue globale (ADMIN › Global view) n'écrit déjà rien.
 - Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
