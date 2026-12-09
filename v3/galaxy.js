@@ -436,7 +436,8 @@
       const p = i === theraIndex ? [0, 0, 0] : proj(X[i], Y[i], HH[i]); SX[i] = p[0]; SY[i] = p[1]; SF[i] = p[2];
       VIS[i] = !ISWH[i] && p[2] > 0 && p[0] > -40 && p[0] < W + 40 && p[1] > -40 && p[1] < H + 40 ? 1 : 0;
     }
-    if (showThera && theraIndex != null){
+    // Thera : toujours à son point fixe (même quand sa chaîne n'est pas cochée), pour qu'une route qui y passe se voie
+    if (theraIndex != null){
       const [x, y, depth] = proj(...theraAnchor);
       SX[theraIndex] = x; SY[theraIndex] = y; SF[theraIndex] = depth;
       VIS[theraIndex] = depth > 0 && x > -40 && x < W + 40 && y > -40 && y < H + 40 ? 1 : 0;
@@ -1458,9 +1459,10 @@
   }
   function fitRoute(){
     if (!routeSt) return;
-    const P = routeSt.path.filter(i => !ISWH[i]); if (!P.length) return;
+    const P = routeSt.path.filter(i => !ISWH[i] || i === theraIndex); if (!P.length) return;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, hs = 0;
-    for (const i of P){ x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); hs += HH[i]; }
+    for (const i of P){ const [px, py, ph] = i === theraIndex ? theraAnchor : [X[i], Y[i], HH[i]];   // Thera : son point fixe
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); hs += ph; }
     const PR = panelRect(), aw = PR[2] && PR[1] < H * 0.4 ? PR[0] : W, ah = PR[2] && PR[1] >= H * 0.4 ? PR[1] : H;
     const bw = Math.max(400, x1 - x0), bh = Math.max(400, y1 - y0);
     const kk = Math.min((aw - 160) / bw, (ah - 200) / bh), cx = (x0 + x1) / 2 + (W / 2 - aw / 2) / kk, cy = (y0 + y1) / 2 + (H / 2 - ah / 2) / kk;
@@ -1472,7 +1474,8 @@
     if (dimOn){ ctx.fillStyle = 'rgba(2,4,9,.74)'; ctx.fillRect(0, 0, W, H); }
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const seg = (a, b) => { ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); };
-    const ok = (a, b) => !ISWH[a] && !ISWH[b] && SF[a] > 0 && SF[b] > 0;
+    const onMap = i => (!ISWH[i] || i === theraIndex) && SF[i] > 0;   // Thera a un point fixe sur la carte
+    const ok = (a, b) => onMap(a) && onMap(b);
     // gaine sombre, trait doré, flux animé vers la destination
     ctx.beginPath(); for (let k = 1; k < P.length; k++) if (!routeSt.wh[k] && ok(P[k - 1], P[k])) seg(P[k - 1], P[k]);
     ctx.strokeStyle = 'rgba(2,4,8,.9)'; ctx.lineWidth = 7; ctx.stroke();
@@ -1487,7 +1490,7 @@
     ctx.stroke(); ctx.setLineDash([]);
     // systèmes de la route, à leur couleur, par-dessus le voile
     for (let k = 0; k < P.length; k++){
-      const i = P[k]; if (ISWH[i] || !SF[i]) continue;
+      const i = P[k]; if (!onMap(i)) continue;
       const ri = Math.max(2.6, rad(i) + 1.6);
       ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 1.6, 0, 6.2832); ctx.fillStyle = 'rgba(2,4,8,.95)'; ctx.fill();
       ctx.beginPath(); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); ctx.fillStyle = SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))] ; ctx.fill();
@@ -1495,7 +1498,7 @@
     }
     // départ, points de passage et destination : toujours nommés ; les autres systèmes si la place le permet
     const label = (i, txt, col, big) => {
-      if (ISWH[i] || !SF[i]) return;
+      if (!onMap(i)) return;
       ctx.font = big ? font(700, 14) : mono(10.5); setLS(ctx, big ? '.1em' : '0px'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       const tw = ctx.measureText(txt).width, x = SX[i] + rad(i) + 9, y = SY[i];
       if (!big && !room(x - 2, y - 8, tw + 4, 16)) return;

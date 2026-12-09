@@ -130,7 +130,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/index.html` (3.0 du 09/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
-- Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
+- Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
   scopes `esi-search.search_structures.v1` et `esi-universe.read_structures.v1`) ; kills zKillboard en direct ; pilotes de la carte.
 - **Mode discret** (09/12/2026, `stealthOn()` dans `v3/index.html`) : un perso du propriétaire du site (`isSiteChar()`) sur la carte d'un autre joueur
   (`slot.mapOwner` ni `SITE_LOCK.owner` ni dans `SITE_CHARS`) n'envoie **rien** à cette carte : pas de ligne Pilots (`publishPilot`), pas de saut ajouté,
