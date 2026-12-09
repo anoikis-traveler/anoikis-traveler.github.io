@@ -674,6 +674,8 @@ const RX = [
   X('Where are you…', 'Où es-tu…', 'Wo bist du…', '¿Dónde estás…'); X('Reading the assets…', 'Lecture des assets…', 'Besitz wird gelesen…', 'Leyendo los activos…'); R(/^Reading the assets… (\d+) \/ (\d+)$/, 'Lecture des assets… $1 / $2', 'Besitz wird gelesen… $1 / $2', 'Leyendo los activos… $1 / $2');
   X('Item volumes and prices…', 'Volumes et prix des objets…', 'Volumen und Preise der Gegenstände…', 'Volúmenes y precios de los objetos…'); R(/^Stations: (\d+) \/ (\d+)$/, 'Stations : $1 / $2', 'Stationen: $1 / $2', 'Estaciones: $1 / $2');
   X('Computing the route…', 'Calcul de la route…', 'Route wird berechnet…', 'Calculando la ruta…'); X('Something went wrong', 'Un problème est survenu', 'Etwas ist schiefgelaufen', 'Algo salió mal');
+  X('Contents', 'Contenu', 'Inhalt', 'Contenido'); X('See the stations and what is in them', 'Voir les stations et ce qu\'il y a dedans', 'Die Stationen und ihren Inhalt ansehen', 'Ver las estaciones y lo que contienen');
+  X('Click to see the stations and what is in them', 'Clique pour voir les stations et ce qu\'il y a dedans', 'Klicken, um die Stationen und ihren Inhalt zu sehen', 'Haz clic para ver las estaciones y lo que contienen');
   R(/^Refused by CCP \((\d+)\)$/, 'Refusé par CCP ($1)', 'Von CCP abgelehnt ($1)', 'Rechazado por CCP ($1)');
 }
 const li = { fr:0, de:1, es:2 }[lang];

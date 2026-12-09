@@ -220,6 +220,25 @@
       <div class="ar-stock"></div>
     </details>`;
   }
+  // inventaire d'une station (rempli à la première ouverture) et case « Include waypoint » : route affichée et fenêtre de revue
+  function wireStations(root, data, openStations){
+    root.querySelectorAll('[data-skipstation]').forEach(input => input.onchange = () => {
+      const id = Number(input.dataset.skipstation), excluded = new Set(CFG.skipStations || []);
+      if (input.checked) excluded.delete(id); else excluded.add(id);
+      CFG.skipStations = [...excluded]; saveCfg(); if (root === mb) STATE.ok = false; replan();
+      root.querySelector('[data-skipstation="' + id + '"]')?.focus();
+    });
+    root.querySelectorAll('[data-inventory]').forEach(details => {
+      details.addEventListener('toggle', () => {
+        const target = details.querySelector('.ar-stock');
+        if (!details.open || target.childElementCount) return;
+        const inventory = data.load.get(Number(details.dataset.inventory))?.inventory;
+        const items = inventory ? [...inventory.values()].sort((a,b) => b.value - a.value || a.name.localeCompare(b.name)) : [];
+        target.innerHTML = items.length ? `<table aria-label="Station inventory"><thead><tr><th>Item</th><th>Qty</th><th>ISK est.</th></tr></thead><tbody>${items.map(item => `<tr><td>${esc(item.name)}${item.copy ? ' (BPC)' : ''}</td><td>${fmt(item.quantity)}</td><td>${item.value > 0 ? isk(item.value) : '—'}</td></tr>`).join('')}</tbody></table>` : '<span class="dim">No inventory available.</span>';
+      });
+      details.open = openStations.has(details.dataset.inventory);
+    });
+  }
   function showPlan(P, start, data){
     const openStations = new Set([...out.querySelectorAll('[data-inventory][open]')].map(el => el.dataset.inventory));
     const openStops = new Set([...out.querySelectorAll('.ar-stop[open]')].map(el => el.dataset.system));
@@ -236,7 +255,7 @@
         <label title="EVE plans each leg with your own autopilot setting. Sending every system keeps you on this route."><input type="checkbox" id="arFull"${CFG.full ? ' checked' : ''}> every system</label></div>
       ${P.legs.map((l, li) => `<div class="ar-leg">
         <div class="ar-lh"><b>${l.region ? esc(regionName(l.region)) : 'All regions'}</b><span>${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${l.jumps} j</span>${P.legs.length > 1 ? `<button type="button" class="small" data-wpleg="${li}" title="Clears your waypoints and sends this region">⤳</button>` : ''}</div>
-        ${l.seq.map(x => { const ld = sysLoad(x.stop); return `<details class="ar-stop" data-system="${x.stop.sys}"${openStops.has(String(x.stop.sys)) || x.stop.stations.some(st => openStations.has(String(st.id))) ? ' open' : ''}><summary>
+        ${l.seq.map(x => { const ld = sysLoad(x.stop); return `<details class="ar-stop" data-system="${x.stop.sys}"${openStops.has(String(x.stop.sys)) || x.stop.stations.some(st => openStations.has(String(st.id))) ? ' open' : ''}><summary title="Click to see the stations and what is in them">
           <input type="checkbox" checked data-skipsys="${x.stop.sys}" title="Untick to leave this system out" aria-label="Go to ${esc(nameOf(x.stop.sys))}"><span class="ar-n">${++n}</span>
           <span class="ar-sys"><i style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</i> <b>${esc(nameOf(x.stop.sys))}</b><small>${isk(ld.isk)} ISK · ${volTxt(ld)}${ld.ships ? ` · ${ld.ships} ship${ld.ships > 1 ? 's' : ''}` : ''}</small></span>
           <span class="ar-j">${x.jumps} j</span><button type="button" class="small" data-wpstop="${x.stop.stations[0].id}" data-wpl="${esc(x.stop.stations[0].name)}" title="Set this station as your destination in EVE">⤳</button></summary>
@@ -257,25 +276,9 @@
     out.querySelectorAll('[data-skipsys]').forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { const sy = Number(c.dataset.skipsys), set = new Set(CFG.skipSys || []);
       if (c.checked) set.delete(sy); else set.add(sy); CFG.skipSys = [...set]; saveCfg(); replan(); }; });
     const oa = $('#arOffAll'); if (oa) oa.onclick = () => { CFG.skipSys = []; saveCfg(); replan(); };
-    out.querySelectorAll('[data-skipstation]').forEach(input => input.onchange = () => {
-      const id = Number(input.dataset.skipstation);
-      const excluded = new Set(CFG.skipStations || []);
-      if (input.checked) excluded.delete(id); else excluded.add(id);
-      CFG.skipStations = [...excluded];
-      saveCfg();
-      replan();
-      out.querySelector('[data-skipstation="' + id + '"]')?.focus();
-    });
-    out.querySelectorAll('[data-inventory]').forEach(details => {
-      details.open = openStations.has(details.dataset.inventory);
-      details.addEventListener('toggle', () => {
-        const target = details.querySelector('.ar-stock');
-        if (!details.open || target.childElementCount) return;
-        const inventory = data.load.get(Number(details.dataset.inventory))?.inventory;
-        const items = inventory ? [...inventory.values()].sort((a,b) => b.value - a.value || a.name.localeCompare(b.name)) : [];
-        target.innerHTML = items.length ? `<table aria-label="Station inventory"><thead><tr><th>Item</th><th>Qty</th><th>ISK est.</th></tr></thead><tbody>${items.map(item => `<tr><td>${esc(item.name)}${item.copy ? ' (BPC)' : ''}</td><td>${fmt(item.quantity)}</td><td>${item.value > 0 ? isk(item.value) : '—'}</td></tr>`).join('')}</tbody></table>` : '<span class="dim">No inventory available.</span>';
-      });
-    });
+    wireStations(out, data, openStations);
+    // une étape ouverte qui n'a qu'une station montre tout de suite son inventaire
+    out.querySelectorAll('.ar-stop').forEach(d => d.addEventListener('toggle', () => { const st = d.querySelectorAll('.ar-det > [data-inventory]'); if (d.open && st.length === 1) st[0].open = true; }));
     $('#arWpAll').onclick = () => sendWaypoints(wpList(P.legs.flatMap(l => l.seq), P.back));
     out.querySelectorAll('[data-wpleg]').forEach(b => b.onclick = () => sendWaypoints(wpList(P.legs[Number(b.dataset.wpleg)].seq, null)));
     out.querySelectorAll('[data-wpstop]').forEach(b => b.onclick = e => { e.preventDefault(); sendWaypoints([{ id:Number(b.dataset.wpstop), label:b.dataset.wpl }]); });
@@ -324,6 +327,7 @@
     <div class="row ar-mfoot"><button type="button" id="armCancel">Cancel</button><span class="grow" style="flex:1"></span><button type="button" class="primary" id="armOk">✓ Validate the route</button></div></div>`;
   document.body.appendChild(modal);
   const mb = modal.querySelector('#armBody');
+  const armOpen = new Set(), armStations = new Set();   // systèmes et stations ouverts dans la revue (gardés quand la route est recalculée)
   function openReview(){ modal.classList.add('open'); replan(); }
   function closeReview(){ modal.classList.remove('open'); }
   modal.querySelector('#armCancel').onclick = () => { closeReview(); replan(); };
@@ -338,15 +342,25 @@
       <div class="ar-tiles arm-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>systems</span></div><div><b>${volTxt(tot)}</b><span>items, ships left out</span></div><div><b>${fmt(tot.ships)}</b><span>ships</span></div><div><b>${isk(tot.isk)}</b><span>ISK est.</span></div></div>
       ${rows.length ? `<table class="arm-t"><thead><tr><th title="Untick to leave the system out">Go</th><th>#</th><th>System</th><th class="r" title="Packaged volume of the items, ships and their fitted modules left out">Items m³</th><th class="r">Ships</th><th class="r">Value</th><th class="r" title="Jumps from the previous stop">Jumps</th></tr></thead><tbody>
         ${rows.map(({ l, x }) => { const ld = sysLoad(x.stop), head = CFG.mode === 'region' && l.region !== lastReg ? (lastReg = l.region, `<tr class="arm-reg"><td colspan="7">${esc(regionName(l.region))} · ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${l.jumps} j</td></tr>`) : '';
-          return head + `<tr><td><input type="checkbox" checked data-skipsys="${x.stop.sys}" aria-label="Go to ${esc(nameOf(x.stop.sys))}"></td><td class="dim mono">${++n}</td>
-            <td><b>${esc(nameOf(x.stop.sys))}</b> <span class="mono" style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</span><small>${x.stop.stations.length} station${x.stop.stations.length > 1 ? 's' : ''}${CFG.mode !== 'region' ? ' · ' + esc(regionName(regionOf(x.stop.sys))) : ''}</small></td>
-            <td class="r mono">${volTxt(ld).replace(' m³', '')}</td><td class="r mono">${ld.ships || '–'}</td><td class="r mono">${isk(ld.isk)}</td><td class="r mono">${x.jumps}</td></tr>`; }).join('')}
+          const sy = x.stop.sys, op = armOpen.has(sy);
+          return head + `<tr><td><input type="checkbox" checked data-skipsys="${sy}" aria-label="Go to ${esc(nameOf(sy))}"></td><td class="dim mono">${++n}</td>
+            <td><b>${esc(nameOf(sy))}</b> <span class="mono" style="color:${secColor(secOf(sy))}">${secTxt(secOf(sy))}</span> <button type="button" class="small arm-open" data-armsys="${sy}" aria-expanded="${op}" title="See the stations and what is in them"><span class="arm-cv">${op ? '▾' : '▸'}</span> <span>Contents</span></button><small>${x.stop.stations.length} station${x.stop.stations.length > 1 ? 's' : ''}${CFG.mode !== 'region' ? ' · ' + esc(regionName(regionOf(sy))) : ''}</small></td>
+            <td class="r mono">${volTxt(ld).replace(' m³', '')}</td><td class="r mono">${ld.ships || '–'}</td><td class="r mono">${isk(ld.isk)}</td><td class="r mono">${x.jumps}</td></tr>
+            <tr class="arm-det" data-armdet="${sy}"${op ? '' : ' hidden'}><td colspan="7">${x.stop.stations.map(st => stationMarkup(st)).join('')}</td></tr>`; }).join('')}
         ${P.back ? `<tr class="arm-reg"><td colspan="6">Back to ${esc(nameOf(STATE.start))}</td><td class="r mono">${P.back.jumps}</td></tr>` : ''}</tbody></table>` : '<p class="empty">Every system is left out.</p>'}
       ${P.off.length ? `<h3>Left out <button type="button" class="small" id="armAll">Put them all back</button></h3><table class="arm-t arm-off"><tbody>${P.off.map(st => { const ld = sysLoad(st);
           return `<tr><td><input type="checkbox" data-skipsys="${st.sys}" aria-label="Go to ${esc(nameOf(st.sys))}"></td><td><b>${esc(nameOf(st.sys))}</b> <span class="mono" style="color:${secColor(secOf(st.sys))}">${secTxt(secOf(st.sys))}</span></td><td class="r mono">${volTxt(ld)}</td><td class="r mono">${ld.ships ? ld.ships + ' ship' + (ld.ships > 1 ? 's' : '') : ''}</td><td class="r mono">${isk(ld.isk)}</td></tr>`; }).join('')}</tbody></table>` : ''}`;
     mb.querySelectorAll('[data-skipsys]').forEach(c => c.onchange = () => { const sy = Number(c.dataset.skipsys), set = new Set(CFG.skipSys || []);
       if (c.checked) set.delete(sy); else set.add(sy); CFG.skipSys = [...set]; saveCfg(); STATE.ok = false; replan(); });
     const all = mb.querySelector('#armAll'); if (all) all.onclick = () => { CFG.skipSys = []; saveCfg(); STATE.ok = false; replan(); };
+    wireStations(mb, STATE.data, armStations);
+    mb.querySelectorAll('[data-inventory]').forEach(d => d.addEventListener('toggle', () => { if (d.open) armStations.add(d.dataset.inventory); else armStations.delete(d.dataset.inventory); }));
+    // « Contents » : les stations du système et leur inventaire (ouvert d'office s'il n'y a qu'une station)
+    mb.querySelectorAll('[data-armsys]').forEach(b => b.onclick = () => {
+      const sy = Number(b.dataset.armsys), row = mb.querySelector(`[data-armdet="${sy}"]`), open = row.hidden;
+      row.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.querySelector('.arm-cv').textContent = open ? '▾' : '▸';
+      if (open){ armOpen.add(sy); const st = row.querySelectorAll('[data-inventory]'); if (st.length === 1) st[0].open = true; } else armOpen.delete(sy);
+    });
     modal.querySelector('#armOk').disabled = !rows.length;
   }
 
@@ -385,7 +399,7 @@
       say('Computing the route…'); await new Promise(r => setTimeout(r, 20));
       const regions = regionList(data, start);
       CFG.skip = CFG.skip.filter(g => regions.some(r => r.id === g)); saveCfg();
-      STATE = { data, start, regions, ok:false }; drawRegions(); say(''); openReview();
+      STATE = { data, start, regions, ok:false }; armOpen.clear(); armStations.clear(); drawRegions(); say(''); openReview();
     }catch(e){ say(''); toast(e.message || 'Something went wrong', true); }
     $('#arGo').disabled = false;
   }

@@ -94,7 +94,7 @@
   if (!window.I18N) {
     /* the guide has its own translations: only the banner goes through i18n.js there */
     if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
-    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=26'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=27'; document.head.appendChild(sc);
   }
 
   /* sound & voice, on by default on every page. localStorage "at.voice": "mute" = off, anything else = on; "at.voice.vol" = volume 0..1.

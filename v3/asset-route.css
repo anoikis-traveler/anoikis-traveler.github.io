@@ -42,11 +42,11 @@
 .ar-lh{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--line-hi)}
 .ar-lh b{font-family:var(--display);font-size:13.5px;letter-spacing:.06em;text-transform:uppercase}
 .ar-lh span{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-left:auto}
-.ar-lh button,.ar-stop summary button{clip-path:none;padding:1px 6px;font-size:11px}
+.ar-lh button,.ar-stop>summary button{clip-path:none;padding:1px 6px;font-size:11px}
 .ar-stop{border:1px solid var(--line);background:rgba(10,17,30,.6)}
 .ar-stop[open]{border-color:var(--line-hi)}
-.ar-stop summary{display:grid;grid-template-columns:auto 18px minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 6px;cursor:pointer;list-style:none}
-.ar-stop summary::-webkit-details-marker{display:none}
+.ar-stop>summary{display:grid;grid-template-columns:auto 18px minmax(0,1fr) auto auto;gap:5px;align-items:center;padding:4px 6px;cursor:pointer;list-style:none}
+.ar-stop>summary::-webkit-details-marker{display:none}
 .ar-n{font-family:var(--mono);font-size:10px;color:var(--dim);text-align:right}
 .ar-sys{min-width:0;font-size:12.5px}
 .ar-sys i{font-style:normal;font-family:var(--mono);font-size:10.5px}
@@ -66,3 +66,11 @@
 .ar-stock th,.ar-stock td{padding:3px 4px;border-top:1px solid var(--line);text-align:left}
 .ar-stock th:not(:first-child),.ar-stock td:not(:first-child){text-align:right;white-space:nowrap}
 .ar-form{display:grid;gap:7px}
+/* contenu de chaque étape : flèche sur l'étape de la route, bouton « Contents » dans la revue */
+.ar-stop>summary .ar-sys b::after{content:" ▸";color:var(--accent);font-size:11px}
+.ar-stop[open]>summary .ar-sys b::after{content:" ▾"}
+.ar-stop>summary:hover{background:rgba(242,167,75,.06)}
+.arm-open{clip-path:none;padding:0 6px;font-size:10.5px;margin-left:4px;vertical-align:1px}
+.arm-open[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+.arm-t tr.arm-det td{padding:2px 8px 8px 46px;background:rgba(2,5,10,.5)}
+.arm-det .ar-station{background:rgba(10,17,30,.6)}
