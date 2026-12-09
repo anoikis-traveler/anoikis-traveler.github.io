@@ -142,13 +142,16 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
   avec l'aperçu du trajet (`planDestination()` renvoie `sum` et `names`), puis on valide. Le mode choisi est gardé (`cfg.routeMode`).
   Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
-  Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS) et « Add waypoint ».
+  Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS), « Add waypoint » et « Delete system » ;
+  clic droit sur une connexion : `linkMenu()` (Details, Delete connection). Suppressions : `deleteNode()` / `deleteLink()`.
 - Bouton Aa de la galaxie (`noText`) : masque seulement les noms de régions, de systèmes et de hubs de commerce de la carte de fond ; chaînes, sorties, routes, kills, pilotes, Thera / Turnur et panneaux restent.
 - Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms, kills zKillboard) ; WH, chaînes, Thera et routes gardent leur éclat.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), se déplie quand une route est définie ;
   il prend la largeur libre entre la publicité et les boutons du bas (`placeTrack()`), le panneau W-space et la légende s'arrêtent au-dessus. Systèmes de la route à la suite ;
   la progression suit le système du pilote (cochés, « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
 - Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
+  Le panneau reste sur le système où l'on colle ou saisit (`sigPin`, 15 min, bouton Release ; un clic sur un système le libère), même si le pilote saute ; le brouillon du collage est gardé. En mode discret ou en lecture seule, le panneau le dit.
+  La fiche du système (et sa fiche sur la galaxie) indique les signatures relevées.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
 - Widget Fleet (`renderFleet()`, groupe Intel) : pilotes de la carte (liste de `renderPilots()`) avec leur vaisseau, case « dans la fleet », et en permanence « Who is where » :

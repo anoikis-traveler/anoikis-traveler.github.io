@@ -669,6 +669,8 @@ header.hud a.discord svg{width:17px;height:17px}
 .node-menu button span{font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}.node-menu i{font-style:normal}.node-menu .warn{color:#ff9b5a}.node-menu .ok{color:#3ddc97}
 .node-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
 .node-menu .nm-del b{color:#ff6b6b}
+.sg-badge{margin:6px 0 4px;padding:4px 8px;border-left:3px solid #38c8ff;background:rgba(56,200,255,.08);font-size:12px}.sg-badge.none{border-left-color:var(--line);color:var(--dim)}.sg-badge b{color:#c08bff}
+.sg-mini{width:100%;border-collapse:collapse;font-size:11.5px}.sg-mini td{padding:2px 4px;border-bottom:1px solid var(--line)}.sg-mini tr.wh td:first-child{color:#c08bff;font-weight:700}
 .destination-dialog::backdrop{background:rgba(3,5,10,.78)}
 /* Fleet */
 .fl-h{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 6px;font-weight:600}
@@ -4679,6 +4681,7 @@ let linkPick = false;   // en attente du clic sur le 2e système
 function select(kind, id){ sel = { kind, id }; linkPick = false; if (kind === 'node') loadZkill(id); render(); }
 /* Clic sur un système : Ctrl/Maj + clic (ou le bouton « Sélectionner un 2e système ») ajoute un 2e système à la sélection */
 function clickSystem(id, multi){
+  sigPin = null;   // un clic sur un système : le panneau Signatures le suit de nouveau
   if ((multi || linkPick) && sel && sel.kind === 'node' && String(sel.id) !== String(id) && map.nodes[sel.id]){
     sel = { kind:'node', id:sel.id, second:id }; linkPick = false; lastSelKey = ''; render(); return;
   }
@@ -4794,6 +4797,7 @@ function renderNodePanel(box){
   box.innerHTML = `
     <div class="row"><span class="big">${esc(n.name)}</span><span class="badge" style="background:${c.color}">${esc(c.label)}</span></div>
     ${routeHtml(n)}
+    ${(n.sigs || []).length ? (() => { const ss = n.sigs, w = ss.filter(s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type)).length; return `<div class="sg-badge">📡 ${ss.length} signature${ss.length > 1 ? 's' : ''} recorded${w ? ` · <b>${w} wormhole${w > 1 ? 's' : ''}</b>` : ''}</div>`; })() : '<div class="sg-badge none">📡 No signature recorded</div>'}
     <dl class="kv">
       <dt>Region</dt><dd>${esc(n.region)}</dd>
       ${isJ(n.cls) ? '' : `<dt>Security</dt><dd class="mono">${(Math.round(n.sec * 10) / 10).toFixed(1)}</dd>`}
@@ -4807,7 +4811,8 @@ function renderNodePanel(box){
       <div class="klist">${ks.slice(0, 8).map(k => `<a href="https://zkillboard.com/kill/${k.id}/" target="_blank" rel="noopener"><span class="ago">${fmtDur((now - k.time) / 60000)} ago</span><span>${esc(k.ship || 'unknown ship')}</span></a>`).join('')}</div>`; })()}
     <label class="f">My notes · private, never shared (residents, structures, dangers…)<textarea id="nNotes">${esc(sysNote(n.id))}</textarea></label>
     <h3>Signatures</h3>
-    <p class="note">${(n.sigs || []).length} saved · paste and read them in the <b>Signatures</b> panel at the bottom.</p>
+    ${(() => { const ss = n.sigs || [], isW = s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type); if (!ss.length) return '<p class="note">No signature recorded for this system. Paste the probe scanner in the <b>Signatures</b> panel.</p>';
+      return `<table class="sg-mini">${ss.map(s => `<tr class="${isW(s) ? 'wh' : ''}"><td class="mono">${esc(s.id)}</td><td>${esc(s.group || '?')}</td><td>${esc(s.type || '')}</td><td class="dim">${esc(s.note || '')}</td></tr>`).join('')}</table><p class="note"><button type="button" class="small" id="nSigs">Open in Signatures</button></p>`; })()}
     ${(() => { const as = assetsAt(n.id); return as.length ? `<h3>Your assets here</h3><div class="row" style="gap:6px">${as.map(a => `<span class="chip">📦 ${esc(a.name)} · ${a.n} item${a.n > 1 ? 's' : ''}</span>`).join('')}</div>` : ''; })()}
     <h3>Autopilot (in game)</h3>
     <div class="row">${String(n.id) === String(HUB.thera.id) ? `<button type="button" class="primary" id="nDest"${tok || demoMode ? '' : ' disabled title="Log in with EVE first"'}>Set destination</button><span class="note">With wormholes: the waypoint goes to the nearest Thera entrance.</span>`
@@ -4831,6 +4836,7 @@ function renderNodePanel(box){
   let nt = null;
   $('#nNotes').addEventListener('input', e => { const v = e.target.value; clearTimeout(nt); nt = setTimeout(() => setSysNote(n.id, v), 400); });
   $('#nDel').addEventListener('click', () => deleteNode(n.id));
+  $('#nSigs')?.addEventListener('click', () => { const b = document.querySelector('[data-window="sig"],[data-window="sigs"],[data-window="signatures"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); sigKey = ''; renderSigs(); });
 }
 function renderPairPanel(box){
   const a = map.nodes[sel.id], b = map.nodes[sel.second];
@@ -4870,21 +4876,25 @@ const SIG_SIZE = [['', '?'], ['S', 'S · frigate'], ['M', 'M · cruiser, BC'], [
 const SIG_MASS = [['', '?'], ['fresh', 'Stable > 50%'], ['reduced', 'Reduced < 50%'], ['critical', 'Critical < 10%']];
 // temps restant au plus, compté depuis la saisie
 function sigLifeLeft(s){ const h = SIG_LIFE_H[s.life]; if (!h || !s.lifeT) return ''; const left = h * 60 - (Date.now() - s.lifeT) / 60000; return left > 0 ? 'max ' + fmtDur(left) : 'should be gone'; }
+/* Le panneau reste sur le système où l'on travaille (collage, saisie) au lieu de suivre le pilote qui saute ; brouillon du collage gardé */
+let sigPin = null, sigDraft = { id:null, text:'' };
 function renderSigs(){
   const box = $('#sigBody'); if (!box) return;
-  const sid = sel && sel.kind === 'node' && map.nodes[sel.id] ? sel.id : (me.current != null && map.nodes[me.current] ? me.current : null);
+  if (sigPin && (!map.nodes[sigPin.id] || Date.now() - sigPin.t > 15 * 60e3)) sigPin = null;
+  const sid = sigPin ? sigPin.id : sel && sel.kind === 'node' && map.nodes[sel.id] ? sel.id : (me.current != null && map.nodes[me.current] ? me.current : null);
   const n = sid != null ? map.nodes[sid] : null;
-  const key = n ? n.id + ':' + JSON.stringify(n.sigs || []) + ':' + (sid === me.current) : '';
+  const key = n ? n.id + ':' + JSON.stringify(n.sigs || []) + ':' + (sid === me.current) + ':' + !!sigPin + ':' + canEdit() : '';
   if (key === sigKey) return;
-  if (box.contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName) && sigKey.split(':')[0] === (n ? String(n.id) : '')) return;
+  if (box.contains(document.activeElement) && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName) && sigKey.split(':')[0] === (n ? String(n.id) : '')) return;
   sigKey = key;
   $('#sigMeta').textContent = n ? `${n.name} · ${(n.sigs || []).length}` : '';
   if (!n){ box.innerHTML = '<span class="empty">Select a system on the map, or log in to follow your own.</span>'; return; }
   const c = CLASS[n.cls] || CLASS['?'], sigs = n.sigs || [], wh = s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type);
   const nw = sigs.filter(wh).length;
   box.innerHTML = `
-    <div class="sg-h"><b>${esc(n.name)}</b><span class="badge" style="background:${c.color}">${esc(c.label)}</span><span class="dim">${sid === me.current && !(sel && sel.kind === 'node') ? 'your system' : 'selected'}</span>
+    <div class="sg-h"><b>${esc(n.name)}</b><span class="badge" style="background:${c.color}">${esc(c.label)}</span><span class="dim">${sigPin ? 'kept while you work on it' : sel && sel.kind === 'node' ? 'selected' : 'your system'}</span>${sigPin ? '<button type="button" class="small" id="sgUnpin" title="Show the selected system or yours again">Release</button>' : ''}
       <span class="sg-n">${sigs.length} sig${sigs.length > 1 ? 's' : ''}${nw ? ` · <b>${nw} WH</b>` : ''}</span></div>
+    ${canEdit() ? '' : `<p class="badline">${stealthOn() ? 'Discreet mode: nothing is saved on this map, signatures included.' : 'Read only: you cannot save signatures on this map.'}</p>`}
     <div class="sg-in">
       <textarea id="sgPaste" placeholder="In-game scanner: Ctrl+A, Ctrl+C, then paste here" aria-label="Paste the probe scanner results"></textarea>
       <div class="sg-act"><button type="button" class="primary" id="sgAdd">Import</button>
@@ -4914,10 +4924,16 @@ function renderSigs(){
   $('#sgAdd').addEventListener('click', () => {
     const res = importSigs(n.sigs || [], $('#sgPaste').value, $('#sgReplace').checked);
     if (!res.count){ toast('No signature recognised in the pasted text.', true); return; }
-    put(`nodes/${n.id}/sigs`, res.list); sigKey = ''; lastSelKey = '';
+    if (!canEdit()){ readOnlyToast(); return; }
+    put(`nodes/${n.id}/sigs`, res.list); sigKey = ''; lastSelKey = ''; sigDraft = { id:null, text:'' };
     toast(`${res.count} signature(s) imported` + (res.removed ? `, ${res.removed} removed` : ''));
   });
-  $('#sgPaste').addEventListener('paste', () => setTimeout(() => $('#sgAdd').click(), 0));
+  const ta = $('#sgPaste'); if (sigDraft.id === n.id) ta.value = sigDraft.text;
+  const pin = () => { sigPin = { id:n.id, t:Date.now() }; };
+  ta.addEventListener('input', () => { sigDraft = { id:n.id, text:ta.value }; pin(); });
+  box.onfocusin = pin;   // une seule fois par rendu (le cadre reste le même)
+  $('#sgUnpin')?.addEventListener('click', () => { sigPin = null; sigKey = ''; renderSigs(); });
+  ta.addEventListener('paste', () => { pin(); setTimeout(() => { sigDraft = { id:n.id, text:ta.value }; $('#sgAdd').click(); }, 0); });
   $('#sgClear').addEventListener('click', () => { put(`nodes/${n.id}/sigs`, []); sigKey = ''; lastSelKey = ''; });
  
 }
@@ -6353,7 +6369,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=47"></script>
+<script src="galaxy.js?v=48"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>

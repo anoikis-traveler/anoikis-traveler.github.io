@@ -1240,6 +1240,8 @@
   // Système le plus proche d'un point de l'écran (fonctionne en plat comme en relief)
   function pick(sx, sy, maxPx){
     for (const h of boxHits) if (h.i >= 0 && Math.abs(h.x - sx) <= h.w / 2 && Math.abs(h.y - sy) <= h.h / 2) return h.i;
+    // sous le panneau W-space (ou la chaîne déployée), les systèmes de la galaxie derrière ne réagissent pas au survol ni au clic
+    if (shownChains().length || expandKey){ const r = activeRect(); if (r[2] > 0 && sx >= r[0] && sx <= r[0] + r[2] && sy >= r[1] && sy <= r[1] + r[3]) return -1; }
     let best = -1, bd = maxPx * maxPx;
     for (let i = 0; i < N; i++){ if (!VIS[i]) continue; const dx = SX[i] - sx, dy = SY[i] - sy, d = dx * dx + dy * dy; if (d < bd){ bd = d; best = i; } }
     return best;
@@ -1259,7 +1261,8 @@
     card.innerHTML = `
       <div class="gx-ch"><b>${esc(NAMES[i])}</b><span class="gx-sb" style="color:${COL[i]};border-color:${COL[i]}">${esc(secLabel(i))}</span><button type="button" class="gx-x" aria-label="Close">×</button></div>
       <dl class="kv"><dt>Region</dt><dd>${esc(R.name)}</dd><dt>Gates</dt><dd>${R.wh ? 'None (wormhole space)' : nb.length + ' · ' + nb.slice(0, 6).map(n => `<button type="button" class="plink" data-gx="${n}">${esc(NAMES[n])}</button>`).join(', ') + (nb.length > 6 ? '…' : '')}</dd>${jbRow}
-      <dt>ID</dt><dd class="mono">${IDS[i]}</dd></dl>${killsHtml(i, 12, true)}
+      <dt>ID</dt><dd class="mono">${IDS[i]}</dd>${inChainId ? (() => { const ss = (nodes[inChainId].sigs ? (Array.isArray(nodes[inChainId].sigs) ? nodes[inChainId].sigs : Object.values(nodes[inChainId].sigs)) : []).filter(Boolean), w = ss.filter(s => /wormhole|trou de ver/i.test((s.group || '') + ' ' + (s.type || ''))).length;   // signatures relevées sur la carte
+        return `<dt>Sigs</dt><dd>${ss.length ? `📡 ${ss.length}${w ? ` · <b>${w} WH</b>` : ''} · ${ss.slice(0, 6).map(s => esc(s.id)).join(', ')}${ss.length > 6 ? '…' : ''}` : '<span class="dim">none recorded</span>'}</dd>`; })() : ''}</dl>${killsHtml(i, 12, true)}
       <div class="row">${R.wh && i !== theraIndex ? '' : '<button type="button" class="small primary" data-act="dest">Set destination</button>'}${inChainId ? '<button type="button" class="small" data-act="chain">Show in chain</button>' : ''}${ISWH[i] ? '' : '<button type="button" class="small" data-act="zoom">Zoom here</button>'}</div>`;
     card.hidden = false;
     card.querySelector('.gx-x').onclick = () => showCard(-1);
