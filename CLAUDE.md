@@ -22,6 +22,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Sur une adresse `test.*`, `ads.js` n'affiche pas d'annonces et `visit.js` ne compte pas la visite. Le test utilise **les mêmes serveurs et les mêmes cartes** que le site officiel.
 - DNS Cloudflare : CNAME `test` → `anoikis-traveler.github.io` (DNS only). Appli EVE de test : adresse de retour `https://test.anoikistraveler.com/`.
   `ALLOWED_ORIGIN` des 3 workers contient `https://test.anoikistraveler.com`.
+  Le serveur `anoikis-live` accepte les connexions de l'appli EVE de test (`TEST_CLIENT_ID` = `e9caa6fd…` dans `src/index.js`, mêmes droits que l'appli du site).
+  Ses `vars` de `wrangler.jsonc` doivent rester identiques à celles du tableau de bord Cloudflare (un déploiement depuis le dépôt les remplace).
 
 ## Déploiement
 - GitHub Pages sert la branche `main` à la racine : un push sur `main` = mise en ligne (1-2 min).
