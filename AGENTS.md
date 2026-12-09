@@ -73,10 +73,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - `sitemap.xml` (pages publiques de la v3, du guide, fitting, mail, confidentialité) et `robots.txt` (exclut admin, private-stats, dons, wallet, et les redirections).
   Un nouvel outil = une ligne dans `sitemap.xml` (et mettre à jour `lastmod` des pages modifiées).
 
-## Page d'accueil
-- `index.html` présente **uniquement la v3**. Pas de `site-nav.js`. Liens : Discord, Guide, Ouvrir la carte, Demander une carte (`/v3/?request-map`).
-- Visage animé `img/home/face.mp4` (+ `face.jpg`), captures `img/home/galaxy.jpg`, `chain.jpg`, `route.jpg`, `jumps.jpg` (démo v3, 1600×900), aussi utilisées par le guide.
-- Une fonction ajoutée ou retirée de la v3 = mettre à jour les cartes de l'accueil **et** le guide (4 langues).
+## Page d'accueil (`index.html`, refaite le 09/12/2026)
+- Présente **uniquement la v3**. Pas de `site-nav.js`. Sections : accroche (capture galaxie + boutons Ouvrir la carte / Voir la démo / Demander une carte),
+  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 12 outils,
+  publicité `[data-ad="home"]`, encadré « Gratuit. Vraiment. » (visage animé `img/home/face.mp4`), FAQ courte, pied de page.
+- Données structurées JSON-LD `WebApplication` avec `price: 0` et `isAccessibleForFree` : à garder (le site est gratuit, c'est ce que lisent Google et les IA).
+- Langues : anglais dans le HTML, `T` (en/fr/de/es) en bas de page, appliqué en `innerHTML` sur `data-i18n`, `data-i18n-alt`, `data-i18n-aria` ; `title` et `description` traduits aussi.
+- Captures `img/home/galaxy.jpg`, `chain.jpg`, `route.jpg`, `jumps.jpg` (démo v3, 1600×900), aussi utilisées par le guide. Fond animé : `home-galaxy.js` sur `#sky`.
+- Une fonction ajoutée ou retirée de la v3 = mettre à jour l'accueil **et** le guide (4 langues).
 
 ## Guide (`guide/index.html`, refait le 09/12/2026)
 - Une seule page, sections : démarrer, l'écran, carte de chaîne, galaxie, cartes et partage, intel, roll, trajets, marché et industrie, fitting et mail, données, FAQ.

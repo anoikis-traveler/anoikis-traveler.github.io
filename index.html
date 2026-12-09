@@ -20,106 +20,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-adsense-account" content="ca-pub-9320427071067417">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9320427071067417" crossorigin="anonymous"></script>
-<title>Anoikis Traveler · Live wormhole chain mapper for EVE Online</title>
-<meta name="description" content="A shared EVE Online map for wormhole chains, New Eden in 3D, fleet rolls, zKillboard, Assets and Trade hubs.">
+<title>Anoikis Traveler · Free shared wormhole map for EVE Online</title>
+<meta name="description" content="Free shared map for EVE Online wormhole corps: chain mapping, New Eden in 3D, roll calculator, routes, jump planner, appraisal and market tools. No subscription.">
 <link rel="canonical" href="https://anoikistraveler.com/">
-<meta property="og:title" content="Anoikis Traveler · Live wormhole chain mapper">
-<meta property="og:description" content="Map your wormhole chain live, over New Eden in 3D. 100% free.">
+<link rel="alternate" hreflang="en" href="https://anoikistraveler.com/?lang=en">
+<link rel="alternate" hreflang="fr" href="https://anoikistraveler.com/?lang=fr">
+<link rel="alternate" hreflang="de" href="https://anoikistraveler.com/?lang=de">
+<link rel="alternate" hreflang="es" href="https://anoikistraveler.com/?lang=es">
+<link rel="alternate" hreflang="x-default" href="https://anoikistraveler.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Anoikis Traveler · Free shared wormhole map for EVE Online">
+<meta property="og:description" content="Map your wormhole chain live, over New Eden in 3D, with your whole corp. 100% free, no subscription.">
 <meta property="og:image" content="https://anoikistraveler.com/img/home/galaxy.jpg">
 <meta property="og:url" content="https://anoikistraveler.com/">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Anoikis Traveler", "url": "https://anoikistraveler.com/", "applicationCategory": "GameApplication", "operatingSystem": "Any (web browser)", "description": "Free shared map for EVE Online wormhole corps: chain mapping, New Eden in 3D, roll calculator, routes, jump planner, appraisal and market tools. No subscription.", "inLanguage": ["en", "fr", "de", "es"], "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "Free for everyone. No subscription, no paid tier, no character limit."}, "author": {"@type": "Person", "name": "Sava Yesh"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#03050b; --panel:rgba(10,16,30,.78); --line:rgba(80,104,150,.32); --line-hi:#2c4468; --text:#e2e8f3; --dim:#9aa6bd;
+  --bg:#03050b; --panel:rgba(10,16,30,.8); --line:rgba(80,104,150,.32); --line-hi:#2c4468; --text:#e2e8f3; --dim:#9aa6bd;
   --accent:#f2a74b; --hud:#38c8ff; --ok:#5fd68a;
   --brand:"Orbitron","Saira Condensed",sans-serif; --display:"Saira Condensed","Arial Narrow",sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --cut:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));
   color-scheme:dark;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.55}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.55;overflow-x:hidden}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.sky-shade{position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,rgba(3,5,11,.9),rgba(3,5,11,.58) 34%,transparent 66%),linear-gradient(0deg,rgba(3,5,11,.75),transparent 30%)}
-.glow{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 50% 55% at 72% 30%,rgba(242,167,75,.13),transparent 70%),radial-gradient(ellipse 50% 50% at 0% 100%,rgba(56,200,255,.07),transparent 70%)}
+.sky-shade{position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,rgba(3,5,11,.92),rgba(3,5,11,.62) 40%,rgba(3,5,11,.35) 75%),linear-gradient(0deg,rgba(3,5,11,.8),transparent 35%)}
+.glow{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 45% 50% at 75% 28%,rgba(242,167,75,.14),transparent 70%),radial-gradient(ellipse 50% 50% at 0% 100%,rgba(56,200,255,.08),transparent 70%)}
 .page{position:relative;z-index:1}
 .wrap{max-width:1240px;margin:0 auto;padding:0 clamp(18px,4vw,40px)}
 
-/* barre du haut */
-.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 0}
-.brand{font-family:var(--brand);font-weight:800;font-size:1.05rem;letter-spacing:.22em;text-decoration:none;white-space:nowrap}
+/* top bar */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:18px 0}
+.brand{display:inline-flex;align-items:center;gap:10px;font-family:var(--brand);font-weight:800;font-size:1.02rem;letter-spacing:.22em;text-decoration:none;white-space:nowrap}
 .brand b{color:var(--accent)}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
 .top .grow{flex:1}
-.lang{display:inline-flex;gap:2px;border:1px solid var(--line);border-radius:3px;padding:2px;background:rgba(3,5,11,.5)}
+.lang{display:inline-flex;gap:2px;border:1px solid var(--line);border-radius:3px;padding:2px;background:rgba(3,5,11,.55)}
 .lang button{font:600 11.5px var(--mono);background:none;border:0;color:var(--dim);padding:3px 7px;border-radius:2px;cursor:pointer}
 .lang button[aria-pressed="true"]{background:var(--accent);color:#1b1206}
-.tlink{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--dim);text-decoration:none;border:1px solid var(--line);padding:6px 12px;border-radius:3px;background:rgba(3,5,11,.5)}
+.tlink{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:var(--dim);text-decoration:none;border:1px solid var(--line);padding:6px 12px;border-radius:3px;background:rgba(3,5,11,.55)}
 .tlink:hover{color:var(--text);border-color:var(--dim)}
-.tlink svg{width:16px;height:16px}
-.tdiscord{color:#fff;font-weight:600;background:linear-gradient(135deg,#5865f2,#4752c4);border-color:#8d97ff;box-shadow:0 0 16px rgba(88,101,242,.55);padding:7px 14px}
-.tdiscord svg{width:19px;height:19px}
-.tdiscord:hover{color:#fff;border-color:#c3c9ff;box-shadow:0 0 26px rgba(88,101,242,.85)}
+.tlink svg{width:17px;height:17px}
+.tdiscord{color:#fff;font-weight:600;background:linear-gradient(135deg,#5865f2,#4752c4);border-color:#8d97ff;box-shadow:0 0 14px rgba(88,101,242,.5)}
+.tdiscord:hover{color:#fff;border-color:#c3c9ff;box-shadow:0 0 24px rgba(88,101,242,.85)}
+.tlink.open{color:#1a0f02;font-weight:600;background:var(--accent);border-color:#ffcf8a}
+.tlink.open:hover{color:#1a0f02;box-shadow:0 0 18px rgba(242,167,75,.5)}
 
-/* accroche */
-.hero{display:grid;grid-template-columns:minmax(0,680px);align-items:center;min-height:min(82vh,760px);padding:20px 0 40px}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.18fr);gap:clamp(24px,3.5vw,48px);align-items:center;min-height:min(86vh,780px);padding:10px 0 40px}
 .kicker{font-family:var(--mono);font-size:12.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--hud)}
-h1{font-family:var(--brand);font-weight:800;font-size:clamp(2.8rem,7.2vw,6rem);line-height:.98;letter-spacing:.05em;margin:14px 0 20px}
+h1{font-family:var(--brand);font-weight:800;font-size:clamp(2.4rem,4.7vw,4.3rem);line-height:.98;letter-spacing:.05em;margin:14px 0 10px}
 h1 span{display:block}
 h1 .b{color:var(--accent);text-shadow:0 0 40px rgba(242,167,75,.4)}
-.lead{font-size:1.18rem;color:#c9d3e4;max-width:560px;margin:0 0 24px}
-.free{display:inline-flex;align-items:baseline;gap:10px;font-family:var(--brand);font-weight:800;font-size:1.35rem;letter-spacing:.1em;color:#06210f;background:var(--ok);padding:8px 18px;margin:0 0 26px;
-  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));box-shadow:0 0 30px rgba(95,214,138,.35)}
+.tag{font-family:var(--display);font-weight:700;font-size:clamp(1.3rem,2.3vw,1.75rem);letter-spacing:.06em;text-transform:uppercase;color:#eef3fb;margin:0 0 14px}
+.lead{font-size:1.12rem;color:#c9d3e4;max-width:560px;margin:0 0 22px}
+.free{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font-family:var(--brand);font-weight:800;font-size:1.25rem;letter-spacing:.1em;color:#06210f;background:var(--ok);padding:8px 18px;margin:0 0 24px;clip-path:var(--cut);box-shadow:0 0 30px rgba(95,214,138,.35)}
 .free small{font-family:var(--body);font-weight:500;font-size:.85rem;letter-spacing:0}
 .cta{display:flex;gap:12px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:1.15rem;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;padding:12px 24px;border:1px solid var(--line-hi);background:rgba(10,17,32,.8);
-  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
-.btn:hover{border-color:var(--hud)}
+.btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:1.05rem;letter-spacing:.07em;text-transform:uppercase;text-decoration:none;padding:11px 17px;border:1px solid var(--line-hi);background:rgba(10,17,32,.85);clip-path:var(--cut)}
+.btn:hover{border-color:var(--hud);color:#fff}
 .btn.primary{background:linear-gradient(180deg,#ffbf6a,#e08f2c);color:#1a0f02;border-color:#ffcf8a}
-.btn.primary:hover{box-shadow:0 0 22px rgba(242,167,75,.5)}
-/* titres de section */
-section{padding:56px 0}
-.sh{display:flex;align-items:baseline;gap:14px;margin:0 0 24px}
-.sh h2{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,3.4vw,2.4rem);letter-spacing:.1em;text-transform:uppercase;margin:0}
+.btn.primary:hover{box-shadow:0 0 22px rgba(242,167,75,.5);color:#1a0f02}
+.screen{position:relative;margin:0;padding:10px;background:rgba(8,13,25,.7);border:1px solid var(--line-hi);box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(56,200,255,.08)}
+.screen img{display:block;width:100%;height:auto;border:1px solid rgba(0,0,0,.7)}
+.screen::before,.screen::after{content:"";position:absolute;width:26px;height:26px;border:2px solid var(--accent)}
+.screen::before{top:-6px;left:-6px;border-right:0;border-bottom:0}
+.screen::after{bottom:-6px;right:-6px;border-left:0;border-top:0}
+.chip{position:absolute;left:22px;top:22px;display:inline-flex;align-items:center;gap:8px;font:500 11px var(--mono);letter-spacing:.06em;color:#d8f6e3;background:rgba(3,8,14,.82);border:1px solid #24533a;padding:5px 10px}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(6px)}
+.stat{padding:18px 20px;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-family:var(--brand);font-weight:800;font-size:1.7rem;letter-spacing:.06em;color:var(--accent);line-height:1.1}
+.stat span{font-size:.93rem;color:var(--dim)}
+
+/* sections */
+section{padding:64px 0 0}
+.sh{display:flex;align-items:baseline;gap:14px;margin:0 0 26px}
+.sh h2{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,3.4vw,2.5rem);letter-spacing:.1em;text-transform:uppercase;margin:0}
 .sh h2 b{color:var(--accent);font-weight:700}
 .sh::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-hi),transparent)}
-.intro{color:var(--dim);max-width:760px;margin:-10px 0 26px}
+.intro{color:var(--dim);max-width:760px;margin:-12px 0 24px}
 
-/* fonctions */
-.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.feat{background:var(--panel);border:1px solid var(--line);padding:18px 18px 16px;position:relative;backdrop-filter:blur(6px);
-  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
-.feat::before{content:"";position:absolute;left:0;top:0;width:36px;height:2px;background:var(--hud)}
-.feat .ic{font-size:1.5rem;line-height:1}
-.feat h3{font-family:var(--display);font-weight:700;font-size:1.3rem;letter-spacing:.08em;text-transform:uppercase;margin:10px 0 6px;color:#eef3fb}
-.feat p{margin:0;color:#b9c4d6;font-size:.97rem}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:s}
+.step{position:relative;background:var(--panel);border:1px solid var(--line);padding:22px 20px 18px;backdrop-filter:blur(6px);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+.step::before{counter-increment:s;content:"0" counter(s);font-family:var(--brand);font-weight:800;font-size:2.1rem;color:rgba(242,167,75,.85);line-height:1}
+.step h3{font-family:var(--display);font-weight:700;font-size:1.3rem;letter-spacing:.08em;text-transform:uppercase;margin:10px 0 6px}
+.step p{margin:0;color:#b9c4d6;font-size:.97rem}
+.step p b{color:var(--text)}
 
-/* captures */
-.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-figure{margin:0;background:var(--panel);border:1px solid var(--line);padding:8px}
-figure img{display:block;width:100%;height:auto;border:1px solid rgba(0,0,0,.6)}
-figcaption{font-size:.95rem;color:#c3cddd;padding:10px 6px 4px}
-figcaption b{font-family:var(--display);font-size:1.1rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-right:6px}
+/* showcase */
+.rows{display:grid;gap:34px}
+.row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3.5vw,44px);align-items:center}
+.row.flip .shot{order:2}
+.shot{margin:0;padding:8px;background:var(--panel);border:1px solid var(--line)}
+.shot img{display:block;width:100%;height:auto;border:1px solid rgba(0,0,0,.6)}
+.rk{font-family:var(--mono);font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--hud)}
+.rtext h3{font-family:var(--display);font-weight:700;font-size:clamp(1.45rem,2.6vw,2rem);letter-spacing:.05em;text-transform:uppercase;margin:6px 0 14px;line-height:1.1}
+.ticks{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.ticks li{position:relative;padding-left:26px;color:#c9d3e4}
+.ticks li::before{content:"";position:absolute;left:2px;top:.55em;width:11px;height:6px;border-left:2px solid var(--ok);border-bottom:2px solid var(--ok);transform:rotate(-45deg)}
 
-/* publicité (AdSense, /ads.js) */
-.adbox{margin:10px 0 0;padding:10px;border:1px solid var(--line);background:rgba(10,16,30,.5);text-align:center;min-height:120px}
+/* tools */
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tool{display:flex;gap:12px;align-items:flex-start;text-decoration:none;background:var(--panel);border:1px solid var(--line);padding:14px 14px 12px;transition:border-color .15s,transform .15s}
+.tool:hover{border-color:var(--accent);transform:translateY(-2px)}
+.ti{flex:none;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line-hi);background:rgba(56,200,255,.06);font-size:1.05rem;color:var(--hud)}
+.tool b{display:block;font-family:var(--display);font-weight:700;font-size:1.12rem;letter-spacing:.06em;text-transform:uppercase;color:#eef3fb}
+.tool small{display:block;font-size:.88rem;color:var(--dim);line-height:1.35}
+
+/* ad (AdSense, /ads.js) */
+.adbox{margin:56px 0 0;padding:10px;border:1px solid var(--line);background:rgba(10,16,30,.5);text-align:center;min-height:120px}
 .adbox .ad-label{display:block;font:500 10.5px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
 .adbox .ad-ph{display:grid;place-items:center;height:90px;font:500 11px var(--mono);color:var(--dim);letter-spacing:.15em;text-transform:uppercase;border:1px dashed var(--line)}
 
-/* gratuit */
-.band{background:linear-gradient(90deg,rgba(95,214,138,.1),rgba(10,16,30,.8));border:1px solid #24533a;padding:24px 26px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center}
-.band .big{font-family:var(--brand);font-weight:800;font-size:2rem;color:var(--ok);letter-spacing:.06em;white-space:nowrap}
+/* free */
+.band{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:26px;align-items:center;background:linear-gradient(90deg,rgba(95,214,138,.11),rgba(10,16,30,.85));border:1px solid #24533a;padding:26px 28px}
+.face{width:120px;height:120px;border-radius:50%;overflow:hidden;border:2px solid var(--ok);box-shadow:0 0 26px rgba(95,214,138,.35)}
+.face video,.face img{width:100%;height:100%;object-fit:cover;display:block}
+.band h2{font-family:var(--brand);font-weight:800;font-size:clamp(1.5rem,3vw,2.1rem);letter-spacing:.06em;color:var(--ok);margin:0 0 8px}
+.band h2 b{color:#fff}
 .band p{margin:0;color:#c9d3e4}
 .band p b{color:var(--ok)}
 
-footer{border-top:1px solid var(--line);margin-top:30px;padding:22px 0 34px;font-size:13px;color:var(--dim);display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+/* faq */
+.faq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.faq details{background:var(--panel);border:1px solid var(--line);padding:0 18px}
+.faq summary{cursor:pointer;list-style:none;padding:15px 0;font-weight:600;display:flex;justify-content:space-between;gap:12px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-family:var(--mono);color:var(--accent)}
+.faq details[open] summary::after{content:"−"}
+.faq details p{margin:0 0 16px;color:#b9c4d6}
+.more{display:inline-block;margin-top:16px;color:var(--accent);text-decoration:none;font-weight:600}
+.more:hover{text-decoration:underline}
+
+footer{border-top:1px solid var(--line);margin-top:64px;padding:22px 0 34px;font-size:13px;color:var(--dim);display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
 footer a{color:var(--accent)}
 
-@media (max-width:980px){ .hero{grid-template-columns:1fr} .feats{grid-template-columns:repeat(2,minmax(0,1fr))} .band{grid-template-columns:1fr} }
-@media (max-width:640px){ .feats,.shots{grid-template-columns:1fr} .top .hide-s{display:none} .tdiscord span{display:none} .tdiscord{padding:7px 10px} }
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (max-width:1060px){ .tools{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:920px){
+  .hero{grid-template-columns:1fr;min-height:0;padding-top:20px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))} .stat:nth-child(3){border-left:0} .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .steps{grid-template-columns:1fr} .row,.row.flip{grid-template-columns:1fr} .row.flip .shot{order:0}
+  .tools{grid-template-columns:repeat(2,minmax(0,1fr))} .band{grid-template-columns:1fr;justify-items:start} .faq{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .top .hide-s{display:none} .tdiscord span{display:none}
+  .tools{grid-template-columns:1fr} .chip{left:16px;top:16px;font-size:11px}
+  .btn{flex:1 1 auto;justify-content:center}
+}
+@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} .chip i{animation:none} .tool{transition:none} }
 </style>
 </head>
 <body>
@@ -127,69 +189,150 @@ footer a{color:var(--accent)}
 <div class="page">
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/">ANOIKIS <b>TRAVELER</b></a>
+    <a class="brand" href="/"><i aria-hidden="true"></i>ANOIKIS <b>TRAVELER</b></a>
     <span class="grow"></span>
     <div class="lang" role="group" aria-label="Language" data-i18n-aria="language">
       <button type="button" data-l="en">EN</button><button type="button" data-l="fr">FR</button><button type="button" data-l="de">DE</button><button type="button" data-l="es">ES</button>
     </div>
     <a class="tlink tdiscord" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg><span data-i18n="top_discord">Join Discord</span></a>
     <a class="tlink hide-s" href="/guide/" data-i18n="top_guide">Guide</a>
-    <a class="tlink" href="/v3/" data-i18n="top_open">Open the map</a>
+    <a class="tlink open" href="/v3/" data-i18n="top_open">Open the map</a>
   </header>
 
   <main>
   <div class="hero">
     <div>
-      <div class="kicker" data-i18n="kicker">EVE Online · New Eden mapper</div>
+      <div class="kicker" data-i18n="kicker">EVE Online · wormhole mapper</div>
       <h1><span>ANOIKIS</span><span class="b">TRAVELER</span></h1>
-      <p class="lead" data-i18n="lead">Map your wormhole chains, plan rolls with your fleet and follow activity across New Eden from a shared 3D map.</p>
-      <div class="free"><span data-i18n="free_title">Free to use</span> <small data-i18n="free_sub">no subscription</small></div>
+      <p class="tag" data-i18n="tag">The shared wormhole map for your corp</p>
+      <p class="lead" data-i18n="lead">Map your chain as you jump, see it over New Eden in 3D, plan rolls and routes, and share it all live with your corp. It runs in your browser: nothing to install.</p>
+      <div class="free"><span data-i18n="free_title">100% free</span> <small data-i18n="free_sub">no subscription, no character limit</small></div>
       <div class="cta">
         <a class="btn primary" href="/v3/" data-i18n="cta_open">Open the map</a>
+        <a class="btn" href="/v3/?demo" data-i18n="cta_demo">Try the demo</a>
         <a class="btn" href="/v3/?request-map" data-i18n="cta_request">Request a map</a>
       </div>
     </div>
+    <figure class="screen">
+      <img src="/img/home/galaxy.jpg" width="1600" height="900" fetchpriority="high" alt="Wormhole chains and EVE-Scout connections drawn over New Eden in 3D." data-i18n-alt="hero_alt">
+      <span class="chip"><i aria-hidden="true"></i><span data-i18n="live_chip">Live · shared with your corp</span></span>
+    </figure>
   </div>
 
-  <section id="features">
-    <div class="sh"><h2 data-i18n="feat_h">Mapping and fleet tools</h2></div>
-    <div class="feats">
-      <article class="feat"><div class="ic" aria-hidden="true">⛓</div><h3 data-i18n="f1_t">Wormhole chains</h3><p data-i18n="f1_p">Map jumps as you travel and paste signatures from the Probe Scanner. Open a connection to check its type, remaining mass and End of Life.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">🌌</div><h3 data-i18n="f2_t">New Eden in 3D</h3><p data-i18n="f2_p">Switch between the chain map and New Eden. See where your characters, Thera and Turnur connections, and Ansiblex jump bridges sit in the galaxy.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">↻</div><h3 data-i18n="f3_t">Roll Calculator</h3><p data-i18n="f3_p">Pick or type a wormhole code to fill in its mass limits. Add each ship with its cold and hot mass, then compare the risk of collapse on the outbound or return jump.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">⚠</div><h3 data-i18n="f4_t">zKillboard and WH Residents</h3><p data-i18n="f4_p">Follow live killmails from zKillboard. The feed checks for new kills every ten seconds while caught up. Use WH Residents to look up who lives in a system.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">➤</div><h3 data-i18n="f5_t">Assets and Trade hubs</h3><p data-i18n="f5_p">Find your Assets, compare routes to Trade hubs and send destinations or waypoints to the EVE client.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">💰</div><h3 data-i18n="f6_t">Appraisal</h3><p data-i18n="f6_p">Paste a list of items, a fit or a killmail and estimate its value against market orders in Jita, Amarr, Dodixie, Rens or Hek.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">⤳</div><h3 data-i18n="f7_t">Jump Planner, PI Planner and EVE Mail</h3><p data-i18n="f7_p">Plan fuel and jump fatigue for Capitals, Jump Freighters and Black Ops. Organise PI production and read or send EVE Mail from the map.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">👥</div><h3 data-i18n="f8_t">A shared map for your corp</h3><p data-i18n="f8_p">Request a map and invite characters with read or edit access. Updates appear in real time for everyone with access. Sign in through EVE SSO.</p></article>
-      <article class="feat"><div class="ic" aria-hidden="true">🧩</div><h3 data-i18n="f9_t">Controls that leave room for the map</h3><p data-i18n="f9_p">Use GALAXY and RECENTER in the top bar. Open tools from the collapsible dock on the left and drag their windows where you need them.</p></article>
+  <div class="stats">
+    <div class="stat"><b>0 ISK</b><span data-i18n="st1_p">No subscription, no paid tier</span></div>
+    <div class="stat"><b>∞</b><span data-i18n="st2_p">Characters on each map</span></div>
+    <div class="stat"><b>EVE SSO</b><span data-i18n="st3_p">Official CCP login</span></div>
+    <div class="stat"><b>4</b><span data-i18n="st4_p">Languages: EN · FR · DE · ES</span></div>
+  </div>
+
+  <section id="start">
+    <div class="sh"><h2 data-i18n="how_h">Ready in <b>three steps</b></h2></div>
+    <div class="steps">
+      <div class="step"><h3 data-i18n="how1_t">Try the demo</h3><p data-i18n="how1_p">A demo chain plays on its own: pilots jump, holes appear, kills pop up. See everything before you sign in.</p></div>
+      <div class="step"><h3 data-i18n="how2_t">Get your map</h3><p data-i18n="how2_p">Click <b>Request a map</b>. Once it is accepted, your map is ready for you and your corp.</p></div>
+      <div class="step"><h3 data-i18n="how3_t">Sign in and fly</h3><p data-i18n="how3_p">Sign in with EVE and invite your pilots. Every jump and every signature appears live for everyone on the map.</p></div>
     </div>
   </section>
 
-  <section id="screens">
-    <div class="sh"><h2 data-i18n="shots_h">Views from the map</h2></div>
-    <p class="intro" data-i18n="shots_intro">Explore New Eden, inspect a wormhole chain or plan your next route.</p>
-    <div class="shots">
-      <figure><img src="img/home/galaxy.jpg" width="1600" height="900" loading="lazy" alt="Wormhole chains and EVE-Scout connections over New Eden." data-i18n-alt="s1_p"><figcaption><b data-i18n="s1_t">Galaxy</b><span data-i18n="s1_p">Wormhole chains and EVE-Scout connections over New Eden.</span></figcaption></figure>
-      <figure><img src="img/home/chain.jpg" width="1600" height="900" loading="lazy" alt="Types, remaining mass and End of Life for each connection." data-i18n-alt="s2_p"><figcaption><b data-i18n="s2_t">Chain Map</b><span data-i18n="s2_p">Types, remaining mass and End of Life for each connection.</span></figcaption></figure>
-      <figure><img src="img/home/route.jpg" width="1600" height="900" loading="lazy" alt="A route to Jita plotted on New Eden." data-i18n-alt="s3_p"><figcaption><b data-i18n="s3_t">Set Destination</b><span data-i18n="s3_p">A route to Jita plotted on New Eden.</span></figcaption></figure>
-      <figure><img src="img/home/jumps.jpg" width="1600" height="900" loading="lazy" alt="Compare routes and fuel use for your ship." data-i18n-alt="s4_p"><figcaption><b data-i18n="s4_t">Jump Planner</b><span data-i18n="s4_p">Compare routes and fuel use for your ship.</span></figcaption></figure>
+  <section id="map">
+    <div class="sh"><h2 data-i18n="show_h">Built for <b>wormhole life</b></h2></div>
+    <div class="rows">
+    <article class="row">
+      <figure class="shot"><img src="/img/home/chain.jpg" width="1600" height="900" loading="lazy" alt="The chain map with connection details and a kill alarm." data-i18n-alt="sc1_alt"></figure>
+      <div class="rtext">
+        <div class="rk" data-i18n="sc1_k">Chain map</div>
+        <h3 data-i18n="sc1_t">Your chain, drawn as you jump</h3>
+        <ul class="ticks">
+          <li data-i18n="sc1_l1">Jumps added to the map as you travel</li>
+          <li data-i18n="sc1_l2">Signatures pasted straight from the Probe Scanner</li>
+          <li data-i18n="sc1_l3">Type, remaining mass and End of Life on every connection</li>
+          <li data-i18n="sc1_l4">An alarm when kills pile up in a system of the chain</li>
+        </ul>
+      </div>
+    </article>
+    <article class="row flip">
+      <figure class="shot"><img src="/img/home/galaxy.jpg" width="1600" height="900" loading="lazy" alt="New Eden in 3D with wormhole chains and Thera connections." data-i18n-alt="sc2_alt"></figure>
+      <div class="rtext">
+        <div class="rk" data-i18n="sc2_k">Galaxy</div>
+        <h3 data-i18n="sc2_t">New Eden in 3D, one click away</h3>
+        <ul class="ticks">
+          <li data-i18n="sc2_l1">Your pilots and your corp’s pilots, live</li>
+          <li data-i18n="sc2_l2">Thera and Turnur connections from EVE-Scout</li>
+          <li data-i18n="sc2_l3">Ansiblex jump bridges and live zKillboard kills</li>
+        </ul>
+      </div>
+    </article>
+    <article class="row">
+      <figure class="shot"><img src="/img/home/route.jpg" width="1600" height="900" loading="lazy" alt="A route to Jita drawn across New Eden." data-i18n-alt="sc3_alt"></figure>
+      <div class="rtext">
+        <div class="rk" data-i18n="sc3_k">Routes</div>
+        <h3 data-i18n="sc3_t">Plan the way out, send it to the game</h3>
+        <ul class="ticks">
+          <li data-i18n="sc3_l1">Destination and waypoints sent straight to the EVE client</li>
+          <li data-i18n="sc3_l2">Shortest or safest route to the trade hubs</li>
+          <li data-i18n="sc3_l3">Asset route: collect your items station by station</li>
+        </ul>
+      </div>
+    </article>
+    <article class="row flip">
+      <figure class="shot"><img src="/img/home/jumps.jpg" width="1600" height="900" loading="lazy" alt="The jump planner comparing routes and fuel." data-i18n-alt="sc4_alt"></figure>
+      <div class="rtext">
+        <div class="rk" data-i18n="sc4_k">Capitals and fleets</div>
+        <h3 data-i18n="sc4_t">Move big ships without surprises</h3>
+        <ul class="ticks">
+          <li data-i18n="sc4_l1">Jump planner: fuel and fatigue for capitals, jump freighters and Black Ops</li>
+          <li data-i18n="sc4_l2">Roll calculator: cold and hot mass, ship by ship</li>
+          <li data-i18n="sc4_l3">WH residents: who lives in a hole before you jump in</li>
+        </ul>
+      </div>
+    </article>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="sh"><h2 data-i18n="tools_h">Every tool, <b>one site</b></h2></div>
+    <p class="intro" data-i18n="tools_intro">All free. The EVE login is only asked when a tool needs your characters.</p>
+    <div class="tools">
+      <a class="tool" href="/v3/"><span class="ti" aria-hidden="true">⛓</span><span><b data-i18n="t_map">Wormhole map</b><small data-i18n="t_map_p">Chains, galaxy and live sharing</small></span></a>
+      <a class="tool" href="/v3/appraisal/"><span class="ti" aria-hidden="true">◈</span><span><b data-i18n="t_appr">Appraisal</b><small data-i18n="t_appr_p">Value items, fits and killmails</small></span></a>
+      <a class="tool" href="/v3/trade-routes/"><span class="ti" aria-hidden="true">⇄</span><span><b data-i18n="t_trade">Trade routes</b><small data-i18n="t_trade_p">Profitable runs between stations</small></span></a>
+      <a class="tool" href="/v3/buy-to-reprocess/"><span class="ti" aria-hidden="true">♻</span><span><b data-i18n="t_reproc">Buy to reprocess</b><small data-i18n="t_reproc_p">Items worth more as minerals</small></span></a>
+      <a class="tool" href="/v3/max-buy/"><span class="ti" aria-hidden="true">▲</span><span><b data-i18n="t_maxbuy">Max buy price</b><small data-i18n="t_maxbuy_p">The highest price that still pays</small></span></a>
+      <a class="tool" href="/v3/contracts/"><span class="ti" aria-hidden="true">✎</span><span><b data-i18n="t_contr">Contracts</b><small data-i18n="t_contr_p">Public contracts below their value</small></span></a>
+      <a class="tool" href="/v3/asset-route/"><span class="ti" aria-hidden="true">📦</span><span><b data-i18n="t_asset">Asset route</b><small data-i18n="t_asset_p">Pick up your assets in one trip</small></span></a>
+      <a class="tool" href="/v3/jump-planner/"><span class="ti" aria-hidden="true">⤳</span><span><b data-i18n="t_jp">Jump planner</b><small data-i18n="t_jp_p">Capital routes, fuel and fatigue</small></span></a>
+      <a class="tool" href="/v3/pi-planner/"><span class="ti" aria-hidden="true">🪐</span><span><b data-i18n="t_pi">PI planner</b><small data-i18n="t_pi_p">Production chains and colonies</small></span></a>
+      <a class="tool" href="/v3/wh-residents/"><span class="ti" aria-hidden="true">⚑</span><span><b data-i18n="t_res">WH residents</b><small data-i18n="t_res_p">Who lives in which wormhole</small></span></a>
+      <a class="tool" href="/fitting/"><span class="ti" aria-hidden="true">🛠</span><span><b data-i18n="t_fit">Fitting</b><small data-i18n="t_fit_p">Build and check ship fits</small></span></a>
+      <a class="tool" href="/mail/"><span class="ti" aria-hidden="true">✉</span><span><b data-i18n="t_mail">EVE mail</b><small data-i18n="t_mail_p">Read and send mail outside the game</small></span></a>
     </div>
   </section>
 
   <aside class="adbox" data-ad="home" aria-label="Advertisement" data-i18n-aria="ad_label" hidden><span class="ad-label" data-i18n="ad_label">Advertisement</span><div class="ad-in"></div></aside>
 
-  <section>
+  <section id="free">
     <div class="band">
-      <div class="big" data-i18n="free_title">Free to use</div>
-      <p data-i18n-html="free_p">No subscription or character limit. You can support the site with an optional ISK donation to <b>Sava Yesh</b> in EVE Online.</p>
+      <div class="face"><video src="/img/home/face.mp4" poster="/img/home/face.jpg" autoplay muted loop playsinline aria-hidden="true"></video></div>
+      <div><h2 data-i18n="free_h">Free. <b>For real.</b></h2><p data-i18n="free_p">No subscription, no paid tier, no character limit. Anoikis Traveler is made by <b>Sava Yesh</b> for the wormhole community and kept alive by a discreet ad. If you like it, an ISK donation to Sava Yesh in game is welcome, but it is never required and unlocks nothing.</p></div>
       <a class="btn primary" href="/v3/" data-i18n="cta_open">Open the map</a>
     </div>
+  </section>
+
+  <section id="faq">
+    <div class="sh"><h2 data-i18n="faq_h">Questions</h2></div>
+    <div class="faq">
+      <details><summary data-i18n="q1">Is it really free?</summary><p data-i18n="a1">Yes. Every tool is open to everyone, with no limit on the number of characters per map. Donations are optional and unlock nothing.</p></details>
+      <details><summary data-i18n="q2">Who can see my map?</summary><p data-i18n="a2">Only the characters invited to it. Your EVE login stays in your own browser.</p></details>
+      <details><summary data-i18n="q3">Do I need to install anything?</summary><p data-i18n="a3">No. It runs in Chrome, Edge, Firefox or Safari, on any computer, next to the game.</p></details>
+      <details><summary data-i18n="q4">Is it allowed by CCP?</summary><p data-i18n="a4">Yes. It only uses EVE’s official login (SSO) and public API (ESI), like every third-party tool.</p></details>
+    </div>
+    <a class="more" href="/guide/" data-i18n="faq_more">Read the full guide →</a>
   </section>
   </main>
 
   <footer>
-    <span>© 2026 Sava Yesh · Anoikis Traveler · <a href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener">Discord</a> · <a href="/privacy/" data-i18n="privacy">Privacy</a></span>
+    <span>© 2026 Sava Yesh · Anoikis Traveler · <a href="/guide/" data-i18n="top_guide">Guide</a> · <a href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener">Discord</a> · <a href="/privacy/" data-i18n="privacy">Privacy</a></span>
     <span data-i18n="legal">EVE Online and all related names and images are the property of CCP hf. This site is not affiliated with or endorsed by CCP.</span>
   </footer>
 </div>
@@ -197,207 +340,424 @@ footer a{color:var(--accent)}
 
 <script>
 'use strict';
+/* Languages: English is written in the page; T holds the four languages (same keys as data-i18n). Choice kept in localStorage "at.lang", shared with the map and the guide. */
 const T = {
-  "en": {
-    "kicker": "EVE Online · New Eden mapper",
-    "lead": "Map your wormhole chains, plan rolls with your fleet and follow activity across New Eden from a shared 3D map.",
-    "description": "A shared EVE Online map for wormhole chains, New Eden in 3D, fleet rolls, zKillboard, Assets and Trade hubs.",
-    "feat_h": "Mapping and fleet tools",
-    "shots_h": "Views from the map",
-    "shots_intro": "Explore New Eden, inspect a wormhole chain or plan your next route.",
-    "s1_t": "Galaxy",
-    "s1_p": "Wormhole chains and EVE-Scout connections over New Eden.",
-    "s2_t": "Chain Map",
-    "s2_p": "Types, remaining mass and End of Life for each connection.",
-    "s3_t": "Set Destination",
-    "s3_p": "A route to Jita plotted on New Eden.",
-    "s4_t": "Jump Planner",
-    "s4_p": "Compare routes and fuel use for your ship.",
-    "top_discord": "Join Discord",
-    "top_open": "Open the map",
-    "top_guide": "Guide",
-    "cta_open": "Open the map",
-    "cta_request": "Request a map",
-    "free_title": "Free to use",
-    "free_sub": "no subscription",
-    "free_p": "No subscription or character limit. You can support the site with an optional ISK donation to <b>Sava Yesh</b> in EVE Online.",
-    "ad_label": "Advertisement",
-    "language": "Language",
-    "privacy": "Privacy",
-    "legal": "EVE Online and all related names and images are the property of CCP hf. This site is not affiliated with or endorsed by CCP.",
-    "f1_t": "Wormhole chains",
-    "f1_p": "Map jumps as you travel and paste signatures from the Probe Scanner. Open a connection to check its type, remaining mass and End of Life.",
-    "f2_t": "New Eden in 3D",
-    "f2_p": "Switch between the chain map and New Eden. See where your characters, Thera and Turnur connections, and Ansiblex jump bridges sit in the galaxy.",
-    "f3_t": "Roll Calculator",
-    "f3_p": "Pick or type a wormhole code to fill in its mass limits. Add each ship with its cold and hot mass, then compare the risk of collapse on the outbound or return jump.",
-    "f4_t": "zKillboard and WH Residents",
-    "f4_p": "Follow live killmails from zKillboard. The feed checks for new kills every ten seconds while caught up. Use WH Residents to look up who lives in a system.",
-    "f5_t": "Assets and Trade hubs",
-    "f5_p": "Find your Assets, compare routes to Trade hubs and send destinations or waypoints to the EVE client.",
-    "f6_t": "Appraisal",
-    "f6_p": "Paste a list of items, a fit or a killmail and estimate its value against market orders in Jita, Amarr, Dodixie, Rens or Hek.",
-    "f7_t": "Jump Planner, PI Planner and EVE Mail",
-    "f7_p": "Plan fuel and jump fatigue for Capitals, Jump Freighters and Black Ops. Organise PI production and read or send EVE Mail from the map.",
-    "f8_t": "A shared map for your corp",
-    "f8_p": "Request a map and invite characters with read or edit access. Updates appear in real time for everyone with access. Sign in through EVE SSO.",
-    "f9_t": "Controls that leave room for the map",
-    "f9_p": "Use GALAXY and RECENTER in the top bar. Open tools from the collapsible dock on the left and drag their windows where you need them."
-  },
-  "fr": {
-    "kicker": "EVE Online · Cartographie de New Eden",
-    "lead": "Cartographiez vos wormhole chains, préparez vos rolls avec votre flotte et suivez l’activité de New Eden depuis une carte 3D partagée.",
-    "description": "Carte EVE Online partagée pour les wormhole chains, New Eden en 3D, les rolls en flotte, zKillboard, Assets et Trade hubs.",
-    "feat_h": "Carte et outils de flotte",
-    "shots_h": "Vues de la carte",
-    "shots_intro": "Explorez New Eden, inspectez une wormhole chain ou préparez votre prochain trajet.",
-    "s1_t": "Galaxy",
-    "s1_p": "Les wormhole chains et les connexions EVE-Scout sur New Eden.",
-    "s2_t": "Chain Map",
-    "s2_p": "Le type, la masse restante et l’End of Life de chaque connexion.",
-    "s3_t": "Set Destination",
-    "s3_p": "Un itinéraire vers Jita tracé sur New Eden.",
-    "s4_t": "Jump Planner",
-    "s4_p": "Comparez les itinéraires et la consommation de carburant de votre vaisseau.",
-    "top_discord": "Rejoindre le Discord",
-    "top_open": "Ouvrir la carte",
-    "top_guide": "Guide",
-    "cta_open": "Ouvrir la carte",
-    "cta_request": "Demander une carte",
-    "free_title": "Accès gratuit",
-    "free_sub": "sans abonnement",
-    "free_p": "Sans abonnement ni limite de personnages. Vous pouvez soutenir le site avec un don facultatif en ISK à <b>Sava Yesh</b> dans EVE Online.",
-    "ad_label": "Publicité",
-    "language": "Langue",
-    "privacy": "Confidentialité",
-    "legal": "EVE Online et les noms et images associés appartiennent à CCP hf. Ce site n’est ni affilié à CCP ni approuvé par CCP.",
-    "f1_t": "Wormhole chains",
-    "f1_p": "Cartographiez vos sauts au fil du trajet et collez vos signatures depuis le Probe Scanner. Ouvrez une connexion pour consulter son type, sa masse restante et son End of Life.",
-    "f2_t": "New Eden en 3D",
-    "f2_p": "Basculez de la carte de chaîne à New Eden. Repérez vos personnages, les connexions de Thera et Turnur et les Ansiblex jump bridges dans la galaxie.",
-    "f3_t": "Roll Calculator",
-    "f3_p": "Sélectionnez ou saisissez un code de wormhole pour renseigner ses limites de masse. Ajoutez chaque vaisseau avec ses masses cold et hot, puis comparez le risque de fermeture à l’aller ou au retour.",
-    "f4_t": "zKillboard et WH Residents",
-    "f4_p": "Suivez les killmails de zKillboard. Une fois à jour, le flux cherche de nouveaux kills toutes les dix secondes. Consultez WH Residents pour savoir qui habite un système.",
-    "f5_t": "Assets et Trade hubs",
-    "f5_p": "Retrouvez vos Assets, comparez les itinéraires vers les Trade hubs et envoyez une destination ou des waypoints au client EVE.",
-    "f6_t": "Appraisal",
-    "f6_p": "Collez une liste d’objets, un fit ou un killmail pour estimer sa valeur d’après les ordres du marché à Jita, Amarr, Dodixie, Rens ou Hek.",
-    "f7_t": "Jump Planner, PI Planner et EVE Mail",
-    "f7_p": "Calculez le carburant et la jump fatigue pour vos Capitals, Jump Freighters et Black Ops. Organisez votre production PI, puis lisez ou envoyez vos EVE Mail depuis la carte.",
-    "f8_t": "Une carte partagée pour votre corp",
-    "f8_p": "Demandez une carte et invitez des personnages avec des droits de lecture ou de modification. Les mises à jour s’affichent en direct pour les membres autorisés. Connectez-vous via EVE SSO.",
-    "f9_t": "Une carte dégagée",
-    "f9_p": "Utilisez GALAXY et RECENTER dans le bandeau du haut. Ouvrez les outils depuis le dock escamotable à gauche et déplacez leurs fenêtres selon vos besoins."
-  },
-  "de": {
-    "kicker": "EVE Online · Karte von New Eden",
-    "lead": "Kartiere deine Wormhole Chains, plane Rolls mit deiner Flotte und verfolge die Aktivität in New Eden auf einer gemeinsamen 3D-Karte.",
-    "description": "Gemeinsame EVE-Online-Karte für Wormhole Chains, New Eden in 3D, Flotten-Rolls, zKillboard, Assets und Trade hubs.",
-    "feat_h": "Karte und Flottenwerkzeuge",
-    "shots_h": "Kartenansichten",
-    "shots_intro": "Erkunde New Eden, prüfe eine Wormhole Chain oder plane deine nächste Route.",
-    "s1_t": "Galaxy",
-    "s1_p": "Wormhole Chains und EVE-Scout-Verbindungen in New Eden.",
-    "s2_t": "Chain Map",
-    "s2_p": "Typ, Restmasse und End of Life für jede Verbindung.",
-    "s3_t": "Set Destination",
-    "s3_p": "Eine Route nach Jita auf der Karte von New Eden.",
-    "s4_t": "Jump Planner",
-    "s4_p": "Vergleiche Routen und den Treibstoffbedarf deines Schiffs.",
-    "top_discord": "Discord beitreten",
-    "top_open": "Karte öffnen",
-    "top_guide": "Anleitung",
-    "cta_open": "Karte öffnen",
-    "cta_request": "Karte beantragen",
-    "free_title": "Kostenlos nutzbar",
-    "free_sub": "ohne Abo",
-    "free_p": "Ohne Abo und ohne Charakterlimit. Du kannst die Seite mit einer freiwilligen ISK-Spende an <b>Sava Yesh</b> in EVE Online unterstützen.",
-    "ad_label": "Werbung",
-    "language": "Sprache",
-    "privacy": "Datenschutz",
-    "legal": "EVE Online und alle zugehörigen Namen und Bilder sind Eigentum von CCP hf. Diese Seite ist weder mit CCP verbunden noch von CCP unterstützt.",
-    "f1_t": "Wormhole chains",
-    "f1_p": "Erfasse deine Sprünge unterwegs und füge Signatures aus dem Probe Scanner ein. Öffne eine Verbindung, um Typ, Restmasse und End of Life nachzusehen.",
-    "f2_t": "New Eden in 3D",
-    "f2_p": "Wechsle zwischen der Chain Map und New Eden. Finde deine Charaktere, die Verbindungen von Thera und Turnur sowie Ansiblex Jump Bridges in der Galaxie.",
-    "f3_t": "Roll Calculator",
-    "f3_p": "Wähle einen Wormhole-Code oder gib ihn ein, um die Massengrenzen zu übernehmen. Trage für jedes Schiff die Cold- und Hot-Masse ein und vergleiche das Risiko beim Hin- und Rücksprung.",
-    "f4_t": "zKillboard und WH Residents",
-    "f4_p": "Verfolge Killmails von zKillboard. Sobald der Feed aufgeholt hat, sucht er alle zehn Sekunden nach neuen Kills. Mit WH Residents kannst du nachsehen, wer in einem System lebt.",
-    "f5_t": "Assets und Trade hubs",
-    "f5_p": "Finde deine Assets, vergleiche Routen zu Trade hubs und sende Ziele oder Waypoints an den EVE-Client.",
-    "f6_t": "Appraisal",
-    "f6_p": "Füge eine Item-Liste, ein Fit oder ein Killmail ein und schätze den Wert anhand der Marktorders in Jita, Amarr, Dodixie, Rens oder Hek.",
-    "f7_t": "Jump Planner, PI Planner und EVE Mail",
-    "f7_p": "Plane Treibstoff und Jump Fatigue für Capitals, Jump Freighters und Black Ops. Organisiere deine PI-Produktion und lies oder sende EVE Mail direkt auf der Karte.",
-    "f8_t": "Eine gemeinsame Karte für deine Corp",
-    "f8_p": "Beantrage eine Karte und lade Charaktere mit Lese- oder Bearbeitungsrechten ein. Berechtigte sehen Änderungen live. Melde dich über EVE SSO an.",
-    "f9_t": "Mehr Platz für die Karte",
-    "f9_p": "Nutze GALAXY und RECENTER in der oberen Leiste. Öffne Werkzeuge über das einklappbare Dock links und verschiebe ihre Fenster nach Bedarf."
-  },
-  "es": {
-    "kicker": "EVE Online · Mapa de New Eden",
-    "lead": "Traza tus wormhole chains, prepara los rolls de tu flota y sigue la actividad de New Eden en un mapa 3D compartido.",
-    "description": "Mapa compartido de EVE Online para wormhole chains, New Eden en 3D, rolls de flota, zKillboard, Assets y Trade hubs.",
-    "feat_h": "Mapa y herramientas de flota",
-    "shots_h": "Vistas del mapa",
-    "shots_intro": "Explora New Eden, inspecciona una wormhole chain o prepara tu próxima ruta.",
-    "s1_t": "Galaxy",
-    "s1_p": "Wormhole chains y conexiones de EVE-Scout en New Eden.",
-    "s2_t": "Chain Map",
-    "s2_p": "Tipo, masa restante y End of Life de cada conexión.",
-    "s3_t": "Set Destination",
-    "s3_p": "Una ruta a Jita trazada en New Eden.",
-    "s4_t": "Jump Planner",
-    "s4_p": "Compara rutas y consumo de combustible para tu nave.",
-    "top_discord": "Únete a Discord",
-    "top_open": "Abrir el mapa",
-    "top_guide": "Guía",
-    "cta_open": "Abrir el mapa",
-    "cta_request": "Solicitar un mapa",
-    "free_title": "Acceso gratuito",
-    "free_sub": "sin suscripción",
-    "free_p": "Sin suscripción ni límite de personajes. Puedes apoyar el sitio con una donación voluntaria de ISK a <b>Sava Yesh</b> en EVE Online.",
-    "ad_label": "Publicidad",
-    "language": "Idioma",
-    "privacy": "Privacidad",
-    "legal": "EVE Online y los nombres e imágenes asociados son propiedad de CCP hf. Este sitio no está afiliado a CCP ni cuenta con su respaldo.",
-    "f1_t": "Wormhole chains",
-    "f1_p": "Registra tus saltos mientras viajas y pega las signatures del Probe Scanner. Abre una conexión para consultar su tipo, la masa restante y el End of Life.",
-    "f2_t": "New Eden en 3D",
-    "f2_p": "Alterna entre la Chain Map y New Eden. Localiza a tus personajes, las conexiones de Thera y Turnur y los Ansiblex jump bridges en la galaxia.",
-    "f3_t": "Roll Calculator",
-    "f3_p": "Selecciona o escribe el código del wormhole para cargar sus límites de masa. Añade cada nave con su masa cold y hot y compara el riesgo de cierre en el salto de ida o vuelta.",
-    "f4_t": "zKillboard y WH Residents",
-    "f4_p": "Sigue los killmails de zKillboard. Cuando está al día, el feed busca nuevos kills cada diez segundos. Consulta WH Residents para saber quién vive en un sistema.",
-    "f5_t": "Assets y Trade hubs",
-    "f5_p": "Localiza tus Assets, compara rutas a los Trade hubs y envía destinos o waypoints al cliente de EVE.",
-    "f6_t": "Appraisal",
-    "f6_p": "Pega una lista de objetos, un fit o un killmail y calcula su valor a partir de las órdenes del mercado de Jita, Amarr, Dodixie, Rens o Hek.",
-    "f7_t": "Jump Planner, PI Planner y EVE Mail",
-    "f7_p": "Planifica el combustible y la jump fatigue de tus Capitals, Jump Freighters y Black Ops. Organiza tu producción de PI y lee o envía EVE Mail desde el mapa.",
-    "f8_t": "Un mapa compartido para tu corp",
-    "f8_p": "Solicita un mapa e invita a personajes con permiso de lectura o edición. Los cambios se muestran en directo para quienes tienen acceso. Inicia sesión con EVE SSO.",
-    "f9_t": "Más espacio para el mapa",
-    "f9_p": "Usa GALAXY y RECENTER en la barra superior. Abre las herramientas desde el dock plegable de la izquierda y mueve sus ventanas donde te convenga."
-  }
+"fr": {
+"title": "Anoikis Traveler · Carte de wormholes partagée et gratuite pour EVE Online",
+"description": "Carte partagée et gratuite pour les corpos wormhole d’EVE Online : chaîne, New Eden en 3D, calculateur de roll, trajets, jump planner, estimation et outils de marché. Sans abonnement.",
+"language": "Langue",
+"top_discord": "Rejoindre le Discord",
+"top_guide": "Guide",
+"top_open": "Ouvrir la carte",
+"kicker": "EVE Online · carte des wormholes",
+"tag": "La carte de wormholes partagée de votre corpo",
+"lead": "Cartographiez votre chaîne au fil des sauts, voyez-la sur New Eden en 3D, préparez rolls et trajets, et partagez tout en direct avec votre corpo. Tout se passe dans le navigateur : rien à installer.",
+"free_title": "100 % gratuit",
+"free_sub": "sans abonnement, sans limite de personnages",
+"cta_open": "Ouvrir la carte",
+"cta_demo": "Voir la démo",
+"cta_request": "Demander une carte",
+"live_chip": "En direct · partagée avec votre corpo",
+"hero_alt": "Chaînes de wormholes et connexions EVE-Scout tracées sur New Eden en 3D.",
+"st1_b": "0 ISK",
+"st1_p": "Ni abonnement, ni offre payante",
+"st2_b": "∞",
+"st2_p": "Personnages sur chaque carte",
+"st3_b": "EVE SSO",
+"st3_p": "La connexion officielle de CCP",
+"st4_b": "4",
+"st4_p": "Langues : EN · FR · DE · ES",
+"how_h": "Prêt en <b>trois étapes<\/b>",
+"how1_t": "Essayez la démo",
+"how1_p": "Une chaîne de démonstration s’anime toute seule : des pilotes sautent, des trous apparaissent, des kills tombent. Vous voyez tout avant de vous connecter.",
+"how2_t": "Obtenez votre carte",
+"how2_p": "Cliquez sur <b>Demander une carte<\/b>. Une fois la demande acceptée, votre carte est prête pour vous et votre corpo.",
+"how3_t": "Connectez-vous et volez",
+"how3_p": "Connectez-vous avec EVE et invitez vos pilotes. Chaque saut et chaque signature apparaissent en direct pour tous ceux de la carte.",
+"show_h": "Pensée pour <b>la vie en wormhole<\/b>",
+"sc1_k": "Carte de chaîne",
+"sc1_t": "Votre chaîne, dessinée à chaque saut",
+"sc1_l1": "Les sauts s’ajoutent à la carte pendant le trajet",
+"sc1_l2": "Signatures collées directement depuis le Probe Scanner",
+"sc1_l3": "Type, masse restante et End of Life de chaque connexion",
+"sc1_l4": "Une alarme quand les kills s’accumulent dans un système de la chaîne",
+"sc1_alt": "La carte de chaîne avec le détail d’une connexion et une alarme de kills.",
+"sc2_k": "Galaxie",
+"sc2_t": "New Eden en 3D, à un clic",
+"sc2_l1": "Vos pilotes et ceux de votre corpo, en direct",
+"sc2_l2": "Les connexions de Thera et Turnur d’EVE-Scout",
+"sc2_l3": "Les Ansiblex jump bridges et les kills zKillboard en direct",
+"sc2_alt": "New Eden en 3D avec les chaînes et les connexions de Thera.",
+"sc3_k": "Trajets",
+"sc3_t": "Préparez la sortie, envoyez-la au jeu",
+"sc3_l1": "Destination et waypoints envoyés directement au client EVE",
+"sc3_l2": "Le trajet le plus court ou le plus sûr vers les trade hubs",
+"sc3_l3": "Route des assets : récupérez vos objets station par station",
+"sc3_alt": "Un trajet vers Jita tracé sur New Eden.",
+"sc4_k": "Capitaux et flottes",
+"sc4_t": "Déplacez les gros vaisseaux sans surprise",
+"sc4_l1": "Jump planner : carburant et fatigue des capitaux, jump freighters et Black Ops",
+"sc4_l2": "Calculateur de roll : masse cold et hot, vaisseau par vaisseau",
+"sc4_l3": "WH residents : qui habite un trou avant d’y entrer",
+"sc4_alt": "Le jump planner qui compare les trajets et le carburant.",
+"tools_h": "Tous les outils, <b>un seul site<\/b>",
+"tools_intro": "Tout est gratuit. La connexion EVE n’est demandée que si un outil a besoin de vos personnages.",
+"t_map": "Carte des wormholes",
+"t_map_p": "Chaînes, galaxie et partage en direct",
+"t_appr": "Estimation",
+"t_appr_p": "Estimez objets, fits et killmails",
+"t_trade": "Routes commerciales",
+"t_trade_p": "Des allers-retours rentables entre stations",
+"t_reproc": "Acheter pour recycler",
+"t_reproc_p": "Les objets qui valent plus en minerais",
+"t_maxbuy": "Prix d’achat max",
+"t_maxbuy_p": "Le prix le plus haut qui reste rentable",
+"t_contr": "Contrats",
+"t_contr_p": "Les contrats publics sous leur valeur",
+"t_asset": "Route des assets",
+"t_asset_p": "Récupérez vos assets en un seul voyage",
+"t_jp": "Planificateur de sauts",
+"t_jp_p": "Trajets capitaux, carburant et fatigue",
+"t_pi": "Planificateur de PI",
+"t_pi_p": "Chaînes de production et colonies",
+"t_res": "Habitants des WH",
+"t_res_p": "Qui habite quel wormhole",
+"t_fit": "Fitting",
+"t_fit_p": "Créez et vérifiez vos fits",
+"t_mail": "Courrier EVE",
+"t_mail_p": "Lisez et envoyez vos mails hors du jeu",
+"ad_label": "Publicité",
+"free_h": "Gratuit. <b>Vraiment.<\/b>",
+"free_p": "Ni abonnement, ni offre payante, ni limite de personnages. Anoikis Traveler est fait par <b>Sava Yesh<\/b> pour la communauté wormhole et vit grâce à une publicité discrète. Si le site vous plaît, un don en ISK à Sava Yesh en jeu est bienvenu, mais il n’est jamais obligatoire et ne débloque rien.",
+"faq_h": "Questions",
+"q1": "C’est vraiment gratuit ?",
+"a1": "Oui. Tous les outils sont ouverts à tous, sans limite de personnages par carte. Les dons sont facultatifs et ne débloquent rien.",
+"q2": "Qui peut voir ma carte ?",
+"a2": "Seuls les personnages que vous y invitez. Votre connexion EVE reste dans votre navigateur.",
+"q3": "Faut-il installer quelque chose ?",
+"a3": "Non. Tout fonctionne dans Chrome, Edge, Firefox ou Safari, sur n’importe quel ordinateur, à côté du jeu.",
+"q4": "Est-ce autorisé par CCP ?",
+"a4": "Oui. Le site n’utilise que la connexion officielle d’EVE (SSO) et son API publique (ESI), comme tous les outils tiers.",
+"faq_more": "Lire le guide complet →",
+"privacy": "Confidentialité",
+"legal": "EVE Online et les noms et images associés appartiennent à CCP hf. Ce site n’est ni affilié à CCP ni approuvé par CCP."
+},
+"de": {
+"title": "Anoikis Traveler · Kostenlose gemeinsame Wurmloch-Karte für EVE Online",
+"description": "Kostenlose gemeinsame Karte für Wurmloch-Corps in EVE Online: Kettenkarte, New Eden in 3D, Roll-Rechner, Routen, Sprungplaner, Schätzung und Markt-Tools. Kein Abo.",
+"language": "Sprache",
+"top_discord": "Discord beitreten",
+"top_guide": "Anleitung",
+"top_open": "Karte öffnen",
+"kicker": "EVE Online · Wurmloch-Mapper",
+"tag": "Die gemeinsame Wurmloch-Karte deiner Corp",
+"lead": "Kartiere deine Kette beim Springen, sieh sie über New Eden in 3D, plane Rolls und Routen und teile alles live mit deiner Corp. Läuft im Browser: nichts zu installieren.",
+"free_title": "100 % kostenlos",
+"free_sub": "kein Abo, kein Charakterlimit",
+"cta_open": "Karte öffnen",
+"cta_demo": "Demo ansehen",
+"cta_request": "Karte anfordern",
+"live_chip": "Live · mit deiner Corp geteilt",
+"hero_alt": "Wurmlochketten und EVE-Scout-Verbindungen über New Eden in 3D.",
+"st1_b": "0 ISK",
+"st1_p": "Kein Abo, keine Bezahlstufe",
+"st2_b": "∞",
+"st2_p": "Charaktere pro Karte",
+"st3_b": "EVE SSO",
+"st3_p": "Offizieller Login von CCP",
+"st4_b": "4",
+"st4_p": "Sprachen: EN · FR · DE · ES",
+"how_h": "Startklar in <b>drei Schritten<\/b>",
+"how1_t": "Demo ausprobieren",
+"how1_p": "Eine Demo-Kette läuft von selbst: Piloten springen, Löcher erscheinen, Kills tauchen auf. Du siehst alles, bevor du dich anmeldest.",
+"how2_t": "Hol dir deine Karte",
+"how2_p": "Klicke auf <b>Karte anfordern<\/b>. Sobald die Anfrage angenommen ist, ist deine Karte für dich und deine Corp bereit.",
+"how3_t": "Anmelden und fliegen",
+"how3_p": "Melde dich mit EVE an und lade deine Piloten ein. Jeder Sprung und jede Signatur erscheint live für alle auf der Karte.",
+"show_h": "Gebaut für <b>das Leben im Wurmloch<\/b>",
+"sc1_k": "Kettenkarte",
+"sc1_t": "Deine Kette, gezeichnet bei jedem Sprung",
+"sc1_l1": "Sprünge landen während des Flugs auf der Karte",
+"sc1_l2": "Signaturen direkt aus dem Probe Scanner einfügen",
+"sc1_l3": "Typ, Restmasse und End of Life jeder Verbindung",
+"sc1_l4": "Ein Alarm, wenn sich Kills in einem System der Kette häufen",
+"sc1_alt": "Die Kettenkarte mit Verbindungsdetails und Kill-Alarm.",
+"sc2_k": "Galaxie",
+"sc2_t": "New Eden in 3D, einen Klick entfernt",
+"sc2_l1": "Deine Piloten und die deiner Corp, live",
+"sc2_l2": "Thera- und Turnur-Verbindungen von EVE-Scout",
+"sc2_l3": "Ansiblex-Jump-Bridges und Live-Kills von zKillboard",
+"sc2_alt": "New Eden in 3D mit Wurmlochketten und Thera-Verbindungen.",
+"sc3_k": "Routen",
+"sc3_t": "Plane den Weg hinaus, schick ihn ins Spiel",
+"sc3_l1": "Ziel und Wegpunkte direkt an den EVE-Client",
+"sc3_l2": "Kürzeste oder sicherste Route zu den Handelszentren",
+"sc3_l3": "Asset-Route: hol deine Gegenstände Station für Station ab",
+"sc3_alt": "Eine Route nach Jita quer durch New Eden.",
+"sc4_k": "Capitals und Flotten",
+"sc4_t": "Große Schiffe ohne Überraschungen bewegen",
+"sc4_l1": "Sprungplaner: Treibstoff und Ermüdung für Capitals, Jump Freighter und Black Ops",
+"sc4_l2": "Roll-Rechner: kalte und heiße Masse, Schiff für Schiff",
+"sc4_l3": "WH-Bewohner: wer in einem Loch lebt, bevor du hineinspringst",
+"sc4_alt": "Der Sprungplaner vergleicht Routen und Treibstoff.",
+"tools_h": "Alle Tools, <b>eine Seite<\/b>",
+"tools_intro": "Alles kostenlos. Der EVE-Login wird nur verlangt, wenn ein Tool deine Charaktere braucht.",
+"t_map": "Wurmloch-Karte",
+"t_map_p": "Ketten, Galaxie und Live-Teilen",
+"t_appr": "Schätzung",
+"t_appr_p": "Gegenstände, Fits und Killmails bewerten",
+"t_trade": "Handelsrouten",
+"t_trade_p": "Lohnende Fahrten zwischen Stationen",
+"t_reproc": "Kaufen zum Recyceln",
+"t_reproc_p": "Gegenstände, die als Mineralien mehr wert sind",
+"t_maxbuy": "Max. Kaufpreis",
+"t_maxbuy_p": "Der höchste Preis, der sich noch lohnt",
+"t_contr": "Verträge",
+"t_contr_p": "Öffentliche Verträge unter Wert",
+"t_asset": "Asset-Route",
+"t_asset_p": "Deine Assets in einer Tour abholen",
+"t_jp": "Sprungplaner",
+"t_jp_p": "Capital-Routen, Treibstoff und Ermüdung",
+"t_pi": "PI-Planer",
+"t_pi_p": "Produktionsketten und Kolonien",
+"t_res": "WH-Bewohner",
+"t_res_p": "Wer in welchem Wurmloch lebt",
+"t_fit": "Fitting",
+"t_fit_p": "Fits bauen und prüfen",
+"t_mail": "EVE-Mail",
+"t_mail_p": "Mails außerhalb des Spiels lesen und senden",
+"ad_label": "Werbung",
+"free_h": "Kostenlos. <b>Wirklich.<\/b>",
+"free_p": "Kein Abo, keine Bezahlstufe, kein Charakterlimit. Anoikis Traveler wird von <b>Sava Yesh<\/b> für die Wurmloch-Community gemacht und lebt von einer dezenten Anzeige. Wenn es dir gefällt, ist eine ISK-Spende an Sava Yesh im Spiel willkommen, aber nie Pflicht, und sie schaltet nichts frei.",
+"faq_h": "Fragen",
+"q1": "Ist es wirklich kostenlos?",
+"a1": "Ja. Alle Tools stehen allen offen, ohne Limit an Charakteren pro Karte. Spenden sind freiwillig und schalten nichts frei.",
+"q2": "Wer kann meine Karte sehen?",
+"a2": "Nur die Charaktere, die du einlädst. Dein EVE-Login bleibt in deinem Browser.",
+"q3": "Muss ich etwas installieren?",
+"a3": "Nein. Es läuft in Chrome, Edge, Firefox oder Safari auf jedem Computer, neben dem Spiel.",
+"q4": "Ist das von CCP erlaubt?",
+"a4": "Ja. Es nutzt nur den offiziellen EVE-Login (SSO) und die öffentliche API (ESI), wie jedes Drittanbieter-Tool.",
+"faq_more": "Die ganze Anleitung lesen →",
+"privacy": "Datenschutz",
+"legal": "EVE Online und alle zugehörigen Namen und Bilder sind Eigentum von CCP hf. Diese Seite ist weder mit CCP verbunden noch von CCP unterstützt."
+},
+"es": {
+"title": "Anoikis Traveler · Mapa de agujeros de gusano compartido y gratis para EVE Online",
+"description": "Mapa compartido y gratis para corps de agujeros de gusano en EVE Online: cadena, New Eden en 3D, calculadora de roll, rutas, planificador de saltos, tasación y herramientas de mercado. Sin suscripción.",
+"language": "Idioma",
+"top_discord": "Unirse a Discord",
+"top_guide": "Guía",
+"top_open": "Abrir el mapa",
+"kicker": "EVE Online · mapa de agujeros de gusano",
+"tag": "El mapa de agujeros de gusano compartido de tu corp",
+"lead": "Mapea tu cadena mientras saltas, mírala sobre New Eden en 3D, planifica rolls y rutas y compártelo todo en directo con tu corp. Funciona en el navegador: nada que instalar.",
+"free_title": "100 % gratis",
+"free_sub": "sin suscripción, sin límite de personajes",
+"cta_open": "Abrir el mapa",
+"cta_demo": "Ver la demo",
+"cta_request": "Solicitar un mapa",
+"live_chip": "En directo · compartido con tu corp",
+"hero_alt": "Cadenas de agujeros de gusano y conexiones de EVE-Scout sobre New Eden en 3D.",
+"st1_b": "0 ISK",
+"st1_p": "Sin suscripción ni nivel de pago",
+"st2_b": "∞",
+"st2_p": "Personajes en cada mapa",
+"st3_b": "EVE SSO",
+"st3_p": "El inicio de sesión oficial de CCP",
+"st4_b": "4",
+"st4_p": "Idiomas: EN · FR · DE · ES",
+"how_h": "Listo en <b>tres pasos<\/b>",
+"how1_t": "Prueba la demo",
+"how1_p": "Una cadena de demostración se mueve sola: los pilotos saltan, aparecen agujeros, caen kills. Lo ves todo antes de iniciar sesión.",
+"how2_t": "Consigue tu mapa",
+"how2_p": "Pulsa <b>Solicitar un mapa<\/b>. Cuando se acepte, tu mapa estará listo para ti y tu corp.",
+"how3_t": "Inicia sesión y vuela",
+"how3_p": "Inicia sesión con EVE e invita a tus pilotos. Cada salto y cada firma aparecen en directo para todos los del mapa.",
+"show_h": "Hecho para <b>la vida en el wormhole<\/b>",
+"sc1_k": "Mapa de cadena",
+"sc1_t": "Tu cadena, dibujada en cada salto",
+"sc1_l1": "Los saltos se añaden al mapa mientras viajas",
+"sc1_l2": "Firmas pegadas directamente desde el Probe Scanner",
+"sc1_l3": "Tipo, masa restante y End of Life de cada conexión",
+"sc1_l4": "Una alarma cuando se acumulan kills en un sistema de la cadena",
+"sc1_alt": "El mapa de cadena con el detalle de una conexión y una alarma de kills.",
+"sc2_k": "Galaxia",
+"sc2_t": "New Eden en 3D, a un clic",
+"sc2_l1": "Tus pilotos y los de tu corp, en directo",
+"sc2_l2": "Las conexiones de Thera y Turnur de EVE-Scout",
+"sc2_l3": "Puentes Ansiblex y kills de zKillboard en directo",
+"sc2_alt": "New Eden en 3D con cadenas y conexiones de Thera.",
+"sc3_k": "Rutas",
+"sc3_t": "Planifica la salida y envíala al juego",
+"sc3_l1": "Destino y waypoints enviados directamente al cliente de EVE",
+"sc3_l2": "La ruta más corta o más segura a los trade hubs",
+"sc3_l3": "Ruta de assets: recoge tus objetos estación por estación",
+"sc3_alt": "Una ruta a Jita trazada sobre New Eden.",
+"sc4_k": "Capitales y flotas",
+"sc4_t": "Mueve naves grandes sin sorpresas",
+"sc4_l1": "Planificador de saltos: combustible y fatiga para capitales, jump freighters y Black Ops",
+"sc4_l2": "Calculadora de roll: masa en frío y en caliente, nave por nave",
+"sc4_l3": "Residentes WH: quién vive en un agujero antes de entrar",
+"sc4_alt": "El planificador de saltos compara rutas y combustible.",
+"tools_h": "Todas las herramientas, <b>un solo sitio<\/b>",
+"tools_intro": "Todo gratis. El inicio de sesión de EVE solo se pide cuando una herramienta necesita tus personajes.",
+"t_map": "Mapa de wormholes",
+"t_map_p": "Cadenas, galaxia y compartir en directo",
+"t_appr": "Tasación",
+"t_appr_p": "Valora objetos, fits y killmails",
+"t_trade": "Rutas comerciales",
+"t_trade_p": "Viajes rentables entre estaciones",
+"t_reproc": "Comprar para reprocesar",
+"t_reproc_p": "Objetos que valen más como minerales",
+"t_maxbuy": "Precio máximo de compra",
+"t_maxbuy_p": "El precio más alto que aún sale rentable",
+"t_contr": "Contratos",
+"t_contr_p": "Contratos públicos por debajo de su valor",
+"t_asset": "Ruta de assets",
+"t_asset_p": "Recoge tus assets en un solo viaje",
+"t_jp": "Planificador de saltos",
+"t_jp_p": "Rutas de capitales, combustible y fatiga",
+"t_pi": "Planificador de PI",
+"t_pi_p": "Cadenas de producción y colonias",
+"t_res": "Residentes WH",
+"t_res_p": "Quién vive en cada agujero",
+"t_fit": "Fitting",
+"t_fit_p": "Crea y revisa fits de naves",
+"t_mail": "Correo de EVE",
+"t_mail_p": "Lee y envía correo fuera del juego",
+"ad_label": "Publicidad",
+"free_h": "Gratis. <b>De verdad.<\/b>",
+"free_p": "Sin suscripción, sin nivel de pago, sin límite de personajes. Anoikis Traveler lo hace <b>Sava Yesh<\/b> para la comunidad wormhole y se mantiene con un anuncio discreto. Si te gusta, una donación de ISK a Sava Yesh en el juego es bienvenida, pero nunca es obligatoria y no desbloquea nada.",
+"faq_h": "Preguntas",
+"q1": "¿De verdad es gratis?",
+"a1": "Sí. Todas las herramientas están abiertas a todos, sin límite de personajes por mapa. Las donaciones son opcionales y no desbloquean nada.",
+"q2": "¿Quién puede ver mi mapa?",
+"a2": "Solo los personajes que invites. Tu inicio de sesión de EVE se queda en tu navegador.",
+"q3": "¿Tengo que instalar algo?",
+"a3": "No. Funciona en Chrome, Edge, Firefox o Safari, en cualquier ordenador, junto al juego.",
+"q4": "¿Lo permite CCP?",
+"a4": "Sí. Solo usa el inicio de sesión oficial de EVE (SSO) y su API pública (ESI), como cualquier herramienta de terceros.",
+"faq_more": "Leer la guía completa →",
+"privacy": "Privacidad",
+"legal": "EVE Online y todos los nombres e imágenes relacionados son propiedad de CCP hf. Este sitio no está afiliado ni respaldado por CCP."
+},
+"en": {
+"title": "Anoikis Traveler · Free shared wormhole map for EVE Online",
+"description": "Free shared map for EVE Online wormhole corps: chain mapping, New Eden in 3D, roll calculator, routes, jump planner, appraisal and market tools. No subscription.",
+"language": "Language",
+"top_discord": "Join Discord",
+"top_guide": "Guide",
+"top_open": "Open the map",
+"kicker": "EVE Online · wormhole mapper",
+"tag": "The shared wormhole map for your corp",
+"lead": "Map your chain as you jump, see it over New Eden in 3D, plan rolls and routes, and share it all live with your corp. It runs in your browser: nothing to install.",
+"free_title": "100% free",
+"free_sub": "no subscription, no character limit",
+"cta_open": "Open the map",
+"cta_demo": "Try the demo",
+"cta_request": "Request a map",
+"live_chip": "Live · shared with your corp",
+"hero_alt": "Wormhole chains and EVE-Scout connections drawn over New Eden in 3D.",
+"st1_b": "0 ISK",
+"st1_p": "No subscription, no paid tier",
+"st2_b": "∞",
+"st2_p": "Characters on each map",
+"st3_b": "EVE SSO",
+"st3_p": "Official CCP login",
+"st4_b": "4",
+"st4_p": "Languages: EN · FR · DE · ES",
+"how_h": "Ready in <b>three steps<\/b>",
+"how1_t": "Try the demo",
+"how1_p": "A demo chain plays on its own: pilots jump, holes appear, kills pop up. See everything before you sign in.",
+"how2_t": "Get your map",
+"how2_p": "Click <b>Request a map<\/b>. Once it is accepted, your map is ready for you and your corp.",
+"how3_t": "Sign in and fly",
+"how3_p": "Sign in with EVE and invite your pilots. Every jump and every signature appears live for everyone on the map.",
+"show_h": "Built for <b>wormhole life<\/b>",
+"sc1_k": "Chain map",
+"sc1_t": "Your chain, drawn as you jump",
+"sc1_l1": "Jumps added to the map as you travel",
+"sc1_l2": "Signatures pasted straight from the Probe Scanner",
+"sc1_l3": "Type, remaining mass and End of Life on every connection",
+"sc1_l4": "An alarm when kills pile up in a system of the chain",
+"sc1_alt": "The chain map with connection details and a kill alarm.",
+"sc2_k": "Galaxy",
+"sc2_t": "New Eden in 3D, one click away",
+"sc2_l1": "Your pilots and your corp’s pilots, live",
+"sc2_l2": "Thera and Turnur connections from EVE-Scout",
+"sc2_l3": "Ansiblex jump bridges and live zKillboard kills",
+"sc2_alt": "New Eden in 3D with wormhole chains and Thera connections.",
+"sc3_k": "Routes",
+"sc3_t": "Plan the way out, send it to the game",
+"sc3_l1": "Destination and waypoints sent straight to the EVE client",
+"sc3_l2": "Shortest or safest route to the trade hubs",
+"sc3_l3": "Asset route: collect your items station by station",
+"sc3_alt": "A route to Jita drawn across New Eden.",
+"sc4_k": "Capitals and fleets",
+"sc4_t": "Move big ships without surprises",
+"sc4_l1": "Jump planner: fuel and fatigue for capitals, jump freighters and Black Ops",
+"sc4_l2": "Roll calculator: cold and hot mass, ship by ship",
+"sc4_l3": "WH residents: who lives in a hole before you jump in",
+"sc4_alt": "The jump planner comparing routes and fuel.",
+"tools_h": "Every tool, <b>one site<\/b>",
+"tools_intro": "All free. The EVE login is only asked when a tool needs your characters.",
+"t_map": "Wormhole map",
+"t_map_p": "Chains, galaxy and live sharing",
+"t_appr": "Appraisal",
+"t_appr_p": "Value items, fits and killmails",
+"t_trade": "Trade routes",
+"t_trade_p": "Profitable runs between stations",
+"t_reproc": "Buy to reprocess",
+"t_reproc_p": "Items worth more as minerals",
+"t_maxbuy": "Max buy price",
+"t_maxbuy_p": "The highest price that still pays",
+"t_contr": "Contracts",
+"t_contr_p": "Public contracts below their value",
+"t_asset": "Asset route",
+"t_asset_p": "Pick up your assets in one trip",
+"t_jp": "Jump planner",
+"t_jp_p": "Capital routes, fuel and fatigue",
+"t_pi": "PI planner",
+"t_pi_p": "Production chains and colonies",
+"t_res": "WH residents",
+"t_res_p": "Who lives in which wormhole",
+"t_fit": "Fitting",
+"t_fit_p": "Build and check ship fits",
+"t_mail": "EVE mail",
+"t_mail_p": "Read and send mail outside the game",
+"ad_label": "Advertisement",
+"free_h": "Free. <b>For real.<\/b>",
+"free_p": "No subscription, no paid tier, no character limit. Anoikis Traveler is made by <b>Sava Yesh<\/b> for the wormhole community and kept alive by a discreet ad. If you like it, an ISK donation to Sava Yesh in game is welcome, but it is never required and unlocks nothing.",
+"faq_h": "Questions",
+"q1": "Is it really free?",
+"a1": "Yes. Every tool is open to everyone, with no limit on the number of characters per map. Donations are optional and unlock nothing.",
+"q2": "Who can see my map?",
+"a2": "Only the characters invited to it. Your EVE login stays in your own browser.",
+"q3": "Do I need to install anything?",
+"a3": "No. It runs in Chrome, Edge, Firefox or Safari, on any computer, next to the game.",
+"q4": "Is it allowed by CCP?",
+"a4": "Yes. It only uses EVE’s official login (SSO) and public API (ESI), like every third-party tool.",
+"faq_more": "Read the full guide →",
+"privacy": "Privacy",
+"legal": "EVE Online and all related names and images are the property of CCP hf. This site is not affiliated with or endorsed by CCP."
+}
 };
 function setLang(l){
   if (!T[l]) l = 'en';
+  const D = T[l];
   document.documentElement.lang = l;
-  document.querySelector('meta[name=description]').content = T[l].description;
-  document.querySelectorAll('[data-i18n-alt]').forEach(e => { e.alt = T[l][e.dataset.i18nAlt]; });
-  document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', T[l][e.dataset.i18nAria]); });
-  document.querySelectorAll('[data-i18n]').forEach(e => { const v = T[l][e.dataset.i18n] ?? T.en[e.dataset.i18n]; if (v != null) e.textContent = v; });
-  document.querySelectorAll('[data-i18n-html]').forEach(e => { const v = T[l][e.dataset.i18nHtml] ?? T.en[e.dataset.i18nHtml]; if (v != null) e.innerHTML = v; });
+  document.title = D.title;
+  document.querySelector('meta[name=description]').content = D.description;
+  document.querySelectorAll('[data-i18n]').forEach(e => { const v = D[e.dataset.i18n]; if (v != null) e.innerHTML = v; });
+  document.querySelectorAll('[data-i18n-alt]').forEach(e => { const v = D[e.dataset.i18nAlt]; if (v != null) e.alt = v; });
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => { const v = D[e.dataset.i18nAria]; if (v != null) e.setAttribute('aria-label', v); });
   document.querySelectorAll('.lang [data-l]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === l)));
   try{ localStorage.setItem('at.lang', l); }catch(e){}
 }
 document.querySelectorAll('.lang [data-l]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.l)));
 { let l = new URLSearchParams(location.search).get('lang'); try{ l = l || localStorage.getItem('at.lang'); }catch(e){}
   l = l || (navigator.language || 'en').slice(0, 2).toLowerCase(); setLang(l); }
-
 </script>
 <script src="/v3/galaxy-data.js" defer></script>
 <script src="/home-galaxy.js?v=2" defer></script>
