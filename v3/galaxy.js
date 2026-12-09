@@ -1315,22 +1315,30 @@
     const j = n && n.name ? byName.get(plainName(n).toLowerCase()) ?? byName.get(String(n.name).toLowerCase()) : null;
     return j == null ? -1 : j;
   }
-  function bfsRoute(s, t, useWh, avoid){   // avoid(i) : système à éviter (sauf le départ et l'arrivée)
-    const adj = gateAdj(), wh = new Map();
+  // jump bridges du perso (seulement si 🌉 JB est allumé et qu'il en a) : liste d'adjacence par index de la galaxie
+  function jbAdj(){
+    const b = B(), list = (b && b.jumpBridges) ? b.jumpBridges() : [], m = new Map();
+    for (const j of list){ const a = byId.get(String(j.a)), c = byId.get(String(j.b)); if (a == null || c == null) continue;
+      (m.get(a) || m.set(a, []).get(a)).push(c); (m.get(c) || m.set(c, []).get(c)).push(a); }
+    return m;
+  }
+  function bfsRoute(s, t, useWh, avoid, useJb){   // avoid(i) : système à éviter (sauf le départ et l'arrivée) ; useJb : jump bridges du perso
+    const adj = gateAdj(), wh = new Map(), jb = useJb ? jbAdj() : new Map();
     if (useWh){
       const b = B(), L = (b && b.links()) || {};
       for (const l of [...Object.values(L), ...(b?.publicRouteLinks?.() || [])]){ if (!l || l.type === 'gate') continue; const a = idxOf(l.a), c = idxOf(l.b); if (a < 0 || c < 0) continue;
         (wh.get(a) || wh.set(a, []).get(a)).push(c); (wh.get(c) || wh.set(c, []).get(c)).push(a); }
     }
-    const prev = new Int32Array(N).fill(-2), viaWh = new Uint8Array(N), q = [s]; prev[s] = -1;
+    const prev = new Int32Array(N).fill(-2), viaWh = new Uint8Array(N), viaJb = new Uint8Array(N), q = [s]; prev[s] = -1;
     for (let h = 0; h < q.length; h++){
       const u = q[h]; if (u === t) break;
       for (const v of adj[u]) if (prev[v] === -2 && !(avoid && v !== t && avoid(v))){ prev[v] = u; q.push(v); }
+      for (const v of (jb.get(u) || [])) if (prev[v] === -2 && !(avoid && v !== t && avoid(v))){ prev[v] = u; viaJb[v] = 1; q.push(v); }
       for (const v of (wh.get(u) || [])) if (prev[v] === -2 && !(avoid && v !== t && avoid(v))){ prev[v] = u; viaWh[v] = 1; q.push(v); }
     }
     if (prev[t] === -2) return null;
-    const path = [], whs = []; for (let v = t; v !== -1; v = prev[v]){ path.push(v); whs.push(viaWh[v]); }
-    path.reverse(); whs.reverse(); return { path, wh:whs };
+    const path = [], whs = [], jbs = []; for (let v = t; v !== -1; v = prev[v]){ path.push(v); whs.push(viaWh[v]); jbs.push(viaJb[v]); }
+    path.reverse(); whs.reverse(); jbs.reverse(); return { path, wh:whs, jb:jbs };
   }
   async function planDestination(destId, mode){
     const b = B(), t = idxOf(destId);
@@ -1346,19 +1354,24 @@
       if (path[0] === s && path.at(-1) === t && path.every(i => i >= 0)) route = { path, wh:path.map(() => 0) };
     }else if (mode === 'whhs'){   // trous de ver, sans low-sec ni null-sec (ni Pochven) en k-space
       route = bfsRoute(s, t, true, v => !ISWH[v] && (isPoch(v) || secRound(SEC[v]) < 0.45));
+    }else if (mode === 'jb'){   // portes + jump bridges du perso (trous de ver seulement pour sortir de / entrer en W-space)
+      route = bfsRoute(s, t, !!(ISWH[s] || ISWH[t]), null, true);
     }else route = bfsRoute(s, t, mode === 'wh');
     if (!route) throw new Error('No route found for this routing mode.');
+    if (!route.jb) route.jb = route.path.map(() => 0);
     const firstWh = route.wh.indexOf(1);
     if (mode === 'wh' && firstWh < 0) throw new Error('No known wormhole shortcut for this destination. Choose Shorter or Safer.');
+    if (mode === 'jb' && !route.jb.includes(1)) throw new Error('No jump bridge saves jumps to this destination. Choose another mode.');
     // entrée à envoyer au jeu : le premier trou de ver pris depuis le k-space (depuis votre chaîne, on en sort d'abord : ex. vers Thera, l'entrée est la sortie k-space qui y mène)
     let kWh = -1; for (let k = 1; k < route.path.length; k++) if (route.wh[k] && !ISWH[route.path[k - 1]]){ kWh = k; break; }
     const entrance = firstWh < 0 ? null : kWh > 0 ? route.path[kWh - 1] : route.path[firstWh - 1];
     const jumps = route.path.flatMap((i, k) => route.wh[k] ? [NAMES[route.path[k - 1]] + ' → ' + NAMES[i]] : []);
     const waypoints = firstWh < 0 ? route.path.slice(1).map(i => IDS[i])
       : kWh > 0 ? route.path.slice(1, kWh).filter(i => !ISWH[i]).map(i => IDS[i]) : route.path.slice(1, firstWh).map(i => IDS[i]);
-    let gates = 0, whs = 0, ls = 0, ns = 0;   // résumé pour le choix du mode avant validation
-    for (let k = 1; k < route.path.length; k++){ const v = route.path[k]; if (route.wh[k]) whs++; else gates++; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
-    return { ...route, waypoints, jumps, entranceName:entrance === null ? '' : NAMES[entrance], sum:{ gates, whs, ls, ns }, names:route.path.map(i => NAMES[i]) };
+    let gates = 0, whs = 0, jbs = 0, ls = 0, ns = 0;   // résumé pour le choix du mode avant validation
+    for (let k = 1; k < route.path.length; k++){ const v = route.path[k]; if (route.wh[k]) whs++; else if (route.jb[k]) jbs++; else gates++; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
+    const bridges = route.path.flatMap((i, k) => route.jb[k] ? [NAMES[route.path[k - 1]] + ' » ' + NAMES[i]] : []);
+    return { ...route, waypoints, jumps, bridges, entranceName:entrance === null ? '' : NAMES[entrance], sum:{ gates, whs, jbs, ls, ns }, names:route.path.map(i => NAMES[i]) };
   }
   function setRoute(destId, add, plan){
     const b = B(); const t = idxOf(destId);
@@ -1370,8 +1383,10 @@
     if (s === t && !(add && routeSt)){ routeSt = null; renderRouteCard(); draw(); return; }
     const r = plan || bfsRoute(s, t, !!ISWH[s]);
     if (!r){ b && b.toast(`No stargate route to ${NAMES[t]}${ISWH[s] ? ' from your wormhole chain' : ''}.`, true); return; }
-    if (add && routeSt){ routeSt.path.push(...r.path.slice(1)); routeSt.wh.push(...r.wh.slice(1)); routeSt.wps.push(t); }
-    else routeSt = { path:r.path, wh:r.wh, wps:[t], start:s, jumps:r.jumps };
+    const rjb = r.jb || r.path.map(() => 0);
+    if (add && routeSt){ routeSt.jb = routeSt.jb || routeSt.path.map(() => 0); routeSt.path.push(...r.path.slice(1)); routeSt.wh.push(...r.wh.slice(1)); routeSt.jb.push(...rjb.slice(1)); routeSt.wps.push(t); }
+    else routeSt = { path:r.path, wh:r.wh, jb:rjb, wps:[t], start:s, jumps:[...(r.jumps || []), ...(r.bridges || []).map(x => '🌉 ' + x)] };
+    if (trk.hidden) setTrackHidden(false);   // une nouvelle destination rouvre le widget de route
     renderRouteCard();
     if (!on) setOn(true);
     fitRoute();
@@ -1385,7 +1400,7 @@
   const trk = document.createElement('section');
   trk.className = 'rt-track'; trk.setAttribute('aria-label', 'Route in progress');
   trk.innerHTML = `<div class="rt-h"><b>▶ ROUTE</b><span class="rt-t"></span><span class="rt-n" role="status"></span>
-      <button type="button" class="rt-min" title="Fold or unfold the route" aria-expanded="true">▾</button><button type="button" class="rt-x" title="Hide the route" aria-label="Hide the route">✕</button></div>
+      <button type="button" class="rt-min" title="Fold or unfold the route" aria-expanded="true">▾</button><button type="button" class="rt-x" title="Close this widget (it opens again with your next destination)" aria-label="Close the route widget">✕</button></div>
     <div class="rt-row"><ol class="rt-list"></ol></div><div class="rt-bar"><i></i></div>
     <div class="rt-empty">No route. Set a destination on a system: its jumps show here and tick off as you travel.</div>`;
   wrap.appendChild(trk);
@@ -1402,7 +1417,8 @@
     .rt-list li{position:relative;display:flex;flex-direction:column;align-items:center;width:78px;flex:none;font-size:10.5px;text-align:center}
     .rt-list li::before{content:'';position:absolute;top:8px;left:-50%;width:100%;height:2px;background:#ffd36b;opacity:.55;z-index:0}
     .rt-list li:first-child::before{display:none}.rt-list li.wh::before{background:none;border-top:2px dashed #c07cff;opacity:.9;height:0}
-    .rt-list li.past::before{background:#5d6b86;opacity:.6}.rt-list li.past.wh::before{background:none;border-color:#5d6b86}
+    .rt-list li.jb::before{background:none;border-top:2px dashed #5fe08a;opacity:.95;height:0}
+    .rt-list li.past::before{background:#5d6b86;opacity:.6}.rt-list li.past.jb::before{background:none;border-color:#5d6b86}.rt-list li.past.wh::before{background:none;border-color:#5d6b86}
     .rt-dot{position:relative;z-index:1;width:14px;height:14px;border-radius:50%;border:2px solid #050810;box-shadow:0 0 0 1px #3a4a68}
     .rt-list li.wp .rt-dot{box-shadow:0 0 0 2px #ffd36b}.rt-list li.dest .rt-dot{border-radius:2px;transform:rotate(45deg);box-shadow:0 0 0 2px #ffd36b}
     .rt-nm{margin-top:5px;max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6ecf6}
@@ -1416,7 +1432,7 @@
     .rt-bar{height:4px;margin:0 10px 8px;background:#1b253a;border-radius:2px;overflow:hidden}
     .rt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38c8ff,#ffd36b);transition:width .6s ease}
     .rt-track.min .rt-row,.rt-track.min .rt-bar{display:none}
-    .rt-empty{padding:2px 12px 10px;font-size:11px;color:#8b98b0}.rt-track.has .rt-empty,.rt-track:not(.has) .rt-row,.rt-track:not(.has) .rt-bar,.rt-track:not(.has) .rt-x{display:none}
+    .rt-empty{padding:2px 12px 10px;font-size:11px;color:#8b98b0}.rt-track.has .rt-empty,.rt-track:not(.has) .rt-row,.rt-track:not(.has) .rt-bar}
     .rt-track.min .rt-empty{display:none}.rt-track:not(.has) .rt-t{color:#8b98b0}
     .gx-kdim{display:flex;align-items:center;gap:5px;padding:0 8px;border:1px solid var(--line-hi,#2c3b58);background:rgba(4,8,16,.85);color:#ffd36b;font-family:var(--mono,monospace);font-size:12px;cursor:default}
     .gx-kdim input{width:90px;accent-color:#ffd36b}.gx-kdim output{min-width:34px;color:#9fb0cc;font-size:10.5px}
@@ -1427,7 +1443,7 @@
   const secCol = i => ISWH[i] || isPoch(i) ? colorOf(i) : SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))];
   function renderTrack(save){
     const bd = B();
-    if (save && !(bd && bd.demo())) store.set({ route:routeSt ? { path:routeSt.path, wh:routeSt.wh, wps:routeSt.wps, t:Date.now() } : null });   // gardée après un rechargement (pas en démo)
+    if (save && !(bd && bd.demo())) store.set({ route:routeSt ? { path:routeSt.path, wh:routeSt.wh, jb:routeSt.jb, wps:routeSt.wps, t:Date.now() } : null });   // gardée après un rechargement (pas en démo)
     if (!routeSt){   // pas de route : le widget reste là, vide (repliable)
       trkKey = ''; trk.classList.remove('has');
       trk.querySelector('.rt-t').textContent = 'No route'; trk.querySelector('.rt-n').textContent = '';
@@ -1439,7 +1455,7 @@
       trk.classList.add('has'); setTrackMin(false);
       const wps = new Set(routeSt.wps), last = P[P.length - 1];
       trk.querySelector('.rt-list').innerHTML = P.map((i, k) =>
-        `<li class="${routeSt.wh[k] ? 'wh' : ''}${i === last ? ' dest' : wps.has(i) ? ' wp' : ''}" title="${NAMES[i]} · ${secTxt(i)}${routeSt.wh[k] ? ' · through a wormhole' : ''}">
+        `<li class="${routeSt.wh[k] ? 'wh' : routeSt.jb?.[k] ? 'jb' : ''}${i === last ? ' dest' : wps.has(i) ? ' wp' : ''}" title="${NAMES[i]} · ${secTxt(i)}${routeSt.wh[k] ? ' · through a wormhole' : routeSt.jb?.[k] ? ' · through a jump bridge' : ''}">
           <span class="rt-dot" style="background:${secCol(i)}"></span><span class="rt-nm">${NAMES[i]}</span><span class="rt-sc" style="color:${secCol(i)}">${secTxt(i)}</span></li>`).join('');
       trk.querySelector('.rt-t').textContent = `${NAMES[P[0]]} → ${NAMES[last]}`;
     }
@@ -1453,7 +1469,10 @@
   }
   /* Largeur : tout le bas de la carte, entre la publicité (si elle déborde sur la carte) et les boutons du bas à droite.
      La légende de la galaxie remonte au-dessus (--rt-h) et le panneau W-space s'arrête au-dessus du widget. */
+  // ✕ : ferme le widget (la route reste sur la galaxie) ; il se rouvre à la prochaine destination ou avec ⤢ Fit de la galaxie
+  function setTrackHidden(h){ trk.hidden = h; store.set({ rtHide:h }); placeTrack(); }
   function placeTrack(){
+    if (trk.hidden){ wrap.style.removeProperty('--rt-h'); wrap.style.removeProperty('--rt-l'); return; }
     const wr = wrap.getBoundingClientRect(); if (!wr.width) return;
     let left = 12, right = wr.width - 12;
     const ad = document.getElementById('adZone');
@@ -1468,6 +1487,7 @@
   new ResizeObserver(() => placeTrack()).observe(wrap);
   setInterval(placeTrack, 2000);   // la publicité et les boutons du bas peuvent apparaître après coup
   setTrackMin(!!store.get().rtMin);
+  trk.hidden = !!store.get().rtHide;
   renderTrack();
   function trackProgress(force){
     if (!routeSt) return;
@@ -1492,12 +1512,12 @@
     const cur = lis[at]; if (cur){ const row = trk.querySelector('.rt-row'); row.scrollTo({ left:Math.max(0, cur.offsetLeft - row.clientWidth / 2 + cur.offsetWidth / 2), behavior:force ? 'auto' : 'smooth' }); }
   }
   setInterval(() => trackProgress(false), 1000);
-  trk.querySelector('.rt-x').addEventListener('click', clearRoute);
+  trk.querySelector('.rt-x').addEventListener('click', () => setTrackHidden(true));
   trk.querySelector('.rt-min').addEventListener('click', () => setTrackMin(!trk.classList.contains('min')));
   function routeInfo(){
-    const P = routeSt.path; let gates = 0, ls = 0, ns = 0, whs = 0;
-    for (let k = 1; k < P.length; k++){ if (routeSt.wh[k]){ whs++; continue; } gates++; const v = P[k]; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
-    return { gates, ls, ns, whs };
+    const P = routeSt.path; let gates = 0, ls = 0, ns = 0, whs = 0, jbs = 0;
+    for (let k = 1; k < P.length; k++){ if (routeSt.wh[k]){ whs++; continue; } if (routeSt.jb?.[k]) jbs++; else gates++; const v = P[k]; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
+    return { gates, ls, ns, whs, jbs };
   }
   function renderRouteCard(){
     const box = hud.querySelector('#gxRoute');
@@ -1508,6 +1528,7 @@
     hud.querySelector('#gxRtTxt').textContent = `${NAMES[P[0]]} → ${NAMES[dest]}`;
     const bits = [`${inf.gates} jump${inf.gates > 1 ? 's' : ''}`];
     if (inf.whs) bits.push(`${inf.whs} wormhole jump${inf.whs > 1 ? 's' : ''}`);
+    if (inf.jbs) bits.push(`${inf.jbs} jump bridge${inf.jbs > 1 ? 's' : ''}`);
     if (routeSt.wps.length > 1) bits.push(`${routeSt.wps.length - 1} waypoint${routeSt.wps.length > 2 ? 's' : ''}`);
     hud.querySelector('#gxRtSub').innerHTML = bits.join(' · ') + (inf.ls || inf.ns ? ` · <span class="warn">⚠ ${[inf.ls ? inf.ls + ' low-sec' : '', inf.ns ? inf.ns + ' null-sec' : ''].filter(Boolean).join(', ')}</span>` : ' · <span class="ok">high-sec only</span>');
     if (routeSt.jumps?.length) hud.querySelector('#gxRtSub').append(document.createTextNode(' · ' + routeSt.jumps.join(' · ')));
@@ -1533,7 +1554,7 @@
     const onMap = i => (!ISWH[i] || i === theraIndex) && SF[i] > 0;   // Thera a un point fixe sur la carte
     const ok = (a, b) => onMap(a) && onMap(b);
     // gaine sombre, trait doré, flux animé vers la destination
-    ctx.beginPath(); for (let k = 1; k < P.length; k++) if (!routeSt.wh[k] && ok(P[k - 1], P[k])) seg(P[k - 1], P[k]);
+    ctx.beginPath(); for (let k = 1; k < P.length; k++) if (!routeSt.wh[k] && !routeSt.jb?.[k] && ok(P[k - 1], P[k])) seg(P[k - 1], P[k]);
     ctx.strokeStyle = 'rgba(2,4,8,.9)'; ctx.lineWidth = 7; ctx.stroke();
     ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 3.2; ctx.shadowColor = '#ffb23f'; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
     ctx.setLineDash([4, 10]); ctx.lineDashOffset = reduced ? 0 : -((now / 30) % 14); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.6; ctx.stroke();
@@ -1542,6 +1563,13 @@
     for (let k = 1; k < P.length; k++) if (routeSt.wh[k] && ok(P[k - 1], P[k])){
       const a = P[k - 1], b = P[k], dx = SX[b] - SX[a], dy = SY[b] - SY[a];
       ctx.moveTo(SX[a], SY[a]); ctx.quadraticCurveTo((SX[a] + SX[b]) / 2 - dy * 0.18, (SY[a] + SY[b]) / 2 + dx * 0.18, SX[b], SY[b]);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    // jump bridges : arc vert en tirets
+    ctx.beginPath(); ctx.strokeStyle = '#5fe08a'; ctx.lineWidth = 2.8; ctx.setLineDash([7, 5]);
+    for (let k = 1; k < P.length; k++) if (routeSt.jb?.[k] && ok(P[k - 1], P[k])){
+      const a = P[k - 1], b = P[k], dx = SX[b] - SX[a], dy = SY[b] - SY[a];
+      ctx.moveTo(SX[a], SY[a]); ctx.quadraticCurveTo((SX[a] + SX[b]) / 2 + dy * 0.15, (SY[a] + SY[b]) / 2 - dx * 0.15, SX[b], SY[b]);
     }
     ctx.stroke(); ctx.setLineDash([]);
     // systèmes de la route, à leur couleur, par-dessus le voile
@@ -1569,7 +1597,7 @@
     ctx.restore();
   }
   hud.querySelector('#gxRtDim').addEventListener('click', () => { dimOn = !dimOn; store.set({ routeDim:dimOn }); renderRouteCard(); draw(); });
-  hud.querySelector('#gxRtFit').addEventListener('click', fitRoute);
+  hud.querySelector('#gxRtFit').addEventListener('click', () => { if (trk.hidden) setTrackHidden(false); fitRoute(); });
   hud.querySelector('#gxRtX').addEventListener('click', clearRoute);
   hud.querySelector('#gx3d').addEventListener('click', () => setMode(!mode3d));
   function setGrey(on){
@@ -2095,7 +2123,7 @@
   setTimeout(() => { const r = store.get().route, b = B();
     if (routeSt || !r || !Array.isArray(r.path) || r.path.length < 2 || Date.now() - (r.t || 0) > 12 * 3600e3 || !b || b.demo()) return;
     if (!r.path.every(i => Number.isInteger(i) && i >= 0 && i < N)) return;
-    routeSt = { path:r.path, wh:r.wh || r.path.map(() => 0), wps:r.wps || [r.path[r.path.length - 1]], start:r.path[0] };
+    routeSt = { path:r.path, wh:r.wh || r.path.map(() => 0), jb:r.jb || r.path.map(() => 0), wps:r.wps || [r.path[r.path.length - 1]], start:r.path[0] };
     renderRouteCard(); draw(); }, 2500);
   if (saved.d3){ mode3d = true; const b3 = hud.querySelector('#gx3d'); b3.setAttribute('aria-pressed', 'true'); b3.textContent = '2D'; legend.querySelector('#gxHelp').textContent = 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom'; }
   setOn(true);
