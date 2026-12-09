@@ -17,7 +17,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Version de test : test.anoikistraveler.com (09/12/2026)
 - Dépôt GitHub séparé `anoikis-traveler/test` (GitHub Pages, branche `main`). Sa branche `main` = la branche `test` d'ici
   + un commit « Test site » (`CNAME` = `test.anoikistraveler.com`, `robots.txt` qui interdit tout, workflow du bot retiré, `site.json` avec le `clientId` de l'appli EVE de test).
-- Mettre le test à jour : `git branch -f test-site test`, puis `git checkout test-site`, `git cherry-pick <commit « Test site »>`, `git push -f test test-site:main`, et revenir sur `test`
+- Mettre le test à jour : `git checkout test-site`, `git rebase test`, `git push -f test test-site:main`, puis revenir sur `test` (le commit « Test site » reste toujours au-dessus)
   (remote `test` = https://github.com/anoikis-traveler/test.git).
 - Sur une adresse `test.*`, `ads.js` n'affiche pas d'annonces et `visit.js` ne compte pas la visite. Le test utilise **les mêmes serveurs et les mêmes cartes** que le site officiel.
 - DNS Cloudflare : CNAME `test` → `anoikis-traveler.github.io` (DNS only). Appli EVE de test : adresse de retour `https://test.anoikistraveler.com/`.
