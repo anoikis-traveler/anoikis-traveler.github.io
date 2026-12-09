@@ -660,6 +660,14 @@ header.hud a.discord svg{width:17px;height:17px}
 .tr-how{font-family:var(--mono);font-size:10px;color:var(--dim);max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr-b{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .destination-dialog{color:var(--text);background:var(--panel);border:1px solid var(--line-hi);padding:20px;max-width:min(540px,calc(100vw - 32px))}
+.node-menu{position:fixed;z-index:9000;min-width:230px;background:rgba(6,10,20,.97);border:1px solid #38c8ff;box-shadow:0 8px 28px rgba(0,0,0,.6);padding:4px 0;font-size:12px}
+.node-menu .nm-h{padding:5px 10px 6px;font-weight:700;color:#ffd36b;border-bottom:1px solid var(--line);margin-bottom:3px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.node-menu .nm-h small{font-weight:400;color:var(--dim);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.node-menu button{display:flex;justify-content:space-between;gap:14px;width:100%;background:none;border:0;padding:5px 10px;color:var(--text);text-align:left;cursor:pointer;clip-path:none;min-height:0;font-size:12px}
+.node-menu button:hover,.node-menu button:focus-visible{background:rgba(56,200,255,.14);outline:none}.node-menu button:disabled{opacity:.45;cursor:default}
+.node-menu button.cur b::after{content:' ●';color:#38c8ff;font-size:9px}
+.node-menu button span{font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}.node-menu i{font-style:normal}.node-menu .warn{color:#ff9b5a}.node-menu .ok{color:#3ddc97}
+.node-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
 .destination-dialog::backdrop{background:rgba(3,5,10,.78)}
 /* Fleet */
 .fl-h{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 6px;font-weight:600}
@@ -3387,6 +3395,42 @@ const DEST_MODES = [
   ['wh', 'With wormholes', 'Uses the wormholes of your map, Thera and Turnur when they save jumps.'],
   ['whhs', 'Wormholes, no low-sec', 'Wormholes allowed, but never through low-sec or null-sec systems.']
 ];
+/* Clic droit sur un système de la carte de chaîne : Set destination avec le mode choisi (aperçu du trajet pour chaque mode), ou point de passage */
+let nodeMenuEl = null, nodeMenuSeq = 0;
+function closeNodeMenu(){ if (nodeMenuEl){ nodeMenuEl.remove(); nodeMenuEl = null; } }
+function nodeMenu(id, x, y){
+  closeNodeMenu();
+  const n = map.nodes[id]; if (!n) return;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+  const m = nodeMenuEl = document.createElement('div'); m.className = 'node-menu'; m.setAttribute('role', 'menu');
+  const cur = DEST_MODES.some(d => d[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
+  m.innerHTML = `<div class="nm-h">${esc(n.name)}<small>Set destination</small></div>`
+    + DEST_MODES.map(([v, t, d]) => `<button type="button" role="menuitem" data-mode="${v}" title="${esc(d)}"${v === cur ? ' class="cur"' : ''}><b>${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
+    + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
+  m.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    closeNodeMenu();
+    if (b.hasAttribute('data-wp')) setDestination(id, true);
+    else { cfg.routeMode = b.dataset.mode; saveCfg(); setDestination(id, false, b.dataset.mode); }
+  });
+  m.querySelector('button.cur, button')?.focus();
+  // aperçu : nombre de sauts et risque de chaque mode
+  const seq = ++nodeMenuSeq;
+  for (const [v] of DEST_MODES){
+    const s = m.querySelector(`[data-prev="${v}"]`);
+    Promise.resolve().then(() => window.AnoikisGalaxy.planDestination(id, v)).then(plan => {
+      if (seq !== nodeMenuSeq || !s.isConnected) return;
+      const q = plan.sum, risk = [q.ls ? q.ls + ' LS' : '', q.ns ? q.ns + ' NS' : ''].filter(Boolean).join(' ');
+      s.innerHTML = `${q.gates} j${q.whs ? ' · ' + q.whs + ' WH' : ''}` + (risk ? ` · <i class="warn">⚠ ${risk}</i>` : ' · <i class="ok">HS</i>');
+    }).catch(e => { if (seq === nodeMenuSeq && s.isConnected){ s.textContent = 'no route'; s.closest('button').disabled = true; } });
+  }
+}
+addEventListener('pointerdown', ev => { if (nodeMenuEl && !nodeMenuEl.contains(ev.target)) closeNodeMenu(); }, true);
+addEventListener('keydown', ev => { if (ev.key === 'Escape') closeNodeMenu(); });
+addEventListener('blur', closeNodeMenu);
 let previewSeq = 0;
 async function previewDestination(){
   const box = destinationDialog.querySelector('#ddPrev'), go = destinationDialog.querySelector('#ddGo');
@@ -4304,7 +4348,8 @@ function render(){
     let labelY = -10;
     if (here){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, mine, '▼ '); labelY -= 18; }
     if (pilotsBySys[n.id]){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, pilotsBySys[n.id]); }
-    g.addEventListener('pointerdown', ev => startDrag(ev, n));
+    g.addEventListener('pointerdown', ev => { if (ev.button === 2){ ev.stopPropagation(); return; } startDrag(ev, n); });
+    g.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); nodeMenu(n.id, ev.clientX, ev.clientY); });   // clic droit : Set destination selon le mode
     g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); select('node', n.id); } });
   }
   // Deux systèmes sélectionnés : estompe le reste et montre la future connexion
@@ -4516,6 +4561,7 @@ function renderVolume(){
 }
 (() => {
   const vs = $('#vol'); let vd = null;
+  vs.addEventListener('contextmenu', ev => { const g = ev.target.closest && ev.target.closest('.vnode'); if (!g) return; ev.preventDefault(); nodeMenu(g.dataset.node, ev.clientX, ev.clientY); });   // vue 3D : même menu
   vs.addEventListener('pointerdown', ev => {
     let g = ev.target.closest && ev.target.closest('.vnode');
     if (!g && document.elementsFromPoint) g = document.elementsFromPoint(ev.clientX, ev.clientY).map(x => x.closest && x.closest('.vnode')).find(Boolean) || null;
