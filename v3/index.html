@@ -675,7 +675,7 @@ header.hud a.discord svg{width:17px;height:17px}
 .fl-gh{display:flex;align-items:center;gap:5px;width:100%;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--text);min-height:0;line-height:1.35;clip-path:none}
 .fl-gh b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.fl-sec{font-family:var(--mono);font-size:10px;color:var(--dim)}.fl-n{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:#ffd36b;font-weight:700}
 .fl-you{font-family:var(--mono);font-size:8px;letter-spacing:.1em;color:#38c8ff;border:1px solid #38c8ff;padding:0 3px;line-height:1.2}
-.fl-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 10px}
+.fl-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:0 10px}
 .fl-p{display:flex;gap:6px;align-items:center;font-size:11px;line-height:1.35;min-width:0}.fl-p.off{opacity:.55}
 .fl-p .fl-ship{flex:0 0 74px;color:#8fd8ff;font-family:var(--mono);font-size:10.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fl-p .fl-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5076,7 +5076,7 @@ function renderFleet(list){
     const cls = n ? (n.cls || '') : '', sec = n && n.sec != null && !/^C\d|THERA|DRIFT/.test(cls) ? ' ' + (Math.round(n.sec * 10) / 10).toFixed(1) : cls && /^C\d|THERA|DRIFT/.test(cls) ? ' ' + cls : '';
     return `<div class="fl-grp"><button type="button" class="fl-gh" ${n ? `data-sys="${esc(k)}"` : 'disabled'} title="${n ? 'Center the map on ' + esc(n.name) : 'Not on the map'}">
         <b>${n ? esc(n.name) : 'Off map / unknown'}</b><span class="fl-sec">${esc(sec)}</span>${k === String(me.current) ? '<span class="fl-you">YOU</span>' : ''}<span class="fl-n">${ps.length}</span></button>
-      <div class="fl-ps">${ps.sort((a, b) => String(a.ship).localeCompare(String(b.ship)) || String(a.name).localeCompare(String(b.name))).map(p => `<div class="fl-p${p.live ? '' : ' off'}" title="${esc(p.name)} · ${p.ship ? esc(p.ship) : 'ship unknown'}${p.ingame ? ' · in game' : ' · not in game'}"><i class="fl-g${p.ingame ? ' on' : ''}"></i><span class="fl-ship">${p.ship ? esc(p.ship) : '?'}</span><span class="fl-nm">${esc(p.name)}</span></div>`).join('')}</div>
+      <div class="fl-ps">${ps.sort((a, b) => String(a.name).localeCompare(String(b.name))).map(p => `<div class="fl-p${p.live ? '' : ' off'}" title="${esc(p.name)} · ${p.ship ? esc(p.ship) : 'ship unknown'}${p.ingame ? ' · in game' : ' · not in game'}"><i class="fl-g${p.ingame ? ' on' : ''}"></i><span class="fl-nm">${esc(p.name)}</span></div>`).join('')}</div>
     </div>`; }).join('') : '<span class="empty">Nobody in the fleet yet: tick pilots below.</span>';
   $('#flView').querySelectorAll('.fl-gh[data-sys]').forEach(b => b.addEventListener('click', () => focusSystem(b.dataset.sys)));
 }
