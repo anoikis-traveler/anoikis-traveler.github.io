@@ -202,6 +202,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## En cours
 - 09/12/2026 : `test` fusionnée dans `main` (site gratuit, v3 seule, nouveau guide et nouvel accueil, mode discret, widget de route, modes de route). Rien en attente.
-- 10/12/2026 (sur `test`, pas encore dans `main`) : script de la carte v3 découpé en `v3/map-*.js` ; route des assets : la page utilise le code du widget.
+- 10/12/2026 : `test` fusionnée dans `main` (script de la carte v3 découpé en `v3/map-*.js`, route des assets : la page utilise le code du widget, noms des systèmes corrigés dans `galaxy-data.js`). Rien en attente.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
