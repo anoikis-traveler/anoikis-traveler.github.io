@@ -1853,15 +1853,7 @@ const remotePath = p => p.startsWith('pilots') ? p : 'data/' + p;
 /* ---------- Site lock (site.json next to index.html): only the owner's map exists on this site ---------- */
 let SITE_LOCK = null, lockState = 'out';   // out (not logged in) · pending · ok · noaccess
 const locked = () => !!SITE_LOCK && !demoMode;
-const canEdit = () => !overview && (!locked() || lockState === 'ok') && (!shared() || myRole !== 'view') && (!stealthOn() || myRole === 'edit');
-/* Écritures automatiques (sauts, Thera/Turnur, classement des probers) : jamais en mode discret, même avec le droit de modifier */
-const autoEdit = () => canEdit() && !stealthOn();
-/* Discreet mode: one of the site owner's characters looking at another player's map sends nothing to it
-   (no position, no pilot line, no jump, no change), so that player cannot see the visit. Always on: it cannot be switched off. */
-function stealthOn(){
-  try{ return isSiteChar() && !!slot.mapOwner && !overview && !demoMode && slot.mapOwner !== SITE_LOCK.owner && !SITE_CHARS.includes(slot.mapOwner); }
-  catch(e){ return false; }   // called before the site lock / character list are ready
-}
+const canEdit = () => !overview && (!locked() || lockState === 'ok') && (!shared() || myRole !== 'view');
 let streams = [], persistT = null, renderT = null, reconnectT = null, roToast = 0;
 
 if (/[?&]debug\b/.test(location.search)) window.__wh = { get map(){ return map; }, put:(...a) => put(...a), fit:(...a) => fitRoute(...a) };
@@ -1963,7 +1955,7 @@ function liveOpen(){
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
       if (m.id != null){ const w = live.wait.get(m.id); if (w){ live.wait.delete(m.id); m.ok ? w.res(m) : w.rej(Object.assign(new Error(m.error || 'Refused'), { status:m.status })); } return; }
       if (m.ev === 'globalChainChanged'){
-        if (overview) queueOverviewRefresh(overview, m.owner);
+        if (overview && overviewAllowed(m.owner)) queueOverviewRefresh(overview, m.owner);
         return;
       }
       if (m.ev === 'globalChainsRevoked'){ loseOverview(); return; }
@@ -2020,8 +2012,7 @@ function liveClose(){
   live.ws = null; live.ready = null; live.uid = '';
 }
 async function remote(method, path, body){
-  // discreet mode: nothing is written, except the edits the player makes when the map owner gave the right to edit (never the pilot line)
-  if (!shared() || (stealthOn() && (myRole !== 'edit' || path.startsWith('pilots')))) return;
+  if (!shared()) return;
   try{ await fbReq(method, `maps/${slot.mapOwner}/${remotePath(path)}`, body); }
   catch(e){
     if (e.status === 401 || e.status === 403){ setSync('err', 'Write refused'); toast(myRole === 'view' ? 'You have read-only access to this map.' : 'The database refused the change: your access may have been removed.', true); }
@@ -2032,7 +2023,7 @@ async function remote(method, path, body){
     }
   }
 }
-function readOnlyToast(){ if (locked() && lockState !== 'ok') return; if (Date.now() - roToast > 4000){ roToast = Date.now(); toast(stealthOn() ? 'Read only: the map owner has not given you the right to edit it (discreet mode: they cannot see you).' : 'Read only: the map owner has not given you the right to edit it.', true); } }
+function readOnlyToast(){ if (locked() && lockState !== 'ok') return; if (Date.now() - roToast > 4000){ roToast = Date.now(); toast('Read only: the map owner has not given you the right to edit it.', true); } }
 /* Écrit une valeur (null = supprimer) localement et dans la base partagée */
 function put(path, val){
   if (!canEdit() && !path.startsWith('pilots')){ readOnlyToast(); return; }
@@ -2049,9 +2040,9 @@ function patch(path, obj){
   remote('PATCH', path, obj);
 }
 function setSync(state, text){ const s = $('#syncState'); s.className = 'sync' + (state ? ' ' + state : ''); s.textContent = text;
-  s.title = stealthOn() ? (myRole === 'edit' ? 'Discreet: no position and no jumps sent to this map; your own edits (signatures, notes…) are saved.' : 'Discreet: nothing is sent to this map (no position, no jumps, no changes).') : 'Sharing status';
+  s.title = 'Sharing status';
 }
-const liveLabel = () => stealthOn() ? `👁 Discreet · ${map.title || (mapOwnerName || 'another player') + '\'s map'} · they cannot see you` : map.title ? `${map.title}${myRole === 'view' ? ' · read only' : ''} · live` : myRole === 'view' ? 'Read only · live' : (myRole === 'owner' ? 'Shared · live' : (mapOwnerName || 'an ally') + '\'s map · live');
+const liveLabel = () => map.title ? `${map.title}${myRole === 'view' ? ' · read only' : ''} · live` : myRole === 'view' ? 'Read only · live' : (myRole === 'owner' ? 'Shared · live' : (mapOwnerName || 'an ally') + '\'s map · live');
 let mapOwnerName = '';
 
 
@@ -2086,7 +2077,7 @@ function loseOverview(){
 async function openOverview(check){
   const uid = fb.uid;
   let rows;
-  try{ ({ data:rows } = await liveSend({ op:'globalChains' })); }
+  try{ ({ data:rows } = await liveSend({ op:'globalChains' })); rows = (rows || []).filter(r => overviewAllowed(r.owner)); }
   catch(e){
     if (e.status === 403 && check === overviewCheck){ overviewUid = ''; renderOverviewWidget(); }
     return false;
@@ -2111,6 +2102,8 @@ async function openOverview(check){
   await refreshOverview(state, rows);
   return true;
 }
+/* Global view: only the maps of my own characters, the site map, and the maps whose owner gave me access (Access) */
+const overviewAllowed = o => !!fb && (o === fb.uid || (SITE_LOCK && o === SITE_LOCK.owner) || SITE_CHARS.includes(o) || !!(myAccess && myAccess[o]));
 function queueOverviewRefresh(state, owner){
   if (owner && state.maps.has(owner)) state.pending.add(owner);
   else state.full = true;
@@ -2129,7 +2122,7 @@ async function refreshOverview(state, initialRows){
   state.pending = new Set();
   try{
     await liveOpen();
-    const rows = initialRows || (full ? (await liveSend({ op:'globalChains' })).data : state.rows);
+    const rows = (initialRows || (full ? (await liveSend({ op:'globalChains' })).data : state.rows) || []).filter(r => overviewAllowed(r.owner));
     const targets = full ? rows : rows.filter(row => pending.has(row.owner));
     const maps = new Map(state.maps);
     for (let i = 0; i < targets.length; i += 6){
@@ -2515,7 +2508,7 @@ const isKcls = c => /^(hs|ls|ns|high|low|null|0\.|pochven)/i.test(c) || ['hs','l
 /* Si Thera ou Turnur est sur la carte : ajoute ses sorties et les relie (identifiant stable par signature : pas de doublon) */
 let hubSyncing = false;
 async function syncHubLinks(){
-  if (hubSyncing || !autoEdit() || hubData.error || !hubData.t) return;
+  if (hubSyncing || !canEdit() || hubData.error || !hubData.t) return;
   hubSyncing = true;
   try{
     await ensureHubNodes();
@@ -2607,7 +2600,7 @@ function hubState(hubId){
   return { comp, inChain:!!gateway, gateway };
 }
 function placeHub(hubId){
-  const h = map.nodes[hubId]; if (!h || !autoEdit()) return false;
+  const h = map.nodes[hubId]; if (!h || !canEdit()) return false;
   const st = hubState(hubId), comp = st.comp;
   const chainIn = st.gateway ? [st.gateway] : [];
   // main map = ordinary systems, minus everything hanging off a hub that is not in the chain
@@ -2647,7 +2640,7 @@ function placeHub(hubId){
 /* Re-arranges a hub's own exits (systems only linked to that hub) evenly around it, grouped by class */
 const HUB_ORDER = { HS:0, LS:1, NS:2, Pochven:3 };
 function layoutHub(hubId){
-  const h = map.nodes[hubId]; if (!h || !autoEdit()) return;
+  const h = map.nodes[hubId]; if (!h || !canEdit()) return;
   const ls = linksArr();
   const own = Object.values(map.nodes).filter(n => n && n.scout && String(n.id) !== String(hubId) && !HUB_IDS.includes(Number(n.id)) &&
     ls.some(l => (l.a == hubId && l.b == n.id) || (l.b == hubId && l.a == n.id)) &&
@@ -3690,7 +3683,7 @@ async function tickAlts(){
         st.ship = sn ? `${sn} (${typeName})` : typeName; st.shipType = typeName;
       }
       const id = loc.solar_system_id;
-      if (id != null && (st.current != id || (!map.nodes[id] && autoEdit()))){
+      if (id != null && (st.current != id || (!map.nodes[id] && canEdit()))){
         const prev = st.current;
         await moveChar(prev, id, null, a.charName);
         st.current = id; me.alts[a.charId] = id; saveMe();
@@ -3704,15 +3697,9 @@ function myAltsInfo(){
   return alts.map(a => { const st = altState[a.charId] || {}; const cur = st.current ?? me.alts[a.charId] ?? null;
     return { charId:a.charId, name:a.charName, sys:cur, ship:st.shipType || '', shipFull:st.ship || '', online:!!st.online }; });
 }
-let lastPilotPub = 0, stealthCleaned = '';
+let lastPilotPub = 0;
 function publishPilot(force){
   if (!tok || !fb || !shared() || (locked() && lockState !== 'ok')) return;
-  if (stealthOn()){
-    // discreet: an old pilot line left by an earlier, visible visit is removed once, then nothing more is sent
-    const o = slot.mapOwner;
-    if (map.pilots && map.pilots[fb.uid] && stealthCleaned !== o){ stealthCleaned = o; delete map.pilots[fb.uid]; fbReq('DELETE', `maps/${o}/pilots/${fb.uid}`).catch(() => {}); scheduleRender(); }
-    return;
-  }
   const now = Date.now();
   const p = map.pilots[fb.uid];
   const altsObj = {};
@@ -3829,12 +3816,12 @@ const linkInfo = l => { const A = map.nodes[l.a], B = map.nodes[l.b]; return { a
    Rangé par mois : probe/<AAAA-MM>/<id du personnage> = { name, n, t } */
 const probeMonth = (d = new Date()) => d.toISOString().slice(0, 7);
 function creditProbe(by){
-  if (!autoEdit()) return;
+  if (!canEdit()) return;
   const m = probeMonth(), cur = ((map.probe || {})[m] || {})[by.id] || {};
   put(`probe/${m}/${by.id}`, { name:by.name, n:(Number(cur.n) || 0) + 1, t:Date.now() });
 }
 async function arriveAt(id, info){
-  if (id == null || (me.current == id && (map.nodes[id] || !autoEdit()))) return;
+  if (id == null || (me.current == id && (map.nodes[id] || !canEdit()))) return;
   const prev = me.current, character = tabChar, demo = demoMode;
   await moveChar(prev, id, info, tok ? tok.charName : (demoMode ? 'Demo' : ''));
   if (character !== tabChar || demo !== demoMode) return;
@@ -3906,7 +3893,7 @@ function showAssetAlert(sysId, range, near, why){
 }
 /* Ajoute le système, la connexion depuis le système précédent et une ligne de journal (si le droit de modifier le permet) */
 async function moveChar(prev, id, info, who){
-  if (!autoEdit()) return;
+  if (!canEdit()) return;
   // entrée dans un WH depuis un système qui n'est pas sur la carte : on ajoute aussi ce système (la sortie), pour que le trou soit relié
   if (prev != null && prev != id && !map.nodes[prev] && !map.nodes[id]){
     try{ const d = info || await systemInfo(id); if (isJ(d.cls)) await ensureNode(prev, null); }catch(e){}

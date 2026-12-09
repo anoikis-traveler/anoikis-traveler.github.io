@@ -134,13 +134,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
   scopes `esi-search.search_structures.v1` et `esi-universe.read_structures.v1`) ; kills zKillboard en direct ; pilotes de la carte.
-- **Mode discret** (09/12/2026, `stealthOn()` dans `v3/index.html`) : un perso du propriétaire du site (`isSiteChar()`) sur la carte d'un autre joueur
-  (`slot.mapOwner` ni `SITE_LOCK.owner` ni dans `SITE_CHARS`) n'envoie **rien** à cette carte : pas de ligne Pilots (`publishPilot`), pas de saut ajouté,
-  aucune écriture automatique (`autoEdit()` faux : sauts, sorties Thera/Turnur, classement des probers). Une ancienne ligne Pilots laissée par une visite visible est effacée une fois.
-  Si le propriétaire de la carte lui a donné « Can edit » (`myRole === 'edit'`), ses modifications faites à la main (signatures, notes, connexions…) sont enregistrées (choix du 09/12/2026) ;
-  sinon `canEdit()` est faux et `remote()` n'écrit rien. La ligne Pilots n'est jamais écrite.
-  Toujours actif, **impossible à couper** (choix du propriétaire) ; la pastille d'état du partage (`#syncState`) affiche « 👁 Discreet · … ».
-  Les actions du panneau Access (invitations, droits) restent possibles : ce sont des écritures volontaires. La vue globale (ADMIN › Global view) n'écrit déjà rien.
+- **Cartes des autres joueurs** (09/12/2026, le mode discret a été retiré) : personne, pas même les persos du propriétaire du site, ne voit la carte d'un autre joueur
+  sans que son propriétaire lui ait donné un droit (Access : `access/<uid>`, lu dans `myAccess`). Avec ce droit, on y est un invité normal (ligne Pilots, sauts, modifications selon « Can edit »).
+  Vue globale (ADMIN › Global view) : `overviewAllowed()` ne garde que les cartes des persos du propriétaire, celle du site et celles de `myAccess`.
+  Côté serveur `anoikis-live` (dépôt privé), `globalChains` / `globalChain` doivent appliquer le même filtre : le site seul ne suffit pas à cacher les données.
 - Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
   avec l'aperçu du trajet (`planDestination()` renvoie `sum` et `names`), puis on valide. Le mode choisi est gardé (`cfg.routeMode`).
   Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
@@ -153,7 +150,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   la progression suit le système du pilote (cochés, « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
 - Signatures : collage du Probe Scanner (colonnes séparées par tabulations, ou à défaut par 2 espaces ou plus), groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
   Une écriture refusée par le serveur (autre que 401/403) affiche un message (« Not saved on the shared map »), sauf pour les positions des pilotes.
-  Le panneau reste sur le système où l'on colle ou saisit (`sigPin`, 15 min, bouton Release ; un clic sur un système le libère), même si le pilote saute ; le brouillon du collage est gardé. En mode discret ou en lecture seule, le panneau le dit.
+  Le panneau reste sur le système où l'on colle ou saisit (`sigPin`, 15 min, bouton Release ; un clic sur un système le libère), même si le pilote saute ; le brouillon du collage est gardé. En lecture seule, le panneau le dit.
   La fiche du système (et sa fiche sur la galaxie) indique les signatures relevées.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
