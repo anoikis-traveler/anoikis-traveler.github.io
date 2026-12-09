@@ -1791,7 +1791,14 @@ const remotePath = p => p.startsWith('pilots') ? p : 'data/' + p;
 /* ---------- Site lock (site.json next to index.html): only the owner's map exists on this site ---------- */
 let SITE_LOCK = null, lockState = 'out';   // out (not logged in) · pending · ok · noaccess
 const locked = () => !!SITE_LOCK && !demoMode;
-const canEdit = () => !overview && (!locked() || lockState === 'ok') && (!shared() || myRole !== 'view');
+const canEdit = () => !overview && (!locked() || lockState === 'ok') && (!shared() || myRole !== 'view') && !stealthOn();
+/* Discreet mode: one of the site owner's characters looking at another player's map sends nothing to it
+   (no position, no pilot line, no jump, no change), so that player cannot see the visit. On by default;
+   a click on the sharing status switches it off for this map and this tab (whmap.visible). */
+function stealthOn(){
+  try{ return isSiteChar() && !!slot.mapOwner && !overview && !demoMode && slot.mapOwner !== SITE_LOCK.owner && !SITE_CHARS.includes(slot.mapOwner) && sess.get('whmap.visible') !== slot.mapOwner; }
+  catch(e){ return false; }   // called before the site lock / character list are ready
+}
 let streams = [], persistT = null, renderT = null, reconnectT = null, roToast = 0;
 
 if (/[?&]debug\b/.test(location.search)) window.__wh = { get map(){ return map; }, put:(...a) => put(...a), fit:(...a) => fitRoute(...a) };
@@ -1950,7 +1957,7 @@ function liveClose(){
   live.ws = null; live.ready = null; live.uid = '';
 }
 async function remote(method, path, body){
-  if (!shared()) return;
+  if (!shared() || stealthOn()) return;   // discreet mode: nothing at all is written to the other player's map
   try{ await fbReq(method, `maps/${slot.mapOwner}/${remotePath(path)}`, body); }
   catch(e){
     if (e.status === 401 || e.status === 403){ setSync('err', 'Write refused'); toast(myRole === 'view' ? 'You have read-only access to this map.' : 'The database refused the change: your access may have been removed.', true); }
@@ -1973,8 +1980,20 @@ function patch(path, obj){
   persistLocal(); scheduleRender();
   remote('PATCH', path, obj);
 }
-function setSync(state, text){ const s = $('#syncState'); s.className = 'sync' + (state ? ' ' + state : ''); s.textContent = text; }
-const liveLabel = () => map.title ? `${map.title}${myRole === 'view' ? ' · read only' : ''} · live` : myRole === 'view' ? 'Read only · live' : (myRole === 'owner' ? 'Shared · live' : (mapOwnerName || 'an ally') + '\'s map · live');
+function setSync(state, text){ const s = $('#syncState'); s.className = 'sync' + (state ? ' ' + state : ''); s.textContent = text;
+  // site owner on another player's map: the status says whether the visit is discreet, a click switches it
+  let foreign = false; try{ foreign = isSiteChar() && shared() && slot.mapOwner !== SITE_LOCK.owner && !SITE_CHARS.includes(slot.mapOwner); }catch(e){}
+  s.style.cursor = foreign ? 'pointer' : '';
+  s.title = !foreign ? '' : stealthOn() ? 'Discreet: nothing is sent to this map (no position, no jumps, no changes). Click to become visible and able to edit.' : 'Visible: this player sees you and your jumps are added. Click to go back to discreet.';
+}
+$('#syncState').addEventListener('click', () => {
+  let foreign = false; try{ foreign = isSiteChar() && shared() && slot.mapOwner !== SITE_LOCK.owner && !SITE_CHARS.includes(slot.mapOwner); }catch(e){}
+  if (!foreign) return;
+  if (stealthOn()) sess.set('whmap.visible', slot.mapOwner); else sess.del('whmap.visible');
+  toast(stealthOn() ? 'Discreet: nothing is sent to this map any more.' : 'Visible on this map: your position and jumps are shared.');
+  setSync('on', liveLabel()); renderAll(); if (!stealthOn()) publishPilot(true);
+});
+const liveLabel = () => stealthOn() ? `👁 Discreet · ${map.title || (mapOwnerName || 'another player') + '\'s map'} · they cannot see you` : map.title ? `${map.title}${myRole === 'view' ? ' · read only' : ''} · live` : myRole === 'view' ? 'Read only · live' : (myRole === 'owner' ? 'Shared · live' : (mapOwnerName || 'an ally') + '\'s map · live');
 let mapOwnerName = '';
 
 
@@ -3516,9 +3535,15 @@ function myAltsInfo(){
   return alts.map(a => { const st = altState[a.charId] || {}; const cur = st.current ?? me.alts[a.charId] ?? null;
     return { charId:a.charId, name:a.charName, sys:cur, ship:st.shipType || '', shipFull:st.ship || '', online:!!st.online }; });
 }
-let lastPilotPub = 0;
+let lastPilotPub = 0, stealthCleaned = '';
 function publishPilot(force){
   if (!tok || !fb || !shared() || (locked() && lockState !== 'ok')) return;
+  if (stealthOn()){
+    // discreet: an old pilot line left by an earlier, visible visit is removed once, then nothing more is sent
+    const o = slot.mapOwner;
+    if (map.pilots && map.pilots[fb.uid] && stealthCleaned !== o){ stealthCleaned = o; delete map.pilots[fb.uid]; fbReq('DELETE', `maps/${o}/pilots/${fb.uid}`).catch(() => {}); scheduleRender(); }
+    return;
+  }
   const now = Date.now();
   const p = map.pilots[fb.uid];
   const altsObj = {};

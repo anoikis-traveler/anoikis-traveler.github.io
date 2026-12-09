@@ -130,6 +130,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
   scopes `esi-search.search_structures.v1` et `esi-universe.read_structures.v1`) ; kills zKillboard en direct ; pilotes de la carte.
+- **Mode discret** (09/12/2026, `stealthOn()` dans `v3/index.html`) : un perso du propriétaire du site (`isSiteChar()`) sur la carte d'un autre joueur
+  (`slot.mapOwner` ni `SITE_LOCK.owner` ni dans `SITE_CHARS`) n'envoie **rien** à cette carte : pas de ligne Pilots (`publishPilot`), pas de saut ajouté,
+  aucune modification (`canEdit()` faux, et `remote()` bloque toute écriture). Une ancienne ligne Pilots laissée par une visite visible est effacée une fois.
+  Actif par défaut ; la pastille d'état du partage (`#syncState`, « 👁 Discreet · … ») le coupe pour cette carte et cet onglet (`sessionStorage` `whmap.visible`).
+  Les actions du panneau Access (invitations, droits) restent possibles : ce sont des écritures volontaires. La vue globale (ADMIN › Global view) n'écrit déjà rien.
 - Signatures : collage du Probe Scanner, groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
