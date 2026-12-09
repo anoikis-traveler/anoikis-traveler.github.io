@@ -1317,7 +1317,7 @@
   }
   // jump bridges du perso (seulement si 🌉 JB est allumé et qu'il en a) : liste d'adjacence par index de la galaxie
   function jbAdj(){
-    const b = B(), list = (b && b.jumpBridges) ? b.jumpBridges() : [], m = new Map();
+    const b = B(), list = !b ? [] : b.routeBridges ? b.routeBridges() : b.jumpBridges ? b.jumpBridges() : [], m = new Map();
     for (const j of list){ const a = byId.get(String(j.a)), c = byId.get(String(j.b)); if (a == null || c == null) continue;
       (m.get(a) || m.set(a, []).get(a)).push(c); (m.get(c) || m.set(c, []).get(c)).push(a); }
     return m;

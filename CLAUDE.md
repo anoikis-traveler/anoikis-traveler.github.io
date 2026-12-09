@@ -143,7 +143,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Si le serveur `anoikis-live` refuse ces écritures sur la carte d'un autre, un message le dit (le serveur doit autoriser le propriétaire du site).
 - Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
   avec l'aperçu du trajet (`planDestination()` renvoie `sum` et `names`), puis on valide. Le mode choisi est gardé (`cfg.routeMode`).
-  Si le perso a des jump bridges (🌉 JB allumé, liste non vide), `destModes()` ajoute le mode `jb` « Via jump bridges » (portes + Ansiblex, `bfsRoute(..., useJb)`) ;
+  Si le perso a des jump bridges (`jbRouteList()` : permission JB accordée **ou** 🌉 JB allumé, liste lue pour le perso de l'onglet, même avec 🌉 JB éteint ;
+  lecture lancée au démarrage et à l'ouverture de Set destination, au plus une fois par minute, la fenêtre se redessine ensuite),
+  `destModes()` ajoute le mode `jb` « Via jump bridges » (portes + Ansiblex, `bfsRoute(..., useJb)` lit `AnoikisBridge.routeBridges`) ;
   les autres modes restent sans JB (« No jump bridge. »). Le plan renvoie `jb` et `bridges` (à prendre, affichés dans l'aperçu et le message) ; tracés en vert sur la galaxie et dans le widget de route.
   Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
   Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS), « Add waypoint » et « Delete system » ;

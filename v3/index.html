@@ -1673,7 +1673,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.7';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.8';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -3142,7 +3142,7 @@ async function toggleAssets(){
    CCP's structure search returns the structures the character has docking rights on; every Ansiblex is
    named "FROM » TO - label". Kept in this browser only (never shared), refreshed once a day. */
 const JB_TYPE = 35841;   // Ansiblex Jump Bridge
-let jbOn = cfg.showJb === true, jbBusy = false;
+let jbOn = cfg.showJb === true, jbBusy = false, jbTryAt = 0;   // jbTryAt: last read started from Set destination (at most one a minute)
 let jbData = store.get('whmap.jb', null);   // { t, char, charName, list:[{ a, b, an, bn, label }] }
 const jbAllowed = t => hasScope(t, JB_SCOPE) && hasScope(t, ST_SCOPE);
 // demo: a few sample bridges in Delve, never saved
@@ -3152,7 +3152,11 @@ function demoJbList(){
     .map(([an, bn]) => ({ a:sysIdByName(an), b:sysIdByName(bn), an, bn, label:'Demo bridge' })).filter(j => j.a && j.b); }
   return demoJb;
 }
-const jbList = () => !jbOn ? [] : demoMode ? demoJbList() : (jbData && Array.isArray(jbData.list)) ? jbData.list : [];
+// bridges read for the character of this tab (never another character's list)
+const jbOwn = () => (tok && jbData && jbData.char === tok.charId && Array.isArray(jbData.list)) ? jbData.list : [];
+const jbList = () => !jbOn ? [] : demoMode ? demoJbList() : jbOwn();   // shown on the galaxy, used by CCP routes
+// Set destination « Via jump bridges »: the character's bridges as soon as it has the permission, even with 🌉 JB off
+const jbRouteList = () => demoMode ? jbList() : (jbOn || (tok && jbAllowed(tok))) ? jbOwn() : [];
 const jbConnections = () => jbList().flatMap(j => [{ from:j.a, to:j.b }, { from:j.b, to:j.a }]);
 function jbHelp(){
   toast('Jump bridges need two permissions in your EVE app: on developers.eveonline.com, tick esi-search.search_structures.v1 and esi-universe.read_structures.v1, save, then turn 🌉 JB on again.', true);
@@ -3206,7 +3210,7 @@ async function loadJumpBridges(force){
     store.set('whmap.jb', jbData);
     try{ localStorage.removeItem('whmap.jbTried'); }catch(e){}
     const n = jbData.list.length;
-    toast(n ? `${n} jump bridge${n > 1 ? 's' : ''} found for ${tok.charName}. Shown on the 🌌 Galaxy map and used for routes.`
+    if (force || jbOn) toast(n ? `${n} jump bridge${n > 1 ? 's' : ''} found for ${tok.charName}. Shown on the 🌌 Galaxy map and used for routes.`
             : `No jump bridge found for ${tok.charName}: the character needs docking rights on your alliance's Ansiblex.`, !n);
   }catch(e){ toast('Could not load jump bridges: ' + (e.message || e), true); }
   finally{ jbBusy = false; jbChanged(); }
@@ -3388,6 +3392,7 @@ function chooseDestination(id){
     document.body.append(destinationDialog);
   }
   destinationTarget = id;
+  if (tok && !demoMode && !jbBusy && jbAllowed(tok) && Date.now() - jbTryAt > 60e3 && !(jbData && jbData.char === tok.charId && Date.now() - jbData.t < 24 * 3600e3)){ jbTryAt = Date.now(); loadJumpBridges(false); }   // bridges not read yet for this character (or older than a day): the dialog is redrawn once they are
   destinationDialog.querySelector('#destinationSystem').textContent = (map.nodes[id] && map.nodes[id].name) || window.AnoikisGalaxy?.nameOf(id) || nm(id);
   const modes = destModes();   // avec des jump bridges : « Via jump bridges » en plus, les autres modes n'en prennent pas
   destinationDialog.querySelector('.dd-modes').innerHTML = modes.map(([v, t, d]) => `<label><input type="radio" name="ddMode" value="${v}"><b>${t}</b><small>${d}</small></label>`).join('');
@@ -3405,10 +3410,10 @@ const DEST_MODES = [
   ['wh', 'With wormholes', 'Uses the wormholes of your map, Thera and Turnur when they save jumps.'],
   ['whhs', 'Wormholes, no low-sec', 'Wormholes allowed, but never through low-sec or null-sec systems.']
 ];
-/* Le perso a des jump bridges (🌉 JB allumé et lus via EVE) : mode « Via jump bridges » juste après Shorter ; les autres modes restent sans JB (et le disent) */
+/* Le perso a des jump bridges (permission JB accordée, ou 🌉 JB allumé, et lus via EVE) : mode « Via jump bridges » juste après Shorter ; les autres modes restent sans JB (et le disent) */
 const JB_MODE = ['jb', 'Via jump bridges', 'Fewest jumps using your Ansiblex jump bridges as well as stargates.'];
 function destModes(){
-  if (!jbList().length) return DEST_MODES;
+  if (!jbRouteList().length) return DEST_MODES;
   const m = DEST_MODES.map(([v, t, d]) => [v, t, d + ' No jump bridge.']);
   m.splice(1, 0, JB_MODE); return m;
 }
@@ -6127,7 +6132,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
   if (location.protocol === 'file:') toast('Demo mode works anywhere. For EVE login, open the map from its online address (see Help).', true);
   if (tok && cfg.clientId) startTracking();
   else if (!cfg.clientId && location.protocol !== 'file:') openSetup();
-  if (tok && jbOn) setTimeout(() => loadJumpBridges(false), 3000);
+  if (tok && (jbOn || jbAllowed(tok))) setTimeout(() => loadJumpBridges(false), 3000);   // with the permission, bridges are read even with 🌉 JB off (Set destination « Via jump bridges »)
+  // bridges read while the Set destination window is open: its modes are drawn again
+  addEventListener('anoikis:jb', () => { if (!jbBusy && destinationDialog?.open && destinationTarget != null) chooseDestination(destinationTarget); });
 })();
 /* Passerelle en lecture seule pour la vue galaxie (galaxy.js) */
 window.AnoikisBridge = Object.freeze({
@@ -6161,6 +6168,7 @@ window.AnoikisBridge = Object.freeze({
     return r;
   },
   jumpBridges: () => jbList().map(j => ({ ...j })),
+  routeBridges: () => jbRouteList().map(j => ({ ...j })),
   jbState: () => ({ on:jbOn, busy:jbBusy, n:jbList().length, t:jbData ? jbData.t : 0, by:jbData ? jbData.charName : '' }),
   toggleJb: () => toggleJb(), reloadJb: () => loadJumpBridges(true), renderJb: () => renderJbBtn(),
   loginAssets: asAlt => login(asAlt === true, true),
@@ -6529,7 +6537,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=51"></script>
+<script src="galaxy.js?v=52"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
