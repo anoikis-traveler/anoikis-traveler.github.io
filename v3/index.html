@@ -1670,7 +1670,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.1';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -4872,6 +4872,9 @@ const SIG_MASS = [['', '?'], ['fresh', 'Stable > 50%'], ['reduced', 'Reduced < 5
 function sigLifeLeft(s){ const h = SIG_LIFE_H[s.life]; if (!h || !s.lifeT) return ''; const left = h * 60 - (Date.now() - s.lifeT) / 60000; return left > 0 ? 'max ' + fmtDur(left) : 'should be gone'; }
 /* Le panneau reste sur le système où l'on travaille (collage, saisie) au lieu de suivre le pilote qui saute ; brouillon du collage gardé */
 let sigPin = null, sigDraft = { id:null, text:'' };
+/* Résultat du dernier import, affiché dans le panneau (un toast peut être remplacé aussitôt par une alarme) */
+let sigMsg = null;
+function sigSay(id, text, err){ sigMsg = { id, text, err:!!err, t:Date.now() }; const p = $('#sgMsg'); if (p){ p.textContent = text; p.className = err ? 'badline' : 'note'; p.hidden = false; } toast(text, err); }
 function renderSigs(){
   const box = $('#sigBody'); if (!box) return;
   if (sigPin && (!map.nodes[sigPin.id] || Date.now() - sigPin.t > 15 * 60e3)) sigPin = null;
@@ -4894,6 +4897,7 @@ function renderSigs(){
       <div class="sg-act"><button type="button" class="primary" id="sgAdd">Import</button>
         <label title="Remove the saved signatures that are not in the pasted list"><input type="checkbox" id="sgReplace" checked> Remove gone</label>
         <button type="button" class="small" id="sgClear"${sigs.length ? '' : ' disabled'}>Clear all</button></div>
+      ${(() => { const m = sigMsg && sigMsg.id === n.id && Date.now() - sigMsg.t < 60e3 ? sigMsg : null; return `<p id="sgMsg" role="status" class="${m && m.err ? 'badline' : 'note'}"${m ? '' : ' hidden'}>${m ? esc(m.text) : ''}</p>`; })()}
     </div>
     ${sigs.length ? `<table class="sg-t"><thead><tr><th>ID</th><th>Group</th><th>Type / hole code</th><th title="Time left, from Show info on the wormhole">Life</th><th title="Mass left, from Show info on the wormhole">Mass</th><th title="Largest ship that fits">Size</th><th>Leads to · note</th><th class="r">%</th><th></th></tr></thead><tbody>${sigs.map((s, i) => {
       const g = s.group || '', opts = SIG_GROUPS.includes(g) || !g ? SIG_GROUPS : [g, ...SIG_GROUPS];
@@ -4915,12 +4919,18 @@ function renderSigs(){
     tr.querySelectorAll('input[data-sf]').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); }));
   });
   box.querySelectorAll('[data-sdel]').forEach(b => b.addEventListener('click', () => { if (!canEdit()){ readOnlyToast(); return; } const list = (n.sigs || []).filter((_, j) => j !== Number(b.dataset.sdel)); put(`nodes/${n.id}/sigs`, list); sigKey = ''; }));
+  // Le clic ne retire pas le curseur de la zone de collage : sinon le panneau peut être reconstruit entre l'appui et le relâchement, et le clic est perdu
+  $('#sgAdd').addEventListener('mousedown', e => e.preventDefault());
   $('#sgAdd').addEventListener('click', () => {
-    const res = importSigs(n.sigs || [], $('#sgPaste').value, $('#sgReplace').checked);
-    if (!res.count){ toast('No signature recognised in the pasted text.', true); return; }
-    if (!canEdit()){ toast(locked() && lockState !== 'ok' ? 'Not saved: the map is still connecting, try again in a moment.' : 'Read only: you cannot save signatures on this map.', true); return; }
-    put(`nodes/${n.id}/sigs`, res.list); sigKey = ''; lastSelKey = ''; sigDraft = { id:null, text:'' };
-    toast(`${res.count} signature(s) imported` + (res.removed ? `, ${res.removed} removed` : ''));
+    try{
+      const cur = map.nodes[n.id] || n, text = $('#sgPaste').value || (sigDraft.id === n.id ? sigDraft.text : '');
+      if (!text.trim()){ sigSay(n.id, 'Paste the probe scanner first (in game: Ctrl+A, Ctrl+C in the scanner window).', true); return; }
+      const res = importSigs(arr(cur.sigs), text, $('#sgReplace').checked);
+      if (!res.count){ sigSay(n.id, 'No signature recognised in the pasted text (expected lines like ABC-123, Cosmic Signature, Wormhole…).', true); return; }
+      if (!canEdit()){ sigSay(n.id, overview ? 'Not saved: the Global view is read only. Open the map itself to import.' : locked() && lockState !== 'ok' ? 'Not saved: the map is still connecting, try again in a moment.' : 'Not saved: read only. The owner of this map has not given this character the right to edit it.', true); return; }
+      put(`nodes/${n.id}/sigs`, res.list); sigKey = ''; lastSelKey = ''; sigDraft = { id:null, text:'' };
+      sigSay(n.id, `${res.count} signature(s) imported in ${n.name}` + (res.removed ? `, ${res.removed} removed` : '') + '.');
+    }catch(e){ console.error(e); sigSay(n.id, 'Import failed: ' + (e && e.message || e), true); }
   });
   const ta = $('#sgPaste'); if (sigDraft.id === n.id) ta.value = sigDraft.text;
   const pin = () => { sigPin = { id:n.id, t:Date.now() }; };
