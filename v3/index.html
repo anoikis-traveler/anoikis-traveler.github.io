@@ -3458,7 +3458,7 @@ function nodeMenu(id, x, y){
     else if (b.hasAttribute('data-wp')) setDestination(id, true);
     else { cfg.routeMode = b.dataset.mode; saveCfg(); setDestination(id, false, b.dataset.mode); }
   });
-  m.querySelector('button.cur, button')?.focus();
+  m.querySelector('button.cur, button:not([data-del])')?.focus();   // jamais le focus sur « Delete system »
   // aperçu : nombre de sauts et risque de chaque mode
   const seq = ++nodeMenuSeq;
   for (const [v] of DEST_MODES){
