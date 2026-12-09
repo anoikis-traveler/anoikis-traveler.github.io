@@ -5542,13 +5542,28 @@ async function loadOwners(){
     if (!ids.length){ box.innerHTML = '<span class="empty">No other corporation has its own map yet.</span>'; return; }
     box.innerHTML = `<table><thead><tr><th>Map owner</th><th>Corporation</th><th></th></tr></thead><tbody>${ids.map(u => `
       <tr><td><b>${esc(o[u].name)}</b></td><td>${esc(o[u].corp || '–')}</td>
-      <td class="r"><button type="button" class="small danger" data-odel="${esc(u)}">Remove</button></td></tr>`).join('')}</tbody></table>`;
+      <td class="r"><button type="button" class="small" data-odel="${esc(u)}" title="They can no longer create or use their own map; its content stays">Remove</button> <button type="button" class="small danger" data-owipe="${esc(u)}" data-n="${esc(o[u].name)}" title="Erase this map, its content and every player's access">Delete map</button></td></tr>`).join('')}</tbody></table>`;
     box.querySelectorAll('[data-omax]').forEach(x => x.addEventListener('change', async () => {
       const v = Math.max(1, Math.min(50, Number(x.value) || 3));
       try{ await fbReq('PUT', `owners/${x.dataset.omax}/max`, v); toast('Limit updated'); }catch(e){ toast('Change refused: ' + e.message, true); }
     }));
     box.querySelectorAll('[data-odel]').forEach(x => x.addEventListener('click', async () => {
       try{ await fbReq('DELETE', `owners/${x.dataset.odel}`); toast('This player can no longer use their own map.'); loadOwners(); }catch(e){ toast('Removal refused by the database.', true); }
+    }));
+    box.querySelectorAll('[data-owipe]').forEach(x => x.addEventListener('click', async () => {
+      const u = x.dataset.owipe, n = x.dataset.n;
+      if (!confirm(`Delete ${n}'s map?
+
+All its systems, connections, signatures and notes are erased, every player loses access, and ${n} can no longer use a map. This cannot be undone.`)) return;
+      x.disabled = true; toast(`Deleting ${n}'s map…`);
+      try{
+        const r = await wipeMap(u);
+        store.del('whmap.cache.' + u);
+        if (r.emptied && r.gone) toast(`${n}'s map is deleted.`);
+        else if (r.emptied) toast(`${n}'s map is emptied, but the server refused to remove ${n} from the list.`, true);
+        else toast(`The server refused to delete ${n}'s map: the live server must allow the site owner to delete other maps.`, true);
+      }catch(e){ toast('Delete interrupted: ' + e.message, true); }
+      loadOwners();
     }));
   }catch(e){ box.innerHTML = '<span class="badline">Cannot read the list: publish the locked rules in Firebase (Settings → 🔒).</span>'; }
 }
@@ -5804,31 +5819,41 @@ async function searchMapIdentity(name, type){
 }
 
 $('#btnAccess').addEventListener('click', openAccess);
+/* Efface une carte : accès de tous les joueurs, places, contenu, puis le droit d'avoir une carte (owners/<o>).
+   Sert à son propriétaire (deleteMyMap) et aux persos du propriétaire du site (Access › Other corporations). */
+async function wipeMap(o){
+  const del = p => fbReq('DELETE', p).catch(() => null);
+  const acl = await fbReq('GET', `maps/${o}/acl`).catch(() => null) || {};
+  for (const u of Object.keys(acl)){ await del(`access/${u}/${o}`); await del(`maps/${o}/pilots/${u}`); await del(`maps/${o}/acl/${u}`); }
+  const slots = await fbReq('GET', `maps/${o}/slots`).catch(() => null) || {};
+  for (const k of Object.keys(slots)) await del(`maps/${o}/slots/${k}`);
+  // contenu : d'un coup si le serveur l'accepte, sinon élément par élément
+  const wiped = await fbReq('DELETE', `maps/${o}/data`).then(() => true, () => false);
+  if (!wiped){
+    const d = await fbReq('GET', `maps/${o}/data`).catch(() => null) || {};
+    for (const k of Object.keys(d)){
+      if (['nodes', 'links', 'log'].includes(k) && d[k] && typeof d[k] === 'object'){
+        const p = {}; Object.keys(d[k]).forEach(id => p[id] = null);
+        if (Object.keys(p).length) await fbReq('PATCH', `maps/${o}/data/${k}`, p).catch(() => {});
+      } else await del(`maps/${o}/data/${k}`);
+    }
+  }
+  await del(`maps/${o}/pilots/${o}`); await del(`maps/${o}/ownerName`);
+  const pil = await fbReq('GET', `maps/${o}/pilots`).catch(() => null) || {};
+  for (const u of Object.keys(pil)) await del(`maps/${o}/pilots/${u}`);
+  const gone = await fbReq('DELETE', `owners/${o}`).then(() => true, () => false);
+  // vérification : la carte est-elle vraiment vide ?
+  const left = await fbReq('GET', `maps/${o}/data/nodes`).then(v => !!(v && Object.keys(v).length), () => null);
+  return { gone, emptied:left === false };
+}
 /* Suppression de sa propre carte (pas celle du site) : accès de tous les joueurs, contenu, puis la carte elle-même */
 async function deleteMyMap(){
   const o = fb.uid, label = map.title || `${fb.name}'s map`;
   if (o !== slot.mapOwner || o === SITE_LOCK.owner) return;
   if (!confirm(`Delete "${label}"?\n\nAll its systems, connections and notes are erased, and every player loses access. This cannot be undone.`)) return;
-  const del = p => fbReq('DELETE', p).catch(() => null);
   try{
     toast('Deleting the map…');
-    const acl = await fbReq('GET', `maps/${o}/acl`).catch(() => null) || {};
-    for (const u of Object.keys(acl)){ await del(`access/${u}/${o}`); await del(`maps/${o}/pilots/${u}`); await del(`maps/${o}/acl/${u}`); }
-    const slots = await fbReq('GET', `maps/${o}/slots`).catch(() => null) || {};
-    for (const k of Object.keys(slots)) await del(`maps/${o}/slots/${k}`);
-    // contenu : d'un coup si le serveur l'accepte, sinon élément par élément
-    const wiped = await fbReq('DELETE', `maps/${o}/data`).then(() => true, () => false);
-    if (!wiped){
-      const d = await fbReq('GET', `maps/${o}/data`).catch(() => null) || {};
-      for (const k of Object.keys(d)){
-        if (['nodes', 'links', 'log'].includes(k) && d[k] && typeof d[k] === 'object'){
-          const p = {}; Object.keys(d[k]).forEach(id => p[id] = null);
-          if (Object.keys(p).length) await fbReq('PATCH', `maps/${o}/data/${k}`, p).catch(() => {});
-        } else await del(`maps/${o}/data/${k}`);
-      }
-    }
-    await del(`maps/${o}/pilots/${o}`); await del(`maps/${o}/ownerName`);
-    const gone = await fbReq('DELETE', `owners/${o}`).then(() => true, () => false);
+    const { gone } = await wipeMap(o);
     store.del('whmap.cache.' + o);
     if (gone){ isMapOwner = false; myOwnerRec = null; }
     slot.mapOwner = isSiteChar() ? SITE_LOCK.owner : ''; saveCfg(); sel = null; lastSelKey = '';

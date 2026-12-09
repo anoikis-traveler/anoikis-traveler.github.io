@@ -138,6 +138,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   sans que son propriétaire lui ait donné un droit (Access : `access/<uid>`, lu dans `myAccess`). Avec ce droit, on y est un invité normal (ligne Pilots, sauts, modifications selon « Can edit »).
   Vue globale (ADMIN › Global view) : `overviewAllowed()` ne garde que les cartes des persos du propriétaire, celle du site et celles de `myAccess`.
   Côté serveur `anoikis-live` (dépôt privé), `globalChains` / `globalChain` doivent appliquer le même filtre : le site seul ne suffit pas à cacher les données.
+- Suppression d'une carte par l'admin : Access › Other corporations (persos du propriétaire du site), bouton « Delete map » à côté de « Remove ».
+  `wipeMap(o)` (aussi utilisé par `deleteMyMap()`) retire les accès des joueurs, les places, le contenu, les pilotes et `owners/<o>`, puis vérifie que `maps/<o>/data/nodes` est vide.
+  Si le serveur `anoikis-live` refuse ces écritures sur la carte d'un autre, un message le dit (le serveur doit autoriser le propriétaire du site).
 - Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
   avec l'aperçu du trajet (`planDestination()` renvoie `sum` et `names`), puis on valide. Le mode choisi est gardé (`cfg.routeMode`).
   Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
