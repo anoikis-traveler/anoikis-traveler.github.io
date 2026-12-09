@@ -141,6 +141,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Les actions du panneau Access (invitations, droits) restent possibles : ce sont des écritures volontaires. La vue globale (ADMIN › Global view) n'écrit déjà rien.
 - Set destination : fenêtre `chooseDestination()` : on choisit d'abord le mode (`DEST_MODES` : Shorter, Safer, With wormholes, `whhs` = trous de ver sans low-sec ni null-sec),
   avec l'aperçu du trajet (`planDestination()` renvoie `sum` et `names`), puis on valide. Le mode choisi est gardé (`cfg.routeMode`).
+  Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
   Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS) et « Add waypoint ».
 - Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms, kills zKillboard) ; WH, chaînes, Thera et routes gardent leur éclat.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), se déplie quand une route est définie ;

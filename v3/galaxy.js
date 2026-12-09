@@ -1263,7 +1263,7 @@
       <div class="gx-ch"><b>${esc(NAMES[i])}</b><span class="gx-sb" style="color:${COL[i]};border-color:${COL[i]}">${esc(secLabel(i))}</span><button type="button" class="gx-x" aria-label="Close">×</button></div>
       <dl class="kv"><dt>Region</dt><dd>${esc(R.name)}</dd><dt>Gates</dt><dd>${R.wh ? 'None (wormhole space)' : nb.length + ' · ' + nb.slice(0, 6).map(n => `<button type="button" class="plink" data-gx="${n}">${esc(NAMES[n])}</button>`).join(', ') + (nb.length > 6 ? '…' : '')}</dd>${jbRow}
       <dt>ID</dt><dd class="mono">${IDS[i]}</dd></dl>${killsHtml(i, 12, true)}
-      <div class="row">${R.wh ? '' : '<button type="button" class="small primary" data-act="dest">Set destination</button>'}${inChainId ? '<button type="button" class="small" data-act="chain">Show in chain</button>' : ''}${ISWH[i] ? '' : '<button type="button" class="small" data-act="zoom">Zoom here</button>'}</div>`;
+      <div class="row">${R.wh && i !== theraIndex ? '' : '<button type="button" class="small primary" data-act="dest">Set destination</button>'}${inChainId ? '<button type="button" class="small" data-act="chain">Show in chain</button>' : ''}${ISWH[i] ? '' : '<button type="button" class="small" data-act="zoom">Zoom here</button>'}</div>`;
     card.hidden = false;
     card.querySelector('.gx-x').onclick = () => showCard(-1);
     card.querySelectorAll('[data-gx]').forEach(x => x.onclick = () => focusIdx(Number(x.dataset.gx)));
@@ -1343,10 +1343,12 @@
     if (!route) throw new Error('No route found for this routing mode.');
     const firstWh = route.wh.indexOf(1);
     if (mode === 'wh' && firstWh < 0) throw new Error('No known wormhole shortcut for this destination. Choose Shorter or Safer.');
-    const entrance = firstWh < 0 ? null : route.path[firstWh - 1];
+    // entrée à envoyer au jeu : le premier trou de ver pris depuis le k-space (depuis votre chaîne, on en sort d'abord : ex. vers Thera, l'entrée est la sortie k-space qui y mène)
+    let kWh = -1; for (let k = 1; k < route.path.length; k++) if (route.wh[k] && !ISWH[route.path[k - 1]]){ kWh = k; break; }
+    const entrance = firstWh < 0 ? null : kWh > 0 ? route.path[kWh - 1] : route.path[firstWh - 1];
     const jumps = route.path.flatMap((i, k) => route.wh[k] ? [NAMES[route.path[k - 1]] + ' → ' + NAMES[i]] : []);
     const waypoints = firstWh < 0 ? route.path.slice(1).map(i => IDS[i])
-      : route.path.slice(1, firstWh).map(i => IDS[i]);
+      : kWh > 0 ? route.path.slice(1, kWh).filter(i => !ISWH[i]).map(i => IDS[i]) : route.path.slice(1, firstWh).map(i => IDS[i]);
     let gates = 0, whs = 0, ls = 0, ns = 0;   // résumé pour le choix du mode avant validation
     for (let k = 1; k < route.path.length; k++){ const v = route.path[k]; if (route.wh[k]) whs++; else gates++; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
     return { ...route, waypoints, jumps, entranceName:entrance === null ? '' : NAMES[entrance], sum:{ gates, whs, ls, ns }, names:route.path.map(i => NAMES[i]) };
