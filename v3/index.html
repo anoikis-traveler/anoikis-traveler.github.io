@@ -668,7 +668,12 @@ header.hud a.discord svg{width:17px;height:17px}
 .node-menu .nm-h small{font-weight:400;color:var(--dim);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
 .node-menu button{display:flex;justify-content:space-between;gap:14px;width:100%;background:none;border:0;padding:5px 10px;color:var(--text);text-align:left;cursor:pointer;clip-path:none;min-height:0;font-size:12px}
 .node-menu button:hover,.node-menu button:focus-visible{background:rgba(56,200,255,.14);outline:none}.node-menu button:disabled{opacity:.45;cursor:default}
-.node-menu button.cur b::after{content:' ●';color:#38c8ff;font-size:9px}
+.node-menu button.cur b::after{content:' · last used';color:#38c8ff;font-size:9px;font-weight:400;letter-spacing:.04em}
+.node-menu .nm-cap{padding:0 10px 4px;font-size:10px;color:var(--dim)}
+.node-menu .nm-mode{border-left:3px solid rgba(56,200,255,.35);margin:2px 0}
+.node-menu .nm-mode.cur{border-left-color:#38c8ff;background:rgba(56,200,255,.07)}
+.node-menu .nm-mode.nm-jb{border-left-color:#3ddc97}.node-menu .nm-mode.nm-jb b{color:#3ddc97}
+.node-menu .nm-mode:disabled{border-left-color:transparent}
 .node-menu button span{font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}.node-menu i{font-style:normal}.node-menu .warn{color:#ff9b5a}.node-menu .ok{color:#3ddc97}
 .node-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
 .node-menu .nm-del b{color:#ff6b6b}
@@ -1673,7 +1678,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.8';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.9';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -3488,7 +3493,8 @@ function nodeMenu(id, x, y, name){
   const m = nodeMenuEl = document.createElement('div'); m.className = 'node-menu'; m.setAttribute('role', 'menu');
   const modes = destModes(), cur = modes.some(d => d[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
   m.innerHTML = `<div class="nm-h">${esc(n.name)}<small>Set destination</small></div>`
-    + modes.map(([v, t, d]) => `<button type="button" role="menuitem" data-mode="${v}" title="${esc(d)}"${v === cur ? ' class="cur"' : ''}><b>${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
+    + `<div class="nm-cap">Pick a route: it is sent to EVE at once</div>`
+    + modes.map(([v, t, d]) => `<button type="button" role="menuitem" class="nm-mode${v === cur ? ' cur' : ''}${v === 'jb' ? ' nm-jb' : ''}" data-mode="${v}" title="${esc(d)}"><b>${v === 'jb' ? '🌉 ' : ''}${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
     + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`
     + (inChain ? `<hr><button type="button" role="menuitem" class="nm-del" data-del${ds.ok ? '' : ' disabled'}><b>Delete system</b><span>${esc(ds.why || 'and its connections')}</span></button>` : '');
   document.body.append(m);
