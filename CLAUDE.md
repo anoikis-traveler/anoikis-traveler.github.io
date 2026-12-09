@@ -155,6 +155,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Une écriture refusée par le serveur (autre que 401/403) affiche un message (« Not saved on the shared map »), sauf pour les positions des pilotes.
   Le panneau reste sur le système où l'on colle ou saisit (`sigPin`, 15 min, bouton Release ; un clic sur un système le libère), même si le pilote saute ; le brouillon du collage est gardé. En lecture seule, le panneau le dit.
   La fiche du système (et sa fiche sur la galaxie) indique les signatures relevées.
+  Le résultat d'Import s'affiche dans le panneau (`#sgMsg`, `sigSay()`). En vue globale (lecture seule, vue par défaut des persos du propriétaire),
+  Import ouvre la carte qui contient le système (`openMapForSigs()`) puis importe dès que les données du serveur sont là (`sigAfterOpen`).
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
 - Widget Fleet (`renderFleet()`, groupe Intel) : pilotes de la carte (liste de `renderPilots()`) avec leur vaisseau, case « dans la fleet », et en permanence « Who is where » :

@@ -1670,7 +1670,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.1';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.2';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -4874,9 +4874,39 @@ function sigLifeLeft(s){ const h = SIG_LIFE_H[s.life]; if (!h || !s.lifeT) retur
 let sigPin = null, sigDraft = { id:null, text:'' };
 /* Résultat du dernier import, affiché dans le panneau (un toast peut être remplacé aussitôt par une alarme) */
 let sigMsg = null;
+/* Vue globale (lecture seule) : Import ouvre la carte qui contient ce système, puis importe dès qu'elle est chargée */
+let sigAfterOpen = null;
+function overviewOwnerOf(id){
+  if (!overview) return '';
+  if (overview.selected && overview.maps.get(overview.selected)?.nodes?.[id]) return overview.selected;
+  for (const [o, m] of overview.maps) if (m && m.nodes && m.nodes[id]) return o;
+  return '';
+}
+function overviewOwnerName(o){ const r = overview && overview.rows.find(x => x.owner === o); return r ? (r.title ? r.name + ' · ' + r.title : r.name) : '?'; }
+async function openMapForSigs(id, text, replace){
+  const o = overviewOwnerOf(id); if (!o) return false;
+  sigAfterOpen = { id, text, replace, t:Date.now() };
+  sigSay(id, `Opening the map “${overviewOwnerName(o)}” to save the signatures…`);
+  overviewChoice = 'single'; slot.mapOwner = o; saveCfg(); sel = null; lastSelKey = '';
+  await connectShared(); renderAll(); center();
+  return true;
+}
 function sigSay(id, text, err){ sigMsg = { id, text, err:!!err, t:Date.now() }; const p = $('#sgMsg'); if (p){ p.textContent = text; p.className = err ? 'badline' : 'note'; p.hidden = false; } toast(text, err); }
 function renderSigs(){
   const box = $('#sigBody'); if (!box) return;
+  if (sigAfterOpen){
+    const p = sigAfterOpen;
+    if (Date.now() - p.t > 90e3){ sigAfterOpen = null; sigSay(p.id, 'The map took too long to open: paste the scanner again and click Import.', true); }
+    // on attend les données du serveur (pas seulement le cache local) avant d'écrire
+    else if (!overview && map.nodes[p.id] && $('#syncState').classList.contains('on')){
+      sigAfterOpen = null; sigPin = { id:p.id, t:Date.now() };
+      if (!canEdit()) sigSay(p.id, 'Not saved: read only. The owner of this map has not given this character the right to edit it.', true);
+      else {
+        const res = importSigs(arr(map.nodes[p.id].sigs), p.text, p.replace);
+        if (res.count){ put(`nodes/${p.id}/sigs`, res.list); sigDraft = { id:null, text:'' }; sigKey = ''; sigSay(p.id, `${res.count} signature(s) imported in ${map.nodes[p.id].name}` + (res.removed ? `, ${res.removed} removed` : '') + '.'); }
+      }
+    }
+  }
   if (sigPin && (!map.nodes[sigPin.id] || Date.now() - sigPin.t > 15 * 60e3)) sigPin = null;
   const sid = sigPin ? sigPin.id : sel && sel.kind === 'node' && map.nodes[sel.id] ? sel.id : (me.current != null && map.nodes[me.current] ? me.current : null);
   const n = sid != null ? map.nodes[sid] : null;
@@ -4891,7 +4921,7 @@ function renderSigs(){
   box.innerHTML = `
     <div class="sg-h"><b>${esc(n.name)}</b><span class="badge" style="background:${c.color}">${esc(c.label)}</span><span class="dim">${sigPin ? 'kept while you work on it' : sel && sel.kind === 'node' ? 'selected' : 'your system'}</span>${sigPin ? '<button type="button" class="small" id="sgUnpin" title="Show the selected system or yours again">Release</button>' : ''}
       <span class="sg-n">${sigs.length} sig${sigs.length > 1 ? 's' : ''}${nw ? ` · <b>${nw} WH</b>` : ''}</span></div>
-    ${canEdit() ? '' : `<p class="badline">Read only: you cannot save signatures on this map.</p>`}
+    ${canEdit() ? '' : overview ? (overviewOwnerOf(n.id) ? `<p class="note">Global view is read only: Import opens the map “${esc(overviewOwnerName(overviewOwnerOf(n.id)))}” and saves the signatures there.</p>` : `<p class="badline">Global view is read only: open the map (Single map) to save signatures.</p>`) : `<p class="badline">Read only: you cannot save signatures on this map.</p>`}
     <div class="sg-in">
       <textarea id="sgPaste" placeholder="In-game scanner: Ctrl+A, Ctrl+C, then paste here" aria-label="Paste the probe scanner results"></textarea>
       <div class="sg-act"><button type="button" class="primary" id="sgAdd">Import</button>
@@ -4927,6 +4957,7 @@ function renderSigs(){
       if (!text.trim()){ sigSay(n.id, 'Paste the probe scanner first (in game: Ctrl+A, Ctrl+C in the scanner window).', true); return; }
       const res = importSigs(arr(cur.sigs), text, $('#sgReplace').checked);
       if (!res.count){ sigSay(n.id, 'No signature recognised in the pasted text (expected lines like ABC-123, Cosmic Signature, Wormhole…).', true); return; }
+      if (overview && overviewOwnerOf(n.id)){ openMapForSigs(n.id, text, $('#sgReplace').checked).catch(e => sigSay(n.id, 'Could not open the map: ' + (e && e.message || e), true)); return; }
       if (!canEdit()){ sigSay(n.id, overview ? 'Not saved: the Global view is read only. Open the map itself to import.' : locked() && lockState !== 'ok' ? 'Not saved: the map is still connecting, try again in a moment.' : 'Not saved: read only. The owner of this map has not given this character the right to edit it.', true); return; }
       put(`nodes/${n.id}/sigs`, res.list); sigKey = ''; lastSelKey = ''; sigDraft = { id:null, text:'' };
       sigSay(n.id, `${res.count} signature(s) imported in ${n.name}` + (res.removed ? `, ${res.removed} removed` : '') + '.');
