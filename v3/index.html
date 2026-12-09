@@ -1673,7 +1673,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.3';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.4';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -4070,7 +4070,14 @@ function linkDeadline(l){
   const d = [], t = typeInfo(l.wh);
   if (l.eol && l.eolAt) d.push(l.eolAt + 4 * 3600e3);
   if (t && t.life && l.created) d.push(l.created + t.life * 3600e3);
+  // sans durée connue (K162, code inconnu) : aucun trou de ver ne vit plus longtemps que le plus long type du catalogue (48 h)
+  if (!d.length && l.created){ const mx = maxWhLife(); if (mx) d.push(l.created + mx * 3600e3); }
   return d.length ? Math.min(...d) : null;
+}
+let maxWhLifeH = 0;
+function maxWhLife(){
+  if (!maxWhLifeH){ for (const c in whData.types || {}){ const h = Number(whData.types[c] && whData.types[c].life) || 0; if (h > maxWhLifeH && h <= 72) maxWhLifeH = h; } }
+  return maxWhLifeH || 48;
 }
 function linkExpired(l){ const d = linkDeadline(l); return d != null && Date.now() >= d ? { since:Date.now() - d, left:d + LINK_GRACE - Date.now() } : null; }
 /* Un système qui n'a plus aucune connexion quitte la carte (sauf Thera / Turnur et un système où se trouve un pilote) */
@@ -4598,11 +4605,10 @@ function renderVolume(){
       if (onr) el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'routeglow', 'stroke-width':(w * 4).toFixed(1) }, scene);
       el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:cls, style:`stroke-width:${w.toFixed(2)}px` }, scene);
       const hit = el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'link-hit' }, scene); hit.dataset.link = l.id;
-      hit.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); linkMenu(l.id, ev.clientX, ev.clientY); });
-      if (l.type !== 'gate' && (l.wh || l.eol) && (l.src !== 'eve-scout' || isSel || onr)){
+      if (l.type !== 'gate' && (l.wh || l.eol || linkExpired(l)) && (l.src !== 'eve-scout' || isSel || onr)){
         const li = lifeInfo(l);
-        const t = el('text', { x:(it.a.x + it.b.x) / 2, y:(it.a.y + it.b.y) / 2 - 6, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:l.eol ? 'var(--eol)' : '#a9c1e0' }, scene);
-        t.textContent = [l.wh, l.eol && li ? li.label : ''].filter(Boolean).join(' · ');
+        const t = el('text', { x:(it.a.x + it.b.x) / 2, y:(it.a.y + it.b.y) / 2 - 6, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:li && li.expired ? '#ff4d4d' : l.eol ? 'var(--eol)' : '#a9c1e0' }, scene);
+        t.textContent = [l.wh, li && (l.eol || li.expired) ? li.label : ''].filter(Boolean).join(' · ');
       }
       continue;
     }
@@ -4640,8 +4646,17 @@ function renderVolume(){
 }
 (() => {
   const vs = $('#vol'); let vd = null;
-  vs.addEventListener('contextmenu', ev => { const g = ev.target.closest && ev.target.closest('.vnode'); if (!g) return; ev.preventDefault(); nodeMenu(g.dataset.node, ev.clientX, ev.clientY); });   // vue 3D : même menu
+  // vue 3D : même menu que la 2D. Le système passe avant la connexion (les traits de connexion peuvent être dessinés par-dessus)
+  vs.addEventListener('contextmenu', ev => {
+    const under = document.elementsFromPoint ? document.elementsFromPoint(ev.clientX, ev.clientY) : [ev.target];
+    const g = under.map(x => x.closest && x.closest('.vnode')).find(Boolean);
+    const lk = !g && under.find(x => x.dataset && x.dataset.link);
+    if (!g && !lk) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (g) nodeMenu(g.dataset.node, ev.clientX, ev.clientY); else linkMenu(lk.dataset.link, ev.clientX, ev.clientY);
+  });
   vs.addEventListener('pointerdown', ev => {
+    if (ev.button === 2) return;   // bouton droit : pas de rotation ni de désélection, il ouvre le menu
     let g = ev.target.closest && ev.target.closest('.vnode');
     if (!g && document.elementsFromPoint) g = document.elementsFromPoint(ev.clientX, ev.clientY).map(x => x.closest && x.closest('.vnode')).find(Boolean) || null;
     const linkId = !g && ev.target.dataset && ev.target.dataset.link;
@@ -4677,7 +4692,7 @@ function startDrag(ev, n){
   try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
 }
 svg.addEventListener('pointerdown', ev => {
-  if (drag) return;
+  if (drag || ev.button === 2) return;   // bouton droit : laissé au menu (contextmenu)
   if (ev.target.dataset && ev.target.dataset.link){ select('link', ev.target.dataset.link); return; }
   drag = { pan:true, sx:ev.clientX, sy:ev.clientY, ox:view.x, oy:view.y, moved:false };
   svg.classList.add('panning'); try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
