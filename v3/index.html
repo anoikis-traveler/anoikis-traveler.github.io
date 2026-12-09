@@ -2842,6 +2842,7 @@ function renderHubCard(){
     const onMap = !!map.nodes[hub.id];
     const reach = hubCalc['hub' + hub.id], via = hubCalc['via' + hub.id], otherName = hub.id === HUB.thera.id ? 'Turnur' : 'Thera';
     box.innerHTML = `<div class="row"><button type="button" class="small" id="hubGo">${onMap ? 'Center on ' + hub.name : 'Add ' + hub.name + ' to the map'}</button>
+        ${hub.id === HUB.turnur.id ? `<button type="button" class="small primary" id="hubDest"${tok || demoMode ? '' : ' disabled title="Log in with EVE first"'}>Set destination</button>` : ''}
         <button type="button" class="small" id="hubCalcJ"${hubBusy || !origin ? ' disabled' : ''}>${hubBusy ? 'Calculating…' : 'Recalculate'}</button></div>
       ${origin ? `<p class="note">Jumps to each exit counted from <b>${esc(origin)}</b>${who ? ' (' + esc(who) + ')' : ''}, your current system, without going through Thera or Turnur. Updated after each jump.</p>` : '<p class="note">Log in a character that is on the map to count the jumps.</p>'}
       ${reach !== undefined ? `<div class="routebox">${reach ? `Reach <b>${hub.name}</b> from ${esc(who || origin)}: <b>${reach.cost} jump${reach.cost > 1 ? 's' : ''}</b><div class="legs">${reach.legs.map(l => `<span>${esc(l)}</span>`).join('')}</div>` : `No route found to ${hub.name} from your location.`}</div>` : ''}
@@ -2857,6 +2858,7 @@ function renderHubCard(){
       <p class="note">Closest exits first. Updated ${fmtDur((now - hubData.t) / 60000)} ago. Click an exit for the detailed path.</p>`;
     $('#hubGo').addEventListener('click', () => gotoHub(hubTab));
     $('#hubCalcJ').addEventListener('click', () => calcHubJumps(hubTab, true));
+    $('#hubDest')?.addEventListener('click', () => chooseDestination(HUB.turnur.id));   // Turnur : Set destination avec les modes habituels
   }
   box.querySelectorAll('[data-hopen]').forEach(tr => tr.addEventListener('click', () => { hubOpen = hubOpen === tr.dataset.hopen ? null : tr.dataset.hopen; renderHubCard(); }));
   box.querySelectorAll('[data-hfocus]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); focusSystem(b.dataset.hfocus); }));
@@ -6317,7 +6319,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=43"></script>
+<script src="galaxy.js?v=44"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
