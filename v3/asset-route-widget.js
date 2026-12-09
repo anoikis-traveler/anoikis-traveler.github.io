@@ -119,7 +119,7 @@
     for (const a of all){ const r = root(a);
       if (a.location_flag === 'AssetSafety' || r.location_flag === 'AssetSafety'){ safety++; continue; }
       if (r.location_type === 'station'){ perStation.set(r.location_id, (perStation.get(r.location_id) || 0) + 1);
-        const L = load.get(r.location_id) || load.set(r.location_id, { vol:0, ships:0, unk:0, isk:0, inventory:new Map() }).get(r.location_id), ty = types.get(a.type_id);
+        const L = load.get(r.location_id) || load.set(r.location_id, { vol:0, ships:0, unk:0, isk:0, itemIsk:0, shipIsk:0, inventory:new Map() }).get(r.location_id), ty = types.get(a.type_id);
         const quantity = Number(a.quantity) || 1;
         const value = a.is_blueprint_copy ? 0 : (prices.get(a.type_id) || 0) * quantity;
         const key = String(a.type_id) + (a.is_blueprint_copy ? ':copy' : '');
@@ -128,9 +128,11 @@
         item.value += value;
         L.inventory.set(key, item);
         L.isk += value;
-        if (ty && ty[1]) L.ships += a.quantity || 1;
-        else if (a.location_type === 'item' && /Slot/.test(a.location_flag || '')){}
-        else if (ty) L.vol += ty[0] * (a.quantity || 1); else L.unk++; }
+        // vaisseaux : la coque et les modules montés comptent dans la valeur des vaisseaux, pas dans le volume ni la valeur des objets
+        if (ty && ty[1]){ L.ships += a.quantity || 1; L.shipIsk += value; }
+        else if (a.location_type === 'item' && /Slot/.test(a.location_flag || '')) L.shipIsk += value;
+        else { L.itemIsk += value;
+        if (ty) L.vol += ty[0] * (a.quantity || 1); else L.unk++; } }
       else if (r.location_type === 'solar_system') inSpace++; else structures++; }
     const ids = [...perStation.keys()], info = new Map(); let done = 0;
     await Promise.all(Array.from({ length:8 }, async () => { while (ids.length){ const id = ids.pop();
@@ -153,7 +155,7 @@
         ['modules', {name:'Large Shield Extender II',quantity:Math.max(1,Math.floor(items / 3)),value:v * (ships ? .25 : .85)}]
       ]);
       if (ships) inventory.set('ships', {name:'Vexor',quantity:ships,value:v * .60});
-      load.set(id, { vol, ships, unk:0, isk:v, inventory }); info.set(id, { name:n, sys:sy }); });
+      load.set(id, { vol, ships, unk:0, isk:v, itemIsk:ships ? v * .40 : v, shipIsk:ships ? v * .60 : 0, inventory }); info.set(id, { name:n, sys:sy }); });
     return { total:[...perStation.values()].reduce((a, b) => a + b, 0), perStation, load, info, inSpace:2, structures:5, safety:0, demo:true };
   }
 
@@ -168,7 +170,7 @@
       if (skip.has(regionOf(i.sys))) continue;
       const into = skipSys.has(i.sys) ? off : skipStations.has(stId) ? offStations : stops;
       const s = into.get(i.sys) || { sys:i.sys, stations:[] }, ld = data.load.get(stId) || { vol:0, ships:0, unk:0, isk:0 };
-      s.stations.push({ id:stId, name:i.name, items:cnt, vol:ld.vol, ships:ld.ships, unk:ld.unk, isk:ld.isk || 0 }); into.set(i.sys, s); }
+      s.stations.push({ id:stId, name:i.name, items:cnt, vol:ld.vol, ships:ld.ships, unk:ld.unk, isk:ld.isk || 0, itemIsk:ld.itemIsk ?? ld.isk ?? 0, shipIsk:ld.shipIsk || 0 }); into.set(i.sys, s); }
     const groups = new Map();
     for (const sy of stops.keys()){ const g = mode === 'region' ? regionOf(sy) : 0; (groups.get(g) || groups.set(g, []).get(g)).push(sy); }
     const legs = []; let cur = start; const remaining = new Set(groups.keys());
@@ -208,7 +210,11 @@
 
   /* ---------- Affichage ---------- */
   const out = $('#arOut'), say = m => { $('#arSt').textContent = m; };
-  const sysLoad = st => st.stations.reduce((o, x) => ({ vol:o.vol + (x.vol || 0), ships:o.ships + (x.ships || 0), unk:o.unk + (x.unk || 0), isk:o.isk + (x.isk || 0) }), { vol:0, ships:0, unk:0, isk:0 });
+  const ZERO = { vol:0, ships:0, unk:0, isk:0, itemIsk:0, shipIsk:0 };
+  const addLoad = (o, x) => ({ vol:o.vol + (x.vol || 0), ships:o.ships + (x.ships || 0), unk:o.unk + (x.unk || 0), isk:o.isk + (x.isk || 0), itemIsk:o.itemIsk + (x.itemIsk || 0), shipIsk:o.shipIsk + (x.shipIsk || 0) });
+  const sysLoad = st => st.stations.reduce(addLoad, ZERO);
+  // une étape : volume des objets (sans vaisseaux), valeur des objets, puis les vaisseaux et leur valeur (un morceau de texte chacun, traduits sur la page)
+  const loadTxt = ld => `<span>${volTxt(ld)}</span> · <span>Items: ${isk(ld.itemIsk)} ISK</span>${ld.ships ? ` · <span>Ships (${ld.ships}): ${isk(ld.shipIsk)} ISK</span>` : ''}`;
   // réglages en morceaux séparés (un nœud de texte chacun : la page complète les traduit avec v3/i18n.js)
   const optTxt = () => ` · <span>${SEC_TXT[CFG.sec]}</span>${CFG.only ? ` · <span>${esc(regionName(CFG.only))}</span> <span>only</span>` : ''}${CFG.radOn ? ` · <span>within ${radius()} jumps</span>` : ''}${CFG.ret ? ' · <span>back to the start</span>' : ''}`;
   const volTxt = x =>`${m3(x.vol || 0)} m³${x.unk ? '+' : ''}`;
@@ -245,10 +251,10 @@
     let n = 0;
     const lowSys = new Set(), nullSys = new Set();
     for (const p of P.legs.flatMap(l => l.seq.map(x => x.path)).concat(P.back ? [P.back.path] : [])) for (const sy of p){ const v = secOf(sy); if (v != null && v < 0.45) (v > 0 ? lowSys : nullSys).add(sy); }
-    const all = P.legs.flatMap(l => l.seq.map(x => sysLoad(x.stop))).reduce((o, x) => ({ vol:o.vol + x.vol, ships:o.ships + x.ships, unk:o.unk + x.unk, isk:o.isk + x.isk }), { vol:0, ships:0, unk:0, isk:0 });
+    const all = P.legs.flatMap(l => l.seq.map(x => sysLoad(x.stop))).reduce(addLoad, ZERO);
     const bad = P.ignored;
     out.innerHTML = `
-      <div class="ar-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>stops</span></div><div><b>${isk(all.isk)}</b><span>ISK est.</span></div><div><b>${volTxt(all).replace(' m³', '')}</b><span>m³${all.ships ? ` · ${all.ships} ship${all.ships > 1 ? 's' : ''}` : ''}</span></div></div>
+      <div class="ar-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>stops</span></div><div><b>${volTxt(all).replace(' m³', '')}</b><span>items m³</span></div><div><b>${isk(all.itemIsk)}</b><span>items ISK</span></div><div><b>${isk(all.shipIsk)}</b><span>${all.ships ? `${all.ships} ship${all.ships > 1 ? 's' : ''} ISK` : 'ships ISK'}</span></div></div>
       <p class="ar-meta">From <b style="color:${secColor(secOf(start))}">${esc(nameOf(start))}</b>${optTxt()} · <span>${fmt(data.total)} assets read</span>${data.demo ? ' · <b class="ar-demo">demo data</b>' : ''}</p>
       ${lowSys.size || nullSys.size ? `<div class="ar-warn">⚠ Leaves high-sec: ${lowSys.size ? `${lowSys.size} low-sec` : ''}${lowSys.size && nullSys.size ? ' and ' : ''}${nullSys.size ? `${nullSys.size} null-sec` : ''} system(s) on the way.</div>` : ''}
       <div class="row ar-send"><button type="button" class="primary small" id="arWpAll"${P.stations ? '' : ' disabled'} title="Clears your waypoints in EVE and sends the whole route">⤳ Send route to EVE</button><button type="button" class="small" id="arCopy">Copy</button>
@@ -257,7 +263,7 @@
         <div class="ar-lh"><b>${l.region ? esc(regionName(l.region)) : 'All regions'}</b><span>${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${l.jumps} j</span>${P.legs.length > 1 ? `<button type="button" class="small" data-wpleg="${li}" title="Clears your waypoints and sends this region">⤳</button>` : ''}</div>
         ${l.seq.map(x => { const ld = sysLoad(x.stop); return `<details class="ar-stop" data-system="${x.stop.sys}"${openStops.has(String(x.stop.sys)) || x.stop.stations.some(st => openStations.has(String(st.id))) ? ' open' : ''}><summary title="Click to see the stations and what is in them">
           <input type="checkbox" checked data-skipsys="${x.stop.sys}" title="Untick to leave this system out" aria-label="Go to ${esc(nameOf(x.stop.sys))}"><span class="ar-n">${++n}</span>
-          <span class="ar-sys"><i style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</i> <b>${esc(nameOf(x.stop.sys))}</b><small>${isk(ld.isk)} ISK · ${volTxt(ld)}${ld.ships ? ` · ${ld.ships} ship${ld.ships > 1 ? 's' : ''}` : ''}</small></span>
+          <span class="ar-sys"><i style="color:${secColor(secOf(x.stop.sys))}">${secTxt(secOf(x.stop.sys))}</i> <b>${esc(nameOf(x.stop.sys))}</b><small>${loadTxt(ld)}</small></span>
           <span class="ar-j">${x.jumps} j</span><button type="button" class="small" data-wpstop="${x.stop.stations[0].id}" data-wpl="${esc(x.stop.stations[0].name)}" title="Set this station as your destination in EVE">⤳</button></summary>
           <div class="ar-det">${x.stop.stations.map(st => stationMarkup(st)).join('')}<div class="ar-path">${pathTxt(x.path)}</div></div></details>`; }).join('')}
       </div>`).join('')}
@@ -283,7 +289,7 @@
     out.querySelectorAll('[data-wpleg]').forEach(b => b.onclick = () => sendWaypoints(wpList(P.legs[Number(b.dataset.wpleg)].seq, null)));
     out.querySelectorAll('[data-wpstop]').forEach(b => b.onclick = e => { e.preventDefault(); sendWaypoints([{ id:Number(b.dataset.wpstop), label:b.dataset.wpl }]); });
     $('#arCopy').onclick = async () => { const L = []; let k = 0;
-      for (const l of P.legs){ L.push(`== ${l.region ? regionName(l.region) : 'All regions'} (${l.jumps} jumps)`); for (const x of l.seq) L.push(`${++k}. ${nameOf(x.stop.sys)} ${secTxt(secOf(x.stop.sys))} (${x.jumps} j): ` + x.stop.stations.map(s => `${s.name} [${s.items} items, ${m3(s.vol || 0)} m³, ~${isk(s.isk || 0)} ISK]`).join(' / ')); }
+      for (const l of P.legs){ L.push(`== ${l.region ? regionName(l.region) : 'All regions'} (${l.jumps} jumps)`); for (const x of l.seq) L.push(`${++k}. ${nameOf(x.stop.sys)} ${secTxt(secOf(x.stop.sys))} (${x.jumps} j): ` + x.stop.stations.map(s => `${s.name} [${s.items} items, ${m3(s.vol || 0)} m³, items ~${isk(s.itemIsk || 0)} ISK${s.ships ? `, ${s.ships} ship(s) ~${isk(s.shipIsk || 0)} ISK` : ''}]`).join(' / ')); }
       if (P.back) L.push(`== Back to ${nameOf(start)} (${P.back.jumps} jumps)`); L.push(`Total: ${P.total} jumps`);
       try{ await navigator.clipboard.writeText(L.join('\n')); toast('Route copied'); }catch(e){ toast('Copy refused by the browser', true); } };
   }
@@ -336,20 +342,20 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('open')){ closeReview(); replan(); } });
   function reviewPlan(P){
     const rows = P.legs.flatMap(l => l.seq.map(x => ({ l, x })));
-    const tot = rows.map(r => sysLoad(r.x.stop)).reduce((o, x) => ({ vol:o.vol + x.vol, ships:o.ships + x.ships, unk:o.unk + x.unk, isk:o.isk + x.isk }), { vol:0, ships:0, unk:0, isk:0 });
-    let n = 0, lastReg = null;
+    const tot = rows.map(r => sysLoad(r.x.stop)).reduce(addLoad, ZERO);
+    let n = 0, lastReg = null, cum = 0;   // cum : volume des objets ramassés depuis le départ (sans les vaisseaux)
     mb.innerHTML = `<p class="note">From <b style="color:${secColor(secOf(STATE.start))}">${esc(nameOf(STATE.start))}</b>${optTxt()}. <span>Untick a system to leave it out: the route is computed again at once.</span></p>
-      <div class="ar-tiles arm-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>systems</span></div><div><b>${volTxt(tot)}</b><span>items, ships left out</span></div><div><b>${fmt(tot.ships)}</b><span>ships</span></div><div><b>${isk(tot.isk)}</b><span>ISK est.</span></div></div>
-      ${rows.length ? `<table class="arm-t"><thead><tr><th title="Untick to leave the system out">Go</th><th>#</th><th>System</th><th class="r" title="Packaged volume of the items, ships and their fitted modules left out">Items m³</th><th class="r">Ships</th><th class="r">Value</th><th class="r" title="Jumps from the previous stop">Jumps</th></tr></thead><tbody>
-        ${rows.map(({ l, x }) => { const ld = sysLoad(x.stop), head = CFG.mode === 'region' && l.region !== lastReg ? (lastReg = l.region, `<tr class="arm-reg"><td colspan="7">${esc(regionName(l.region))} · ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${l.jumps} j</td></tr>`) : '';
-          const sy = x.stop.sys, op = armOpen.has(sy);
+      <div class="ar-tiles arm-tiles"><div><b>${fmt(P.total)}</b><span>jumps</span></div><div><b>${fmt(P.stops)}</b><span>systems</span></div><div><b>${volTxt(tot)}</b><span>items, ships left out</span></div><div><b>${isk(tot.itemIsk)}</b><span>items ISK</span></div><div><b>${fmt(tot.ships)}</b><span>ships</span></div><div><b>${isk(tot.shipIsk)}</b><span>ships ISK</span></div></div>
+      ${rows.length ? `<table class="arm-t"><thead><tr><th title="Untick to leave the system out">Go</th><th>#</th><th>System</th><th class="r" title="Packaged volume of the items, ships and their fitted modules left out">Items m³</th><th class="r" title="Items picked up since the start, ships left out: what your hold carries after this stop">Total m³</th><th class="r" title="Estimated value of the items, ships and their fitted modules left out">Items value</th><th class="r">Ships</th><th class="r" title="Estimated value of the ships, with their fitted modules">Ships value</th><th class="r" title="Jumps from the previous stop">Jumps</th></tr></thead><tbody>
+        ${rows.map(({ l, x }) => { const ld = sysLoad(x.stop), head = CFG.mode === 'region' && l.region !== lastReg ? (lastReg = l.region, `<tr class="arm-reg"><td colspan="9">${esc(regionName(l.region))} · ${l.seq.length} stop${l.seq.length > 1 ? 's' : ''} · ${l.jumps} j</td></tr>`) : '';
+          const sy = x.stop.sys, op = armOpen.has(sy); cum += ld.vol || 0;
           return head + `<tr><td><input type="checkbox" checked data-skipsys="${sy}" aria-label="Go to ${esc(nameOf(sy))}"></td><td class="dim mono">${++n}</td>
             <td><b>${esc(nameOf(sy))}</b> <span class="mono" style="color:${secColor(secOf(sy))}">${secTxt(secOf(sy))}</span> <button type="button" class="small arm-open" data-armsys="${sy}" aria-expanded="${op}" title="See the stations and what is in them"><span class="arm-cv">${op ? '▾' : '▸'}</span> <span>Contents</span></button><small>${x.stop.stations.length} station${x.stop.stations.length > 1 ? 's' : ''}${CFG.mode !== 'region' ? ' · ' + esc(regionName(regionOf(sy))) : ''}</small></td>
-            <td class="r mono">${volTxt(ld).replace(' m³', '')}</td><td class="r mono">${ld.ships || '–'}</td><td class="r mono">${isk(ld.isk)}</td><td class="r mono">${x.jumps}</td></tr>
-            <tr class="arm-det" data-armdet="${sy}"${op ? '' : ' hidden'}><td colspan="7">${x.stop.stations.map(st => stationMarkup(st)).join('')}</td></tr>`; }).join('')}
-        ${P.back ? `<tr class="arm-reg"><td colspan="6">Back to ${esc(nameOf(STATE.start))}</td><td class="r mono">${P.back.jumps}</td></tr>` : ''}</tbody></table>` : '<p class="empty">Every system is left out.</p>'}
+            <td class="r mono">${volTxt(ld).replace(' m³', '')}</td><td class="r mono dim">${m3(cum)}</td><td class="r mono">${isk(ld.itemIsk)}</td><td class="r mono">${ld.ships || '–'}</td><td class="r mono">${ld.ships ? isk(ld.shipIsk) : '–'}</td><td class="r mono">${x.jumps}</td></tr>
+            <tr class="arm-det" data-armdet="${sy}"${op ? '' : ' hidden'}><td colspan="9">${x.stop.stations.map(st => stationMarkup(st)).join('')}</td></tr>`; }).join('')}
+        ${P.back ? `<tr class="arm-reg"><td colspan="8">Back to ${esc(nameOf(STATE.start))}</td><td class="r mono">${P.back.jumps}</td></tr>` : ''}</tbody></table>` : '<p class="empty">Every system is left out.</p>'}
       ${P.off.length ? `<h3>Left out <button type="button" class="small" id="armAll">Put them all back</button></h3><table class="arm-t arm-off"><tbody>${P.off.map(st => { const ld = sysLoad(st);
-          return `<tr><td><input type="checkbox" data-skipsys="${st.sys}" aria-label="Go to ${esc(nameOf(st.sys))}"></td><td><b>${esc(nameOf(st.sys))}</b> <span class="mono" style="color:${secColor(secOf(st.sys))}">${secTxt(secOf(st.sys))}</span></td><td class="r mono">${volTxt(ld)}</td><td class="r mono">${ld.ships ? ld.ships + ' ship' + (ld.ships > 1 ? 's' : '') : ''}</td><td class="r mono">${isk(ld.isk)}</td></tr>`; }).join('')}</tbody></table>` : ''}`;
+          return `<tr><td><input type="checkbox" data-skipsys="${st.sys}" aria-label="Go to ${esc(nameOf(st.sys))}"></td><td><b>${esc(nameOf(st.sys))}</b> <span class="mono" style="color:${secColor(secOf(st.sys))}">${secTxt(secOf(st.sys))}</span></td><td class="r mono">${volTxt(ld)}</td><td class="r mono">${isk(ld.itemIsk)}</td><td class="r mono">${ld.ships ? ld.ships + ' ship' + (ld.ships > 1 ? 's' : '') : ''}</td><td class="r mono">${ld.ships ? isk(ld.shipIsk) : ''}</td></tr>`; }).join('')}</tbody></table>` : ''}`;
     mb.querySelectorAll('[data-skipsys]').forEach(c => c.onchange = () => { const sy = Number(c.dataset.skipsys), set = new Set(CFG.skipSys || []);
       if (c.checked) set.delete(sy); else set.add(sy); CFG.skipSys = [...set]; saveCfg(); STATE.ok = false; replan(); });
     const all = mb.querySelector('#armAll'); if (all) all.onclick = () => { CFG.skipSys = []; saveCfg(); STATE.ok = false; replan(); };

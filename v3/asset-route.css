@@ -2,7 +2,7 @@
 .ar-wait{display:grid;gap:6px;padding:8px;border:1px dashed var(--line-hi);font-size:12.5px}.ar-wait p{margin:0}
 .ar-mbox{width:min(860px,96vw);max-height:90vh;display:flex;flex-direction:column}
 #armBody{overflow:auto;min-height:0;flex:1}
-.ar-tiles.arm-tiles{grid-template-columns:repeat(5,1fr);margin:8px 0}
+.ar-tiles.arm-tiles{grid-template-columns:repeat(6,1fr);margin:8px 0}
 .arm-t{width:100%;border-collapse:collapse;font-size:12.5px}
 .arm-t th{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:left;padding:5px 6px;border-bottom:1px solid var(--line-hi);position:sticky;top:0;background:#0a1120}
 .arm-t td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -29,7 +29,7 @@
 .ar-reg summary{cursor:pointer;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--hud)}
 .ar-ri{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;padding:1px 0}
 .ar-ri small{font-family:var(--mono);color:var(--dim);font-size:10px}
-.ar-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.ar-tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .ar-tiles div{display:grid;justify-items:center;padding:5px 2px;border:1px solid var(--line);background:rgba(2,5,10,.6)}
 .ar-tiles b{font-family:var(--display);font-size:15px;color:var(--accent);white-space:nowrap}
 .ar-tiles span{font-family:var(--mono);font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}

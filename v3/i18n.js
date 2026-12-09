@@ -674,7 +674,15 @@ const RX = [
   X('Where are you…', 'Où es-tu…', 'Wo bist du…', '¿Dónde estás…'); X('Reading the assets…', 'Lecture des assets…', 'Besitz wird gelesen…', 'Leyendo los activos…'); R(/^Reading the assets… (\d+) \/ (\d+)$/, 'Lecture des assets… $1 / $2', 'Besitz wird gelesen… $1 / $2', 'Leyendo los activos… $1 / $2');
   X('Item volumes and prices…', 'Volumes et prix des objets…', 'Volumen und Preise der Gegenstände…', 'Volúmenes y precios de los objetos…'); R(/^Stations: (\d+) \/ (\d+)$/, 'Stations : $1 / $2', 'Stationen: $1 / $2', 'Estaciones: $1 / $2');
   X('Computing the route…', 'Calcul de la route…', 'Route wird berechnet…', 'Calculando la ruta…'); X('Something went wrong', 'Un problème est survenu', 'Etwas ist schiefgelaufen', 'Algo salió mal');
-  X('Contents', 'Contenu', 'Inhalt', 'Contenido'); X('See the stations and what is in them', 'Voir les stations et ce qu\'il y a dedans', 'Die Stationen und ihren Inhalt ansehen', 'Ver las estaciones y lo que contienen');
+  // volume et valeurs par étape : objets (sans vaisseaux), puis vaisseaux (10/12/2026)
+  R(/^Items: (.+) ISK$/, 'Objets : $1 ISK', 'Gegenstände: $1 ISK', 'Objetos: $1 ISK'); R(/^Ships \((\d+)\): (.+) ISK$/, 'Vaisseaux ($1) : $2 ISK', 'Schiffe ($1): $2 ISK', 'Naves ($1): $2 ISK');
+  X('items m³', 'objets m³', 'Gegenstände m³', 'objetos m³'); X('items ISK', 'objets ISK', 'Gegenstände ISK', 'objetos ISK'); X('ships ISK', 'vaisseaux ISK', 'Schiffe ISK', 'naves ISK');
+  R(/^(\d+) ships? ISK$/, '$1 vaisseau(x) ISK', '$1 Schiff(e) ISK', '$1 nave(s) ISK');
+  X('Total m³', 'Cumul m³', 'Summe m³', 'Acumulado m³'); X('Items value', 'Valeur objets', 'Wert Gegenstände', 'Valor objetos'); X('Ships value', 'Valeur vaisseaux', 'Wert Schiffe', 'Valor naves');
+  X('Items picked up since the start, ships left out: what your hold carries after this stop', 'Objets ramassés depuis le départ, hors vaisseaux : ce que contient ta soute après cet arrêt', 'Seit dem Start eingesammelte Gegenstände ohne Schiffe: was dein Frachtraum nach diesem Halt trägt', 'Objetos recogidos desde la salida, sin naves: lo que lleva tu bodega tras esta parada');
+  X('Estimated value of the items, ships and their fitted modules left out', 'Valeur estimée des objets, hors vaisseaux et modules montés', 'Geschätzter Wert der Gegenstände ohne Schiffe und montierte Module', 'Valor estimado de los objetos, sin naves ni módulos montados');
+  X('Estimated value of the ships, with their fitted modules', 'Valeur estimée des vaisseaux, avec leurs modules montés', 'Geschätzter Wert der Schiffe mit ihren montierten Modulen', 'Valor estimado de las naves, con sus módulos montados');
+  X('Contents', 'Contenu', 'Inhalt', 'Contenido');X('See the stations and what is in them', 'Voir les stations et ce qu\'il y a dedans', 'Die Stationen und ihren Inhalt ansehen', 'Ver las estaciones y lo que contienen');
   X('Click to see the stations and what is in them', 'Clique pour voir les stations et ce qu\'il y a dedans', 'Klicken, um die Stationen und ihren Inhalt zu sehen', 'Haz clic para ver las estaciones y lo que contienen');
   R(/^Refused by CCP \((\d+)\)$/, 'Refusé par CCP ($1)', 'Von CCP abgelehnt ($1)', 'Rechazado por CCP ($1)');
 }
