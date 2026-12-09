@@ -154,6 +154,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Démo de la carte : bloquer les `setTimeout` scriptés, couper « Follow me » et ralentir le temps de la page pendant la capture.
 
 ## En cours
-- Branche `test` : nettoyage « site gratuit, v3 seule » et nouveau guide (09/12/2026), en attente de validation avant fusion dans `main`.
+- 09/12/2026 : `test` fusionnée dans `main` (site gratuit, v3 seule, nouveau guide et nouvel accueil, mode discret, widget de route, modes de route). Rien en attente.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
