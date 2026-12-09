@@ -931,7 +931,9 @@
     }
     ctx.restore();
 
-    // --- panneau (fixe à l'écran)
+    // --- panneau (fixe à l'écran) : le bouton Aa ne cache jamais le texte des cadres de chaînes
+    keepOn++;
+    try{
     ctx.save();
     ctx.fillStyle = 'rgba(4,8,16,.94)'; ctx.fillRect(px, py, pw, ph);
     ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(56,200,255,.45)'; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
@@ -1038,9 +1040,8 @@
         else if (c.exits.includes(q.id)){ l3 = '▲ EXIT · K-SPACE'; c3 = '#f2a74b'; }
         else if (sigs){ l3 = sigs + ' sig'; c3 = 'rgba(169,193,224,.9)'; }
         if (me && tags) l3 += '  ' + tags;
-        if (noText && (me || pil.length)){ l3 = me ? '▼ YOU' : '▸ ' + pil.join(', '); }   // sans texte : seulement les joueurs
         // joueurs : plus gros et plus vifs
-        if (l3){ ctx.font = (me || pil.length) ? `700 ${10 * zf}px "IBM Plex Mono",ui-monospace,monospace` : mono(8.5 * zf); ctx.fillStyle = (!me && pil.length) ? '#5affe0' : c3; const t3 = fit(l3, inW); keepText(() => { if (!noText || me || pil.length) ctx.fillText(t3, rx + pad, ry + 37 * zf); }); }
+        if (l3){ ctx.font = (me || pil.length) ? `700 ${10 * zf}px "IBM Plex Mono",ui-monospace,monospace` : mono(8.5 * zf); ctx.fillStyle = (!me && pil.length) ? '#5affe0' : c3; const t3 = fit(l3, inW); ctx.fillText(t3, rx + pad, ry + 37 * zf); }
         if (nodeIn(L, q.id)) boxHits.push({ x, y, w:cw, h:chh, i:chainIndex(n, q.id), key:c.key, id:q.id, ux:q.x, uy:q.y });
       }
       ctx.restore(); ctx.restore();
@@ -1059,6 +1060,7 @@
       ctx.fillStyle = 'rgba(56,200,255,.5)'; ctx.fillRect(px + pw - 5, ty, 3, tr);
     }
     ctx.restore();
+    } finally{ keepOn--; }
 
     // --- dans la galaxie : sorties, autres systèmes k-space des chaînes, portails entre eux
     for (const { c } of lay){
