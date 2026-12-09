@@ -9,7 +9,7 @@
   function boxes(){ return [...document.querySelectorAll('[data-ad]')]; }
   function run(){
     const list = boxes();
-    if (!CLIENT){
+    if (!CLIENT || /^test\./.test(location.hostname)){   // version de test (test.anoikistraveler.com) : pas d'annonces
       list.forEach(b => { b.hidden = !preview; if (preview && !b.querySelector('.ad-ph')) b.insertAdjacentHTML('beforeend', '<div class="ad-ph">Ad slot · inactive</div>'); });
       return;
     }

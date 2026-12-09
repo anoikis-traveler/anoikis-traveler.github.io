@@ -4,6 +4,7 @@
 (function(){
   'use strict';
   try{
+    if (/^test\./.test(location.hostname)) return;   // la version de test n'est pas comptée
     var q = new URLSearchParams(location.search);
     if (q.has('nocount')) localStorage.setItem('at.nocount', '1');
     if (localStorage.getItem('at.nocount') === '1') return;

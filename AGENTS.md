@@ -14,6 +14,15 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Branches** : `main` = site officiel (GitHub Pages, chaque push sur `main` part en ligne). `test` = version de test des modifications à venir.
   On travaille sur `test` ; on ne fusionne `test` dans `main` que quand le propriétaire le décide.
 
+## Version de test : test.anoikistraveler.com (09/12/2026)
+- Dépôt GitHub séparé `anoikis-traveler/test` (GitHub Pages, branche `main`). Sa branche `main` = la branche `test` d'ici
+  + un commit « Test site » (`CNAME` = `test.anoikistraveler.com`, `robots.txt` qui interdit tout, workflow du bot retiré, `site.json` avec le `clientId` de l'appli EVE de test).
+- Mettre le test à jour : `git branch -f test-site test`, puis `git checkout test-site`, `git cherry-pick <commit « Test site »>`, `git push -f test test-site:main`, et revenir sur `test`
+  (remote `test` = https://github.com/anoikis-traveler/test.git).
+- Sur une adresse `test.*`, `ads.js` n'affiche pas d'annonces et `visit.js` ne compte pas la visite. Le test utilise **les mêmes serveurs et les mêmes cartes** que le site officiel.
+- DNS Cloudflare : CNAME `test` → `anoikis-traveler.github.io` (DNS only). Appli EVE de test : adresse de retour `https://test.anoikistraveler.com/`.
+  `ALLOWED_ORIGIN` des 3 workers contient `https://test.anoikistraveler.com`.
+
 ## Déploiement
 - GitHub Pages sert la branche `main` à la racine : un push sur `main` = mise en ligne (1-2 min).
 - Pousser : `git -c push.negotiate=true push origin <branche>` (évite un « 413 » depuis un clone peu profond).
@@ -75,7 +84,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Charge `site-nav.js` (bannière + compteur d'audience) et `/visit.js` (beacon de visite).
 
 ## Publicité Google AdSense (compte ca-pub-9320427071067417)
-- Tout est dans `/ads.js` (`?v=5`) : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
+- Tout est dans `/ads.js` (`?v=6`, rien sur `test.*`) : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
   Emplacements : `[data-ad="home"]` (accueil), `#adZone` `[data-ad="v3"]` (v3, fixe en bas à gauche), `[data-ad="tool"]` (mail, jump planner, asset route, appraisal, PI planner, WH residents).
 - Règles AdSense : pas de rafraîchissement des annonces, pas d'annonces automatiques sur la v3, consentement UE via le message RGPD d'AdSense.
 - Page `privacy/` (4 langues) liée en pied de l'accueil, du guide et de la v3.
