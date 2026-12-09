@@ -69,13 +69,10 @@
   cv.setAttribute('aria-label', 'Map of New Eden: every system at its real position. Drag to pan (or rotate in 3D), wheel or pinch to zoom.');
   wrap.insertBefore(cv, wrap.querySelector('#killAlarm'));
   const ctx = cv.getContext('2d');
-  /* Bouton « Aa » : carte sans texte. Tout le texte dessiné passe par fillText / strokeText ;
-     quand il est coupé, seuls les noms des joueurs (et les boutons du cadre) restent, via keepText(). */
+  /* Bouton « Aa » : masque seulement les noms de la carte de fond (régions, systèmes, hubs de commerce).
+     Tout ce que l'on y fait afficher reste : chaînes, sorties, routes, kills, joueurs, Thera / Turnur, panneaux. */
   let noText = false, keepOn = 0;
   let kDim = Math.max(0.1, Math.min(1, Number(store.get().kDim) || 1));   // éclat du k-space (curseur ☀), les WH ne changent pas
-  { const f = ctx.fillText.bind(ctx), s = ctx.strokeText.bind(ctx);
-    ctx.fillText = (...a) => { if (!noText || keepOn) f(...a); };
-    ctx.strokeText = (...a) => { if (!noText || keepOn) s(...a); }; }
   const keepText = fn => { keepOn++; try{ fn(); } finally{ keepOn--; } };
 
   const hud = document.createElement('div');
@@ -86,7 +83,7 @@
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
-      <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide all text on the map except player names">Aa</button>
+      <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide region and system names of the map (your chains, routes, kills and pilots stay)">Aa</button>
       <label class="gx-kdim" title="Brightness of k-space systems, gates, names and kills. Wormholes, your chain, Thera and routes stay bright.">☀<input type="range" id="gxKDim" min="10" max="100" step="5" aria-label="Brightness of k-space systems"><output id="gxKDimV"></output></label>
     </div>
     <div class="gx-route" id="gxRoute" hidden>
@@ -545,13 +542,13 @@
       ctx.strokeStyle = isHubSys(i) ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
       const tw = ctx.measureText(NAMES[i]).width + 14;
-      if ((z <= 7 || isHubSys(i)) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = isHubSys(i) ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
+      if ((z <= 7 || isHubSys(i)) && !(noText && !isHubSys(i)) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = isHubSys(i) ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
     }
     ctx.globalAlpha = DIM * kDim;
     setLS(ctx, '0px');
     // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
     const ra = Math.max(0, Math.min(1, 1.5 - z * 0.12));
-    if (ra > 0.02){
+    if (ra > 0.02 && !noText){   // Aa : noms des régions masqués
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const R of REG_ORDER){
         if (R.wh) continue;
@@ -568,7 +565,7 @@
       setLS(ctx, '0px');
     }
     // 9. noms des systèmes en zoom rapproché (sans chevauchement ; nom + sécurité ensemble)
-    if (z > 7){
+    if (z > 7 && !noText){   // Aa : noms des systèmes masqués
       const a = Math.min(1, (z - 7) / 4), fs = Math.min(12, 8 + (z - 7) * 0.35), withSec = z > 12;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)';
       const order = [];
