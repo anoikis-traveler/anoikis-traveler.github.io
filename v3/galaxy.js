@@ -679,9 +679,11 @@
     ctx.fillText(String(n), x, y + 0.5); ctx.textAlign = 'left';
   }
   /* ---------- Cadres des chaînes (comme le cadre ANOIKIS · W-SPACE) ---------- */
-  let boxHits = [];
+  let boxHits = [], linkHits = [];   // linkHits : traits des connexions dans les cases (clic droit → menu de la connexion)
   const NW = 156, NH = 62;   // taille d'un système sur la carte de chaîne (pour reprendre sa disposition)
   function linkStyle(l){
+    const b = B();
+    if (b && b.linkExpired && b.linkExpired(l)) return { col:'#ff4d4d', dash:[7, 6] };   // durée de vie dépassée : supprimée 30 min plus tard
     return { col: l.eol ? '#c07cff' : l.mass === 'critical' ? '#ef5a5a' : l.mass === 'reduced' ? '#f2c94b' : '#f2a74b',
              dash: l.type === 'gate' ? [2, 4] : l.mass === 'reduced' ? [9, 5] : l.mass === 'critical' ? [4, 4] : [] };
   }
@@ -807,7 +809,7 @@
     return { pos, labels, h:y };
   }
   function drawPanel(chains, T, z, room, rad, FC){
-    boxHits = []; cases = [];
+    boxHits = []; linkHits = []; cases = [];
     if (!chains.length && !expandKey) return;   // aucune chaîne cochée : panneau W-space masqué
     const nodes = overlay.nodes, now = performance.now();
     const EX = expandedChain(); if (!EX && expandKey) setExpand(null);
@@ -1067,6 +1069,7 @@
         const st = linkStyle(l);
         ctx.beginPath(); ctx.moveTo(pos[a][0], pos[a][1]); ctx.lineTo(pos[b][0], pos[b][1]);
         ctx.strokeStyle = st.col; ctx.setLineDash(st.dash); ctx.lineWidth = 1.8; ctx.stroke();
+        if (l.id) linkHits.push({ x1:pos[a][0], y1:pos[a][1], x2:pos[b][0], y2:pos[b][1], id:l.id, clip:inner.slice() });
       }
       ctx.setLineDash([]);
       const zf = L.z, cw = CW * zf, chh = CH * zf;
@@ -1589,7 +1592,24 @@
 
   /* ---------- Souris, tactile, clavier ---------- */
   const ptrs = new Map(); let drag = null, pinch = null, moved = false;
-  cv.addEventListener('contextmenu', e => e.preventDefault());
+  /* Clic droit : même menu que la carte de chaîne (système de la chaîne : destination, waypoint, suppression ; connexion : détails, suppression ;
+     autre système de la galaxie : destination, waypoint). Un glisser avec le bouton droit (déplacement en 3D) n'ouvre pas de menu. */
+  let rDrag = false;
+  const segDist = (px, py, s) => { const dx = s.x2 - s.x1, dy = s.y2 - s.y1, L2 = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((px - s.x1) * dx + (py - s.y1) * dy) / L2)); return Math.hypot(px - s.x1 - t * dx, py - s.y1 - t * dy); };
+  cv.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (rDrag){ rDrag = false; return; }
+    const b = B(); if (!b || !b.nodeMenu) return;
+    const x = e.offsetX, y = e.offsetY;
+    const h = boxHits.find(h => Math.abs(h.x - x) <= h.w / 2 && Math.abs(h.y - y) <= h.h / 2);
+    if (h){ b.nodeMenu(h.id, e.clientX, e.clientY); return; }
+    let best = null, bd = 7;
+    for (const s of linkHits){ if (!inR(x, y, s.clip)) continue; const d = segDist(x, y, s); if (d < bd){ bd = d; best = s; } }
+    if (best){ b.linkMenu(best.id, e.clientX, e.clientY); return; }
+    if (inR(x, y, activeRect())) return;   // fond du panneau W-space
+    const i = pick(x, y, 14);
+    if (i >= 0) b.nodeMenu(String(IDS[i]), e.clientX, e.clientY, NAMES[i]);
+  });
   let pdrag = null;   // glisser dans une case du panneau W-space
   const caseAt = (x, y) => cases.find(cs => inR(x, y, cs.box)) || null;
   function zoomCase(cs, f, sx, sy){
@@ -1600,7 +1620,9 @@
     draw();
   }
   cv.addEventListener('pointerdown', e => {
+    rDrag = false;
     if (inR(e.offsetX, e.offsetY, activeRect())){
+      if (e.button === 2) return;   // bouton droit sur le panneau : menu seulement (contextmenu)
       cv.setPointerCapture(e.pointerId); moved = false;
       const cs = caseAt(e.offsetX, e.offsetY);
       pdrag = { x:e.offsetX, y:e.offsetY, cs, btn: cs ? cs.btns.find(b => inR(e.offsetX, e.offsetY, b.r)) : null, v: cs ? { ...cview(cs.key) } : null };
@@ -1611,7 +1633,7 @@
       return;
     }
     cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; anim = null;
-    if (ptrs.size === 1) drag = { x:e.offsetX, y:e.offsetY, cx:cam.x, cy:cam.y, yaw:cam.yaw, pitch:cam.pitch, pan:!mode3d || e.shiftKey || e.button === 2 };
+    if (ptrs.size === 1) drag = { x:e.offsetX, y:e.offsetY, cx:cam.x, cy:cam.y, yaw:cam.yaw, pitch:cam.pitch, pan:!mode3d || e.shiftKey || e.button === 2, right:e.button === 2 };
     if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = { d:Math.hypot(a[0] - b[0], a[1] - b[1]), k:cam.k }; drag = null; }
     cv.classList.add('panning');
   });
@@ -1684,7 +1706,8 @@
     if (ptrs.size < 2) pinch = null;
     if (ptrs.size === 0){
       cv.classList.remove('panning');
-      if (drag && !moved){ const i = pick(e.offsetX, e.offsetY, 14); showCard(i); if (i < 0 && focusKey) setFocus(null); }
+      if (drag && drag.right) rDrag = moved;   // clic droit sans glisser : le menu (contextmenu) s'en occupe, pas la fiche
+      else if (drag && !moved){ const i = pick(e.offsetX, e.offsetY, 14); showCard(i); if (i < 0 && focusKey) setFocus(null); }
       drag = null;
     }
   };

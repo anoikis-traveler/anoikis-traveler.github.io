@@ -1673,7 +1673,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.4';         // à augmenter à chaque mise à jour du fichier
+const APP_VERSION = '3.0.5';         // à augmenter à chaque mise à jour du fichier
 const APP_DATE = '09/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -3443,16 +3443,16 @@ function linkMenu(id, x, y){
   m.querySelector('button')?.focus();
 }let nodeMenuEl = null, nodeMenuSeq = 0;
 function closeNodeMenu(){ if (nodeMenuEl){ nodeMenuEl.remove(); nodeMenuEl = null; } }
-function nodeMenu(id, x, y){
+function nodeMenu(id, x, y, name){
   closeNodeMenu();
-  const n = map.nodes[id]; if (!n) return;
+  const inChain = !!map.nodes[id], n = map.nodes[id] || (name ? { id, name } : null); if (!n) return;   // système hors chaîne (vue galaxie) : sans « Delete system »
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
   const m = nodeMenuEl = document.createElement('div'); m.className = 'node-menu'; m.setAttribute('role', 'menu');
   const cur = DEST_MODES.some(d => d[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
   m.innerHTML = `<div class="nm-h">${esc(n.name)}<small>Set destination</small></div>`
     + DEST_MODES.map(([v, t, d]) => `<button type="button" role="menuitem" data-mode="${v}" title="${esc(d)}"${v === cur ? ' class="cur"' : ''}><b>${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
     + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`
-    + `<hr><button type="button" role="menuitem" class="nm-del" data-del${canEdit() ? '' : ' disabled title="Read only on this map"'}><b>Delete system</b><span>and its connections</span></button>`;
+    + (inChain ? `<hr><button type="button" role="menuitem" class="nm-del" data-del${canEdit() ? '' : ' disabled title="Read only on this map"'}><b>Delete system</b><span>and its connections</span></button>` : '');
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
@@ -6111,6 +6111,9 @@ window.AnoikisBridge = Object.freeze({
   selected: () => (sel && sel.kind === 'node' && map.nodes[sel.id]) ? { id:String(sel.id), name:map.nodes[sel.id].name, cls:map.nodes[sel.id].cls } : null,
   current: () => (me.current && map.nodes[me.current]) ? { id:String(me.current), name:map.nodes[me.current].name, cls:map.nodes[me.current].cls } : null,
   chainNames: () => map.chainNames || null,
+  // clic droit dans la vue galaxie : mêmes menus que la carte de chaîne
+  nodeMenu: (id, x, y, name) => nodeMenu(id, x, y, name), linkMenu: (id, x, y) => linkMenu(id, x, y),
+  linkExpired: l => !!linkExpired(l),
   saveChainNames: obj => { if (canEdit()) put('chainNames', obj); },
   demo: () => !!demoMode,
   chars: () => [tok, ...alts].filter(Boolean).map(x => ({ id:String(x.charId), name:x.charName, assets:hasScope(x, AS_SCOPE), loc:hasScope(x, SCOPES.split(' ')[0]), wp:hasScope(x, WP_SCOPE) })),
@@ -6490,7 +6493,7 @@ function activePilotsMap(){ const o = {}; for (const [k, p] of Object.entries(ma
 })();
 </script>
 <script src="galaxy-data.js"></script>
-<script src="galaxy.js?v=48"></script>
+<script src="galaxy.js?v=49"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
