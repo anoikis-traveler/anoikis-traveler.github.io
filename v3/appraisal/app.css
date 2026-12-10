@@ -212,3 +212,12 @@ tr.detail td{background:var(--bg);padding:10px 14px}
   main>#out{grid-column:2;grid-row:2}
 }
 .ad-ph{border:1px dashed var(--line);color:var(--dim);font-size:12px;padding:30px;text-align:center}
+/* Buy to reprocess : un système avec plusieurs objets (ligne repliable) et ses objets à acheter, dépliés */
+tr.brGrp td{background:#5fb8f214;border-top:2px solid #5fb8f255}
+tr.brGrp.open td{background:#5fb8f226;border-top-color:var(--buy)}
+tr.brSub td{background:#5fb8f20b}
+tr.brSub td:first-child{box-shadow:inset 3px 0 0 var(--buy)}
+tr.brSub .it{padding-left:16px;position:relative}
+tr.brSub .it::before{content:"↳";position:absolute;left:0;color:var(--buy)}
+tr.brSub.last td{border-bottom:2px solid var(--buy)}
+.brBuy{display:inline-block;margin-top:4px;padding:2px 7px;border:1px solid #5fb8f266;border-radius:3px;background:#5fb8f21a;color:var(--text);font-size:12px;line-height:1.4}

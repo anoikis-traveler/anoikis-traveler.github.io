@@ -707,6 +707,7 @@ const RX = [
   X('paid', 'payé', 'bezahlt', 'pagado'); X('Paid for every item of the system', 'Payé pour tous les objets du système', 'Für alle Gegenstände des Systems bezahlt', 'Pagado por todos los objetos del sistema');
   X('Show or hide the items of this system', 'Afficher ou cacher les objets de ce système', 'Gegenstände dieses Systems zeigen oder ausblenden', 'Mostrar u ocultar los objetos de este sistema');
   X('Count every item of this system in Where to sell the minerals', 'Compter tous les objets de ce système dans Où vendre le minerai', 'Alle Gegenstände dieses Systems bei „Wo die Mineralien verkaufen“ mitzählen', 'Contar todos los objetos de este sistema en Dónde vender los minerales');
+  X('Buy', 'Acheter', 'Kaufen', 'Comprar'); X('at', 'à', 'in', 'en'); R(/^(\d+) stations$/, '$1 stations', '$1 Stationen', '$1 estaciones');
 }
 const li = { fr:0, de:1, es:2 }[lang];
 function t(s){
