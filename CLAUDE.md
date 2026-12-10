@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=30`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=31`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -139,6 +139,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   la station NPC dont les ordres d'achat (avec leur portée) paient le plus, cherchée dans les régions lues (la zone + les 5 hubs) ; présélection rapide (40 stations + 3 par minerai) puis vrai calcul.
   Colonne « Best place » par objet, et encadré « Where to sell the minerals » (`#brSum`, `run.sum()`) : **seulement les lignes cochées** (case au début de chaque ligne, `run.sel`, `wirePick()` ;
   rien n'est coché au départ, rien n'est calculé) ; leur minerai est vendu d'un coup au meilleur endroit, comparé à la même vente dans chaque hub.
+- Objets achetés dans le même système : une seule ligne (`GRP`, `tr.brGrp`), repliée au départ (▸, `run.open`), avec sa case qui coche tous ses objets ;
+  ses colonnes additionnent le minerai des objets et le vendent ensemble (meilleur endroit, 5 hubs ; « sur place » = somme des objets).
 
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
 - Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).

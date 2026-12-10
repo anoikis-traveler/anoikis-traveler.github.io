@@ -703,6 +703,10 @@ const RX = [
   R(/^(\d+) lines? ticked: (.+) m³ of minerals for (.+) ISK paid\.$/, '$1 ligne(s) cochée(s) : $2 m³ de minerai pour $3 ISK payés.', '$1 Zeile(n) angehakt: $2 m³ Mineralien für $3 ISK bezahlt.', '$1 línea(s) marcada(s): $2 m³ de minerales por $3 ISK pagados.');
   X('Tick or untick every line', 'Cocher ou décocher toutes les lignes', 'Alle Zeilen an- oder abhaken', 'Marcar o desmarcar todas las líneas');
   X('Count this line in Where to sell the minerals', 'Compter cette ligne dans Où vendre le minerai', 'Diese Zeile bei „Wo die Mineralien verkaufen“ mitzählen', 'Contar esta línea en Dónde vender los minerales');
+  R(/^(\d+) items in this system$/, '$1 objets dans ce système', '$1 Gegenstände in diesem System', '$1 objetos en este sistema');
+  X('paid', 'payé', 'bezahlt', 'pagado'); X('Paid for every item of the system', 'Payé pour tous les objets du système', 'Für alle Gegenstände des Systems bezahlt', 'Pagado por todos los objetos del sistema');
+  X('Show or hide the items of this system', 'Afficher ou cacher les objets de ce système', 'Gegenstände dieses Systems zeigen oder ausblenden', 'Mostrar u ocultar los objetos de este sistema');
+  X('Count every item of this system in Where to sell the minerals', 'Compter tous les objets de ce système dans Où vendre le minerai', 'Alle Gegenstände dieses Systems bei „Wo die Mineralien verkaufen“ mitzählen', 'Contar todos los objetos de este sistema en Dónde vender los minerales');
 }
 const li = { fr:0, de:1, es:2 }[lang];
 function t(s){
