@@ -129,6 +129,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Onglets Items (meilleur couple de stations par objet) et Trips (même station d'achat et de vente, soute remplie par les meilleurs gains au m³).
 - Au-dessus du tableau, listes « Buy in » / « Sell in » (`FLT`, remis à zéro à chaque recherche) : filtrent les deux onglets par système d'achat et de vente ;
   chaque liste ne propose que les systèmes qui ont un résultat avec l'autre choix (nombre d'objets), ⇄ échange les deux, Clear les retire. En Items, le meilleur couple est recalculé dans le filtre.
+  Filtre appliqué : bandeau `totals()` (`.mm-tot`) avec gain total, coût, volume de cargaison et marge de ce qui est affiché (nombre de soutes si ça dépasse la soute) ;
+  en Items, aussi « In one cargo » : la soute et le budget remplis par les meilleurs gains au m³ (`LOAD`, Copy the shopping list), ISK / saut si les deux systèmes sont choisis.
+- Case « Include ships » (`CFG.ships`, catégorie 6, volume emballé) : décochée, les vaisseaux sortent de la recherche ; après une recherche, la décocher les retire de l'affichage sans relire les marchés.
 - Structures de joueurs : seulement si la case est cochée **et** que le perso choisi (permission `esi-universe.read_structures.v1`) obtient 200
   sur `/universe/structures/{id}/` ; 403/404 = écartée, sinon inconnue = écartée. Cache 24 h dans `anoikis.margins.st`, 120 vérifications au plus
   par recherche, arrêt si la limite d'erreurs d'ESI tombe sous 20. Pont de la carte : `AnoikisBridge.esiRaw(charId, path)` (réponse brute) et `chars()[].st`.

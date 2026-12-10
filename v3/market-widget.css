@@ -77,3 +77,12 @@
 .mm-flt select{max-width:210px;font-size:11.5px;text-transform:none;letter-spacing:0}
 .mm-flt button{clip-path:none;padding:2px 7px}
 .mm-flt .dim{font-size:10.5px}
+/* filtre appliqué : gain total et volume de cargaison */
+.mm-tot{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 18px;padding:6px 10px;border:1px solid var(--line-hi);background:rgba(56,200,255,.05)}
+.mm-tot .mm-tl{flex-basis:100%;font-size:11px;color:var(--hud);display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.mm-tot .mm-tl button{clip-path:none;padding:1px 7px;font-size:10.5px}
+.mm-tot > span{display:grid}
+.mm-tot small{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.mm-tot b{font-family:var(--mono);font-weight:500;font-size:13px}
+.mm-tot b.good{color:var(--ok,#5fd68a)}
+.mm-tot i{font-style:normal;font-size:11px}

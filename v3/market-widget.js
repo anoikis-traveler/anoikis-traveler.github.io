@@ -41,7 +41,7 @@
   const HUB_REGIONS = [10000002, 10000043, 10000032, 10000030, 10000042];   // The Forge, Domain, Sinq Laison, Heimatar, Metropolis
 
   /* ---------- Réglages ---------- */
-  const CFG = Object.assign({ regs:HUB_REGIONS.slice(), sec:['hs'], minM:10, minU:50000, tax:3.37, cargo:30000, budget:500, maxJ:0, maxM:300, nameQ:'', st:false, stChar:'', fromMe:false, sort:'gpj', tab:'items' }, store.get('anoikis.margins', {}));
+  const CFG = Object.assign({ regs:HUB_REGIONS.slice(), sec:['hs'], minM:10, minU:50000, tax:3.37, cargo:30000, budget:500, maxJ:0, maxM:300, nameQ:'', st:false, ships:true, stChar:'', fromMe:false, sort:'gpj', tab:'items' }, store.get('anoikis.margins', {}));
   const saveCfg = () => store.set('anoikis.margins', CFG);
   const allowedSec = sy => { const v = secOf(sy); if (v == null || sy >= 31000000 || regionOf(sy) === POCHVEN) return false; return CFG.sec.includes(secCls(v)); };
 
@@ -66,6 +66,7 @@
         <label class="f" title="A margin this high is almost always bait (a stray order): left out">Max margin (%)<input id="mmMaxM" type="number" min="0" step="10"></label>
         <label class="f">Item name contains<input id="mmName" placeholder="(optional)" autocomplete="off" spellcheck="false"></label>
       </details>
+      <label class="mm-chk" title="Ships are counted at their packaged volume"><input type="checkbox" id="mmShips"> Include ships</label>
       <label class="mm-chk"><input type="checkbox" id="mmFromMe"> Add the jumps from where I am to the purchase</label>
       <label class="mm-chk"><input type="checkbox" id="mmSt"> Include player structures I can dock at</label>
       <div class="mm-st" id="mmStBox" hidden><select id="mmStChar" aria-label="Character used to check the structures"></select><span class="dim" id="mmStSt"></span></div>
@@ -83,7 +84,7 @@
     box.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-pressed', String(CFG.sec.includes(b.dataset.sec))));
     $('#mmMinM').value = CFG.minM; $('#mmMinU').value = CFG.minU; $('#mmCargo').value = CFG.cargo; $('#mmBudget').value = CFG.budget;
     $('#mmTax').value = CFG.tax; $('#mmMaxJ').value = CFG.maxJ; $('#mmMaxM').value = CFG.maxM; $('#mmName').value = CFG.nameQ;
-    $('#mmFromMe').checked = !!CFG.fromMe; $('#mmSt').checked = !!CFG.st; drawStChars();
+    $('#mmFromMe').checked = !!CFG.fromMe; $('#mmShips').checked = CFG.ships !== false; $('#mmSt').checked = !!CFG.st; drawStChars();
   }
   function regCount(){ const n = box.querySelectorAll('#mmRegList input:checked').length; $('#mmRegN').textContent = n + ' / ' + REGIONS.length; }
   function stChars(){ const b = B(); return b && b.chars ? b.chars().filter(c => c.st) : []; }
@@ -102,7 +103,7 @@
     const num = (id, d) => { const v = Number($(id).value); return isFinite(v) && v >= 0 ? v : d; };
     CFG.minM = num('#mmMinM', 10); CFG.minU = num('#mmMinU', 0); CFG.cargo = num('#mmCargo', 0); CFG.budget = num('#mmBudget', 0);
     CFG.tax = Math.min(15, num('#mmTax', 3.37)); CFG.maxJ = Math.floor(num('#mmMaxJ', 0)); CFG.maxM = num('#mmMaxM', 300); CFG.nameQ = $('#mmName').value.trim();
-    CFG.fromMe = $('#mmFromMe').checked; CFG.st = $('#mmSt').checked; if (!$('#mmStChar').hidden) CFG.stChar = $('#mmStChar').value;
+    CFG.fromMe = $('#mmFromMe').checked; CFG.ships = $('#mmShips').checked; CFG.st = $('#mmSt').checked; if (!$('#mmStChar').hidden) CFG.stChar = $('#mmStChar').value;
     saveCfg();
   }
   box.addEventListener('click', e => {
@@ -114,19 +115,20 @@
   });
   $('#mmRegList').addEventListener('change', regCount);
   $('#mmSt').addEventListener('change', () => { CFG.st = $('#mmSt').checked; saveCfg(); drawStChars(); });
+  $('#mmShips').addEventListener('change', () => { CFG.ships = $('#mmShips').checked; saveCfg(); if (RES) render(); });
   $('#mmStChar').addEventListener('change', () => { CFG.stChar = $('#mmStChar').value; saveCfg(); });
   box.querySelector('.mm-form').addEventListener('change', () => readForm());
   // la liste des persos change après une connexion : redessinée à l'ouverture de la fenêtre
   new MutationObserver(() => { if (box.classList.contains('window-open')) drawStChars(); }).observe(box, { attributes:true, attributeFilter:['class'] });
 
   /* ---------- Données statiques : objets du marché ---------- */
-  let TYPES = null;   // id -> { name, vol }
+  let TYPES = null;   // id -> { name, vol, ship }
   const SKIP_CATS = new Set([9, 91, 16, 2118]);   // plans, SKINs, compétences, sequence binders
   async function loadTypes(){
     if (TYPES) return;
     const r = await fetch('/appraisal/data/types.json'); if (!r.ok) throw new Error('Item data not found');
     const t = await r.json(); TYPES = new Map();
-    for (const x of t.t) if (x[6] > 0 && t.g[x[5]] && !SKIP_CATS.has(t.g[x[5]][1])) TYPES.set(x[0], { name:x[1], vol:x[4] || 0.01 });
+    for (const x of t.t) if (x[6] > 0 && t.g[x[5]] && !SKIP_CATS.has(t.g[x[5]][1])) TYPES.set(x[0], { name:x[1], vol:x[4] || 0.01, ship:t.g[x[5]][1] === 6 });
   }
 
   /* ---------- 1. Agrégats par région (Fuzzwork) : deviner ---------- */
@@ -152,6 +154,7 @@
     const tax = CFG.tax / 100, nameQ = CFG.nameQ.toLowerCase(), out = [];
     for (const [id, info] of TYPES){
       if (nameQ && !info.name.toLowerCase().includes(nameQ)) continue;
+      if (info.ship && CFG.ships === false) continue;
       let score = 0; const sellR = new Set(), buyR = new Set();
       for (const [ra, A] of aggs){ const a = A[id]; if (!a || !a.sMin || !a.sVol) continue;
         for (const [rb, Bm] of aggs){ const b = Bm[id]; if (!b || !b.bMax || !b.bVol) continue;
@@ -311,13 +314,13 @@
           const steps = match(a.list, b.list, tax); if (!steps.length) continue;
           const f = fit(steps, c.vol, cargo, cash); if (!f) continue;
           const jf = meOk ? jumps(meSys, a.sys) : null, jt = j + (jf || 0);
-          mine.push({ id:c.id, name:c.name, vol:c.vol, la:a.loc, lb:b.loc, sa:a.sys, sb:b.sys, steps, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100, j, jf, gpj:f.gain / Math.max(1, jt) });
+          mine.push({ id:c.id, name:c.name, vol:c.vol, ship:!!c.ship, la:a.loc, lb:b.loc, sa:a.sys, sb:b.sys, steps, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100, j, jf, gpj:f.gain / Math.max(1, jt) });
         }
         mine.sort((x, y) => y.gpj - x.gpj); pairs.push(...mine.slice(0, 25));
       }
       say('Naming the stations…', 0.97);
       await nameStations(pairs.flatMap(p => [p.la, p.lb]));
-      RES = { pairs, trips:trips(pairs, cargo, cash), cands:cands.length, fails, stNote, charId:stChar ? stChar.id : '', at:new Date(), meSys:meOk ? meSys : 0, fromMeAsked:CFG.fromMe };
+      RES = { pairs, trips:trips(pairs, cargo, cash), cands:cands.length, fails, stNote, charId:stChar ? stChar.id : '', at:new Date(), ships:CFG.ships !== false, meSys:meOk ? meSys : 0, fromMeAsked:CFG.fromMe };
       OPEN = ''; FLT = { a:0, b:0 }; render();
       say(`${new Set(pairs.map(p => p.id)).size} item${pairs.length === 1 ? '' : 's'} · ${RES.trips.length} trip${RES.trips.length === 1 ? '' : 's'}`, 1);
     }catch(e){ say(''); toast(e.message || String(e), true); }
@@ -353,8 +356,8 @@
     }
     // filtre par système d'achat / de vente : chaque liste ne propose que les systèmes qui ont un résultat avec l'autre choix
     const okA = p => !FLT.a || p.sa === FLT.a, okB = p => !FLT.b || p.sb === FLT.b;
-    const P = RES.pairs.filter(p => okA(p) && okB(p));
-    const opts = (side, other, cur) => { const m = new Map(); for (const p of RES.pairs) if (other(p)){ const sy = p[side]; (m.get(sy) || m.set(sy, new Set()).get(sy)).add(p.id); }
+    const P = RES.pairs.filter(p => okA(p) && okB(p) && shipOk(p));
+    const opts = (side, other, cur) => { const m = new Map(); for (const p of RES.pairs) if (other(p) && shipOk(p)){ const sy = p[side]; (m.get(sy) || m.set(sy, new Set()).get(sy)).add(p.id); }
       if (cur && !m.has(cur)) m.set(cur, new Set());
       return `<option value="0">All systems</option>` + [...m].sort((x, y) => nameOf(x[0]).localeCompare(nameOf(y[0]))).map(([sy, ids]) => `<option value="${sy}"${sy === cur ? ' selected' : ''}>${esc(nameOf(sy))} (${secTxt(secOf(sy))}) · ${ids.size}</option>`).join(''); };
     const flt = `<div class="mm-flt"><label>Buy in <select data-flt="a" aria-label="System where to buy">${opts('sa', okB, FLT.a)}</select></label><button type="button" class="small" data-fswap title="Swap the two systems" aria-label="Swap the two systems">⇄</button><label>Sell in <select data-flt="b" aria-label="System where to sell">${opts('sb', okA, FLT.b)}</select></label>${FLT.a || FLT.b ? `<button type="button" class="small" data-fclr>Clear</button>` : ''}<span class="dim">${FLT.a && FLT.b && FLT.a === FLT.b ? 'Bought and sold in the same system' : 'The number is the items found there'}</span></div>`;
@@ -375,10 +378,35 @@
         ${items.slice(0, 100).map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}<small>${fmt(x.n * x.vol)} m³</small></td><td>${locCell(x.la, x.sa, cid, x.cost / x.n)}</td><td>${locCell(x.lb, x.sb, cid, x.rev / x.n)}</td><td class="r">${jCell(x)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good"><b>${isk(x.gain)}</b><small>${isk(x.cost)} in</small></td><td class="r good"><b>${isk(x.gpj)}</b></td></tr>`).join('')}
         </tbody></table></div>`;
     }
-    const foot = [RES.stNote, RES.fromMeAsked && !RES.meSys ? 'Jumps from where you are not counted: your position is unknown or outside the systems allowed.' : '', RES.fails ? `${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''].filter(Boolean);
-    out.innerHTML = head + flt + html + `<p class="note">Right-click a station to set the route there. Prices move: check them in game before you buy. ${foot.map(esc).join(' ')}</p>`;
+    const foot = [CFG.ships !== false && !RES.ships ? 'Ships were left out of this search: Read the markets again to include them.' : '', RES.stNote, RES.fromMeAsked && !RES.meSys ? 'Jumps from where you are not counted: your position is unknown or outside the systems allowed.' : '', RES.fails ? `${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''].filter(Boolean);
+    out.innerHTML = head + flt + (FLT.a || FLT.b ? totals(items, tr) : '') + html + `<p class="note">Right-click a station to set the route there. Prices move: check them in game before you buy. ${foot.map(esc).join(' ')}</p>`;
   }
-  const tripList = () => RES.trips.filter(t => (!FLT.a || t.sa === FLT.a) && (!FLT.b || t.sb === FLT.b)).sort(sorter(CFG.sort));
+  // filtre appliqué : gain total et volume de cargaison de ce qui est affiché
+  let LOAD = [];   // la soute remplie (onglet Items), pour Copy the shopping list
+  function totals(items, tr){
+    const cargo = CFG.cargo || Infinity, cash = (CFG.budget || 0) * 1e6 || Infinity;
+    const cg = cargo === Infinity ? 'no cargo limit' : fmt(cargo) + ' m³';
+    const jt = FLT.a && FLT.b ? jumps(FLT.a, FLT.b) : null, jTxt = jt != null ? ` · ${jt} jump${jt === 1 ? '' : 's'}` : '';
+    const cell = (t, v, cls) => `<span><small>${t}</small><b${cls ? ` class="${cls}"` : ''}>${v}</b></span>`;
+    if (CFG.tab === 'trips'){
+      if (!tr.length) return '';
+      const g = tr.reduce((a, t) => a + t.gain, 0), c = tr.reduce((a, t) => a + t.cost, 0), v = tr.reduce((a, t) => a + t.vol, 0);
+      return `<div class="mm-tot"><div class="mm-tl">All ${tr.length} trip${tr.length === 1 ? '' : 's'} shown${jTxt}</div>${cell('Total gain', isk(g), 'good')}${cell('Cost', isk(c))}${cell('Cargo volume', fmt(v) + ' m³')}${cell('Margin', (g / c * 100).toFixed(0) + ' %')}</div>`;
+    }
+    if (!items.length){ LOAD = []; return ''; }
+    const g = items.reduce((a, x) => a + x.gain, 0), c = items.reduce((a, x) => a + x.cost, 0), v = items.reduce((a, x) => a + x.n * x.vol, 0);
+    // une soute : les meilleurs gains au m³ d'abord, dans la soute et le budget
+    let room = cargo, money = cash; LOAD = [];
+    for (const p of items.slice().sort((x, y) => y.gain / (y.n * y.vol) - x.gain / (x.n * x.vol))){ if (room <= 0 || money <= 0) break;
+      const f = fit(p.steps, p.vol, room, money); if (!f) continue;
+      LOAD.push({ name:p.name, n:f.n, gain:f.gain, cost:f.cost, v:f.n * p.vol }); room -= f.n * p.vol; money -= f.cost; }
+    const lg = LOAD.reduce((a, x) => a + x.gain, 0), lc = LOAD.reduce((a, x) => a + x.cost, 0), lv = LOAD.reduce((a, x) => a + x.v, 0);
+    const full = cargo === Infinity ? '' : ` <i class="dim">(${Math.round(lv / cargo * 100)} %)</i>`;
+    return `<div class="mm-tot"><div class="mm-tl">All ${items.length} item${items.length === 1 ? '' : 's'} shown${jTxt}${cargo !== Infinity && v > cargo ? ` <span class="dim">· more than one cargo: ${Math.ceil(v / cargo)} trips of ${cg}</span>` : ''}</div>${cell('Total gain', isk(g), 'good')}${cell('Cost', isk(c))}${cell('Cargo volume', fmt(v) + ' m³')}${cell('Margin', c ? (g / c * 100).toFixed(0) + ' %' : '-')}</div>`
+      + (LOAD.length ? `<div class="mm-tot"><div class="mm-tl">In one cargo (${cg}, budget ${cash === Infinity ? 'no limit' : isk(cash)}): ${LOAD.length} item${LOAD.length === 1 ? '' : 's'}, best gain per m³ first <button type="button" class="small" data-copyload>Copy the shopping list</button></div>${cell('Gain', isk(lg), 'good')}${cell('Cost', isk(lc))}${cell('Cargo volume', fmt(lv) + ' m³' + full)}${jt != null ? cell('ISK / jump', isk(lg / Math.max(1, jt)), 'good') : cell('Margin', (lg / lc * 100).toFixed(0) + ' %')}</div>` : '');
+  }
+  const shipOk = p => CFG.ships !== false || !p.ship;
+  const tripList = () => (CFG.ships !== false || !RES.pairs.some(p => p.ship) ? RES.trips : (RES.tripsNoShip ||= trips(RES.pairs.filter(p => !p.ship), CFG.cargo || Infinity, (CFG.budget || 0) * 1e6 || Infinity))).filter(t => (!FLT.a || t.sa === FLT.a) && (!FLT.b || t.sb === FLT.b)).sort(sorter(CFG.sort));
   const itemCell = x => `<span class="mm-it"><img src="https://images.evetech.net/types/${x.id}/icon?size=32" width="20" height="20" alt="" loading="lazy">${esc(x.name)}<button type="button" class="mm-cp" data-cpn="${esc(x.name)}" title="Copy the name" aria-label="Copy the name">⧉</button></span>`;
   $('#mmGo').addEventListener('click', go);
   $('#mmOut').addEventListener('click', e => {
@@ -387,6 +415,7 @@
     const c = e.target.closest('[data-cpn]'); if (c){ navigator.clipboard.writeText(c.dataset.cpn).then(() => toast('Copied: ' + c.dataset.cpn), () => toast('Copy not allowed', true)); return; }
     const cp = e.target.closest('[data-copy]');
     if (cp){ const t = tripList()[Number(cp.dataset.copy)]; if (t) navigator.clipboard.writeText(t.load.map(x => `${x.name} ${x.n}`).join('\n')).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true)); return; }
+    if (e.target.closest('[data-copyload]')){ navigator.clipboard.writeText(LOAD.map(x => `${x.name} ${x.n}`).join('\n')).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true)); return; }
     if (e.target.closest('[data-fswap]')){ FLT = { a:FLT.b, b:FLT.a }; OPEN = ''; render(); return; }
     if (e.target.closest('[data-fclr]')){ FLT = { a:0, b:0 }; OPEN = ''; render(); return; }
     const r = e.target.closest('[data-open]'); if (r){ OPEN = OPEN === r.dataset.open ? '' : r.dataset.open; render(); }
