@@ -276,9 +276,13 @@ function showAssetAlert(sysId, range, near, why){
 /* Ajoute le système, la connexion depuis le système précédent et une ligne de journal (si le droit de modifier le permet) */
 async function moveChar(prev, id, info, who){
   if (!canEdit()) return;
-  // entrée dans un WH depuis un système qui n'est pas sur la carte : on ajoute aussi ce système (la sortie), pour que le trou soit relié
-  if (prev != null && prev != id && !map.nodes[prev] && !map.nodes[id]){
-    try{ const d = info || await systemInfo(id); if (isJ(d.cls)) await ensureNode(prev, null); }catch(e){}
+  // saut par un trou de ver depuis un système qui n'est pas sur la carte (W-space, ou k-space vers k-space sans porte entre les deux, ex. HS → HS) :
+  // on ajoute aussi ce système, pour que le trou soit relié des deux côtés. Un saut par porte depuis un système absent ne l'ajoute pas.
+  if (prev != null && prev != id && !map.nodes[prev] && !demoMode){
+    try{
+      const d = info || await systemInfo(id), p = await systemInfo(prev);
+      if (isJ(d.cls) || isJ(p.cls) || !(await gateFrom(p.stargates, id))) await ensureNode(prev, map.nodes[id] ? id : null, p);
+    }catch(e){}
   }
   // no known origin on the map: a new group in a free spot (no longer next to the followed pilot's system, which belongs to another chain)
   await ensureNode(id, map.nodes[prev] ? prev : null, info);
@@ -289,6 +293,13 @@ async function moveChar(prev, id, info, who){
   const from = prev != null && map.nodes[prev] ? map.nodes[prev].name : '–';
   put(`log/${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`, { t:Date.now(), who, from, to:map.nodes[id].name });
   trimLog();
+}
+/* true si une des portes (ids ESI) mène au système b */
+async function gateFrom(stargates, b){
+  for (const sg of stargates || []){
+    try{ const g = await esi(`/universe/stargates/${sg}/`); if (g.destination && g.destination.system_id == b) return true; }catch(e){}
+  }
+  return false;
 }
 function trimLog(){
   const keys = Object.keys(map.log).sort((a, b) => (map.log[a].t || 0) - (map.log[b].t || 0));

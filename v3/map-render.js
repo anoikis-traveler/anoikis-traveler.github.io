@@ -148,13 +148,24 @@ function render(){
     const isSel = sel && sel.kind === 'link' && sel.id === l.id;
     const pl = isPairLink(l), onr = !!(route && route.links.includes(l.id));
     const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '');
-    if (onr) el('line', { x1, y1, x2, y2, class:'routeglow', 'stroke-width':12 }, gl);
-    el('line', { x1, y1, x2, y2, class:cls }, gl);
-    const hit = el('line', { x1, y1, x2, y2, class:'link-hit' }, gl);
+    // trou de ver direct entre deux systèmes k-space (ex. HS → HS) : liaison en courbe
+    const kk = l.type !== 'gate' && l.src !== 'eve-scout' && !isJ(a.cls) && !isJ(b.cls);
+    const cx = (x1 + x2) / 2 - (y2 - y1) * 0.22, cy = (y1 + y2) / 2 + (x2 - x1) * 0.22;
+    const mx = kk ? 0.25 * x1 + 0.5 * cx + 0.25 * x2 : (x1 + x2) / 2, my = kk ? 0.25 * y1 + 0.5 * cy + 0.25 * y2 : (y1 + y2) / 2;
+    const shape = (attrs, parent) => kk ? el('path', { d:`M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`, ...attrs }, parent) : el('line', { x1, y1, x2, y2, ...attrs }, parent);
+    if (onr) shape({ class:'routeglow', 'stroke-width':12 }, gl);
+    shape({ class:cls + (kk ? ' kk' : '') }, gl);
+    const hit = shape({ class:'link-hit' }, gl);
     hit.dataset.link = l.id;
     hit.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); linkMenu(l.id, ev.clientX, ev.clientY); });   // clic droit : menu de la connexion
     const scoutQuiet = l.src === 'eve-scout' && !isSel && !onr && !pl && !focusIds.has(String(l.a)) && !focusIds.has(String(l.b));
     if (l.src === 'eve-scout'){ const tt = el('title', {}, hit); const li0 = lifeInfo(l); tt.textContent = [nm(l.a) + ' ↔ ' + nm(l.b), l.wh, l.size, li0 && li0.label, l.sigs].filter(Boolean).join(' · '); }
+    // trou de ver : gros repère (tourbillon « WH ») au milieu de la connexion
+    if (l.type !== 'gate' && !scoutQuiet){
+      const wg = el('g', { class:'whmark' + (linkExpired(l) ? ' expired' : l.eol ? ' eol' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), transform:`translate(${mx} ${my})` }, glab);
+      el('circle', { r:15, class:'whm-glow' }, wg); el('circle', { r:11, class:'whm-ring' }, wg); el('circle', { r:6, class:'whm-core' }, wg);
+      const wt = el('text', { y:3.5, 'text-anchor':'middle', class:'whm-t' }, wg); wt.textContent = 'WH';
+    }
     if (l.type !== 'gate' && !scoutQuiet){
       const l1 = [], l2 = [];
       if (pairCount[pk] > 1) l1.push('×' + pairCount[pk]);
@@ -165,13 +176,14 @@ function render(){
       const lines = [l1.join(' · '), l2.join(' · ')].filter(Boolean);
       lines.forEach((txt, i) => {
         const f = l.src === 'eve-scout' ? (HUB_IDS.includes(Number(l.a)) ? 0.7 : 0.3) : 0.5;
-        const t = el('text', { x:x1 + (x2 - x1) * f, y:y1 + (y2 - y1) * f - 8 - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:linkExpired(l) ? '#ff4d4d' : l.eol ? 'var(--eol)' : '#a9c1e0' }, glab);
+        const t = el('text', { x:f === 0.5 ? mx : x1 + (x2 - x1) * f, y:(f === 0.5 ? my - 20 : y1 + (y2 - y1) * f - 8) - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:linkExpired(l) ? '#ff4d4d' : l.eol ? 'var(--eol)' : '#a9c1e0' }, glab);
         t.textContent = txt;
       });
     }
   }
   const pilotsBySys = {};
   for (const p of activePilots()){ if (p.live) (pilotsBySys[p.sys] = pilotsBySys[p.sys] || []).push({ name:p.name, live:true }); }
+  const whEnds = new Set(); for (const l of linksArr()) if (l.type !== 'gate' && l.src !== 'eve-scout'){ whEnds.add(String(l.a)); whEnds.add(String(l.b)); }
   for (const id in map.nodes){
     const n = map.nodes[id]; if (!n || hidden.has(String(id))) continue;
     const c = CLASS[n.cls] || CLASS['?'];
@@ -187,6 +199,12 @@ function render(){
     { const as = assetsAt(n.id); if (as.length){ const tot = as.reduce((s, a) => s + a.n, 0); const lbl = '📦 ' + tot; const w = 14 + lbl.length * 6.6;
         const ag = el('g', { class:'assetbadge', transform:`translate(${NW - w + 6} -11)` }, g); const tt0 = el('title', {}, ag); tt0.textContent = 'Your assets here: ' + as.map(a => `${a.name} (${a.n})`).join(', ');
         el('rect', { width:w, height:17, rx:8 }, ag); const at = el('text', { x:w / 2, y:12.5, 'text-anchor':'middle' }, ag); at.textContent = lbl; } }
+    // système k-space relié par un trou de ver : boule « WH » sur le coin gauche du système
+    if (!isJ(n.cls) && !HUB_IDS.includes(Number(n.id)) && whEnds.has(String(n.id))){
+      const wb = el('g', { class:'whmark whball', transform:'translate(-2 -2)' }, g); const tw0 = el('title', {}, wb); tw0.textContent = 'Wormhole in this system';
+      el('circle', { r:20, class:'whm-glow' }, wb); el('circle', { r:15, class:'whm-ring' }, wb); el('circle', { r:9, class:'whm-core' }, wb);
+      const bt = el('text', { y:4, 'text-anchor':'middle', class:'whm-t' }, wb); bt.textContent = 'WH';
+    }
     { let tx = NW - 4; for (const kind of ['exit', 'enter']) if (isMark(kind, n.id)){ const w = kind === 'enter' ? 54 : 46; tx -= w + 14; const tp = el('g', { transform:`translate(${tx} ${NH - 6})` }, g); const tg = el('g', { class:'exittag mkpulse ' + kind }, tp); el('rect', { width:w, height:18, rx:4 }, tg); const tt = el('text', { x:w / 2, y:13, 'text-anchor':'middle' }, tg); tt.textContent = MARKS[kind].label; } }
     const ws = whData.systems[n.id];
     const sub = el('text', { x:14, y:39, class:'sub' }, g);

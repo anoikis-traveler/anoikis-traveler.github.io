@@ -189,7 +189,22 @@ svg#vol.panning{cursor:grabbing}
 @keyframes pulse{0%{opacity:.7;stroke-width:2}100%{opacity:0;stroke-width:14}}
 .who{font-family:var(--mono);font-size:14px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#03050a;stroke-width:4px;stroke-linejoin:round;letter-spacing:.02em}   /* noms des joueurs : gros et lisibles */
 .who.other{fill:var(--drift)}
-.link{stroke-width:3;fill:none}
+.link{stroke-width:5;fill:none;filter:drop-shadow(0 0 3px rgba(180,140,255,.55))}   /* trou de ver : trait épais et lumineux */
+.link.gate{filter:none}
+/* repère « WH » au milieu d'une connexion trou de ver, et pastille sur les systèmes k-space reliés par un trou */
+.whmark{pointer-events:none}
+.whm-glow{fill:rgba(180,140,255,.18)}
+.whm-ring{fill:#140d2a;stroke:#b48cff;stroke-width:2.5}
+.whm-core{fill:none;stroke:#e2d4ff;stroke-width:1.6;stroke-dasharray:6 4}
+.whm-t{font-family:var(--mono);font-size:7px;font-weight:800;fill:#fff;letter-spacing:.04em}
+.whmark.eol .whm-ring{stroke:var(--eol)} .whmark.expired .whm-ring{stroke:#ff4d4d}
+@media (prefers-reduced-motion:no-preference){.whm-core{animation:whSpin 3s linear infinite;transform-box:fill-box;transform-origin:center}.whm-glow{animation:whGlow 2.4s ease-in-out infinite}}
+@keyframes whSpin{to{transform:rotate(360deg)}}
+@keyframes whGlow{50%{fill:rgba(180,140,255,.38)}}
+#map.focus .whmark:not(.pairlink):not(.whball){opacity:.08} #map.route .whmark:not(.onroute):not(.whball){opacity:.22}
+.whball{pointer-events:auto} .whball .whm-t{font-size:10px}
+#map .link.kk:not(.expired):not(.eol){stroke:#b48cff}
+#map .link.kk{stroke-width:6;filter:drop-shadow(0 0 6px rgba(180,140,255,.9))}   /* trou de ver direct k-space → k-space : courbe violette */
 .link-hit{stroke:transparent;stroke-width:16;fill:none;cursor:pointer}
 .link.gate{stroke:var(--lk-gate);stroke-width:2;stroke-dasharray:2 5}
 .link.fresh{stroke:var(--lk-fresh)}
@@ -1614,16 +1629,16 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=14"></script>
+<script src="map-util.js?v=15"></script>
 <script src="map-sync.js?v=2"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
 <script src="map-assets.js?v=1"></script>
 <script src="map-request.js?v=1"></script>
 <script src="map-dest.js?v=2"></script>
-<script src="map-tracking.js?v=2"></script>
+<script src="map-tracking.js?v=3"></script>
 <script src="map-demo.js?v=1"></script>
-<script src="map-render.js?v=2"></script>
+<script src="map-render.js?v=3"></script>
 <script src="map-postits.js?v=1"></script>
 <script src="map-panels.js?v=1"></script>
 <script src="map-sigs.js?v=2"></script>
@@ -1980,7 +1995,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 })();
 </script>
 <script src="galaxy-data.js?v=2"></script>
-<script src="galaxy.js?v=53"></script>
+<script src="galaxy.js?v=54"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>

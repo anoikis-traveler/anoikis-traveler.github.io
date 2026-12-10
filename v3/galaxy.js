@@ -251,7 +251,7 @@
   function hexA(h, a){ const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
 
   /* ---------- Superposition : chaîne et pilotes ---------- */
-  let overlay = { chain:[], me:-1, meId:null, pilots:[], chains:[], entrances:new Map(), nodes:{}, sig:'' };
+  let overlay = { kwh:[], chain:[], me:-1, meId:null, pilots:[], chains:[], entrances:new Map(), nodes:{}, sig:'' };
   const J_CLS = new Set(['C1','C2','C3','C4','C5','C6','THERA','C13','DRIFT']);
   const CLS_COL = { C1:WH_COL.C1, C2:WH_COL.C2, C3:WH_COL.C3, C4:WH_COL.C4, C5:WH_COL.C5, C6:WH_COL.C6, THERA:WH_COL.Thera, C13:WH_COL.C13, DRIFT:WH_COL.Drifter, POCH:'#d65a9a', HS:'#4ecef8', LS:'#dc6d07', NS:'#bb1116' };
   const CLS_DEF = Object.assign({}, CLS_COL);
@@ -367,7 +367,14 @@
     const ps = [];
     for (const p of Object.values(pilots)){ if (!p || p.sys == null) continue; const i = idx[p.sys] ?? chainIndex(nodes[p.sys], p.sys); ps.push([i, p.name || '', String(p.sys)]); }
     const chains = nameChains(buildChains(nodes, links, meId));
-    overlay = { chain, idx, me: meId != null ? (idx[meId] ?? chainIndex(nodes[meId], meId)) : -1, meId: meId != null ? String(meId) : null, pilots:ps, nodes, chains, entrances:chainEntrances(chains, idx, nodes), sig };
+    // trous de ver entre deux systèmes k-space (ex. HS → HS) : aucune chaîne W-space ne les montre, ils sont tracés directement sur la galaxie
+    const kwh = [];
+    for (const l of Object.values(links)){
+      if (!l || l.type === 'gate' || l.src === 'eve-scout') continue;
+      const na = nodes[l.a], nb = nodes[l.b]; if (!na || !nb || isJn(na) || isJn(nb) || isHubN(na, String(l.a)) || isHubN(nb, String(l.b))) continue;
+      const ia = idx[l.a] ?? chainIndex(na, l.a), ib = idx[l.b] ?? chainIndex(nb, l.b); if (ia >= 0 && ib >= 0) kwh.push({ ia, ib, l });
+    }
+    overlay = { kwh, chain, idx, me: meId != null ? (idx[meId] ?? chainIndex(nodes[meId], meId)) : -1, meId: meId != null ? String(meId) : null, pilots:ps, nodes, chains, entrances:chainEntrances(chains, idx, nodes), sig };
     renderChainList();
     return true;
   }
@@ -422,7 +429,7 @@
     if (anim) anim(now);
     draw(now);
     // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
-    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || ALERTS.size || lkFresh() || focusChain() || (overlay.entrances.size || shownChains().some(c => c.exits.length))) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || overlay.kwh.length || ALERTS.size || lkFresh() || focusChain() || (overlay.entrances.size || shownChains().some(c => c.exits.length))) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
   }
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
@@ -588,6 +595,7 @@
     ctx.globalAlpha = 1;
     // 9 bis. route envoyée au jeu (Set dest. / Add waypoint), galaxie estompée ou non
     drawRoute(rad, room, z);
+    if (!expandedChain()) drawKspaceWh(rad, now);
     // 10. chaînes wormhole affichées : panneau W-space, relié aux sorties k-space
     drawPanel(SHOWN, T, z, room, rad, FC);
     // ce qui est dessiné après le panneau ne doit pas apparaître dessus (vue agrandie d'une chaîne, ou panneau W-space)
@@ -807,6 +815,37 @@
       y += Math.ceil(g.length / cols) * rowH + 6;
     });
     return { pos, labels, h:y };
+  }
+  /* Trou de ver entre deux systèmes k-space : arc violet épais et lumineux, tourbillon « WH » à chaque bout et au milieu (type du trou s'il est connu) */
+  function drawKspaceWh(rad, now){
+    const list = overlay.kwh || []; if (!list.length) return;
+    const ph = reduced ? 0 : (now % 3000) / 3000;
+    const vortex = (x, y, r) => {
+      ctx.beginPath(); ctx.arc(x, y, r + 5, 0, 6.2832); ctx.fillStyle = 'rgba(180,140,255,.22)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = '#140d2a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#b48cff'; ctx.stroke();
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ph * 6.2832); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.6; ctx.strokeStyle = '#e2d4ff';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, 6.2832); ctx.stroke(); ctx.restore();
+    };
+    ctx.save();
+    for (const { ia, ib, l } of list){
+      if (!SF[ia] || !SF[ib]) continue;
+      const ax = SX[ia], ay = SY[ia], bx = SX[ib], by = SY[ib], mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
+      const cx = mx - dy * 0.22, cy = my + dx * 0.22;
+      ctx.setLineDash([]); ctx.lineCap = 'round';
+      ctx.shadowColor = '#b48cff'; ctx.shadowBlur = 16; ctx.lineWidth = 6; ctx.strokeStyle = l.eol ? 'rgba(255,120,200,.9)' : 'rgba(180,140,255,.9)';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#efe6ff'; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -ph * 36;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+      vortex(ax, ay, rad(ia) + 9); vortex(bx, by, rad(ib) + 9);
+      const qx = 0.25 * ax + 0.5 * cx + 0.25 * bx, qy = 0.25 * ay + 0.5 * cy + 0.25 * by;   // milieu de la courbe
+      const txt = 'WH' + (l.wh ? ' ' + l.wh : '');
+      ctx.font = font(800, 13); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(txt).width + 18;
+      ctx.fillStyle = '#1d1240'; ctx.strokeStyle = '#b48cff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(qx - tw / 2, qy - 11, tw, 22, 11) : ctx.rect(qx - tw / 2, qy - 11, tw, 22); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#efe6ff'; ctx.fillText(txt, qx, qy + 0.5);
+    }
+    ctx.restore();
   }
   function drawPanel(chains, T, z, room, rad, FC){
     boxHits = []; linkHits = []; cases = [];
