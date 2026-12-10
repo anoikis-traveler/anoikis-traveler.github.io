@@ -12,7 +12,26 @@ const SIG_LIFE_H = { fresh:null, decay:24, eol:4, dying:1 };
 const SIG_SIZE = [['', '?'], ['S', 'S · frigate'], ['M', 'M · cruiser, BC'], ['L', 'L · battleship'], ['XL', 'XL · capital']];
 const SIG_MASS = [['', '?'], ['fresh', 'Stable > 50%'], ['reduced', 'Reduced < 50%'], ['critical', 'Critical < 10%']];
 // temps restant au plus, compté depuis la saisie
-function sigLifeLeft(s){ const h = SIG_LIFE_H[s.life]; if (!h || !s.lifeT) return ''; const left = h * 60 - (Date.now() - s.lifeT) / 60000; return left > 0 ? 'max ' + fmtDur(left) : 'should be gone'; }
+function sigLifeLeft(s){ const d = sigDeadline(s); if (d == null) return ''; const left = (d - Date.now()) / 60000; return left > 0 ? (SIG_LIFE_H[s.life] ? 'max ' + fmtDur(left) : '') : 'expired · removed in ' + fmtDur(Math.max(0, left + LINK_GRACE / 60000)); }
+/* Fin de vie d'une signature de trou de ver : durée choisie (Life) depuis sa saisie ; sinon (> 1 day ou ?) le plus long trou du catalogue (48 h)
+   depuis la dernière fois qu'elle a été vue au scanner ou saisie. Les autres sites ne sont jamais supprimés seuls. */
+const sigIsWh = s => /wormhole|trou de ver|wurmloch|agujero de gusano/i.test((s.group || '') + ' ' + (s.type || ''));
+function sigDeadline(s){
+  if (!s || !sigIsWh(s)) return null;
+  const h = SIG_LIFE_H[s.life];
+  if (h && s.lifeT) return s.lifeT + h * 3600e3;
+  const t0 = Math.max(Number(s.t) || 0, Number(s.lifeT) || 0);
+  return t0 ? t0 + maxWhLife() * 3600e3 : null;
+}
+/* Appelée par sweepExpired() : retire les signatures expirées depuis plus de LINK_GRACE */
+function sweepSigs(){
+  const now = Date.now();
+  for (const id in map.nodes){
+    const n = map.nodes[id], ss = arr(n && n.sigs); if (!ss.length) continue;
+    const keep = ss.filter(s => { const d = sigDeadline(s); return d == null || now < d + LINK_GRACE; });
+    if (keep.length !== ss.length){ put(`nodes/${id}/sigs`, keep); sigKey = ''; }
+  }
+}
 /* Le panneau reste sur le système où l'on travaille (collage, saisie) au lieu de suivre le pilote qui saute ; brouillon du collage gardé */
 let sigPin = null, sigDraft = { id:null, text:'' };
 /* Résultat du dernier import, affiché dans le panneau (un toast peut être remplacé aussitôt par une alarme) */
@@ -77,7 +96,7 @@ function renderSigs(){
       return `<tr class="${wh(s) ? 'wh' : ''}" data-si="${i}"><td class="id mono">${esc(s.id)}</td>
         <td class="gx"><select data-sf="group" aria-label="Group of ${esc(s.id)}"><option value="">?</option>${opts.map(o => `<option${o === g ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></td>
         <td class="tx"><input data-sf="type" value="${esc(s.type || '')}" list="${wh(s) ? 'sgWhCodes' : ''}" placeholder="${wh(s) ? 'e.g. H296, K162' : 'site name'}" aria-label="Type of ${esc(s.id)}"></td>
-        <td class="lx">${wh(s) ? `<select data-sf="life" aria-label="Time left on ${esc(s.id)}" title="${s.lifeT ? 'Set ' + fmtDur((Date.now() - s.lifeT) / 60000) + ' ago' : 'Time left (Show info on the wormhole)'}">${SIG_LIFE.map(([v, l]) => `<option value="${v}"${(s.life || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>${s.life && s.lifeT ? `<div class="age">${sigLifeLeft(s)}</div>` : ''}` : ''}</td>
+        <td class="lx">${wh(s) ? `<select data-sf="life" aria-label="Time left on ${esc(s.id)}" title="${s.lifeT ? 'Set ' + fmtDur((Date.now() - s.lifeT) / 60000) + ' ago' : 'Time left (Show info on the wormhole)'}">${SIG_LIFE.map(([v, l]) => `<option value="${v}"${(s.life || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>${(() => { const a = sigLifeLeft(s); return a ? `<div class="age">${a}</div>` : ''; })()}` : ''}</td>
         <td class="mx">${wh(s) ? `<select data-sf="mass" aria-label="Mass left on ${esc(s.id)}">${SIG_MASS.map(([v, l]) => `<option value="${v}"${(s.mass || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</td>
         <td class="zx">${wh(s) ? `<select data-sf="size" aria-label="Largest ship through ${esc(s.id)}">${SIG_SIZE.map(([v, l]) => `<option value="${v}"${(s.size || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</td>
         <td class="dx"><input data-sf="note" value="${esc(s.note || '')}" placeholder="${wh(s) ? 'e.g. Jita, C5, EOL…' : 'note'}" aria-label="Where ${esc(s.id)} leads, or a note"></td>

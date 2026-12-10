@@ -47,6 +47,7 @@ function sweepExpired(){
     if (sel && sel.kind === 'link' && sel.id === l.id){ sel = null; lastSelKey = ''; }
     pruneIfAlone(l.a); pruneIfAlone(l.b);
   }
+  sweepSigs();
 }
 function lifeInfo(l){
   const ex = linkExpired(l);

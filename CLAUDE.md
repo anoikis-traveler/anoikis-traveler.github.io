@@ -197,7 +197,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.20 du 10/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.21 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -231,6 +231,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   la progression suit le système du pilote (cochés, « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
 - Signatures : collage du Probe Scanner (colonnes séparées par tabulations, ou à défaut par 2 espaces ou plus), groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
   Une écriture refusée par le serveur (autre que 401/403) affiche un message (« Not saved on the shared map »), sauf pour les positions des pilotes.
+  Suppression automatique (`sweepSigs()`, appelée par `sweepExpired()`) : seulement les signatures de trou de ver ; fin de vie `sigDeadline()` = `lifeT` + durée de Life
+  (< 1 day / EOL / < 1 h), sinon (> 1 day ou ?) dernière vue au scanner (`t`) + 48 h ; affichée « expired · removed in … » puis retirée après `LINK_GRACE`. Les autres sites restent.
   Le panneau reste sur le système où l'on colle ou saisit (`sigPin`, 15 min, bouton Release ; un clic sur un système le libère), même si le pilote saute ; le brouillon du collage est gardé. En lecture seule, le panneau le dit.
   La fiche du système (et sa fiche sur la galaxie) indique les signatures relevées.
   Le résultat d'Import s'affiche dans le panneau (`#sgMsg`, `sigSay()`). En vue globale (lecture seule, vue par défaut des persos du propriétaire),
