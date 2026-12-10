@@ -43,7 +43,7 @@
   const HUB_REGIONS = [10000002, 10000043, 10000032, 10000030, 10000042];   // The Forge, Domain, Sinq Laison, Heimatar, Metropolis
 
   /* ---------- Réglages ---------- */
-  const CFG = Object.assign({ regs:HUB_REGIONS.slice(), sec:['hs'], minM:8, minU:20000, tax:3.37, cargo:30000, budget:500, stops:6, maxJ:40, maxLeg:12, maxM:300,
+  const CFG = Object.assign({ regs:HUB_REGIONS.slice(), sec:['hs'], minM:8, minU:20000, tax:3.37, cargo:30000, budget:500, stops:6, maxJ:40, maxM:300,
     start:'', fromMe:false, loop:false, ships:true, sort:'gpj' }, store.get('anoikis.roadtrip', {}));
   const saveCfg = () => store.set('anoikis.roadtrip', CFG);
   const allowedSec = sy => { const v = secOf(sy); if (v == null || sy >= 31000000 || regionOf(sy) === POCHVEN) return false; return CFG.sec.includes(secCls(v)); };
@@ -66,7 +66,6 @@
         <label class="f">Budget (M ISK)<input id="rtBudget" type="number" min="0" step="50"></label>
         <label class="f" title="Stations where you stop to buy or sell">Max stops<input id="rtStops" type="number" min="2" max="10" step="1"></label>
         <label class="f" title="Gate jumps of the whole trip">Max jumps (trip)<input id="rtMaxJ" type="number" min="1" step="1"></label>
-        <label class="f" title="Gate jumps between two stops">Max jumps / leg<input id="rtMaxLeg" type="number" min="0" step="1"></label>
         <label class="f">Sales tax (%)<input id="rtTax" type="number" min="0" max="15" step="0.01"></label>
         <label class="f">Min margin (%)<input id="rtMinM" type="number" min="0" step="1"></label>
         <label class="f">Min gain per unit (ISK)<input id="rtMinU" type="number" min="0" step="1000"></label>
@@ -87,7 +86,7 @@
     $('#rtRegList').innerHTML = REGIONS.map(r => `<label><input type="checkbox" value="${r.id}"${CFG.regs.includes(r.id) ? ' checked' : ''}>${esc(r.name)}${HUB_REGIONS.includes(r.id) ? ' <span class="dim">hub</span>' : ''}</label>`).join('');
     regCount();
     box.querySelectorAll('[data-rsec]').forEach(b => b.setAttribute('aria-pressed', String(CFG.sec.includes(b.dataset.rsec))));
-    const v = { rtCargo:CFG.cargo, rtBudget:CFG.budget, rtStops:CFG.stops, rtMaxJ:CFG.maxJ, rtMaxLeg:CFG.maxLeg, rtTax:CFG.tax, rtMinM:CFG.minM, rtMinU:CFG.minU, rtMaxM:CFG.maxM, rtStart:CFG.start };
+    const v = { rtCargo:CFG.cargo, rtBudget:CFG.budget, rtStops:CFG.stops, rtMaxJ:CFG.maxJ, rtTax:CFG.tax, rtMinM:CFG.minM, rtMinU:CFG.minU, rtMaxM:CFG.maxM, rtStart:CFG.start };
     for (const k in v) $('#' + k).value = v[k];
     $('#rtFromMe').checked = !!CFG.fromMe; $('#rtLoop').checked = !!CFG.loop; $('#rtShips').checked = CFG.ships !== false;
     $('#rtStart').disabled = !!CFG.fromMe;
@@ -97,7 +96,7 @@
     CFG.regs = [...box.querySelectorAll('#rtRegList input:checked')].map(i => Number(i.value));
     const num = (id, d) => { const v = Number($(id).value); return isFinite(v) && v >= 0 ? v : d; };
     CFG.cargo = num('#rtCargo', 0); CFG.budget = num('#rtBudget', 0); CFG.stops = Math.max(2, Math.min(10, Math.floor(num('#rtStops', 6))));
-    CFG.maxJ = Math.max(1, Math.floor(num('#rtMaxJ', 40))); CFG.maxLeg = Math.floor(num('#rtMaxLeg', 12)); CFG.tax = Math.min(15, num('#rtTax', 3.37));
+    CFG.maxJ = Math.max(1, Math.floor(num('#rtMaxJ', 40))); CFG.tax = Math.min(15, num('#rtTax', 3.37));
     CFG.minM = num('#rtMinM', 8); CFG.minU = num('#rtMinU', 0); CFG.maxM = num('#rtMaxM', 300); CFG.start = $('#rtStart').value.trim();
     CFG.fromMe = $('#rtFromMe').checked; CFG.loop = $('#rtLoop').checked; CFG.ships = $('#rtShips').checked;
     $('#rtStart').disabled = CFG.fromMe;
@@ -258,7 +257,7 @@
     const cargo = CFG.cargo || Infinity, cash = (CFG.budget || 0) * 1e6 || Infinity, P = makePlanner(deals, cargo, cash), { byLa, SYS, evalSeq } = P;
     const legJ = (a, b) => jumps(SYS.get(a), SYS.get(b));
     const fromOrg = loc => org ? jumps(org, SYS.get(loc)) : 0;
-    const okLeg = j => j != null && (!CFG.maxLeg || j <= CFG.maxLeg);
+    const okLeg = j => j != null && j <= CFG.maxJ;
     // stations d'achat classées par la valeur de leurs affaires
     const laScore = new Map(); for (const [la, ds] of byLa) laScore.set(la, ds.map(d => d.gain).sort((a, b) => b - a).slice(0, 5).reduce((s, g) => s + g, 0));
     const buySt = [...laScore.keys()].sort((a, b) => laScore.get(b) - laScore.get(a));
@@ -273,7 +272,7 @@
     let beam = [];
     // départ d'un système : ses stations d'abord
     const seeds = org ? [...buySt.filter(l => SYS.get(l) === org), ...buySt.filter(l => SYS.get(l) !== org)] : buySt;
-    for (const la of seeds){ if (beam.length >= 40) break; const j0 = fromOrg(la); if (j0 == null || (org && !okLeg(j0)) || j0 > CFG.maxJ) continue;
+    for (const la of seeds){ if (beam.length >= 40) break; const j0 = fromOrg(la); if (j0 == null || j0 > CFG.maxJ) continue;
       const seq = [la], ev = evalOf(seq); beam.push({ seq, j:j0, ev, score:pending(seq, ev) }); }
     if (!beam.length) return [];
     for (let depth = 2; depth <= CFG.stops; depth++){
@@ -295,27 +294,58 @@
       beam = kids.slice(0, W);
       for (const s of kids.slice(0, W * 3)) if (s.ev.gain > 0) results.set(s.seq.join(','), s);
     }
-    // nettoyage : les arrêts où l'on n'achète ni ne vend rien sont retirés, puis la tournée est recomptée
-    const out = new Map();
-    for (const s of results.values()){
-      let seq = s.seq.slice();
+    // nettoyage : arrêts inutiles retirés ; puis, pour chaque ensemble de stations, l'ordre des arrêts qui donne le plus d'ISK par saut
+    const trim = seq => {
       for (let pass = 0; pass < 3; pass++){
         const ev = evalOf(seq), act = new Set();
         for (const p of ev.picks){ act.add(p.i); act.add(p.j === seq.length ? 0 : p.j); }
         const keep = seq.filter((_, i) => act.has(i)); if (keep.length === seq.length || keep.length < 2) break; seq = keep;
       }
-      let j = fromOrg(seq[0]), ok = j != null;
-      for (let i = 1; ok && i < seq.length; i++){ const lj = legJ(seq[i - 1], seq[i]); if (lj == null) ok = false; else j += lj; }
-      const bj = backJ(seq); if (!ok || bj == null) continue; j += bj;
-      if (j > CFG.maxJ) continue;
-      const ev = evalOf(seq); if (ev.gain <= 0) continue;
-      const key = seq.join(','); if (!out.has(key)) out.set(key, { seq, j, j0:fromOrg(seq[0]), back:bj, closed:closed(seq), ev, gain:ev.gain, gpj:ev.gain / Math.max(1, j) });
+      return seq;
+    };
+    const tripOf = seq => {
+      const j0 = fromOrg(seq[0]); if (j0 == null) return null; let j = j0;
+      for (let i = 1; i < seq.length; i++){ const lj = legJ(seq[i - 1], seq[i]); if (!okLeg(lj)) return null; j += lj; }
+      const bj = backJ(seq); if (bj == null) return null; j += bj;
+      if (j > CFG.maxJ) return null;
+      const ev = evalOf(seq); if (ev.gain <= 0) return null;
+      return { seq, j, j0, back:bj, closed:closed(seq), ev, gain:ev.gain, gpj:ev.gain / Math.max(1, j) };
+    };
+    function* perms(a){ if (a.length <= 1){ yield a.slice(); return; } for (let i = 0; i < a.length; i++){ const rest = [...a.slice(0, i), ...a.slice(i + 1)]; for (const p of perms(rest)) yield [a[i], ...p]; } }
+    function* orders(seq){
+      if (seq.length > 7){ yield seq.slice().reverse(); return; }
+      if ((CFG.loop && !org) || seq.length > 6){ for (const p of perms(seq.slice(1))) yield [seq[0], ...p]; }   // boucle : la première station est fixe
+      else yield* perms(seq);
     }
-    return [...out.values()];
+    const best = new Map(), list = [...results.values()].sort((a, b) => b.ev.gain - a.ev.gain).slice(0, 60);
+    let n0 = 0;
+    for (const s of list){
+      if (++n0 % 4 === 0){ say(`Optimising the order of the stops… ${n0} / ${list.length}`, 0.98); await sleep(0); }
+      const seq = trim(s.seq.slice()), key = seq.slice().sort().join(',');
+      if (best.has(key)) continue;
+      let top = tripOf(seq);
+      for (const p of orders(seq)){ const t = tripOf(p); if (t && (!top || t.gpj > top.gpj || (t.gpj === top.gpj && t.j < top.j))) top = t; }
+      if (top) best.set(key, top);
+    }
+    return [...best.values()];
+  }
+
+  // le chemin par les portes (systèmes autorisés), pour le plan de la route
+  let parCache = new Map(), parSig = '';
+  function pathOf(a, b){
+    if (a === b) return [a];
+    const sig = CFG.sec.slice().sort().join(','); if (sig !== parSig){ parCache = new Map(); parSig = sig; }
+    let par = parCache.get(a);
+    if (!par){ par = new Map([[a, 0]]); let ring = [a];
+      while (ring.length){ const nx = []; for (const s of ring) for (const t of NB.get(s) || []) if (!par.has(t) && allowedSec(t)){ par.set(t, s); nx.push(t); } ring = nx; }
+      parCache.set(a, par); }
+    if (!par.has(b)) return [a, b];
+    const out = [b]; let c = b; while (c !== a){ c = par.get(c); out.push(c); }
+    return out.reverse();
   }
 
   /* ---------- Recherche ---------- */
-  let RES = null, busy = false, OPEN = -1;
+  let RES = null, busy = false;
   const SYSOF = new Map();   // station -> système, d'après les affaires
   async function go(){
     if (busy) return;
@@ -363,25 +393,43 @@
       say('Naming the stations…', 0.99);
       await nameStations(trips.flatMap(t => t.seq));
       RES = { trips, deals:deals.length, cands:cands.length, fails, org, loop:CFG.loop, at:new Date(), cargo, cash };
-      OPEN = 0; render();
+      SEL = ''; MORE = false; render();
       say(`${trips.length} trip${trips.length === 1 ? '' : 's'} · ${deals.length} deals`, 1);
     }catch(e){ say(''); toast(e.message || String(e), true); }
     finally{ busy = false; btn.disabled = false; bar.hidden = true; }
   }
 
   /* ---------- Affichage ---------- */
-  const SORTS = { gpj:'ISK per jump', gain:'gain', j:'jumps' };
-  const sysCell = sy => { const v = secOf(sy); return `<span class="mm-sys"><i style="color:${secColor(v)}">${secTxt(v)}</i> ${esc(nameOf(sy))}</span>`; };
-  const locCell = (loc, sy) => { const n = locName(loc); return `<span class="mm-loc" data-sys="${sy}" title="${esc(n)}&#10;Right-click: set destination">${esc(shortSt(n))}<small>${sysCell(sy)}</small></span>`; };
+  // cartes des tournées en haut ; la tournée choisie dessous : bilan, plan de la route, étapes (vendre, acheter, tronçon)
+  const SORTS = [['gpj', 'ISK / jump'], ['gain', 'Gain'], ['j', 'Fewest jumps']];
+  const secI = sy => `<i class="itr-sec" style="color:${secColor(secOf(sy))}">${secTxt(secOf(sy))}</i>`;
+  const sysCell = sy => `<span class="mm-sys">${secI(sy)} ${esc(nameOf(sy))}</span>`;
+  const fmtV = v => v > 0 && v < 10 ? v.toFixed(1) : fmt(v);
+  const numB = (k, cls) => `<b class="itr-n${cls ? ' ' + cls : ''}">${k}</b>`;
   const itemCell = d => `<span class="mm-it"><img src="https://images.evetech.net/types/${d.id}/icon?size=32" width="20" height="20" alt="" loading="lazy">${esc(d.name)}</span>`;
-  const sorted = () => RES.trips.slice().sort(CFG.sort === 'j' ? (a, b) => a.j - b.j || b.gpj - a.gpj : (a, b) => b[CFG.sort] - a[CFG.sort]).slice(0, 25);
-  // une tournée : les arrêts (vendre puis acheter), et les tronçons (sauts, soute, argent engagé)
+  const keyOf = t => t.seq.join(',');
+  const isTour = t => t.seq.length + (t.closed ? 1 : 0) >= 3;
+  let SEL = '', SHOWDIRECT = false, MORE = false;
+  const sortFn = () => CFG.sort === 'j' ? (a, b) => a.j - b.j || b.gpj - a.gpj : (a, b) => b[CFG.sort] - a[CFG.sort];
+  const allSorted = () => RES.trips.slice().sort(sortFn());
+  // les arrêts d'une tournée (le retour à la première station est un arrêt de plus), et ce qu'on a dans la soute en repartant
   function stops(t){
-    const n = t.seq.length, loopFirst = !!t.closed;   // retour à la première station : ses ventes de fin à l'arrêt « n »
-    const S = Array.from({ length:n + (loopFirst ? 1 : 0) }, (_, i) => ({ loc:t.seq[i % n], sell:[], buy:[], vol:0, cash:0 }));
+    const n = t.seq.length;
+    const S = Array.from({ length:n + (t.closed ? 1 : 0) }, (_, i) => ({ loc:t.seq[i % n], sys:SYSOF.get(t.seq[i % n]) || 0, sell:[], buy:[], vol:0, cash:0, carry:[] }));
     for (const p of t.ev.picks){ S[p.i].buy.push(p); S[p.j].sell.push(p); }
-    let v = 0, c = 0; for (const s of S){ for (const p of s.sell){ v -= p.n * p.d.vol; c -= p.cost; } for (const p of s.buy){ v += p.n * p.d.vol; c += p.cost; } s.vol = Math.max(0, v); s.cash = Math.max(0, c); }
+    S.forEach((s, k) => { s.carry = t.ev.picks.filter(p => p.i <= k && p.j > k); s.vol = s.carry.reduce((a, p) => a + p.n * p.d.vol, 0); s.cash = s.carry.reduce((a, p) => a + p.cost, 0); });
     return S;
+  }
+  function chain(t, S){
+    const parts = S.map((s, k) => `<span class="itr-ch">${numB(k === S.length - 1 && t.closed ? '↺' : k + 1)}${esc(nameOf(s.sys))}</span>`);
+    if (RES.org && t.j0) parts.unshift(`<span class="itr-ch itr-o">${esc(nameOf(RES.org))}</span>`);
+    if (RES.loop && !t.closed && t.back) parts.push(`<span class="itr-ch itr-o">↺ ${esc(nameOf(RES.org))}</span>`);
+    return parts.join('<span class="itr-arr">›</span>');
+  }
+  function card(t, i){
+    const S = stops(t), on = keyOf(t) === SEL;
+    return `<button type="button" class="itr-card${on ? ' on' : ''}" data-rsel="${keyOf(t)}" aria-pressed="${on}"><span class="itr-rank">#${i + 1}</span><span class="itr-chain">${chain(t, S)}</span>
+      <span class="itr-kpi"><span><small>Gain</small><b class="good">${isk(t.gain)}</b></span><span><small>Jumps</small><b>${t.j}</b></span><span><small>ISK / jump</small><b class="good">${isk(t.gpj)}</b></span><span><small>Budget</small><b>${isk(t.ev.peakCash)}</b></span></span></button>`;
   }
   function render(){
     const out = $('#rtOut'); if (!RES) return;
@@ -389,42 +437,98 @@
       out.innerHTML = `<div class="empty">No trip with these limits${RES.cands ? ` (${RES.cands} items looked promising, ${RES.deals} deals hold in the real orders)` : ''}. Lower the minimum margin or the gain per unit, allow more jumps, add regions or security levels.</div>`;
       return;
     }
-    const L = sorted(), th = (k, t, tip) => `<th class="r mm-sort${CFG.sort === k ? ' on' : ''}" data-rsort="${k}" title="${esc(tip)}">${t}${CFG.sort === k ? ' ▾' : ''}</th>`;
+    const all = allSorted(), tours = all.filter(isTour).slice(0, 12), direct = all.filter(t => !isTour(t)).slice(0, 12);
+    if (!all.some(t => keyOf(t) === SEL)) SEL = keyOf(tours[0] || direct[0]);
+    const t = all.find(x => keyOf(x) === SEL);
     const orgTxt = RES.org ? `from ${esc(nameOf(RES.org))}` : 'best start';
-    let html = `<div class="mm-tabs"><span class="itr-h">${L.length} trip${L.length === 1 ? '' : 's'} · ${orgTxt}${RES.loop ? ' · back to the start' : ''}</span><span class="dim mm-at">Orders read at ${RES.at.toLocaleTimeString()} · sorted by ${SORTS[CFG.sort]}</span></div>
-      <div class="mm-tw"><table class="mm-t"><thead><tr><th>Route</th><th class="r">Stops</th>${th('j', 'Jumps', 'Gate jumps of the whole trip, in the systems allowed (from the start, and back if asked)')}<th class="r" title="Most money tied up at once">Cash</th><th class="r" title="Fullest cargo along the way">Max m³</th>${th('gain', 'Gain', 'Gain of the whole trip after the sales tax')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>`;
-    L.forEach((t, i) => {
-      const open = OPEN === i, route = t.seq.map((l, k) => `<span class="itr-r">${k ? '→ ' : ''}${sysCell(SYSOF.get(l) || 0)}</span>`).join(' ');
-      html += `<tr class="mm-row${open ? ' open' : ''}" data-ropen="${i}"><td class="itr-route">${route}${RES.loop ? ' <span class="dim">↺</span>' : ''}</td><td class="r">${t.seq.length}</td><td class="r">${t.j}</td><td class="r">${isk(t.ev.peakCash)}</td><td class="r">${fmt(t.ev.peak)}</td><td class="r good"><b>${isk(t.gain)}</b></td><td class="r good"><b>${isk(t.gpj)}</b></td></tr>`;
-      if (open) html += `<tr class="mm-sub"><td colspan="7">${detail(t, i)}</td></tr>`;
-    });
-    html += `</tbody></table></div>`;
-    out.innerHTML = html + `<p class="note">Right-click a station to set the route there. Prices move and other traders take the same orders: check them in game before you buy.${RES.fails ? ` ${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''}</p>`;
+    out.innerHTML = `<div class="itr-top"><span class="itr-h">${tours.length} tour${tours.length === 1 ? '' : 's'} · ${orgTxt}${RES.loop ? ' · back to the start' : ''}</span>
+        <span class="mm-seg itr-sort" role="group" aria-label="Sort the trips">${SORTS.map(([k, l]) => `<button type="button" data-rsort="${k}" aria-pressed="${CFG.sort === k}">${l}</button>`).join('')}</span>
+        <span class="dim mm-at">Orders read at ${RES.at.toLocaleTimeString()}</span></div>
+      ${tours.length ? `<div class="itr-cards">${tours.slice(0, MORE ? 12 : 6).map(card).join('')}</div>${tours.length > 6 ? `<button type="button" class="small itr-dbtn" data-rmore>${MORE ? '▴ Fewer tours' : `▾ ${tours.length - 6} more tour${tours.length - 6 === 1 ? '' : 's'}`}</button>` : ''}` : `<div class="empty">No tour with 3 stops or more: only direct trips below. Allow more jumps or stops, or lower the minimum margin.</div>`}
+      ${direct.length ? `<button type="button" class="small itr-dbtn" data-rdirect aria-expanded="${SHOWDIRECT}">${SHOWDIRECT ? '▾' : '▸'} Direct trips, one purchase stop and one sale stop (${direct.length})</button>${SHOWDIRECT ? `<div class="itr-cards">${direct.map((x, i) => card(x, tours.length + i)).join('')}</div>` : ''}` : ''}
+      ${t ? detail(t) : ''}
+      <p class="note">Right-click a station, or use ⌖, to set the route there. Prices move and other traders take the same orders: check them in game before you buy.${RES.fails ? ` ${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''}</p>`;
   }
-  function detail(t, ti){
-    const S = stops(t), cargo = RES.cargo;
-    let h = `<ol class="itr-stops">`;
-    if (RES.org && t.j0){ h += `<li class="itr-leg">Start in ${sysCell(RES.org)} · ${t.j0} jump${t.j0 === 1 ? '' : 's'} to the first stop</li>`; }
+  // plan de la route : les systèmes traversés (points), les arrêts numérotés, les sauts de chaque tronçon
+  function routeMap(t, S){
+    const legs = [];   // [de, vers, étiquette]
+    if (RES.org && t.j0) legs.push([RES.org, S[0].sys, 'start']);
+    for (let k = 1; k < S.length; k++) legs.push([S[k - 1].sys, S[k].sys, '']);
+    if (RES.loop && !t.closed && t.back) legs.push([S[S.length - 1].sys, RES.org, 'back']);
+    const paths = legs.map(([a, b, kind]) => ({ kind, p:pathOf(a, b) })), pts = new Set();
+    for (const l of paths) for (const s of l.p) if (IDX.has(s)) pts.add(s);
+    if (!pts.size) return '';
+    const xs = [...pts].map(s => G.x[IDX.get(s)]), ys = [...pts].map(s => G.y[IDX.get(s)]);
+    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const span = Math.max(x1 - x0, y1 - y0, 40), W = 520, H = 300, pad = 34, k = Math.min((W - 2 * pad) / Math.max(x1 - x0, span * 0.35), (H - 2 * pad) / Math.max(y1 - y0, span * 0.35));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const P = s => { const i = IDX.get(s); return [W / 2 + (G.x[i] - cx) * k, H / 2 + (G.y[i] - cy) * k]; };
+    let svg = '';
+    paths.forEach((l, n) => {
+      const pp = l.p.filter(s => IDX.has(s)).map(P); if (pp.length < 2) return;
+      svg += `<polyline points="${pp.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" class="itr-leg-l${l.kind ? ' itr-' + l.kind : ''}"/>`;
+      for (const s of l.p.slice(1, -1)) if (IDX.has(s)){ const [x, y] = P(s); svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="${secColor(secOf(s))}"><title>${esc(nameOf(s))} ${secTxt(secOf(s))}</title></circle>`; }
+      const m = pp[Math.floor(pp.length / 2)], jn = l.p.length - 1;
+      if (jn) svg += `<text x="${(m[0] + 6).toFixed(1)}" y="${(m[1] - 6).toFixed(1)}" class="itr-jl">${jn} j</text>`;
+    });
+    if (RES.org && (t.j0 || (RES.loop && !t.closed && t.back))){ const [x, y] = P(RES.org); svg += `<rect x="${(x - 6).toFixed(1)}" y="${(y - 6).toFixed(1)}" width="12" height="12" class="itr-om"/><text x="${(x + 10).toFixed(1)}" y="${(y + 4).toFixed(1)}" class="itr-sl">${esc(nameOf(RES.org))}</text>`; }
+    const placed = new Map();
+    S.forEach((s, n) => {
+      if (!IDX.has(s.sys)) return;
+      const [x, y] = P(s.sys), lab = n === S.length - 1 && t.closed ? null : String(n + 1), pk = s.sys;
+      const prev = placed.get(pk) || []; if (lab) prev.push(lab); placed.set(pk, prev);
+    });
+    for (const [sy, labs] of placed){ const [x, y] = P(sy);
+      svg += `<g class="itr-stop-m" data-sys="${sy}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" class="itr-sn">${labs.join(',') || '↺'}</text><text x="${(x + 15).toFixed(1)}" y="${(y + 4).toFixed(1)}" class="itr-sl">${esc(nameOf(sy))}</text><title>${esc(nameOf(sy))}: right-click to set the route</title></g>`; }
+    return `<svg class="itr-map" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of the route">${svg}</svg>`;
+  }
+  const pathTxt = (a, b) => { const p = pathOf(a, b).map(nameOf); return p.length <= 6 ? p.join(' › ') : [...p.slice(0, 3), '…', ...p.slice(-2)].join(' › '); };
+  function detail(t){
+    const S = stops(t), cargo = RES.cargo, lbl = k => k === S.length - 1 && t.closed ? '↺' : k + 1;
+    let h = `<section class="itr-det"><div class="mm-tot"><div class="mm-tl">${chain(t, S)} <button type="button" class="small" data-rcopyall>Copy the itinerary</button></div>
+      <span><small>Gain</small><b class="good">${isk(t.gain)}</b></span><span><small>Jumps</small><b>${t.j}</b></span><span><small>ISK / jump</small><b class="good">${isk(t.gpj)}</b></span>
+      <span><small>Budget needed</small><b>${isk(t.ev.peakCash)}</b></span><span><small>Fullest cargo</small><b>${fmtV(t.ev.peak)} m³${cargo !== Infinity ? ` <i class="dim">(${Math.round(t.ev.peak / cargo * 100)} %)</i>` : ''}</b></span><span><small>Margin</small><b>${t.ev.cost ? (t.gain / t.ev.cost * 100).toFixed(0) + ' %' : '-'}</b></span></div>
+      <div class="itr-body"><div class="itr-mapw">${routeMap(t, S)}<p class="dim itr-legend">Numbers: the stops, in order. Dots: the systems you fly through. <i>N j</i>: jumps of each leg.</p></div><ol class="itr-steps">`;
+    if (RES.org && t.j0) h += `<li class="itr-go"><span class="itr-o">Start</span> ${sysCell(RES.org)} <span class="itr-gl">▼ ${t.j0} jump${t.j0 === 1 ? '' : 's'}, empty · ${esc(pathTxt(RES.org, S[0].sys))}</span></li>`;
     S.forEach((s, k) => {
-      const sy = SYSOF.get(s.loc) || 0;
-      h += `<li class="itr-stop"><div class="itr-sh"><b class="itr-n">${k + 1}</b>${locCell(s.loc, sy)}${s.buy.length ? `<button type="button" class="small" data-rcopy="${ti}:${k}" title="Multibuy list of what to buy here">Copy the shopping list</button>` : ''}</div>`;
-      if (s.sell.length) h += `<div class="itr-l"><span class="itr-k itr-sell">Sell</span><table class="mm-t mm-in"><tbody>${s.sell.map(p => `<tr><td>${itemCell(p.d)}</td><td class="r">${fmt(p.n)}</td><td class="r">${isk(p.rev / p.n)} each</td><td class="r">${isk(p.rev)}</td><td class="r good">+${isk(p.gain)}</td></tr>`).join('')}</tbody></table></div>`;
-      if (s.buy.length) h += `<div class="itr-l"><span class="itr-k itr-buy">Buy</span><table class="mm-t mm-in"><tbody>${s.buy.map(p => `<tr><td>${itemCell(p.d)}</td><td class="r">${fmt(p.n)}<small>${fmt(p.n * p.d.vol)} m³</small></td><td class="r">${isk(p.cost / p.n)} each</td><td class="r">${isk(p.cost)}</td><td class="dim">sell at stop ${p.j + 1}</td></tr>`).join('')}</tbody></table></div>`;
-      if (k < S.length - 1){ const lj = jumps(sy, SYSOF.get(S[k + 1].loc) || 0);
-        h += `<li class="itr-leg">↓ ${lj == null ? '?' : lj} jump${lj === 1 ? '' : 's'} · cargo ${fmt(s.vol)} m³${cargo !== Infinity ? ` (${Math.round(s.vol / cargo * 100)} %)` : ''} · ${isk(s.cash)} ISK in goods</li>`; }
+      const n = locName(s.loc);
+      h += `<li class="itr-stop"><div class="itr-sh">${numB(lbl(k))}<span class="mm-loc" data-sys="${s.sys}" title="${esc(n)}&#10;Right-click: set destination"><b>${esc(shortSt(n))}</b><small>${esc(n)}</small></span>${sysCell(s.sys)}<button type="button" class="small itr-dest" data-rdest="${s.sys}" title="Set the route to ${esc(nameOf(s.sys))}">⌖</button></div>`;
+      if (s.sell.length) h += `<div class="itr-act itr-sell"><span class="itr-k">Sell</span><ul>${s.sell.map(p => `<li>${itemCell(p.d)}<span class="itr-q">× ${fmt(p.n)}</span><span class="itr-v">${isk(p.rev)}</span><span class="itr-v good">+${isk(p.gain)}</span><span class="itr-from">bought at ${numB(p.i + 1, 'sm')}</span></li>`).join('')}</ul></div>`;
+      if (s.buy.length) h += `<div class="itr-act itr-buy"><span class="itr-k">Buy</span><ul>${s.buy.map(p => `<li>${itemCell(p.d)}<span class="itr-q">× ${fmt(p.n)}</span><span class="itr-v">${isk(p.cost)}</span><span class="itr-v dim">${isk(p.cost / p.n)} each</span><span class="itr-from">sell at ${numB(lbl(p.j), 'sm')}</span></li>`).join('')}</ul><button type="button" class="small" data-rcopy="${k}">Copy the shopping list</button></div>`;
       h += `</li>`;
+      if (k < S.length - 1){
+        const nx = S[k + 1], lj = jumps(s.sys, nx.sys), pct = cargo !== Infinity ? Math.min(100, Math.round(s.vol / cargo * 100)) : 0;
+        h += `<li class="itr-go"><span class="itr-gl">▼ ${lj == null ? '?' : lj} jump${lj === 1 ? '' : 's'} to ${numB(lbl(k + 1), 'sm')} · ${esc(pathTxt(s.sys, nx.sys))}</span>
+          <span class="itr-cargo"><span class="itr-bar"><i style="width:${pct}%"></i></span>${fmtV(s.vol)} m³${cargo !== Infinity ? ` (${pct} %)` : ''} · ${isk(s.cash)} ISK of goods${s.carry.length ? ` · ${s.carry.length} item${s.carry.length === 1 ? '' : 's'} on board` : ' · empty'}</span></li>`;
+      }
     });
-    if (RES.loop && !t.closed) h += `<li class="itr-leg">↺ ${t.back} jump${t.back === 1 ? '' : 's'} back to ${sysCell(RES.org)}</li>`;
-    return h + `</ol><div class="mm-tot"><span><small>Gain</small><b class="good">${isk(t.gain)}</b></span><span><small>Bought in all</small><b>${isk(t.ev.cost)}</b></span><span><small>Jumps</small><b>${t.j}</b></span><span><small>ISK / jump</small><b class="good">${isk(t.gpj)}</b></span><span><small>Margin</small><b>${t.ev.cost ? (t.gain / t.ev.cost * 100).toFixed(0) + ' %' : '-'}</b></span></div>`;
+    if (RES.loop && !t.closed && t.back) h += `<li class="itr-go"><span class="itr-gl">▼ ${t.back} jump${t.back === 1 ? '' : 's'} back to ${sysCell(RES.org)}, empty · ${esc(pathTxt(S[S.length - 1].sys, RES.org))}</span></li>`;
+    return h + `</ol></div></section>`;
   }
+  function itinerary(t){
+    const S = stops(t), lbl = k => k === S.length - 1 && t.closed ? 'Back' : String(k + 1), L = [`ISK road trip: ${isk(t.gain)} gain, ${t.j} jumps, ${isk(t.gpj)} per jump`];
+    if (RES.org && t.j0) L.push(`Start: ${nameOf(RES.org)}, ${t.j0} jumps to stop 1`);
+    S.forEach((s, k) => {
+      L.push('', `${lbl(k)}. ${locName(s.loc)} (${nameOf(s.sys)})`);
+      for (const p of s.sell) L.push(`   Sell ${p.d.name} x ${p.n}`);
+      for (const p of s.buy) L.push(`   Buy ${p.d.name} x ${p.n} (sell at ${lbl(p.j)})`);
+      if (k < S.length - 1) L.push(`   then ${jumps(s.sys, S[k + 1].sys)} jumps`);
+    });
+    if (RES.loop && !t.closed && t.back) L.push('', `Back to ${nameOf(RES.org)}: ${t.back} jumps`);
+    return L.join('\n');
+  }
+  const copy = (txt, msg) => navigator.clipboard.writeText(txt).then(() => toast(msg), () => toast('Copy not allowed', true));
   $('#rtGo').addEventListener('click', go);
   $('#rtOut').addEventListener('click', e => {
-    const s = e.target.closest('[data-rsort]'); if (s){ CFG.sort = s.dataset.rsort; saveCfg(); OPEN = -1; render(); return; }
-    const c = e.target.closest('[data-rcopy]');
-    if (c){ const [ti, k] = c.dataset.rcopy.split(':').map(Number), t = sorted()[ti]; if (!t) return; const S = stops(t)[k];
-      navigator.clipboard.writeText(S.buy.map(p => `${p.d.name} ${p.n}`).join('\n')).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true)); return; }
-    if (e.target.closest('.mm-sub')) return;
-    const r = e.target.closest('[data-ropen]'); if (r){ const i = Number(r.dataset.ropen); OPEN = OPEN === i ? -1 : i; render(); }
+    const s = e.target.closest('[data-rsort]'); if (s){ CFG.sort = s.dataset.rsort; saveCfg(); render(); return; }
+    const t = () => RES && RES.trips.find(x => keyOf(x) === SEL);
+    const c = e.target.closest('[data-rcopy]'); if (c){ const x = t(); if (x) copy(stops(x)[Number(c.dataset.rcopy)].buy.map(p => `${p.d.name} ${p.n}`).join('\n'), 'Shopping list copied'); return; }
+    if (e.target.closest('[data-rcopyall]')){ const x = t(); if (x) copy(itinerary(x), 'Itinerary copied'); return; }
+    if (e.target.closest('[data-rmore]')){ MORE = !MORE; render(); return; }
+    if (e.target.closest('[data-rdirect]')){ SHOWDIRECT = !SHOWDIRECT; render(); return; }
+    const d = e.target.closest('[data-rdest]');
+    if (d){ const b = B(), sy = Number(d.dataset.rdest), r = d.getBoundingClientRect(); if (b && b.nodeMenu && sy) b.nodeMenu(String(sy), r.left, r.bottom, nameOf(sy)); return; }
+    const k = e.target.closest('[data-rsel]'); if (k){ SEL = k.dataset.rsel; render(); $('#rtOut .itr-det')?.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
   });
   $('#rtOut').addEventListener('contextmenu', e => {
     const l = e.target.closest('[data-sys]'); if (!l) return;

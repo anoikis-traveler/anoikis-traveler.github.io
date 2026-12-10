@@ -141,7 +141,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Fenêtre `[data-wid="roadtrip"]` de la carte (en anglais), `?open=roadtrip`. Réglages dans `localStorage` `anoikis.roadtrip`. Classes CSS `itr-*` (les `rt-*` sont au widget de route de la galaxie) + classes `.mm-*` de Market margins.
 - « Tournée des popottes » : mêmes étapes que Market margins pour les affaires (Fuzzwork → carnets ESI, stations NPC seulement, `match()`/`fit()`), 200 objets, 10 couples de stations par objet.
 - Puis recherche en faisceau (`planTrips()`, largeur 30, jusqu'à « Max stops ») : on ajoute une station à la fois ; `evalSeq()` remplit la tournée par gain au m³, un objet occupe la soute et l'argent de l'arrêt d'achat à l'arrêt de vente (tronçon par tronçon).
-  Arrêts inutiles retirés à la fin. Limites : sauts par tronçon (`maxLeg`) et sur toute la tournée (`maxJ`, départ et retour compris).
+  Arrêts inutiles retirés, puis pour chaque ensemble de stations le meilleur ordre (toutes les permutations jusqu'à 6-7 arrêts, plus d'ISK par saut ; une seule tournée par ensemble).
+  Limite : sauts de toute la tournée (`maxJ`, départ et retour compris ; plus de limite par tronçon).
+- Affichage : cartes des tournées (6, puis « more »), tournées à 2 arrêts rangées à part (« Direct trips »). La tournée choisie : bilan, plan SVG de la route
+  (`routeMap()`, chemins par les portes `pathOf()`, coordonnées `G.x/G.y`, arrêts numérotés) et étapes (Sell / Buy avec « bought at » / « sell at » n°, tronçons : sauts, systèmes traversés, soute, objets à bord),
+  bouton ⌖ (menu Set destination), Copy the shopping list par arrêt, Copy the itinerary.
 - Départ : n'importe où, un système tapé, ou « Start from where I am » (`AnoikisBridge.me()`). « Come back to the start » : si la tournée part d'une station du système de départ (ou de n'importe où), elle y revient et y revend (`closed`).
 
 ## Buy to reprocess (`v3/buy-to-reprocess/`, code dans `v3/appraisal/app.js` `tabBuyRep()`, 10/12/2026)
