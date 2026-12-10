@@ -714,6 +714,7 @@ header.hud a.discord svg{width:17px;height:17px}
 </style>
 <link rel="stylesheet" href="asset-route.css?v=3">
 <link rel="stylesheet" href="market-widget.css?v=6">
+<link rel="stylesheet" href="roadtrip-widget.css?v=2">
 <style>
 /* ---------- Widget WH residents ---------- */
 .rw-form{display:flex}
@@ -1179,6 +1180,7 @@ body::after{bottom:var(--ads-clearance,0px)}
         </div>
         <div class="tool-group" role="group" aria-label="ISK"><h2>ISK</h2>
 <button type="button" data-window="margins" aria-expanded="false" title="Items to buy in one station and sell in another, region by region: margin, gain per jump">Market margins</button>
+<button type="button" data-window="roadtrip" aria-expanded="false" title="ISK road trip: a trading tour through several stations, selling and buying at each stop, within your cargo and budget">ISK road trip</button>
 <button type="button" class="fsbtn" id="btnBuyRep" data-fs="fsBuyRep" aria-pressed="false" title="Buy to reprocess: items worth more as minerals with your character's skills, where to sell the minerals, compared with the 5 hubs (full screen)">Buy to reprocess</button>
         </div>
         <div class="tool-group" role="group" aria-label="Tools"><h2>Tools</h2>
@@ -1348,6 +1350,10 @@ body::after{bottom:var(--ads-clearance,0px)}
       <section class="widget" data-wid="margins">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Market margins panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">17</span><h2>Market margins</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Market margins panel"><span class="chev">▾</span></button></div>
         <div class="w-body mm"></div>
+      </section>
+      <section class="widget" data-wid="roadtrip">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the ISK road trip panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">20</span><h2>ISK road trip</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the ISK road trip panel"><span class="chev">▾</span></button></div>
+        <div class="w-body rt"></div>
       </section>
       <section class="widget" data-wid="assets">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Asset route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">10</span><h2>Asset route</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Asset route panel"><span class="chev">▾</span></button></div>
@@ -1608,7 +1614,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=4"></script>
+<script src="map-util.js?v=5"></script>
 <script src="map-sync.js?v=1"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
@@ -1980,6 +1986,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="intel-widget.js?v=9"></script>
 <script src="asset-route-widget.js?v=8"></script>
 <script src="market-widget.js?v=4"></script>
+<script src="roadtrip-widget.js?v=3"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){
@@ -2090,7 +2097,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       load(); new MutationObserver(load).observe(card, { attributes:true, attributeFilter:['class'] });
 
     } }
-  if (OPEN[o] || o === 'margins'){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); if (OPEN[o]) show(OPEN[o]); else document.querySelector('#toolMenu [data-window="margins"]')?.click(); }   // margins : fenêtre Market margins (section ISK du dock)
+  if (OPEN[o] || o === 'margins' || o === 'roadtrip'){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); if (OPEN[o]) show(OPEN[o]); else document.querySelector(`#toolMenu [data-window="${o}"]`)?.click(); }   // margins : fenêtre Market margins (section ISK du dock)
 })();
 </script>
 </body>

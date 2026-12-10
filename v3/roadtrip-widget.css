@@ -1,0 +1,22 @@
+/* Anoikis Traveler · ISK road trip (v3/roadtrip-widget.js), section ISK du dock ; reprend les classes .mm-* de market-widget.css */
+#widgetWindows > [data-wid="roadtrip"]{--widget-preferred:1180px}
+#widgetWindows > [data-wid="roadtrip"].window-open{height:var(--widget-height,90%)}
+#widgetWindows > [data-wid="roadtrip"] .w-body{flex:1}
+.rt{display:grid!important;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:900px){.rt{grid-template-columns:minmax(0,1fr)}}
+.rt .mm-form input:disabled{opacity:.45}
+.itr-h{padding:6px 12px 6px 0;color:var(--accent);font-size:12px}
+.itr-route{line-height:1.6}
+.itr-r{white-space:nowrap}
+.itr-stops{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
+.itr-stop{border:1px solid var(--line);border-left:3px solid var(--accent);padding:5px 8px;background:rgba(10,17,32,.6)}
+.itr-sh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.itr-sh .mm-loc{flex:1;min-width:140px}
+.itr-sh button{clip-path:none;padding:1px 7px;font-size:10.5px}
+.itr-n{font-family:var(--mono);font-weight:500;color:#141414;background:var(--accent);min-width:20px;text-align:center;padding:1px 4px}
+.itr-l{display:flex;gap:8px;align-items:flex-start;margin-top:4px}
+.itr-l .mm-in{margin:0;flex:1}
+.itr-k{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;padding:2px 5px;border:1px solid;min-width:34px;text-align:center;margin-top:3px}
+.itr-sell{color:var(--ok,#5fd68a)}
+.itr-buy{color:var(--hud)}
+.itr-leg{font-family:var(--mono);font-size:10.5px;color:var(--dim);padding:2px 0 2px 14px}
