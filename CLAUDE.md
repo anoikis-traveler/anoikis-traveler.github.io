@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=34`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=35`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -137,6 +137,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   par recherche, arrêt si la limite d'erreurs d'ESI tombe sous 20. Pont de la carte : `AnoikisBridge.esiRaw(charId, path)` (réponse brute) et `chars()[].st`.
 - Clic droit sur une station : `AnoikisBridge.nodeMenu()` (menu Set destination de la carte, modes de route habituels, Add waypoint).
 
+## Prix d'achat max (`v3/max-buy/`, code dans `v3/appraisal/app.js` `tabMaxBuy()`, refait le 10/12/2026)
+- Tableau de **tous les objets recyclables** (modules, vaisseaux, munitions, minerai… : `appraisal/data/materials.json`). On choisit le **gain minimum** (`MX.margin`, %) :
+  prix max = valeur de ce qui sort × (1 − taxe de vente − courtage si vente par ordres − taxe de recyclage) ÷ (1 + gain) (`mxCalc()`).
+- Ce qui sort est estimé dans les 5 hubs (`MX_HUBS` : Jita, Amarr, Dodixie, Rens, Hek ; Fuzzwork, 5 % du carnet, relu toutes les 15 min) ; boutons pour cocher les hubs (`MX.hubs`), le meilleur coché donne le prix max.
+- Réglages propres à la page (`localStorage` `appr.maxbuy`) : vente aux ordres d'achat ou par ordres de vente, taxes (reprises des compétences du perso choisi), rendement de base de la station (perso) ou rendements manuels (`S.yieldOre`, `S.yieldScrap`).
+- Clic sur une ligne : détail (`mxDetail()`) de ce qui sort d'une unité, sa valeur par hub, taxes, gain. L'explorateur de région (persos du propriétaire) est inchangé.
+- Textes traduits dans `v3/i18n.js` (bloc « Max buy price, rebuilt »).
+
 ## Buy to reprocess (`v3/buy-to-reprocess/`, code dans `v3/appraisal/app.js` `tabBuyRep()`, 10/12/2026)
 - Aussi dans la section ISK du dock de la v3 : bouton plein écran `#btnBuyRep` → cadre `#fsBuyRep` (`buy-to-reprocess/?embed=1&v=`).
 - Rendement selon les compétences du perso choisi (lues via la connexion de la page Fitting), taxes de vente et de recyclage.
@@ -185,7 +193,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.15 du 10/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.16 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -241,5 +249,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 10/12/2026 : `test` fusionnée dans `main` (script de la carte v3 découpé en `v3/map-*.js`, route des assets : la page utilise le code du widget, noms des systèmes corrigés dans `galaxy-data.js`). Rien en attente.
 - 10/12/2026 : outil ISK road trip (tournée commerciale, menu ISK) essayé sur `test` puis retiré à la demande du propriétaire (commits 22825ed, eef65a0, cfad7d1 annulés, le code reste dans l'historique).
 - 10/12/2026 : outil Ship production (Orca, freighters, Bowhead : acheter ou construire, prix max, `v3/ship-build/`) essayé sur `test` puis retiré à la demande du propriétaire (commit 3566fcf annulé, le code reste dans l'historique).
+
+- 10/12/2026 : sur `test` : prix d'achat max refait (tous les objets recyclables, gain minimum, 5 hubs, détail du calcul) (3.0.16).
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

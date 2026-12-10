@@ -414,6 +414,7 @@ async function loadChar(id){
     CH = { id:Number(id), name, sk, imp };
     st.innerHTML = `Skills applied: ore yield up to <b>${yieldOreDefault().toFixed(1)} %</b>, scrapmetal <b>${yieldFor(-1).toFixed(1)} %</b>, sales tax <b>${chTax()} %</b> (Accounting ${lvl(SK.acc)}), broker fee <b>${chBroker()} %</b> (Broker Relations ${lvl(SK.broker)}, without standings).`;
     BR.tax = chTax(); BR.broker = chBroker(); store.set('appr.buyrep', BR);
+    MX.tax = BR.tax; MX.broker = BR.broker; store.set('appr.maxbuy', MX);
     if (mapT) useDock(mapT); else $('#dockSt').innerHTML = `<span class="warn">⚠ Where ${esc(name)} is docked is unknown: log ${esc(name)} in on the <a href="../" target="_blank" rel="noopener">map</a> too, or type the station's system below.</span>`;
   }catch(e){ st.innerHTML = '<span class="bad">Could not read the skills.</span>'; }
   afterChar();
@@ -986,45 +987,92 @@ async function bulkPreselect(hub, cand, say){
     return rows.sort((a, b) => b.score - a.score).map(x => x.id);
   }catch(e){ return null; }
 }
-/* Max buy prices: for every reprocessable item of the market, the most you can pay per unit and still make your margin
-   once it is reprocessed and its minerals are sold in Jita 4-4 or Amarr VIII (taxes, reprocessing tax and your yields included) */
-const MX = Object.assign({ margin:10, mg:0, q:'', min:0, sort:'best', cmp:false, n:200 }, store.get('appr.maxbuy', {}));
-let mxData = null;   // { key, mp:{ jita:{}, amarr:{} }, here:{} }
+/* Max buy price: every item that can be reprocessed (modules, ships, charges, ore, salvage…). For each one, the most to pay per unit
+   so that reprocessing it and selling what comes out (minerals, and parts for some items) brings at least the gain wanted:
+   max price = value of what comes out × (1 − sales tax − broker fee − reprocessing tax) ÷ (1 + gain).
+   What comes out is priced in each of the 5 trade hubs (first 5 % of the order books); the best hub ticked sets the max price. */
+const MX_HUBS = [['jita', 'Jita', 60003760, 10000002], ['amarr', 'Amarr', 60008494, 10000043], ['dodixie', 'Dodixie', 60011866, 10000032], ['rens', 'Rens', 60004588, 10000030], ['hek', 'Hek', 60005686, 10000042]];
+const MX = (() => { const br = store.get('appr.buyrep', {});
+  const m = Object.assign({ margin:10, mg:0, q:'', min:0, sort:'best', cmp:false, n:200, hubs:MX_HUBS.map(h => h[0]), sellTo:'buy',
+    tax:br.tax ?? 3.6, broker:br.broker ?? 1.5, rtax:br.rtax ?? 5 }, store.get('appr.maxbuy', {}));
+  if (!Array.isArray(m.hubs) || !m.hubs.length) m.hubs = MX_HUBS.map(h => h[0]);
+  return m; })();
+let mxData = null;   // { key, mp:{ jita:{ type:{ sell, buy } }, … }, here, hereKey, at }
+const mxOpen = new Set();   // items whose detail is unfolded
 async function mxPrices(say){
   const mins = [...new Set(Object.values(MATS).flatMap(l => l.map(m => m[0])))];
   const key = mins.length + ':' + Math.floor(Date.now() / 900000);
   if (mxData && mxData.key === key) return mxData;
-  say('Mineral prices in Jita…'); const jita = await bulkPrices({ k:'xj', only:true, station:60003760, region:10000002 }, mins);
-  say('Mineral prices in Amarr…'); const amarr = await bulkPrices({ k:'xa', only:true, station:60008494, region:10000043 }, mins);
-  say('Mineral prices in Dodixie…'); const dodixie = await bulkPrices({ k:'xd', only:true, station:60011866, region:10000032 }, mins);
-  return mxData = { key, mp:{ jita, amarr, dodixie }, here:null, hereKey:'', at:Date.now() };
+  const mp = {};
+  for (const [k, n, station, region] of MX_HUBS){ say(`Prices of what comes out, in ${n}…`); mp[k] = await bulkPrices({ k:'x' + k, only:true, station, region }, mins); }
+  return mxData = { key, mp, here:null, hereKey:'', at:Date.now() };
+}
+const mxKeep = () => Math.max(0, 1 - MX.tax / 100 - (MX.sellTo === 'sell' ? MX.broker / 100 : 0) - MX.rtax / 100);
+const mxHubs = () => MX_HUBS.filter(h => MX.hubs.includes(h[0]));
+const mxPx = (k, m) => { const mm = mxData.mp[k][m] || {}; return (MX.sellTo === 'sell' ? mm.sell : mm.buy) || 0; };
+// one unit: what comes out (batches of `por` units are reprocessed, each output rounded down per batch), its value in each hub, the max price
+function mxCalc(id){
+  const it = T.byId.get(id), por = it.por || 1, y = yieldFor(id) / 100, keep = mxKeep(), out = [], gross = {}, max = {};
+  for (const [m, qn] of MATS[id]){ const q = Math.floor(qn * y); if (q > 0) out.push([m, q / por]); }
+  for (const [k] of MX_HUBS){ let g = 0; for (const [m, q] of out) g += q * mxPx(k, m); gross[k] = g; max[k] = g * keep / (1 + MX.margin / 100); }
+  return { it, por, y, out, gross, max };
 }
 function mxRows(){
-  const keepRate = 1 - BR.tax / 100 - (BR.sellTo === 'sell' ? BR.broker / 100 : 0) - BR.rtax / 100, q = MX.q.toLowerCase(), out = [];
-  for (const k of Object.keys(MATS)){ const id = Number(k), it = T.byId.get(id); if (!it || !it.mg || !t12ok(id) || !inMG(it, MX.mg) || (q && !it.name.toLowerCase().includes(q))) continue;
-    const por = it.por || 1, y = yieldFor(id) / 100, v = {};
-    for (const d of ['jita', 'amarr', 'dodixie']){ const mp = mxData.mp[d]; let per = 0;
-      for (const [m, qn] of MATS[id]){ const mm = mp[m] || {}; per += Math.floor(qn * y) * ((BR.sellTo === 'sell' ? mm.sell : mm.buy) || 0); }
-      v[d] = per / por * keepRate / (1 + MX.margin / 100); }   // net per unit, then the price that leaves the margin
-    const best = Math.max(v.jita, v.amarr, v.dodixie); if (!(best > 0) || best < MX.min) continue;
+  const q = MX.q.toLowerCase(), hubs = mxHubs(), out = [];
+  if (!hubs.length) return out;
+  for (const k of Object.keys(MATS)){ const id = Number(k), it = T.byId.get(id);
+    if (!it || !it.mg || !t12ok(id) || !inMG(it, MX.mg) || (q && !it.name.toLowerCase().includes(q))) continue;
+    const c = mxCalc(id); let best = 0, at = '';
+    for (const [hk1, n] of hubs) if (c.max[hk1] > best){ best = c.max[hk1]; at = n; }
+    if (!(best > 0) || best < MX.min) continue;
     const here = mxData.here && mxData.here[id] ? mxData.here[id].sell : 0;
-    out.push({ id, it, jita:v.jita, amarr:v.amarr, dodixie:v.dodixie, best, at:best === v.jita ? 'Jita' : best === v.amarr ? 'Amarr' : 'Dodixie', here, ok:here > 0 && here <= best }); }
-  const sorters = { best:(a, b) => b.best - a.best, name:(a, b) => a.it.name.localeCompare(b.it.name), jita:(a, b) => b.jita - a.jita, amarr:(a, b) => b.amarr - a.amarr, dodixie:(a, b) => b.dodixie - a.dodixie, here:(a, b) => (b.ok - a.ok) || ((b.best - b.here) / (b.here || 1) - (a.best - a.here) / (a.here || 1)) };
-  return out.sort(sorters[MX.sort] || sorters.best);
+    out.push({ id, it, max:c.max, best, at, y:c.y, here, ok:here > 0 && here <= best });
+  }
+  const sorters = { best:(a, b) => b.best - a.best, name:(a, b) => a.it.name.localeCompare(b.it.name), yield:(a, b) => b.y - a.y || b.best - a.best,
+    here:(a, b) => (b.ok - a.ok) || ((b.best - b.here) / (b.here || 1) - (a.best - a.here) / (a.here || 1)) };
+  const s = sorters[MX.sort] || (MX_HUBS.some(h => h[0] === MX.sort) ? (a, b) => (b.max[MX.sort] || 0) - (a.max[MX.sort] || 0) : sorters.best);
+  return out.sort(s);
+}
+// the detail of one item: what comes out of one unit, its value in each hub, taxes, gain, max price
+function mxDetail(id){
+  const c = mxCalc(id), hubs = mxHubs(), keep = mxKeep(), best = Math.max(...hubs.map(h => c.max[h[0]]));
+  const qty = q => q >= 100 ? fmt(Math.round(q)) : (+q.toFixed(q < 1 ? 3 : 2)).toLocaleString('en-US');
+  const cell = (k, m, q) => { const p = mxPx(k, m); return p ? `${fmtU(q * p)}<small style="display:block;color:var(--dim)">${fmtU(p)} / u</small>` : '<span class="dim">—</span>'; };
+  const taxes = `${MX.tax} % sales tax${MX.sellTo === 'sell' ? ` + ${MX.broker} % broker fee` : ''} + ${MX.rtax} % reprocessing tax`;
+  return `<div class="mxd">
+    <p class="dim" style="margin:0 0 6px"><span>Per unit, reprocessed at</span> <b>${(c.y * 100).toFixed(1)} %</b>${c.por > 1 ? ` <span>(reprocessed by batches of</span> ${c.por}<span>)</span>` : ''}</p>
+    <table class="mxdt"><thead><tr><th>What comes out</th><th class="r">Quantity</th>${hubs.map(h => `<th class="r">${h[1]}</th>`).join('')}</tr></thead><tbody>
+    ${c.out.map(([m, q]) => `<tr><td>${esc((T.byId.get(m) || {}).name || 'type ' + m)}</td><td class="r num">${qty(q)}</td>${hubs.map(h => `<td class="r num">${cell(h[0], m, q)}</td>`).join('')}</tr>`).join('')}
+    <tr class="sum"><td>Value</td><td></td>${hubs.map(h => `<td class="r num">${fmtU(c.gross[h[0]])}</td>`).join('')}</tr>
+    <tr><td><span>After taxes</span> <small class="dim">(${taxes})</small></td><td class="r num dim">× ${keep.toFixed(3)}</td>${hubs.map(h => `<td class="r num">${fmtU(c.gross[h[0]] * keep)}</td>`).join('')}</tr>
+    <tr class="sum"><td><span>Max buy price</span> <small class="dim">(<span>gain</span> ${MX.margin} %)</small></td><td class="r num dim">÷ ${(1 + MX.margin / 100).toFixed(2)}</td>${hubs.map(h => `<td class="r num"${c.max[h[0]] === best ? ' style="color:var(--ok)"' : ''}><b>${fmtU(c.max[h[0]])}</b></td>`).join('')}</tr>
+    </tbody></table></div>`;
 }
 function tabMaxBuy(box){
   if (!MATS || !MG || !META){ box.innerHTML = '<div class="panel dim">Loading reprocessing data…</div>'; Promise.all([loadMats(), loadMG(), loadMeta()]).then(() => tabMaxBuy(box)); return; }
   const hub = HUBS.find(h => h.k === S.hub && !h.disabled) || HUBS.find(h => !h.disabled);
-  const cats = [...new Set(Object.keys(MATS).map(id => T.byId.get(Number(id))).filter(Boolean).map(catOf))].sort();
+  const num = (id, v, step, title = '') => `<input id="${id}" type="number" step="${step}" min="0" value="${v}"${title ? ` title="${title}"` : ''}>`;
   box.innerHTML = `<div class="panel"><h3>Max buy prices</h3>
-    ${CH ? '' : `<div class="warnbox" style="margin:0 0 8px">⚠ No character chosen: the yields are your own figures (ore ${S.yieldOre} %, other items ${S.yieldScrap} %). Choose your character at the top left so its skills set them.</div>`}
-    <p class="dim" style="margin:0 0 8px">For every reprocessable item of the market: the most you can pay per unit to keep your margin once it is reprocessed ${CH ? `with the skills of <b>${esc(CH.name)}</b>` : ''} and its minerals sold in Jita 4-4, Amarr VIII or Dodixie IX (${BR.sellTo === 'sell' ? 'with sell orders' : 'to buy orders'}), after ${BR.tax} % sales tax${BR.sellTo === 'sell' ? `, ${BR.broker} % broker fee` : ''} and ${BR.rtax} % reprocessing tax (same settings as the Buy to reprocess page). Mineral prices: the first 5 % of each order book; hauling not counted.</p>
+    <p class="dim" style="margin:0 0 8px">Every item that can be reprocessed: modules, ships, charges, ore, salvage… Choose the minimum gain you want: for each item, the most you can pay per unit so that reprocessing it and selling what comes out brings at least that gain, taxes included. Click an item to see the detail.</p>
     <div class="formrow">
-      <label>Margin wanted (%) <input id="mxM" type="number" step="1" min="0" value="${MX.margin}"></label>
+      <label><b style="color:var(--accent)">Minimum gain (%)</b> ${num('mxM', MX.margin, 1)}</label>
       <label>Name contains <input id="mxQ" value="${esc(MX.q)}" placeholder="optional"></label>
-      <label title="Hide items worth less than this per unit">Max price at least (ISK) <input id="mxMin" type="number" step="1" min="0" value="${MX.min}"></label>
+      <label title="Hide items worth less than this per unit">Max price at least (ISK) ${num('mxMin', MX.min, 1)}</label>
     </div>
-    ${t12Btn()} <label class="dim" style="display:inline-flex;gap:6px;align-items:center;margin:4px 0 4px 8px"><input type="checkbox" id="mxCmp"${MX.cmp ? ' checked' : ''}> Compare with the sell prices of ${esc(hub.short || hub.name)}${hub.whole || scopeOf(hub) !== 'station' ? ` (${hub.whole ? 'whole region' : scopeOf(hub) === 'jumps' ? jumpsN() + ' jumps' : 'its ' + scopeOf(hub)})` : ''}</label>
+    <div class="formrow">
+      <label>What comes out is sold <select id="mxTo"><option value="buy"${MX.sellTo === 'buy' ? ' selected' : ''}>at once, to buy orders</option><option value="sell"${MX.sellTo === 'sell' ? ' selected' : ''}>with sell orders (+ broker fee)</option></select></label>
+      <label>Sales tax (%) ${num('mxTax', MX.tax, 0.1)}</label>
+      ${MX.sellTo === 'sell' ? `<label>Broker fee (%) ${num('mxBroker', MX.broker, 0.1)}</label>` : ''}
+      <label title="Taken by the station or structure on the value of what comes out (NPC station without standings: about 5 %)">Reprocessing tax (%) ${num('mxRtax', MX.rtax, 0.1)}</label>
+      ${CH ? `<label title="NPC station 50; a structure with rigs more">Base yield of the station (%) ${num('mxBase', S.base, 0.5)}</label>`
+        : `<label>Yield: ore (%) ${num('mxYo', S.yieldOre, 0.1)}</label><label>Yield: other items (%) ${num('mxYs', S.yieldScrap, 0.1)}</label>`}
+    </div>
+    <p class="dim" style="margin:-4px 0 8px;font-size:12px">${CH ? `<span>Yields of</span> <b>${esc(CH.name)}</b><span>: other items (modules, ships…)</span> <b>${yieldFor(-1).toFixed(1)} %</b><span>, ore up to</span> <b>${yieldOreDefault().toFixed(1)} %</b>`
+      : `<span>No character chosen: your own yields. Choose your character at the top left so its skills set them.</span>`}</p>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 6px"><span class="dim" style="font-size:12px">Sold in</span>
+      ${MX_HUBS.map(h => `<button type="button" class="small" data-mxh="${h[0]}" aria-pressed="${MX.hubs.includes(h[0])}">${MX.hubs.includes(h[0]) ? '☑' : '☐'} ${h[1]}</button>`).join('')}
+      <span class="dim" style="font-size:12px">the best one ticked sets the max price</span></div>
+    ${t12Btn()} <label class="dim" style="display:inline-flex;gap:6px;align-items:center;margin:4px 0 4px 8px"><input type="checkbox" id="mxCmp"${MX.cmp ? ' checked' : ''}> <span>Compare with the sell prices of</span> ${esc(hub.short || hub.name)}${hub.whole || scopeOf(hub) !== 'station' ? ` (${hub.whole ? 'whole region' : scopeOf(hub) === 'jumps' ? jumpsN() + ' jumps' : 'its ' + scopeOf(hub)})` : ''}</label>
     <div class="go"><span class="dim" id="mxSt"></span></div>
     ${isSiteOwner() ? `<div class="mxx" title="Every sell order of the region at or below its max buy price (filters above included): where, how many, what volume">
       <b>🔎 Explore a region</b>
@@ -1042,22 +1090,37 @@ function tabMaxBuy(box){
   tree();
   const st = m => { const e = $('#mxSt'); if (e) e.textContent = m; };
   const draw = () => {
-    const rows = mxRows(), shown = rows.slice(0, MX.n), H = (k, l, cls = 'r') => `<th class="${cls}" data-mxs="${k}" style="cursor:pointer" aria-sort="${MX.sort === k ? 'descending' : 'none'}">${l}${MX.sort === k ? ' ▾' : ''}</th>`;
+    const res = $('#mxRes'); if (!res) return;
+    const hubs = mxHubs(), rows = mxRows(), shown = rows.slice(0, MX.n), cols = 3 + hubs.length + (mxData.here ? 1 : 0);
+    const H = (k, l, cls = 'r') => `<th class="${cls}" data-mxs="${k}" style="cursor:pointer" aria-sort="${MX.sort === k ? 'descending' : 'none'}">${l}${MX.sort === k ? ' ▾' : ''}</th>`;
     const upd = new Date(mxData.at || Date.now()), hm = d => d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
-    $('#mxRes').innerHTML = rows.length ? `<p class="dim" style="margin:6px 0">Prices of ${hm(upd)} · updated every 15 min (next ${hm(new Date(upd.getTime() + 900000))}) · ${rows.length} items${rows.length > shown.length ? `, ${shown.length} shown` : ''}${mxData.here ? ` · <b style="color:var(--ok)">${rows.filter(r => r.ok).length}</b> on sale at or below their max price` : ''} <button type="button" class="small" id="mxCsv">Copy CSV</button></p>
-      <table><thead><tr>${H('name', 'Item', '')}${H('jita', 'Max · Jita')}${H('amarr', 'Max · Amarr')}${H('dodixie', 'Max · Dodixie')}${H('best', 'Max buy price')}${mxData.here ? H('here', 'Sell price here') : ''}</tr></thead><tbody>
-      ${shown.map(r => `<tr><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${r.id}/icon?size=32"><span>${esc(r.it.name)}${cpBtn(r.it.name)}<small>${esc(grpOf(r.it))}</small></span></div></td>
-        <td class="r num"${r.at === 'Jita' ? ' style="color:var(--ok)"' : ''}>${fmtU(r.jita)}</td><td class="r num"${r.at === 'Amarr' ? ' style="color:var(--ok)"' : ''}>${fmtU(r.amarr)}</td><td class="r num"${r.at === 'Dodixie' ? ' style="color:var(--ok)"' : ''}>${fmtU(r.dodixie)}</td>
-        <td class="r num"><b>${fmtU(r.best)}</b><small style="display:block;color:var(--dim)">minerals → ${r.at}</small></td>
-        ${mxData.here ? `<td class="r num" style="${r.here ? `color:${r.ok ? 'var(--ok)' : 'var(--bad)'}` : 'color:var(--dim)'}">${r.here ? fmtU(r.here) + `<small style="display:block">${r.ok ? '+' : ''}${((r.best - r.here) / r.here * 100).toFixed(1)} % room</small>` : '—'}</td>` : ''}</tr>`).join('')}</tbody></table>
+    res.innerHTML = !hubs.length ? '<p class="dim">Tick at least one hub.</p>' : rows.length ? `<p class="dim" style="margin:6px 0"><span>Prices of</span> ${hm(upd)} <span>· updated every 15 min (next</span> ${hm(new Date(upd.getTime() + 900000))}<span>)</span> · ${fmt(rows.length)} <span>items</span>${rows.length > shown.length ? ` · ${fmt(shown.length)} <span>shown</span>` : ''}${mxData.here ? ` · <b style="color:var(--ok)">${rows.filter(r => r.ok).length}</b> <span>on sale at or below their max price</span>` : ''} <button type="button" class="small" id="mxCsv">Copy CSV</button></p>
+      <table class="mxT"><thead><tr>${H('name', 'Item', '')}${H('yield', 'Yield')}${hubs.map(h => H(h[0], 'Max · ' + h[1])).join('')}${H('best', 'Max buy price')}${mxData.here ? H('here', 'Sell price here') : ''}</tr></thead><tbody>
+      ${shown.map(r => { const open = mxOpen.has(r.id);
+        return `<tr data-mxo="${r.id}" class="mxRow${open ? ' open' : ''}" title="Click to see the detail"><td><div class="it"><span class="mxArr" aria-hidden="true">${open ? '▾' : '▸'}</span><img loading="lazy" alt="" src="https://images.evetech.net/types/${r.id}/icon?size=32"><span>${esc(r.it.name)}${cpBtn(r.it.name)}<small>${esc(grpOf(r.it))}</small></span></div></td>
+        <td class="r num dim">${(r.y * 100).toFixed(1)} %</td>
+        ${hubs.map(h => `<td class="r num"${r.max[h[0]] === r.best ? ' style="color:var(--ok)"' : ''}>${fmtU(r.max[h[0]])}</td>`).join('')}
+        <td class="r num"><b>${fmtU(r.best)}</b><small style="display:block;color:var(--dim)">→ ${r.at}</small></td>
+        ${mxData.here ? `<td class="r num" style="${r.here ? `color:${r.ok ? 'var(--ok)' : 'var(--bad)'}` : 'color:var(--dim)'}">${r.here ? fmtU(r.here) + `<small style="display:block">${r.ok ? '+' : ''}${((r.best - r.here) / r.here * 100).toFixed(1)} %</small>` : '—'}</td>` : ''}</tr>
+        ${open ? `<tr class="mxSub"><td colspan="${cols}">${mxDetail(r.id)}</td></tr>` : ''}`; }).join('')}</tbody></table>
       ${rows.length > shown.length ? `<p><button type="button" class="small" id="mxMore">Show ${Math.min(200, rows.length - shown.length)} more</button></p>` : ''}`
       : '<p class="dim">No item matches.</p>';
-    $('#mxRes').querySelectorAll('[data-mxs]').forEach(h => h.onclick = () => { MX.sort = h.dataset.mxs; store.set('appr.maxbuy', MX); draw(); });
+    res.querySelectorAll('[data-mxs]').forEach(h => h.onclick = () => { MX.sort = h.dataset.mxs; store.set('appr.maxbuy', MX); draw(); });
+    res.querySelectorAll('[data-mxo]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return;
+      const id = Number(tr.dataset.mxo); if (mxOpen.has(id)) mxOpen.delete(id); else mxOpen.add(id); draw(); });
     const more = $('#mxMore'); if (more) more.onclick = () => { MX.n += 200; draw(); };
-    const csv = $('#mxCsv'); if (csv) csv.onclick = async () => { const L = [['Item', 'Max Jita', 'Max Amarr', 'Max Dodixie', 'Max buy price', 'Sell price here'].join(',')].concat(rows.map(r => [`"${r.it.name.replace(/"/g, '""')}"`, r.jita.toFixed(2), r.amarr.toFixed(2), r.dodixie.toFixed(2), r.best.toFixed(2), r.here ? r.here.toFixed(2) : ''].join(',')));
+    const csv = $('#mxCsv'); if (csv) csv.onclick = async () => {
+      const L = [['Item', 'Yield %', ...hubs.map(h => 'Max ' + h[1]), 'Max buy price', 'Best hub', 'Sell price here'].join(',')]
+        .concat(rows.map(r => [`"${r.it.name.replace(/"/g, '""')}"`, (r.y * 100).toFixed(1), ...hubs.map(h => r.max[h[0]].toFixed(2)), r.best.toFixed(2), r.at, r.here ? r.here.toFixed(2) : ''].join(',')));
       try{ await navigator.clipboard.writeText(L.join('\n')); toast(`${rows.length} lines copied`); }catch(e){ toast('Copy refused by the browser', true); } };
   };
-  const keep = () => { MX.margin = Math.max(0, Number($('#mxM').value) || 0); MX.q = $('#mxQ').value.trim(); MX.min = Math.max(0, Number($('#mxMin').value) || 0); MX.cmp = $('#mxCmp').checked; MX.n = 200; store.set('appr.maxbuy', MX); };
+  const val = (id, d) => { const e = $('#' + id); return e ? Math.max(0, Number(e.value) || 0) : d; };
+  const keep = () => {
+    MX.margin = val('mxM', MX.margin); MX.q = $('#mxQ').value.trim(); MX.min = val('mxMin', MX.min); MX.cmp = $('#mxCmp').checked;
+    MX.sellTo = $('#mxTo').value; MX.tax = val('mxTax', MX.tax); MX.broker = val('mxBroker', MX.broker); MX.rtax = val('mxRtax', MX.rtax); MX.n = 200;
+    if ($('#mxBase')) S.base = val('mxBase', S.base) || 50;
+    if ($('#mxYo')){ S.yieldOre = val('mxYo', S.yieldOre); S.yieldScrap = val('mxYs', S.yieldScrap); }
+    saveS(); store.set('appr.maxbuy', MX); };
   const go = async () => { keep();
     try{ await mxPrices(st);
       if (MX.cmp){ const hk2 = hk(hub) + ':' + mxData.key;
@@ -1065,17 +1128,22 @@ function tabMaxBuy(box){
       else { mxData.here = null; mxData.hereKey = ''; }
       st(''); draw(); }
     catch(e){ st('Prices unavailable (' + e.message + '), try again.'); } };
-  box.querySelectorAll('input,select').forEach(i => i.onchange = go);
+  box.querySelectorAll('.formrow input, .formrow select, #mxCmp').forEach(i => i.onchange = go);
+  $('#mxTo').onchange = () => { keep(); tabMaxBuy(box); };   // the broker fee field shows only for sell orders
+  box.querySelectorAll('[data-mxh]').forEach(b => b.onclick = () => { const k = b.dataset.mxh;
+    MX.hubs = MX.hubs.includes(k) ? MX.hubs.filter(x => x !== k) : MX_HUBS.map(h => h[0]).filter(x => x === k || MX.hubs.includes(x));
+    store.set('appr.maxbuy', MX); const on = MX.hubs.includes(k); b.setAttribute('aria-pressed', on); b.textContent = (on ? '☑ ' : '☐ ') + MX_HUBS.find(h => h[0] === k)[1];
+    if (mxData) draw(); });
   // explore a region: the region of the market chosen above by default
   const fillReg = () => { const r = $('#mxReg'); if (!r) return; r.innerHTML = '<option value="">Choose a region…</option>' + (REGIONS || []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
     r.value = String(MX.reg || hub.region || 10000002); };
   if ($('#mxReg')){
-  if (REGIONS) fillReg(); else loadRegions().then(fillReg);
-  $('#mxReg').onchange = () => { MX.reg = Number($('#mxReg').value) || 0; store.set('appr.maxbuy', MX); };
-  $('#mxRoom').onchange = async () => { MX.room = Math.max(0, Number($('#mxRoom').value) || 0); store.set('appr.maxbuy', MX);
-    if (mxeRun && mxeRun.res){ mxeRun.res.places = await mxePlaces(mxeRun.res, mxeRun.res.rows); mxeShow(); } };
-  $('#mxExp').onclick = () => mxeGo(st);
-  const sh = $('#mxShow'); if (sh) sh.onclick = mxeShow; }
+    if (REGIONS) fillReg(); else loadRegions().then(fillReg);
+    $('#mxReg').onchange = () => { MX.reg = Number($('#mxReg').value) || 0; store.set('appr.maxbuy', MX); };
+    $('#mxRoom').onchange = async () => { MX.room = Math.max(0, Number($('#mxRoom').value) || 0); store.set('appr.maxbuy', MX);
+      if (mxeRun && mxeRun.res){ mxeRun.res.places = await mxePlaces(mxeRun.res, mxeRun.res.rows); mxeShow(); } };
+    $('#mxExp').onclick = () => mxeGo(st);
+    const sh = $('#mxShow'); if (sh) sh.onclick = mxeShow; }
   clearInterval(tabMaxBuy.timer);   // fresh prices every 15 minutes while this view is open
   tabMaxBuy.timer = setInterval(() => { if (S.tab !== 'maxbuy' || !$('#mxRes')){ clearInterval(tabMaxBuy.timer); return; } mxData = null; go(); }, 900000);
   $('#mxQ').oninput = () => { clearTimeout(tabMaxBuy.t); tabMaxBuy.t = setTimeout(go, 350); };
