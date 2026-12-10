@@ -1180,7 +1180,6 @@ body::after{bottom:var(--ads-clearance,0px)}
         <div class="tool-group" role="group" aria-label="ISK"><h2>ISK</h2>
 <button type="button" data-window="margins" aria-expanded="false" title="Items to buy in one station and sell in another, region by region: margin, gain per jump">Market margins</button>
 <button type="button" class="fsbtn" id="btnBuyRep" data-fs="fsBuyRep" aria-pressed="false" title="Buy to reprocess: items worth more as minerals with your character's skills, where to sell the minerals, compared with the 5 hubs (full screen)">Buy to reprocess</button>
-<button type="button" class="fsbtn" id="btnShip" data-fs="fsShip" aria-pressed="false" title="Ship production: Orca, freighters and Bowhead, buy or build each part, ore or minerals, and the most you can pay for each purchase (full screen)">Ship production</button>
         </div>
         <div class="tool-group" role="group" aria-label="Tools"><h2>Tools</h2>
 <button type="button" data-window="roll" aria-expanded="false">Roll calculator</button>
@@ -1410,11 +1409,6 @@ body::after{bottom:var(--ads-clearance,0px)}
   <span class="fs-load">Loading…</span>
   <iframe title="Buy to reprocess" data-src="buy-to-reprocess/?embed=1&v=11"></iframe>
 </section>
-<section class="widget fsw" id="fsShip" hidden aria-label="Ship production">
-  <div class="w-head"><span class="w-idx">20</span><h2>Ship production</h2><a class="fs-out" href="ship-build/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close Ship production" title="Close (Esc)">✕</button></div>
-  <span class="fs-load">Loading…</span>
-  <iframe title="Ship production" data-src="ship-build/?embed=1&v=1"></iframe>
-</section>
 <section class="widget fsw" id="fsMail" hidden aria-label="Mail">
   <div class="w-head"><span class="w-idx">14</span><h2>Mail</h2><a class="fs-out" href="../mail/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the mail" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
@@ -1614,7 +1608,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=7"></script>
+<script src="map-util.js?v=6"></script>
 <script src="map-sync.js?v=1"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
@@ -2086,7 +2080,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   document.querySelectorAll('.fsw .fs-x').forEach(x => x.addEventListener('click', () => show(null)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && btns.some(b => b.getAttribute('aria-pressed') === 'true') && !document.querySelector('.modal.open')) show(null); });
   const q = new URLSearchParams(location.search), o = q.get('open');
-  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal', reprocess:'fsBuyRep', ships:'fsShip' };
+  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal', reprocess:'fsBuyRep' };
   // Jump planner dans le dock droit : chargé quand le widget est ouvert (pas replié)
   { const card = document.getElementById('jpCard'), f = card && card.querySelector('iframe');
     if (f){

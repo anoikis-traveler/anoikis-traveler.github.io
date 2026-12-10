@@ -15,7 +15,6 @@
     { k: 'trade',   t: 'Trade routes',     h: '/v3/trade-routes/',    on: /^\/v3\/trade-routes\// },
     { k: 'buyrep',  t: 'Buy to reprocess', h: '/v3/buy-to-reprocess/', on: /^\/v3\/buy-to-reprocess\// },
     { k: 'maxbuy',  t: 'Max buy price',    h: '/v3/max-buy/',         on: /^\/v3\/max-buy\// },
-    { k: 'ships',   t: 'Ship production',  h: '/v3/ship-build/',      on: /^\/v3\/ship-build\// },
     { k: 'contracts', t: 'Contracts',      h: '/v3/contracts/',       on: /^\/v3\/contracts\// },
     { k: 'route',   t: 'Asset route',      h: '/v3/asset-route/',     on: /^\/v3\/asset-route\// },
     { k: 'jump',    t: 'Jump planner',     h: '/v3/jump-planner/',    on: /^\/v3\/jump-planner\// },
@@ -95,7 +94,7 @@
   if (!window.I18N) {
     /* the guide has its own translations: only the banner goes through i18n.js there */
     if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
-    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=35'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=34'; document.head.appendChild(sc);
   }
 
   /* sound & voice, on by default on every page. localStorage "at.voice": "mute" = off, anything else = on; "at.voice.vol" = volume 0..1.
