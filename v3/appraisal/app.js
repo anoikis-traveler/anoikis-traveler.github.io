@@ -1311,10 +1311,9 @@ function tabBuyRep(box){
     const jumpsTo = (sy, to) => { const d = sy && to ? distFrom(sy).get(to) : undefined; return d === undefined ? '' : `${d} j`; };
     const rate = keepRate - BR.rtax / 100, DIRECT = BR.sellTo !== 'sell';
     const valAt = (outQ, loc, sy) => { let g = 0; for (const [m, q] of outQ) g += sellAt(m, q, loc, sy); return g; };
-    // all the minerals of the list together (each item bought and reprocessed where the list says)
-    const tot = new Map(); let totPaid = 0, totVol = 0, totSite = 0;
-    for (const f of found){ totPaid += f.paid; totVol += f.mvol; totSite += f.per[0].net; for (const [m, q] of f.outQ || []) if (q) tot.set(m, (tot.get(m) || 0) + q); }
-    const totQ = [...tot.entries()];
+    // all the minerals of the list together: only to choose the stations worth checking
+    const tot = new Map(); for (const f of found) for (const [m, q] of f.outQ || []) if (q) tot.set(m, (tot.get(m) || 0) + q);
+    const allQ = [...tot.entries()];
     // the best NPC station to sell the minerals at once (buy orders of the regions read: the area, the 5 hubs): a quick score on the
     // orders placed there or covering the whole region, then the real order books (with the range of each order) for the best ones
     let CANDS = [];
@@ -1328,18 +1327,17 @@ function tabBuyRep(box){
       const regLv = new Map();   // region:mineral -> region-wide orders
       for (const g of regs) for (const m of mins){ const mb = minBooks.get(g + ':' + m); if (mb) regLv.set(g + ':' + m, mb.buys.filter(o => o.range === 'region').map(o => [o.price, o.volume_remain])); }
       const quick = (s, q) => { let v = 0; const g = GATES[s.sy] && GATES[s.sy][0]; for (const [m, n] of q){ const lv = [...(s.lv.get(m) || []), ...(regLv.get(g + ':' + m) || [])].sort((a, b) => b[0] - a[0]); v += walk(lv, n).total; } return v; };
-      const score = [...at.entries()].filter(([, s]) => GATES[s.sy]).map(([l, s]) => [l, s.sy, quick(s, totQ)]).sort((a, b) => b[2] - a[2]);
+      const score = [...at.entries()].filter(([, s]) => GATES[s.sy]).map(([l, s]) => [l, s.sy, quick(s, allQ)]).sort((a, b) => b[2] - a[2]);
       const pick = new Map(score.slice(0, 40).map(([l, sy]) => [l, sy]));
       for (const m of mins){ const byP = [...at.entries()].filter(([, s]) => s.lv.has(m) && GATES[s.sy]).map(([l, s]) => [l, s.sy, Math.max(...s.lv.get(m).map(x => x[0]))]).sort((a, b) => b[2] - a[2]); for (const [l, sy] of byP.slice(0, 3)) pick.set(l, sy); }
       CANDS = [...pick.entries()];
     }
     const bestOf = outQ => { let b = null; for (const [loc, sy] of CANDS){ const v = valAt(outQ, loc, sy); if (!b || v > b.gross) b = { loc, sy, gross:v }; } return b; };
     for (const f of found){ const b = DIRECT && f.outQ ? bestOf(f.outQ) : null; if (b){ b.net = b.gross * rate; b.gain = b.net - f.paid; b.profit = b.gain / f.paid * 100; } f.bestAt = b; }
-    const allBest = DIRECT && totQ.length ? bestOf(totQ) : null;
-    const allHubs = BR_HUBS.map(h => ({ h, gross:valAt(totQ, h.loc, h.sys) }));
-    // names of the stations and systems shown (one call)
-    const NM = {}; { const ids = [...new Set([...found.flatMap(f => f.bestAt ? [f.bestAt.loc, f.bestAt.sy] : []), ...(allBest ? [allBest.loc, allBest.sy] : []), ...(origin ? [origin] : [])])];
-      for (let i = 0; i < ids.length; i += 900) try{ const r = await fetch(`${ESI}/universe/names/`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(ids.slice(i, i + 900)) }); if (r.ok) for (const x of await r.json()) NM[x.id] = x.name; }catch(e){} }
+    // names of the stations and systems shown
+    const NM = {}, names = async list => { const ids = [...new Set(list.filter(x => x && !NM[x]))];
+      for (let i = 0; i < ids.length; i += 900) try{ const r = await fetch(`${ESI}/universe/names/`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(ids.slice(i, i + 900)) }); if (r.ok) for (const x of await r.json()) NM[x.id] = x.name; }catch(e){} };
+    await names([...found.flatMap(f => f.bestAt ? [f.bestAt.loc, f.bestAt.sy] : []), origin]);
     const hubAt = loc => BR_HUBS.find(h => h.loc === loc);
     // green for gains, red for losses; among the ways, the bigger the gain (or the loss) the stronger the colour
     const SHADE = [[1, .16], [.85, .11], [.72, .08], [.62, .06], [.55, .04], [.5, .03]];
@@ -1350,26 +1348,36 @@ function tabBuyRep(box){
     const bestCell = f => { const b = f.bestAt; if (!b) return '<td class="r dim">—</td>';
       const pos = b.gain >= 0, rgb = pos ? '95,214,138' : '239,90,90', h = hubAt(b.loc), nm = NM[b.loc] || 'station ' + b.loc;
       return `<td class="r num" style="color:rgb(${rgb});background:rgba(${rgb},.12);font-weight:700;border-left:2px solid rgba(${rgb},.5)" title="${esc(nm)}">${pos ? '' : '−'}${fmt(Math.abs(b.gain))}<small style="display:block;font-weight:500"><span>${b.profit >= 0 ? '+' : ''}${b.profit.toFixed(1)} %</span> · <span>${esc(h ? h.name : NM[b.sy] || '?')}</span>${jumpsTo(locSys[f.loc], b.sy) ? ` · <span>${jumpsTo(locSys[f.loc], b.sy)}</span>` : ''} <button type="button" class="small" data-wpset="${b.loc}" data-wpl="${esc(nm)}" title="Set destination in EVE: ${esc(nm)}" style="padding:0 5px">⤳</button></small></td>`; };
-    // the whole list: where to sell all the minerals at once, and the same sale in each hub
+    // the box "where to sell the minerals": only the lines the user ticks (nothing ticked = nothing computed)
     const jO = sy => { const d = fromO && sy ? fromO.get(sy) : undefined; return d === undefined ? '—' : String(d); };
-    const sumRow = (label, sy, gross, net, best, extra) => { const g = net - totPaid, pos = g >= 0, rgb = pos ? '95,214,138' : '239,90,90';
-      return `<tr${best ? ' style="background:rgba(95,214,138,.08)"' : ''}><td>${label}${extra || ''}</td><td class="r num">${sy === null ? '—' : jO(sy)}</td><td class="r num">${fmt(gross)}</td><td class="r num">${fmt(net)}</td><td class="r num" style="color:rgb(${rgb})${best ? ';font-weight:700' : ''}">${pos ? '' : '−'}${fmt(Math.abs(g))}</td><td class="r num" style="color:rgb(${rgb})">${totPaid ? ((pos ? '+' : '') + (g / totPaid * 100).toFixed(1) + ' %') : '—'}</td></tr>`; };
-    const sumHtml = () => { if (!found.length) return '';
-      const rows = []; const maxHub = Math.max(...allHubs.map(x => x.gross));
-      if (allBest){ const nm = NM[allBest.loc] || 'station ' + allBest.loc; rows.push(sumRow(`🏆 <b>Best place</b>: <b>${esc(nm)}</b>`, allBest.sy, allBest.gross, allBest.gross * rate, true, `<span style="display:block;margin-top:3px">${wpBtns(allBest.loc, nm)}</span>`)); }
-      rows.push(sumRow('<span>On site</span> <small class="dim">(each item where it is bought)</small>', null, rate ? totSite / rate : 0, totSite, false));
-      for (const x of allHubs) rows.push(sumRow(`<span>${esc(x.h.name)}</span>${!allBest && x.gross === maxHub && x.gross ? ' 🏆' : ''}`, x.h.sys, x.gross, x.gross * rate, !allBest && x.gross === maxHub && x.gross > 0));
+    const sumRow = (paid, label, sy, gross, net, best, extra) => { const g = net - paid, pos = g >= 0, rgb = pos ? '95,214,138' : '239,90,90';
+      return `<tr${best ? ' style="background:rgba(95,214,138,.08)"' : ''}><td>${label}${extra || ''}</td>${fromO ? `<td class="r num">${sy === null ? '—' : jO(sy)}</td>` : ''}<td class="r num">${fmt(gross)}</td><td class="r num">${fmt(net)}</td><td class="r num" style="color:rgb(${rgb})${best ? ';font-weight:700' : ''}">${pos ? '' : '−'}${fmt(Math.abs(g))}</td><td class="r num" style="color:rgb(${rgb})">${paid ? ((pos ? '+' : '') + (g / paid * 100).toFixed(1) + ' %') : '—'}</td></tr>`; };
+    run.sel = new Set();
+    run.sum = async () => { const box = document.getElementById('brSum'); if (!box) return; const tok = run.sumTok = {};
+      const pick = found.filter(f => run.sel.has(f.id));
+      if (!pick.length){ box.innerHTML = `<div class="panel" style="margin:0 0 10px;padding:10px"><h3 style="margin:0 0 4px">Where to sell the minerals</h3><p class="dim" style="margin:0;font-size:12.5px">Tick the lines you will buy (box at the start of each line): the minerals of these lines are added up and the best place to sell them is compared with the 5 hubs.</p></div>`; return; }
+      const tot = new Map(); let paid = 0, vol = 0, site = 0;
+      for (const f of pick){ paid += f.paid; vol += f.mvol; site += f.per[0].net; for (const [m, q] of f.outQ || []) if (q) tot.set(m, (tot.get(m) || 0) + q); }
+      const totQ = [...tot.entries()];
+      const best = DIRECT ? bestOf(totQ) : null, hubsV = BR_HUBS.map(h => ({ h, gross:valAt(totQ, h.loc, h.sys) }));
+      if (best && !NM[best.loc]) await names([best.loc, best.sy]);
+      if (tok !== run.sumTok) return;
+      const rows = [], maxHub = Math.max(...hubsV.map(x => x.gross));
+      if (best){ const nm = NM[best.loc] || 'station ' + best.loc; rows.push(sumRow(paid, `🏆 <b>Best place</b>: <b>${esc(nm)}</b>`, best.sy, best.gross, best.gross * rate, true, `<span style="display:block;margin-top:3px">${wpBtns(best.loc, nm)}</span>`)); }
+      rows.push(sumRow(paid, '<span>On site</span> <small class="dim">(each item where it is bought)</small>', null, rate ? site / rate : 0, site, false));
+      for (const x of hubsV) rows.push(sumRow(paid, `<span>${esc(x.h.name)}</span>${!best && x.gross === maxHub && x.gross ? ' 🏆' : ''}`, x.h.sys, x.gross, x.gross * rate, !best && x.gross === maxHub && x.gross > 0));
       const mlist = totQ.sort((a, b) => b[1] - a[1]).map(([m, q]) => `<span style="white-space:nowrap">${esc((T.byId.get(m) || {}).name || m)} <b class="num">${fmt(q)}</b></span>`).join(' · ');
-      return `<div class="panel" style="margin:0 0 10px;padding:10px"><h3 style="margin:0 0 4px">Where to sell all the minerals</h3>
-        <p class="dim" style="margin:0 0 6px;font-size:12.5px"><span>Every item of the list bought and reprocessed: ${fmtM3(totVol)} m³ of minerals for ${fmt(totPaid)} ISK paid.</span> <span>${DIRECT ? 'Sold at once into the buy orders of one place (the whole quantity walks down the order book), compared with the same sale in each trade hub.' : 'Listed with sell orders at the lowest sell price of each hub.'}</span> <span>Jumps from ${esc(origin ? NM[origin] || sysNm(origin) : 'the start')}.</span></p>
-        <table class="brSum"><thead><tr><th>Sold at</th><th class="r">Jumps</th><th class="r">Minerals bring</th><th class="r">After taxes</th><th class="r">Gain</th><th class="r">Margin</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-        <details style="margin-top:6px;font-size:12.5px"><summary class="dim" style="cursor:pointer">Minerals obtained</summary><p style="margin:4px 0 0;line-height:1.7">${mlist}</p></details></div>`; };
-    run.html = found.length ? sumHtml() + `<table><thead><tr><th>Item</th><th class="r">Units to buy</th><th class="r">Average price</th><th class="r" title="Items as bought / minerals after reprocessing">Volume</th>${DIRECT ? '<th class="r" title="The NPC station whose buy orders pay the most for these minerals, sold at once (regions read: the area and the 5 hubs)">Best place</th>' : ''}<th class="r" title="Reprocessed where you buy, minerals sold to the buy orders that reach that station">Gain on site</th>${BR_HUBS.map(h => `<th class="r" title="Reprocessed where you buy, minerals hauled to ${esc(h.full)}">→ ${esc(h.name)}</th>`).join('')}</tr></thead><tbody>
-      ${found.map(f => `<tr data-id="${f.id}" data-loc="${f.loc || ''}" data-sys="${locSys[f.loc] || ''}"><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}${scopeOf(hub) !== 'station' && locName[f.loc] ? ` · buy in <b>${esc(locName[f.loc])}</b>` : ''}</small>${scopeOf(hub) !== 'station' && f.loc ? `<span style="display:block;margin-top:3px">${wpBtns(f.loc, locName[f.loc] || 'station')}</span>` : ''}</span></div></td>
+      box.innerHTML = `<div class="panel" style="margin:0 0 10px;padding:10px"><h3 style="margin:0 0 4px">Where to sell the minerals</h3>
+        <p class="dim" style="margin:0 0 6px;font-size:12.5px"><span>${pick.length} line${pick.length > 1 ? 's' : ''} ticked: ${fmtM3(vol)} m³ of minerals for ${fmt(paid)} ISK paid.</span> <span>${DIRECT ? 'Sold at once into the buy orders of one place (the whole quantity walks down the order book), compared with the same sale in each trade hub.' : 'Listed with sell orders at the lowest sell price of each hub.'}</span>${fromO ? ` <span>Jumps from ${esc(NM[origin] || sysNm(origin))}.</span>` : ''}</p>
+        <table class="brSum"><thead><tr><th>Sold at</th>${fromO ? '<th class="r">Jumps</th>' : ''}<th class="r">Minerals bring</th><th class="r">After taxes</th><th class="r">Gain</th><th class="r">Margin</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+        <details style="margin-top:6px;font-size:12.5px"><summary class="dim" style="cursor:pointer">Minerals obtained</summary><p style="margin:4px 0 0;line-height:1.7">${mlist}</p></details></div>`;
+      wireWp(box); };
+    run.html = found.length ? '<div id="brSum"></div>' + `<table><thead><tr><th style="width:1px;padding-right:0"><input type="checkbox" data-pickall title="Tick or untick every line" aria-label="Tick or untick every line"></th><th>Item</th><th class="r">Units to buy</th><th class="r">Average price</th><th class="r" title="Items as bought / minerals after reprocessing">Volume</th>${DIRECT ? '<th class="r" title="The NPC station whose buy orders pay the most for these minerals, sold at once (regions read: the area and the 5 hubs)">Best place</th>' : ''}<th class="r" title="Reprocessed where you buy, minerals sold to the buy orders that reach that station">Gain on site</th>${BR_HUBS.map(h => `<th class="r" title="Reprocessed where you buy, minerals hauled to ${esc(h.full)}">→ ${esc(h.name)}</th>`).join('')}</tr></thead><tbody>
+      ${found.map(f => `<tr data-id="${f.id}" data-loc="${f.loc || ''}" data-sys="${locSys[f.loc] || ''}"><td style="padding-right:0"><input type="checkbox" data-pick="${f.id}" title="Count this line in Where to sell the minerals" aria-label="Count ${esc(f.it.name)} in Where to sell the minerals"></td><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}${scopeOf(hub) !== 'station' && locName[f.loc] ? ` · buy in <b>${esc(locName[f.loc])}</b>` : ''}</small>${scopeOf(hub) !== 'station' && f.loc ? `<span style="display:block;margin-top:3px">${wpBtns(f.loc, locName[f.loc] || 'station')}</span>` : ''}</span></div></td>
         <td class="r num">${fmt(f.units)}</td><td class="r num">${fmtU(f.price)}</td>
         <td class="r num" title="Items: ${fmtM3(f.ivol)} m³ · minerals: ${fmtM3(f.mvol)} m³">${fmtM3(f.mvol)} m³<small style="display:block;color:var(--dim)">items ${fmtM3(f.ivol)} m³</small></td>
         ${DIRECT ? bestCell(f) : ''}${DEST.map((d, i) => cell(f, i)).join('')}</tr>`).join('')}</tbody></table>
-      <p class="hint">Computed on the whole lot, from the order books: the units you buy walk up the sell orders of one station (the best of the area) and are reprocessed there. Their minerals are sold ${DIRECT ? '<b>at the best place</b> (the NPC station whose buy orders pay the most, in the regions read), ' : ''}<b>on site</b> (buy orders whose range reaches that station), or hauled to one of the 5 hubs, <b>Jita</b>, <b>Amarr</b>, <b>Dodixie</b>, <b>Rens</b> or <b>Hek</b> (jumps shown under each gain; hauling cost not counted). ${BR.sellTo === 'sell' ? 'Minerals listed at the lowest sell price of the station. ' : ''}Volume: the minerals to haul (and the items as bought, in small). Taken off: ${BR.tax} % sales tax${BR.sellTo === 'sell' ? `, ${BR.broker} % broker fee` : ''} and ${BR.rtax} % reprocessing tax. Yield: ${CH ? esc(CH.name) + "'s skills" : 'your figures in the Reprocess & compress tab of the Appraisal page'}. Try a small lot first.</p>`
+      <p class="hint">Tick the lines you will buy: the box at the top adds up their minerals and tells where to sell them. Computed on the whole lot, from the order books: the units you buy walk up the sell orders of one station (the best of the area) and are reprocessed there. Their minerals are sold ${DIRECT ? '<b>at the best place</b> (the NPC station whose buy orders pay the most, in the regions read), ' : ''}<b>on site</b> (buy orders whose range reaches that station), or hauled to one of the 5 hubs, <b>Jita</b>, <b>Amarr</b>, <b>Dodixie</b>, <b>Rens</b> or <b>Hek</b> (jumps shown under each gain; hauling cost not counted). ${BR.sellTo === 'sell' ? 'Minerals listed at the lowest sell price of the station. ' : ''}Volume: the minerals to haul (and the items as bought, in small). Taken off: ${BR.tax} % sales tax${BR.sellTo === 'sell' ? `, ${BR.broker} % broker fee` : ''} and ${BR.rtax} % reprocessing tax. Yield: ${CH ? esc(CH.name) + "'s skills" : 'your figures in the Reprocess & compress tab of the Appraisal page'}. Try a small lot first.</p>`
       : `<p class="dim">No item of this kind pays ${BR.min} % or more right now in ${esc(hub.short || hub.name)}.</p>`;
     run.locName = locName;
     run.spots = scopeOf(hub) !== 'station' ? await spotsOf(found, locName, locSys, jumpTxt) : [];
@@ -1427,7 +1435,16 @@ function showSpots(run){
   if (!d.open) d.show();
   dragBy(d, d.querySelector('h3'), 'appr.spotsPos');
 }
-function wireSpots(run){ const b = document.querySelector('#brRes [data-spots]'); if (b) b.onclick = () => showSpots(run); const res = $('#brRes'); if (res) wireWp(res); }
+function wireSpots(run){ const b = document.querySelector('#brRes [data-spots]'); if (b) b.onclick = () => showSpots(run); const res = $('#brRes'); if (res) wireWp(res); wirePick(run); }
+// Buy to reprocess: the lines ticked are the ones counted in "Where to sell the minerals"
+function wirePick(run){
+  const res = $('#brRes'); if (!res || !run.sum) return;
+  const boxes = [...res.querySelectorAll('[data-pick]')], all = res.querySelector('[data-pickall]');
+  const sync = () => { if (all){ const n = boxes.filter(b => b.checked).length; all.checked = n === boxes.length && n > 0; all.indeterminate = n > 0 && n < boxes.length; } };
+  boxes.forEach(b => { b.checked = run.sel.has(Number(b.dataset.pick)); b.onchange = () => { const id = Number(b.dataset.pick); if (b.checked) run.sel.add(id); else run.sel.delete(id); sync(); run.sum(); }; });
+  if (all) all.onchange = () => { boxes.forEach(b => { b.checked = all.checked; const id = Number(b.dataset.pick); if (all.checked) run.sel.add(id); else run.sel.delete(id); }); sync(); run.sum(); };
+  sync(); run.sum();
+}
 
 /* --- Freight --- */
 function tabFreight(box){
