@@ -1179,6 +1179,7 @@ body::after{bottom:var(--ads-clearance,0px)}
         </div>
         <div class="tool-group" role="group" aria-label="ISK"><h2>ISK</h2>
 <button type="button" data-window="margins" aria-expanded="false" title="Items to buy in one station and sell in another, region by region: margin, gain per jump">Market margins</button>
+<button type="button" class="fsbtn" id="btnBuyRep" data-fs="fsBuyRep" aria-pressed="false" title="Buy to reprocess: items worth more as minerals with your character's skills, where to sell the minerals, compared with the 5 hubs (full screen)">Buy to reprocess</button>
         </div>
         <div class="tool-group" role="group" aria-label="Tools"><h2>Tools</h2>
 <button type="button" data-window="roll" aria-expanded="false">Roll calculator</button>
@@ -1401,7 +1402,12 @@ body::after{bottom:var(--ads-clearance,0px)}
 <section class="widget fsw" id="fsAppraisal" hidden aria-label="Appraisal">
   <div class="w-head"><span class="w-idx">18</span><h2>Appraisal</h2><a class="fs-out" href="appraisal/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the appraisal" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
-  <iframe title="Appraisal" data-src="appraisal/?embed=1&v=3"></iframe>
+  <iframe title="Appraisal" data-src="appraisal/?embed=1&v=4"></iframe>
+</section>
+<section class="widget fsw" id="fsBuyRep" hidden aria-label="Buy to reprocess">
+  <div class="w-head"><span class="w-idx">19</span><h2>Buy to reprocess</h2><a class="fs-out" href="buy-to-reprocess/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close Buy to reprocess" title="Close (Esc)">✕</button></div>
+  <span class="fs-load">Loading…</span>
+  <iframe title="Buy to reprocess" data-src="buy-to-reprocess/?embed=1&v=2"></iframe>
 </section>
 <section class="widget fsw" id="fsMail" hidden aria-label="Mail">
   <div class="w-head"><span class="w-idx">14</span><h2>Mail</h2><a class="fs-out" href="../mail/" target="_blank" rel="noopener" title="Open in a new tab">↗ New tab</a><button type="button" class="w-fold fs-x" aria-label="Close the mail" title="Close (Esc)">✕</button></div>
@@ -1602,7 +1608,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=2"></script>
+<script src="map-util.js?v=3"></script>
 <script src="map-sync.js?v=1"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
@@ -2053,7 +2059,7 @@ body::after{bottom:var(--ads-clearance,0px)}
         const f = w.querySelector('iframe');
         if (!f.src){ f.addEventListener('load', () => {
             fit(f); w.querySelector('.fs-load').hidden = true;
-            if (id === 'fsAppraisal') {
+            if (id === 'fsAppraisal' || id === 'fsBuyRep') {
               const main = f.contentDocument?.querySelector('main');
               if (main) {
                 const resize = () => w.dispatchEvent(new Event('widget-content-resized'));
@@ -2074,7 +2080,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   document.querySelectorAll('.fsw .fs-x').forEach(x => x.addEventListener('click', () => show(null)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && btns.some(b => b.getAttribute('aria-pressed') === 'true') && !document.querySelector('.modal.open')) show(null); });
   const q = new URLSearchParams(location.search), o = q.get('open');
-  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal' };
+  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal', reprocess:'fsBuyRep' };
   // Jump planner dans le dock droit : chargé quand le widget est ouvert (pas replié)
   { const card = document.getElementById('jpCard'), f = card && card.querySelector('iframe');
     if (f){
