@@ -139,7 +139,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## ISK road trip (section ISK du dock de la v3, `v3/roadtrip-widget.js` + `v3/roadtrip-widget.css`, 10/12/2026)
 - Fenêtre `[data-wid="roadtrip"]` de la carte (en anglais), `?open=roadtrip`. Réglages dans `localStorage` `anoikis.roadtrip`. Classes CSS `itr-*` (les `rt-*` sont au widget de route de la galaxie) + classes `.mm-*` de Market margins.
-- « Tournée des popottes » : mêmes étapes que Market margins pour les affaires (Fuzzwork → carnets ESI, stations NPC seulement, `match()`/`fit()`), 200 objets, 10 couples de stations par objet.
+- « Tournée des popottes » : mêmes étapes que Market margins pour les affaires (Fuzzwork → carnets ESI, stations NPC seulement, `match()`/`fit()`), 250 objets, 10 couples de stations par objet.
+  Seules les régions utiles sont lues (`regionDist()` : régions qui ont des systèmes de la sécurité choisie, à portée du départ) ; `candidates()` ne garde que les couples de régions
+  qu'une tournée peut relier (sauts max, départ compris) et, par objet, ses 3 meilleurs couples (sinon, avec toutes les régions, les objets retenus étaient inatteignables : aucun trajet).
+  Faisceau : au plus 4 pistes par station de départ ; jusqu'à 60 ensembles de stations différents optimisés (sinon une grosse affaire occupe toute la soute et tout se réduit à un aller simple).
+  Sans résultat, le message dit à quelle étape ça bloque (régions, objets, ordres réels, sauts).
 - Puis recherche en faisceau (`planTrips()`, largeur 30, jusqu'à « Max stops ») : on ajoute une station à la fois ; `evalSeq()` remplit la tournée par gain au m³, un objet occupe la soute et l'argent de l'arrêt d'achat à l'arrêt de vente (tronçon par tronçon).
   Arrêts inutiles retirés, puis pour chaque ensemble de stations le meilleur ordre (toutes les permutations jusqu'à 6-7 arrêts, plus d'ISK par saut ; une seule tournée par ensemble).
   Limite : sauts de toute la tournée (`maxJ`, départ et retour compris ; plus de limite par tronçon).

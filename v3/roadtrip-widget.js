@@ -140,19 +140,45 @@
     AGG.set(region, { t:Date.now(), d:out });
     return out;
   }
-  function candidates(aggs){
-    const tax = CFG.tax / 100, out = [];
+  // sauts minimaux entre régions, par les portes des systèmes autorisés (une région sans système autorisé n'a aucune distance)
+  let rdCache = null, rdSig = '';
+  function regionDist(){
+    const sig = CFG.sec.slice().sort().join(','); if (rdCache && rdSig === sig) return rdCache;
+    const sys = new Map(); G.id.forEach(id => { if (allowedSec(id)){ const r = regionOf(id); (sys.get(r) || sys.set(r, []).get(r)).push(id); } });
+    const out = new Map();
+    for (const [r, list] of sys){
+      const d = new Map(list.map(x => [x, 0])), m = new Map([[r, 0]]); let ring = list.slice();
+      for (let i = 1; ring.length; i++){ const nx = []; for (const x of ring) for (const t of NB.get(x) || []) if (!d.has(t) && allowedSec(t)){ d.set(t, i); nx.push(t); const rt = regionOf(t); if (!m.has(rt)) m.set(rt, i); } ring = nx; }
+      out.set(r, m);
+    }
+    rdCache = out; rdSig = sig; return out;
+  }
+  const orgRegionDist = org => { const m = new Map(); for (const [sy, j] of distFrom(org)){ const r = regionOf(sy); if (!m.has(r) || j < m.get(r)) m.set(r, j); } return m; };
+  // objets prometteurs : seulement les couples de régions qu'une tournée peut relier (systèmes autorisés, sauts max, départ),
+  // et pour chaque objet ses 3 meilleurs couples (moins de carnets d'ordres à lire)
+  function candidates(aggs, org){
+    const tax = CFG.tax / 100, out = [], RD = regionDist(), OD = org ? orgRegionDist(org) : null;
+    const to = new Map();   // région d'achat -> [région de vente, agrégats] qu'une tournée peut relier
+    for (const ra of aggs.keys()){ const l = [];
+      for (const [rb, Bm] of aggs){ const d = (RD.get(ra) || new Map()).get(rb); if (d == null || d > CFG.maxJ) continue;
+        if (OD){ const o = OD.get(ra); if (o == null || o + d > CFG.maxJ) continue; }
+        l.push([rb, Bm]); }
+      to.set(ra, l); }
     for (const [id, info] of TYPES){
       if (info.ship && CFG.ships === false) continue;
-      let score = 0; const sellR = new Set(), buyR = new Set();
+      const pairs = [];
       for (const [ra, A] of aggs){ const a = A[id]; if (!a || !a.sMin || !a.sVol) continue;
-        for (const [rb, Bm] of aggs){ const b = Bm[id]; if (!b || !b.bMax || !b.bVol) continue;
+        for (const [rb, Bm] of to.get(ra)){ const b = Bm[id]; if (!b || !b.bMax || !b.bVol) continue;
+          let best = 0;
           for (const [s, p] of [[a.sMin, b.bMax], [a.s, b.b]]){ if (!s || !p) continue;
             const u = p * (1 - tax) - s, m = u / s * 100;
             if (u < CFG.minU || u <= 0 || m < CFG.minM || (CFG.maxM && m > CFG.maxM)) continue;
             const n = Math.max(1, Math.min(CFG.cargo ? CFG.cargo / info.vol : Infinity, CFG.budget ? CFG.budget * 1e6 / s : Infinity, Math.min(a.sVol, b.bVol) * 0.25));
-            score = Math.max(score, u * n); sellR.add(ra); buyR.add(rb); } } }
-      if (score > 0) out.push({ id, ...info, score, sellR:[...sellR], buyR:[...buyR] });
+            best = Math.max(best, u * n); }
+          if (best > 0) pairs.push([best, ra, rb]); } }
+      if (!pairs.length) continue;
+      pairs.sort((x, y) => y[0] - x[0]); const top = pairs.slice(0, 3);
+      out.push({ id, ...info, score:top[0][0], sellR:[...new Set(top.map(x => x[1]))], buyR:[...new Set(top.map(x => x[2]))] });
     }
     return out.sort((a, b) => b.score - a.score);
   }
@@ -291,8 +317,10 @@
       }
       if (!kids.length) break;
       kids.sort((a, b) => b.score - a.score);
-      beam = kids.slice(0, W);
-      for (const s of kids.slice(0, W * 3)) if (s.ev.gain > 0) results.set(s.seq.join(','), s);
+      // de la diversité : au plus 4 pistes par station de départ (sinon une seule grosse affaire occupe tout le faisceau)
+      const per = new Map(); beam = [];
+      for (const s of kids){ if (beam.length >= W) break; const c = per.get(s.seq[0]) || 0; if (c >= 4) continue; per.set(s.seq[0], c + 1); beam.push(s); }
+      for (const s of kids) if (s.ev.gain > 0) results.set(s.seq.join(','), s);
     }
     // nettoyage : arrêts inutiles retirés ; puis, pour chaque ensemble de stations, l'ordre des arrêts qui donne le plus d'ISK par saut
     const trim = seq => {
@@ -317,12 +345,14 @@
       if ((CFG.loop && !org) || seq.length > 6){ for (const p of perms(seq.slice(1))) yield [seq[0], ...p]; }   // boucle : la première station est fixe
       else yield* perms(seq);
     }
-    const best = new Map(), list = [...results.values()].sort((a, b) => b.ev.gain - a.ev.gain).slice(0, 60);
+    // jusqu'à 60 ensembles de stations différents (après nettoyage), les plus rentables d'abord
+    const best = new Map(), seenSet = new Set(), list = [...results.values()].sort((a, b) => b.ev.gain - a.ev.gain).slice(0, 3000);
     let n0 = 0;
     for (const s of list){
-      if (++n0 % 4 === 0){ say(`Optimising the order of the stops… ${n0} / ${list.length}`, 0.98); await sleep(0); }
+      if (seenSet.size >= 60) break;
       const seq = trim(s.seq.slice()), key = seq.slice().sort().join(',');
-      if (best.has(key)) continue;
+      if (seenSet.has(key)) continue; seenSet.add(key);
+      if (++n0 % 4 === 0){ say(`Optimising the order of the stops… ${n0} / 60`, 0.98); await sleep(0); }
       let top = tripOf(seq);
       for (const p of orders(seq)){ const t = tripOf(p); if (t && (!top || t.gpj > top.gpj || (t.gpj === top.gpj && t.j < top.j))) top = t; }
       if (top) best.set(key, top);
@@ -360,12 +390,17 @@
     const say = (t, p) => { st.textContent = t; if (p != null) fill.style.width = Math.round(p * 100) + '%'; };
     try{
       say('Loading the item list…', 0); await loadTypes();
-      const ids = [...TYPES.keys()], per = Math.ceil(ids.length / 200), total = per * CFG.regs.length; let done = 0;
+      // régions utiles : avec des systèmes de la sécurité choisie, et à portée du départ
+      const RD = regionDist(), OD = org ? orgRegionDist(org) : null;
+      const regs = CFG.regs.filter(r => RD.has(r) && (!OD || (OD.has(r) && OD.get(r) <= CFG.maxJ))), skipped = CFG.regs.length - regs.length;
+      if (!regs.length){ RES = { trips:[], deals:0, cands:0, regs:0, skipped }; render(); say('No region within reach'); return; }
+      const ids = [...TYPES.keys()], per = Math.ceil(ids.length / 200), total = per * regs.length; let done = 0;
       const aggs = new Map();
-      if (CFG.regs.length > 12) toast('Many regions: reading them takes a while.');
-      for (const r of CFG.regs) aggs.set(r, await regionAgg(r, ids, n => { done += n; say(`Reading the markets… ${Math.min(done, total)} / ${total}`, done / total * 0.4); }));
-      const cands = candidates(aggs).slice(0, 200);
-      if (!cands.length){ RES = { trips:[], deals:0, cands:0 }; render(); say('No deal with these limits'); return; }
+      if (regs.length > 12) toast('Many regions: reading them takes a while.');
+      for (const r of regs) aggs.set(r, await regionAgg(r, ids, n => { done += n; say(`Reading the markets… ${Math.min(done, total)} / ${total}`, done / total * 0.4); }));
+      say('Looking for promising items…', 0.4); await sleep(0);
+      const cands = candidates(aggs, org).slice(0, 250);
+      if (!cands.length){ RES = { trips:[], deals:0, cands:0, regs:regs.length, skipped }; render(); say('No deal with these limits'); return; }
       const jobs = []; for (const c of cands){ for (const r of c.sellR) jobs.push([r, c.id, 'sell']); for (const r of c.buyR) jobs.push([r, c.id, 'buy']); }
       let next = 0, got = 0, fails = 0;
       const worker = async () => { while (next < jobs.length){ const j = jobs[next++]; try{ await ordersOf(...j); }catch(e){ fails++; } got++; say(`Checking the real orders… ${got} / ${jobs.length}`, 0.4 + got / jobs.length * 0.45); } };
@@ -387,12 +422,12 @@
         mine.sort((x, y) => y.gain - x.gain); deals.push(...mine.slice(0, 10));
       }
       SYSOF.clear(); for (const d of deals){ SYSOF.set(d.la, d.sa); SYSOF.set(d.lb, d.sb); }
-      if (!deals.length){ RES = { trips:[], deals:0, cands:cands.length, fails }; render(); say('No deal with these limits'); return; }
+      if (!deals.length){ RES = { trips:[], deals:0, cands:cands.length, fails, regs:regs.length, skipped }; render(); say('No deal with these limits'); return; }
       // 4. tournées
       const trips = await planTrips(deals, org, say);
       say('Naming the stations…', 0.99);
       await nameStations(trips.flatMap(t => t.seq));
-      RES = { trips, deals:deals.length, cands:cands.length, fails, org, loop:CFG.loop, at:new Date(), cargo, cash };
+      RES = { trips, deals:deals.length, cands:cands.length, fails, org, loop:CFG.loop, at:new Date(), cargo, cash, regs:regs.length, skipped };
       SEL = ''; MORE = false; render();
       say(`${trips.length} trip${trips.length === 1 ? '' : 's'} · ${deals.length} deals`, 1);
     }catch(e){ say(''); toast(e.message || String(e), true); }
@@ -434,7 +469,11 @@
   function render(){
     const out = $('#rtOut'); if (!RES) return;
     if (!RES.trips.length){
-      out.innerHTML = `<div class="empty">No trip with these limits${RES.cands ? ` (${RES.cands} items looked promising, ${RES.deals} deals hold in the real orders)` : ''}. Lower the minimum margin or the gain per unit, allow more jumps, add regions or security levels.</div>`;
+      const why = !RES.regs ? 'None of the regions ticked has systems of the security picked within the max jumps of the start.'
+        : !RES.cands ? `In the ${RES.regs} regions read, no item has a price gap above your minimum margin and gain per unit between two regions a trip can link (within the max jumps).`
+        : !RES.deals ? `${RES.cands} items looked promising on the region-wide prices, but none holds in the real orders of the NPC stations of the security picked.`
+        : `${RES.deals} deals hold in the real orders, but none fits in a trip within ${CFG.maxJ} jumps${RES.org ? ' from the start' : ''}${RES.loop ? ', back to the start' : ''}.`;
+      out.innerHTML = `<div class="empty"><b>No trip found.</b> ${esc(why)}${RES.skipped ? ` ${RES.skipped} region${RES.skipped > 1 ? 's' : ''} left out (no system of the security picked, or out of reach).` : ''}<br>Try: more max jumps, a lower minimum margin or gain per unit, another start, or Low-sec too.</div>`;
       return;
     }
     const all = allSorted(), tours = all.filter(isTour).slice(0, 12), direct = all.filter(t => !isTour(t)).slice(0, 12);
