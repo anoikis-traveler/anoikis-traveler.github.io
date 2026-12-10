@@ -274,5 +274,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 11/12/2026 : `test` fusionnée dans `main` (suivi des sauts : une position vue il y a plus de 5 min ne relie plus le nouveau système à une ancienne chaîne) (3.0.23). Rien en attente.
 - 11/12/2026 : `test` fusionnée dans `main` (statics et types de trous lus depuis la copie du site `v3/wh-data.json`, Wanderer en secours) (3.0.24). Rien en attente.
 - 11/12/2026 : `test` fusionnée dans `main` (trous de ver bien visibles en 2D et sur la galaxie, WH direct k-space → k-space en courbe avec une boule sur chaque système, saut par WH depuis un système absent : les deux côtés sont reliés) (3.0.25). Rien en attente.
+- 11/12/2026 : `test` fusionnée dans `main` (chaînes de la galaxie : séparées sauf système k-space commun, panneau W-space sur une seule page par défaut ou une case par chaîne, guide mis à jour) (3.0.26). Rien en attente.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
