@@ -127,6 +127,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   autorisés, `match()` unité par unité (comme les routes commerciales), quantité limitée par la soute et le budget (`fit()`).
   Sauts : par les portes des seuls systèmes autorisés (`galaxy-data.js`). Gain / saut = gain ÷ max(1, sauts) (+ sauts depuis le perso si coché).
 - Onglets Items (meilleur couple de stations par objet) et Trips (même station d'achat et de vente, soute remplie par les meilleurs gains au m³).
+- Au-dessus du tableau, listes « Buy in » / « Sell in » (`FLT`, remis à zéro à chaque recherche) : filtrent les deux onglets par système d'achat et de vente ;
+  chaque liste ne propose que les systèmes qui ont un résultat avec l'autre choix (nombre d'objets), ⇄ échange les deux, Clear les retire. En Items, le meilleur couple est recalculé dans le filtre.
 - Structures de joueurs : seulement si la case est cochée **et** que le perso choisi (permission `esi-universe.read_structures.v1`) obtient 200
   sur `/universe/structures/{id}/` ; 403/404 = écartée, sinon inconnue = écartée. Cache 24 h dans `anoikis.margins.st`, 120 vérifications au plus
   par recherche, arrêt si la limite d'erreurs d'ESI tombe sous 20. Pont de la carte : `AnoikisBridge.esiRaw(charId, path)` (réponse brute) et `chars()[].st`.
@@ -180,7 +182,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.12 du 10/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.13 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,

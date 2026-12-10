@@ -264,7 +264,7 @@
   const shortSt = n => String(n || '').replace(/ - .*$/, '').trim() || n;
 
   /* ---------- Recherche ---------- */
-  let RES = null, busy = false, OPEN = '';
+  let RES = null, busy = false, OPEN = '', FLT = { a:0, b:0 };   // FLT : systèmes d'achat et de vente choisis au-dessus du tableau (0 = tous)
   async function go(){
     if (busy) return;
     readForm();
@@ -318,7 +318,7 @@
       say('Naming the stations…', 0.97);
       await nameStations(pairs.flatMap(p => [p.la, p.lb]));
       RES = { pairs, trips:trips(pairs, cargo, cash), cands:cands.length, fails, stNote, charId:stChar ? stChar.id : '', at:new Date(), meSys:meOk ? meSys : 0, fromMeAsked:CFG.fromMe };
-      OPEN = ''; render();
+      OPEN = ''; FLT = { a:0, b:0 }; render();
       say(`${new Set(pairs.map(p => p.id)).size} item${pairs.length === 1 ? '' : 's'} · ${RES.trips.length} trip${RES.trips.length === 1 ? '' : 's'}`, 1);
     }catch(e){ say(''); toast(e.message || String(e), true); }
     finally{ busy = false; btn.disabled = false; bar.hidden = true; }
@@ -351,13 +351,21 @@
       out.innerHTML = `<div class="empty">No deal with these limits${RES.cands ? ` (${RES.cands} items looked promising on the region-wide prices, none holds in the real orders of the allowed stations)` : ''}. Lower the minimum margin or the gain per unit, add regions or security levels.</div>${RES.stNote ? `<p class="note">${esc(RES.stNote)}</p>` : ''}`;
       return;
     }
+    // filtre par système d'achat / de vente : chaque liste ne propose que les systèmes qui ont un résultat avec l'autre choix
+    const okA = p => !FLT.a || p.sa === FLT.a, okB = p => !FLT.b || p.sb === FLT.b;
+    const P = RES.pairs.filter(p => okA(p) && okB(p));
+    const opts = (side, other, cur) => { const m = new Map(); for (const p of RES.pairs) if (other(p)){ const sy = p[side]; (m.get(sy) || m.set(sy, new Set()).get(sy)).add(p.id); }
+      if (cur && !m.has(cur)) m.set(cur, new Set());
+      return `<option value="0">All systems</option>` + [...m].sort((x, y) => nameOf(x[0]).localeCompare(nameOf(y[0]))).map(([sy, ids]) => `<option value="${sy}"${sy === cur ? ' selected' : ''}>${esc(nameOf(sy))} (${secTxt(secOf(sy))}) · ${ids.size}</option>`).join(''); };
+    const flt = `<div class="mm-flt"><label>Buy in <select data-flt="a" aria-label="System where to buy">${opts('sa', okB, FLT.a)}</select></label><button type="button" class="small" data-fswap title="Swap the two systems" aria-label="Swap the two systems">⇄</button><label>Sell in <select data-flt="b" aria-label="System where to sell">${opts('sb', okA, FLT.b)}</select></label>${FLT.a || FLT.b ? `<button type="button" class="small" data-fclr>Clear</button>` : ''}<span class="dim">${FLT.a && FLT.b && FLT.a === FLT.b ? 'Bought and sold in the same system' : 'The number is the items found there'}</span></div>`;
     const best = new Map(); const sk = ['gpj', 'gain', 'm'].includes(CFG.sort) ? CFG.sort : 'gpj';
-    for (const p of RES.pairs){ const o = best.get(p.id); if (!o || p[sk] > o[sk]) best.set(p.id, p); }
-    const items = [...best.values()].sort(sorter(CFG.sort)), tr = RES.trips.slice().sort(sorter(CFG.sort)), cid = RES.charId;
+    for (const p of P){ const o = best.get(p.id); if (!o || p[sk] > o[sk]) best.set(p.id, p); }
+    const items = [...best.values()].sort(sorter(CFG.sort)), tr = tripList(), cid = RES.charId;
     const th = (k, t, tip) => `<th class="r mm-sort${CFG.sort === k ? ' on' : ''}" data-sort="${k}" title="${esc(tip)}">${t}${CFG.sort === k ? ' ▾' : ''}</th>`;
     const head = `<div class="mm-tabs" role="tablist"><button type="button" role="tab" data-tab="items" aria-selected="${CFG.tab === 'items'}">Items <b>${items.length}</b></button><button type="button" role="tab" data-tab="trips" aria-selected="${CFG.tab === 'trips'}">Trips <b>${tr.length}</b></button><span class="dim mm-at">Orders read at ${RES.at.toLocaleTimeString()} · sorted by ${SORTS[CFG.sort]}</span></div>`;
     let html = '';
-    if (CFG.tab === 'trips'){
+    if (!(CFG.tab === 'trips' ? tr : items).length) html = `<div class="empty">Nothing between these two systems. Pick another system or Clear.</div>`;
+    else if (CFG.tab === 'trips'){
       html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Buy in</th><th>Sell in</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are)')}<th class="r">Items</th><th class="r" title="Money to put in">Cost</th><th class="r">m³</th>${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain of the trip after the sales tax: one cargo, within your budget')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
         ${tr.slice(0, 60).map((t, i) => { const k = t.la + '>' + t.lb, open = OPEN === k; return `<tr class="mm-row${open ? ' open' : ''}" data-open="${k}"><td>${locCell(t.la, t.sa, cid)}</td><td>${locCell(t.lb, t.sb, cid)}</td><td class="r">${jCell(t)}</td><td class="r">${t.load.length}</td><td class="r">${isk(t.cost)}</td><td class="r">${fmt(t.vol)}</td><td class="r">${t.m.toFixed(0)} %</td><td class="r good"><b>${isk(t.gain)}</b></td><td class="r good"><b>${isk(t.gpj)}</b></td></tr>`
           + (open ? `<tr class="mm-sub"><td colspan="9"><table class="mm-t mm-in"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Buy each</th><th class="r">Sell each</th><th class="r">Margin</th><th class="r">Gain</th></tr></thead><tbody>${t.load.map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}</td><td class="r">${isk(x.cost / x.n)}</td><td class="r">${isk(x.rev / x.n)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good">${isk(x.gain)}</td></tr>`).join('')}</tbody></table><button type="button" class="small" data-copy="${i}">Copy the shopping list</button></td></tr>` : ''); }).join('')}
@@ -368,8 +376,9 @@
         </tbody></table></div>`;
     }
     const foot = [RES.stNote, RES.fromMeAsked && !RES.meSys ? 'Jumps from where you are not counted: your position is unknown or outside the systems allowed.' : '', RES.fails ? `${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''].filter(Boolean);
-    out.innerHTML = head + html + `<p class="note">Right-click a station to set the route there. Prices move: check them in game before you buy. ${foot.map(esc).join(' ')}</p>`;
+    out.innerHTML = head + flt + html + `<p class="note">Right-click a station to set the route there. Prices move: check them in game before you buy. ${foot.map(esc).join(' ')}</p>`;
   }
+  const tripList = () => RES.trips.filter(t => (!FLT.a || t.sa === FLT.a) && (!FLT.b || t.sb === FLT.b)).sort(sorter(CFG.sort));
   const itemCell = x => `<span class="mm-it"><img src="https://images.evetech.net/types/${x.id}/icon?size=32" width="20" height="20" alt="" loading="lazy">${esc(x.name)}<button type="button" class="mm-cp" data-cpn="${esc(x.name)}" title="Copy the name" aria-label="Copy the name">⧉</button></span>`;
   $('#mmGo').addEventListener('click', go);
   $('#mmOut').addEventListener('click', e => {
@@ -377,9 +386,12 @@
     const s = e.target.closest('[data-sort]'); if (s){ CFG.sort = s.dataset.sort; saveCfg(); render(); return; }
     const c = e.target.closest('[data-cpn]'); if (c){ navigator.clipboard.writeText(c.dataset.cpn).then(() => toast('Copied: ' + c.dataset.cpn), () => toast('Copy not allowed', true)); return; }
     const cp = e.target.closest('[data-copy]');
-    if (cp){ const t = RES.trips.slice().sort(sorter(CFG.sort))[Number(cp.dataset.copy)]; if (t) navigator.clipboard.writeText(t.load.map(x => `${x.name} ${x.n}`).join('\n')).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true)); return; }
+    if (cp){ const t = tripList()[Number(cp.dataset.copy)]; if (t) navigator.clipboard.writeText(t.load.map(x => `${x.name} ${x.n}`).join('\n')).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true)); return; }
+    if (e.target.closest('[data-fswap]')){ FLT = { a:FLT.b, b:FLT.a }; OPEN = ''; render(); return; }
+    if (e.target.closest('[data-fclr]')){ FLT = { a:0, b:0 }; OPEN = ''; render(); return; }
     const r = e.target.closest('[data-open]'); if (r){ OPEN = OPEN === r.dataset.open ? '' : r.dataset.open; render(); }
   });
+  $('#mmOut').addEventListener('change', e => { const f = e.target.closest('[data-flt]'); if (!f) return; FLT[f.dataset.flt] = Number(f.value) || 0; OPEN = ''; render(); });
   // clic droit sur une station : le menu Set destination de la carte (modes de route habituels)
   $('#mmOut').addEventListener('contextmenu', e => {
     const l = e.target.closest('[data-sys]'); if (!l) return;
