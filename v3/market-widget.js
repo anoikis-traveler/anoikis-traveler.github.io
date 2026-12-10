@@ -1,0 +1,391 @@
+/* =====================================================================
+   ANOIKIS TRAVELER · MARKET MARGINS (widget de la carte, section ISK du dock)
+   Lit les marchés région par région et cherche les objets à acheter à un
+   endroit (ordres de vente) pour les revendre ailleurs (ordres d'achat),
+   même dans une autre région. Gain après la taxe de vente, par saut.
+   1. Agrégats Fuzzwork par région (deviner les objets intéressants) ;
+   2. carnets d'ordres ESI de ces objets (la vérité), filtrés aux systèmes
+      autorisés (HS / LS / NS, jamais le W-space ni Pochven) ;
+   3. structures de joueurs : seulement si le perso choisi peut y accéder
+      (ESI /universe/structures/{id}/ répond 200 avec son jeton) ; sinon,
+      ou si on ne peut pas le savoir, elles sont écartées.
+   Trajets et sauts : galaxy-data.js, par les portes des systèmes autorisés.
+   Clic droit sur une station : menu Set destination de la carte (AnoikisBridge.nodeMenu).
+   Réglages : localStorage « anoikis.margins ».
+   ===================================================================== */
+(function(){
+  'use strict';
+  const box = document.querySelector('[data-wid="margins"]');
+  if (!box || !window.ANOIKIS_GALAXY) return;
+  const ESI = 'https://esi.evetech.net/latest';
+  const B = () => window.AnoikisBridge || null;
+  const $ = s => box.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const isk = n => { const a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 1e9 ? (a / 1e9).toFixed(2) + ' B' : a >= 1e6 ? (a / 1e6).toFixed(2) + ' M' : a >= 1e3 ? (a / 1e3).toFixed(1) + ' k' : a.toFixed(0)); };
+  const toast = (m, e) => { const b = B(); if (b) b.toast(m, e); };
+  const sleep = ms => new Promise(z => setTimeout(z, ms));
+  const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+
+  /* ---------- Carte du k-space (galaxy-data.js) ---------- */
+  const G = window.ANOIKIS_GALAXY, NAMES = G.n.split('|'), IDX = new Map();
+  G.id.forEach((id, i) => IDX.set(id, i));
+  const NB = new Map(); for (let k = 0; k < G.g.length; k += 2){ const a = G.id[G.g[k]], b = G.id[G.g[k + 1]]; (NB.get(a) || NB.set(a, []).get(a)).push(b); (NB.get(b) || NB.set(b, []).get(b)).push(a); }
+  const POCHVEN = 10000070;
+  const secOf = sy => IDX.has(sy) ? G.sec[IDX.get(sy)] : null, nameOf = sy => IDX.has(sy) ? NAMES[IDX.get(sy)] : 'system ' + sy;
+  const regionOf = sy => IDX.has(sy) ? G.regions[G.r[IDX.get(sy)]][4] : 0;
+  const secColor = v => v == null ? 'var(--dim)' : v >= 0.45 ? (v >= 0.75 ? '#5fb8f2' : '#5fd68a') : v > 0 ? '#f2a74b' : '#ef5a5a';
+  const secTxt = v => v == null ? '' : (v > 0 && v < 0.05 ? 0.1 : Math.round(v * 10) / 10).toFixed(1);
+  const secCls = v => v >= 0.45 ? 'hs' : v > 0 ? 'ls' : 'ns';
+  const REGIONS = G.regions.filter(r => r[4] < 11000000 && r[4] !== POCHVEN).map(r => ({ id:r[4], name:r[0] })).sort((a, b) => a.name.localeCompare(b.name));
+  const HUB_REGIONS = [10000002, 10000043, 10000032, 10000030, 10000042];   // The Forge, Domain, Sinq Laison, Heimatar, Metropolis
+
+  /* ---------- Réglages ---------- */
+  const CFG = Object.assign({ regs:HUB_REGIONS.slice(), sec:['hs'], minM:10, minU:50000, tax:3.37, cargo:30000, budget:500, maxJ:0, maxM:300, nameQ:'', st:false, stChar:'', fromMe:false, sort:'gpj', tab:'items' }, store.get('anoikis.margins', {}));
+  const saveCfg = () => store.set('anoikis.margins', CFG);
+  const allowedSec = sy => { const v = secOf(sy); if (v == null || sy >= 31000000 || regionOf(sy) === POCHVEN) return false; return CFG.sec.includes(secCls(v)); };
+
+  /* ---------- Formulaire ---------- */
+  box.querySelector('.mm').innerHTML = `
+    <div class="mm-form">
+      <details class="mm-regs" id="mmRegs"><summary>Regions <b id="mmRegN"></b></summary>
+        <div class="mm-rbtn"><button type="button" class="small" data-rg="hub">Trade hub regions</button><button type="button" class="small" data-rg="all">All</button><button type="button" class="small" data-rg="none">None</button></div>
+        <div class="mm-rlist" id="mmRegList"></div>
+      </details>
+      <span class="mm-lbl">Security of the systems</span>
+      <div class="mm-seg" role="group" aria-label="Security of the systems"><button type="button" data-sec="hs" title="High-sec stations and gates">High-sec</button><button type="button" data-sec="ls" title="Low-sec stations and gates">Low-sec</button><button type="button" data-sec="ns" title="Null-sec stations and gates (wormhole space and Pochven are always left out)">Null-sec</button></div>
+      <div class="mm-grid">
+        <label class="f">Min margin (%)<input id="mmMinM" type="number" min="0" step="1"></label>
+        <label class="f">Min gain per unit (ISK)<input id="mmMinU" type="number" min="0" step="1000"></label>
+        <label class="f">Cargo (m³)<input id="mmCargo" type="number" min="0" step="1000"></label>
+        <label class="f">Budget (M ISK)<input id="mmBudget" type="number" min="0" step="50"></label>
+        <label class="f">Sales tax (%)<input id="mmTax" type="number" min="0" max="15" step="0.01"></label>
+        <label class="f" title="0: no limit">Max jumps<input id="mmMaxJ" type="number" min="0" step="1"></label>
+      </div>
+      <details class="mm-more"><summary>More</summary>
+        <label class="f" title="A margin this high is almost always bait (a stray order): left out">Max margin (%)<input id="mmMaxM" type="number" min="0" step="10"></label>
+        <label class="f">Item name contains<input id="mmName" placeholder="(optional)" autocomplete="off" spellcheck="false"></label>
+      </details>
+      <label class="mm-chk"><input type="checkbox" id="mmFromMe"> Add the jumps from where I am to the purchase</label>
+      <label class="mm-chk"><input type="checkbox" id="mmSt"> Include player structures I can dock at</label>
+      <div class="mm-st" id="mmStBox" hidden><select id="mmStChar" aria-label="Character used to check the structures"></select><span class="dim" id="mmStSt"></span></div>
+      <div class="row"><button type="button" class="primary" id="mmGo">Read the markets</button><span class="dim" id="mmSt0"></span></div>
+      <div class="mm-bar" id="mmBar" hidden><i></i></div>
+    </div>
+    <div class="mm-out" id="mmOut" aria-live="polite"><div class="note">
+      <p>Buy items at the sell orders of one station and sell them straight into the buy orders of another, in the same region or in another one: no waiting, no broker fee, only the sales tax.</p>
+      <p>Pick the regions, the security of the systems, your minimum margin, then <b>Read the markets</b>. Every deal is checked in the real order books; the gain is for one cargo (and your budget), divided by the jumps of the trip.</p>
+      <p><b>Right-click a station</b> to set the route there, with the usual route modes.</p></div></div>`;
+
+  function drawForm(){
+    $('#mmRegList').innerHTML = REGIONS.map(r => `<label><input type="checkbox" value="${r.id}"${CFG.regs.includes(r.id) ? ' checked' : ''}>${esc(r.name)}${HUB_REGIONS.includes(r.id) ? ' <span class="dim">hub</span>' : ''}</label>`).join('');
+    regCount();
+    box.querySelectorAll('[data-sec]').forEach(b => b.setAttribute('aria-pressed', String(CFG.sec.includes(b.dataset.sec))));
+    $('#mmMinM').value = CFG.minM; $('#mmMinU').value = CFG.minU; $('#mmCargo').value = CFG.cargo; $('#mmBudget').value = CFG.budget;
+    $('#mmTax').value = CFG.tax; $('#mmMaxJ').value = CFG.maxJ; $('#mmMaxM').value = CFG.maxM; $('#mmName').value = CFG.nameQ;
+    $('#mmFromMe').checked = !!CFG.fromMe; $('#mmSt').checked = !!CFG.st; drawStChars();
+  }
+  function regCount(){ const n = box.querySelectorAll('#mmRegList input:checked').length; $('#mmRegN').textContent = n + ' / ' + REGIONS.length; }
+  function stChars(){ const b = B(); return b && b.chars ? b.chars().filter(c => c.st) : []; }
+  function drawStChars(){
+    const on = $('#mmSt').checked, chars = stChars(), sel = $('#mmStChar'), st = $('#mmStSt');
+    $('#mmStBox').hidden = !on;
+    if (!on) return;
+    if (!chars.length){ sel.hidden = true; st.textContent = B()?.demo?.() ? 'Not in the demo: log in with EVE.' : 'Log in with EVE (with the structures permission) to include them; until then they are left out.'; return; }
+    sel.hidden = false;
+    if (!chars.some(c => c.id === CFG.stChar)) CFG.stChar = chars[0].id;
+    sel.innerHTML = chars.map(c => `<option value="${esc(c.id)}"${c.id === CFG.stChar ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+    st.textContent = 'Only the structures this character can dock at.';
+  }
+  function readForm(){
+    CFG.regs = [...box.querySelectorAll('#mmRegList input:checked')].map(i => Number(i.value));
+    const num = (id, d) => { const v = Number($(id).value); return isFinite(v) && v >= 0 ? v : d; };
+    CFG.minM = num('#mmMinM', 10); CFG.minU = num('#mmMinU', 0); CFG.cargo = num('#mmCargo', 0); CFG.budget = num('#mmBudget', 0);
+    CFG.tax = Math.min(15, num('#mmTax', 3.37)); CFG.maxJ = Math.floor(num('#mmMaxJ', 0)); CFG.maxM = num('#mmMaxM', 300); CFG.nameQ = $('#mmName').value.trim();
+    CFG.fromMe = $('#mmFromMe').checked; CFG.st = $('#mmSt').checked; if (!$('#mmStChar').hidden) CFG.stChar = $('#mmStChar').value;
+    saveCfg();
+  }
+  box.addEventListener('click', e => {
+    const s = e.target.closest('[data-sec]');
+    if (s){ const k = s.dataset.sec, on = CFG.sec.includes(k); if (on && CFG.sec.length === 1) return toast('Keep at least one security level.', true);
+      CFG.sec = on ? CFG.sec.filter(x => x !== k) : [...CFG.sec, k]; saveCfg(); s.setAttribute('aria-pressed', String(!on)); return; }
+    const g = e.target.closest('[data-rg]');
+    if (g){ box.querySelectorAll('#mmRegList input').forEach(i => { i.checked = g.dataset.rg === 'all' || (g.dataset.rg === 'hub' && HUB_REGIONS.includes(Number(i.value))); }); regCount(); return; }
+  });
+  $('#mmRegList').addEventListener('change', regCount);
+  $('#mmSt').addEventListener('change', () => { CFG.st = $('#mmSt').checked; saveCfg(); drawStChars(); });
+  $('#mmStChar').addEventListener('change', () => { CFG.stChar = $('#mmStChar').value; saveCfg(); });
+  box.querySelector('.mm-form').addEventListener('change', () => readForm());
+  // la liste des persos change après une connexion : redessinée à l'ouverture de la fenêtre
+  new MutationObserver(() => { if (box.classList.contains('window-open')) drawStChars(); }).observe(box, { attributes:true, attributeFilter:['class'] });
+
+  /* ---------- Données statiques : objets du marché ---------- */
+  let TYPES = null;   // id -> { name, vol }
+  const SKIP_CATS = new Set([9, 91, 16, 2118]);   // plans, SKINs, compétences, sequence binders
+  async function loadTypes(){
+    if (TYPES) return;
+    const r = await fetch('/appraisal/data/types.json'); if (!r.ok) throw new Error('Item data not found');
+    const t = await r.json(); TYPES = new Map();
+    for (const x of t.t) if (x[6] > 0 && t.g[x[5]] && !SKIP_CATS.has(t.g[x[5]][1])) TYPES.set(x[0], { name:x[1], vol:x[4] || 0.01 });
+  }
+
+  /* ---------- 1. Agrégats par région (Fuzzwork) : deviner ---------- */
+  const AGG = new Map();   // region -> { t, d:{ type -> { sMin, sVol, bMax, bVol, s, b } } }
+  async function regionAgg(region, ids, onStep){
+    const c = AGG.get(region); if (c && Date.now() - c.t < 10 * 60e3){ onStep(Math.ceil(ids.length / 200)); return c.d; }
+    const out = {}, chunks = []; for (let i = 0; i < ids.length; i += 200) chunks.push(ids.slice(i, i + 200));
+    let next = 0;
+    const worker = async () => { while (next < chunks.length){ const ch = chunks[next++]; let r = null;
+      for (let a = 0; a < 3 && !(r && r.ok); a++){ try{ r = await fetch(`https://market.fuzzwork.co.uk/aggregates/?region=${region}&types=${ch.join(',')}`); }catch(e){ r = null; } if (!r || !r.ok) await sleep(800 * (a + 1)); }
+      if (!r || !r.ok) throw new Error('The market data service (Fuzzwork) did not answer');
+      const j = await r.json();
+      for (const k in j){ const x = j[k], so = Number(x.sell.orderCount) || 0, bo = Number(x.buy.orderCount) || 0;
+        out[k] = { sMin:so ? Number(x.sell.min) || 0 : 0, sVol:Number(x.sell.volume) || 0, s:so ? Number(x.sell.percentile) || 0 : 0,
+                   bMax:bo ? Number(x.buy.max) || 0 : 0, bVol:Number(x.buy.volume) || 0, b:bo ? Number(x.buy.percentile) || 0 : 0 }; }
+      onStep(1); } };
+    await Promise.all(Array.from({ length:4 }, worker));
+    AGG.set(region, { t:Date.now(), d:out });
+    return out;
+  }
+  // objets dont un couple (région d'achat, région de vente) semble passer les limites, les plus prometteurs d'abord
+  function candidates(aggs){
+    const tax = CFG.tax / 100, nameQ = CFG.nameQ.toLowerCase(), out = [];
+    for (const [id, info] of TYPES){
+      if (nameQ && !info.name.toLowerCase().includes(nameQ)) continue;
+      let score = 0; const sellR = new Set(), buyR = new Set();
+      for (const [ra, A] of aggs){ const a = A[id]; if (!a || !a.sMin || !a.sVol) continue;
+        for (const [rb, Bm] of aggs){ const b = Bm[id]; if (!b || !b.bMax || !b.bVol) continue;
+          for (const [s, p] of [[a.sMin, b.bMax], [a.s, b.b]]){ if (!s || !p) continue;
+            const u = p * (1 - tax) - s, m = u / s * 100;
+            if (u < CFG.minU || u <= 0 || m < CFG.minM || (CFG.maxM && m > CFG.maxM)) continue;
+            const n = Math.max(1, Math.min(CFG.cargo ? CFG.cargo / info.vol : Infinity, CFG.budget ? CFG.budget * 1e6 / s : Infinity, Math.min(a.sVol, b.bVol) * 0.25));
+            score = Math.max(score, u * n); sellR.add(ra); buyR.add(rb); } } }
+      if (score > 0) out.push({ id, ...info, score, sellR:[...sellR], buyR:[...buyR] });
+    }
+    return out.sort((a, b) => b.score - a.score);
+  }
+
+  /* ---------- 2. Carnets d'ordres ESI : la vérité ---------- */
+  const BOOKS = new Map();   // "region:type:side" -> promesse des ordres (5 min)
+  function ordersOf(region, id, side){
+    const key = region + ':' + id + ':' + side, c = BOOKS.get(key);
+    if (c && Date.now() - c.t < 5 * 60e3) return c.p;
+    const p = (async () => {
+      const out = []; let page = 1, pages = 1;
+      do{ let r = null;
+        for (let a = 0; a < 4 && !(r && (r.ok || r.status === 404)); a++){
+          try{ r = await fetch(`${ESI}/markets/${region}/orders/?order_type=${side}&type_id=${id}&page=${page}`); }catch(e){ r = null; }
+          if (r && (r.status === 420 || r.status === 429)) await sleep(1000 * (Number(r.headers.get('retry-after')) || 5));
+          else if (!r || !(r.ok || r.status === 404)) await sleep(600 * (a + 1)); }
+        if (!r || r.status === 404) break; if (!r.ok) throw new Error('ESI ' + r.status);
+        pages = Number(r.headers.get('x-pages')) || 1; out.push(...await r.json()); } while (++page <= pages);
+      return out;
+    })().catch(e => { BOOKS.delete(key); throw e; });
+    BOOKS.set(key, { t:Date.now(), p });
+    return p;
+  }
+  const isNpc = loc => loc >= 60000000 && loc < 64000000, isStruct = loc => loc >= 1e12;
+
+  /* ---------- 3. Structures de joueurs : accessibles au perso, sinon écartées ---------- */
+  const ST_KEY = 'anoikis.margins.st';   // { charId: { structureId: [ok 0/1, name, system, time] } }
+  let stCache = store.get(ST_KEY, {});
+  const stInfo = (charId, id) => { const x = (stCache[charId] || {})[id]; return x && Date.now() - x[3] < 24 * 3600e3 ? x : null; };
+  async function checkStructures(charId, ids, say){
+    const b = B(); if (!b || !b.esiRaw) return { checked:0, left:ids.length };
+    const need = ids.filter(id => !stInfo(charId, id)).slice(0, 120);   // au plus 120 nouvelles par recherche : le reste est écarté
+    let next = 0, done = 0, stop = false;
+    const mine = stCache[charId] || (stCache[charId] = {});
+    const worker = async () => { while (!stop && next < need.length){ const id = need[next++]; let r = null;
+      try{ r = await b.esiRaw(charId, `/universe/structures/${id}/`); }catch(e){ r = null; }
+      if (r){
+        const rem = Number(r.headers.get('x-esi-error-limit-remain'));
+        if (r.ok){ const j = await r.json().catch(() => ({})); mine[id] = [1, j.name || 'Structure ' + id, j.solar_system_id || 0, Date.now()]; }
+        else if (r.status === 403 || r.status === 404) mine[id] = [0, '', 0, Date.now()];   // pas d'accès pour ce perso
+        if (isFinite(rem) && rem < 20) stop = true;   // limite d'erreurs d'ESI proche : on arrête de demander
+      }
+      say(++done, need.length); } };
+    await Promise.all(Array.from({ length:3 }, worker));
+    // le cache ne garde que les réponses récentes
+    for (const c in stCache) for (const id in stCache[c]) if (Date.now() - stCache[c][id][3] > 24 * 3600e3) delete stCache[c][id];
+    store.set(ST_KEY, stCache);
+    return { checked:done, left:ids.filter(id => !stInfo(charId, id)).length };
+  }
+
+  /* ---------- Sauts par les portes des systèmes autorisés ---------- */
+  let distCache = new Map(), distSig = '';
+  function distFrom(src){
+    const sig = CFG.sec.slice().sort().join(','); if (sig !== distSig){ distCache = new Map(); distSig = sig; }
+    if (distCache.has(src)) return distCache.get(src);
+    const d = new Map([[src, 0]]); let ring = [src];
+    for (let i = 1; ring.length; i++){ const nx = []; for (const s of ring) for (const t of NB.get(s) || []) if (!d.has(t) && allowedSec(t)){ d.set(t, i); nx.push(t); } ring = nx; }
+    distCache.set(src, d); return d;
+  }
+  const jumps = (a, b) => { if (a === b) return 0; const v = distFrom(a).get(b); return v == null ? null : v; };
+
+  /* ---------- Rapprochement des ordres, unité par unité ---------- */
+  function match(sells, buys, tax){
+    const sa = sells.map(o => ({ p:o.price, v:o.volume_remain })), sb = buys.map(o => ({ p:o.price, v:o.volume_remain, mv:o.min_volume || 1 }));
+    const steps = []; let i = 0, j = 0;
+    while (i < sa.length && j < sb.length){
+      const s = sa[i], b = sb[j], unit = b.p * (1 - tax) - s.p, m = unit / s.p * 100;
+      if (CFG.maxM && m > CFG.maxM){ j++; continue; }   // ordre d'achat bien au-dessus du reste : presque toujours un appât
+      if (unit < CFG.minU || unit <= 0 || m < CFG.minM) break;
+      const n = Math.min(s.v, b.v);
+      if (b.mv > n){ j++; continue; }   // volume minimum de l'ordre trop grand pour ce qui reste : écarté
+      steps.push({ n, buy:s.p, sell:b.p, unit });
+      s.v -= n; b.v -= n; if (!s.v) i++; if (!b.v) j++;
+    }
+    return steps;
+  }
+  function takeN(steps, n){ let q = 0, cost = 0, rev = 0, gain = 0; for (const st of steps){ const k = Math.min(st.n, n - q); if (k <= 0) break; q += k; cost += k * st.buy; rev += k * st.sell; gain += k * st.unit; } return { q, cost, rev, gain }; }
+  // combien en prendre : la soute et le budget
+  function fit(steps, vol, cargo, cash){
+    let n = steps.reduce((m, s) => m + s.n, 0);
+    if (cargo !== Infinity) n = Math.min(n, Math.floor(cargo / vol));
+    if (n < 1) return null;
+    let t = takeN(steps, n);
+    if (t.cost > cash){ let lo = 0, hi = n; while (lo < hi){ const mid = Math.ceil((lo + hi) / 2); if (takeN(steps, mid).cost <= cash) lo = mid; else hi = mid - 1; } n = lo; if (n < 1) return null; t = takeN(steps, n); }
+    return { n, ...t };
+  }
+  const groupBy = (orders, asc) => { const m = new Map(); for (const o of orders){ let g = m.get(o.location_id); if (!g) m.set(o.location_id, g = { loc:o.location_id, sys:o.system_id, list:[] }); g.list.push(o); }
+    for (const g of m.values()) g.list.sort((x, y) => asc ? x.price - y.price : y.price - x.price);
+    return [...m.values()].sort((x, y) => asc ? x.list[0].price - y.list[0].price : y.list[0].price - x.list[0].price); };
+
+  /* ---------- Noms des stations ---------- */
+  const stNames = new Map();
+  async function nameStations(ids){
+    const need = [...new Set(ids)].filter(i => isNpc(i) && !stNames.has(i));
+    for (let k = 0; k < need.length; k += 900){
+      try{ const r = await fetch(ESI + '/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need.slice(k, k + 900)) });
+        if (r.ok) for (const x of await r.json()) stNames.set(x.id, x.name); }catch(e){}
+    }
+  }
+  const locName = (loc, charId) => isNpc(loc) ? stNames.get(loc) || 'Station ' + loc : ((stInfo(charId, loc) || [])[1] || 'Structure ' + loc);
+  const shortSt = n => String(n || '').replace(/ - .*$/, '').trim() || n;
+
+  /* ---------- Recherche ---------- */
+  let RES = null, busy = false, OPEN = '';
+  async function go(){
+    if (busy) return;
+    readForm();
+    if (!CFG.regs.length) return toast('Tick at least one region.', true);
+    const st = $('#mmSt0'), bar = $('#mmBar'), fill = bar.firstElementChild, btn = $('#mmGo');
+    busy = true; btn.disabled = true; bar.hidden = false; fill.style.width = '0';
+    const say = (t, p) => { st.textContent = t; if (p != null) fill.style.width = Math.round(p * 100) + '%'; };
+    try{
+      say('Loading the item list…', 0); await loadTypes();
+      const ids = [...TYPES.keys()], per = Math.ceil(ids.length / 200), total = per * CFG.regs.length; let done = 0;
+      const aggs = new Map();
+      if (CFG.regs.length > 12) toast('Many regions: reading them takes a while.');
+      for (const r of CFG.regs){ aggs.set(r, await regionAgg(r, ids, n => { done += n; say(`Reading the markets… ${Math.min(done, total)} / ${total}`, done / total * 0.45); })); }
+      const cands = candidates(aggs).slice(0, 150);
+      if (!cands.length){ RES = { rows:[], trips:[], cands:0, note:'' }; render(); say('No deal with these limits'); return; }
+      // carnets d'ordres réels
+      const jobs = []; for (const c of cands){ for (const r of c.sellR) jobs.push([r, c.id, 'sell']); for (const r of c.buyR) jobs.push([r, c.id, 'buy']); }
+      let next = 0, got = 0, fails = 0;
+      const worker = async () => { while (next < jobs.length){ const j = jobs[next++]; try{ await ordersOf(...j); }catch(e){ fails++; } got++; say(`Checking the real orders… ${got} / ${jobs.length}`, 0.45 + got / jobs.length * 0.4); } };
+      await Promise.all(Array.from({ length:8 }, worker));
+      const tax = CFG.tax / 100, books = [];
+      for (const c of cands){
+        const pick = async (regs, side) => (await Promise.all(regs.map(r => ordersOf(r, c.id, side).catch(() => [])))).flat().filter(o => allowedSec(o.system_id) && (isNpc(o.location_id) || (CFG.st && isStruct(o.location_id))));
+        books.push({ c, sells:groupBy(await pick(c.sellR, 'sell'), true).slice(0, 15), buys:groupBy(await pick(c.buyR, 'buy'), false).slice(0, 15) });
+      }
+      // structures : seulement celles où le perso choisi peut entrer
+      let stNote = '';
+      const stChar = CFG.st ? (stChars().find(x => x.id === CFG.stChar) || null) : null;
+      if (CFG.st){
+        const want = new Set(); for (const bk of books) for (const g of [...bk.sells.slice(0, 6), ...bk.buys.slice(0, 6)]) if (isStruct(g.loc)) want.add(g.loc);
+        if (!stChar) stNote = 'Player structures left out: log in with EVE (structures permission) to include the ones you can dock at.';
+        else if (want.size){ const r = await checkStructures(stChar.id, [...want], (n, t) => say(`Checking your access to the structures… ${n} / ${t}`, 0.85 + n / Math.max(1, t) * 0.1));
+          if (r.left) stNote = `${r.left} structure${r.left > 1 ? 's' : ''} left out: access not confirmed for ${stChar.name}.`; }
+      }
+      const stOk = loc => isNpc(loc) || (stChar && isStruct(loc) && (stInfo(stChar.id, loc) || [])[0] === 1);
+      // couples (station d'achat, station de vente)
+      const meSys = CFG.fromMe ? Number(B()?.me?.()) || 0 : 0, meOk = meSys && IDX.has(meSys) && meSys < 31000000;
+      const cargo = CFG.cargo || Infinity, cash = (CFG.budget || 0) * 1e6 || Infinity, pairs = [];
+      for (const { c, sells, buys } of books){
+        const S = sells.filter(g => stOk(g.loc)), Bs = buys.filter(g => stOk(g.loc)), mine = [];
+        for (const a of S) for (const b of Bs){
+          const top = b.list[0].price * (1 - tax) - a.list[0].price; if (top < CFG.minU || top <= 0 || top / a.list[0].price * 100 < CFG.minM) continue;
+          const j = jumps(a.sys, b.sys); if (j == null || (CFG.maxJ && j > CFG.maxJ)) continue;
+          const steps = match(a.list, b.list, tax); if (!steps.length) continue;
+          const f = fit(steps, c.vol, cargo, cash); if (!f) continue;
+          const jf = meOk ? jumps(meSys, a.sys) : null, jt = j + (jf || 0);
+          mine.push({ id:c.id, name:c.name, vol:c.vol, la:a.loc, lb:b.loc, sa:a.sys, sb:b.sys, steps, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100, j, jf, gpj:f.gain / Math.max(1, jt) });
+        }
+        mine.sort((x, y) => y.gpj - x.gpj); pairs.push(...mine.slice(0, 25));
+      }
+      say('Naming the stations…', 0.97);
+      await nameStations(pairs.flatMap(p => [p.la, p.lb]));
+      RES = { pairs, trips:trips(pairs, cargo, cash), cands:cands.length, fails, stNote, charId:stChar ? stChar.id : '', at:new Date(), meSys:meOk ? meSys : 0, fromMeAsked:CFG.fromMe };
+      OPEN = ''; render();
+      say(`${new Set(pairs.map(p => p.id)).size} item${pairs.length === 1 ? '' : 's'} · ${RES.trips.length} trip${RES.trips.length === 1 ? '' : 's'}`, 1);
+    }catch(e){ say(''); toast(e.message || String(e), true); }
+    finally{ busy = false; btn.disabled = false; bar.hidden = true; }
+  }
+  // voyages : même station d'achat et même station de vente, la soute et le budget remplis par les meilleurs gains au m³
+  function trips(pairs, cargo, cash){
+    const m = new Map(); for (const p of pairs){ const k = p.la + '>' + p.lb; (m.get(k) || m.set(k, []).get(k)).push(p); }
+    const out = [];
+    for (const list of m.values()){
+      let room = cargo, money = cash; const load = [];
+      for (const p of list.slice().sort((x, y) => y.gain / (y.n * y.vol) - x.gain / (x.n * x.vol))){ if (room <= 0 || money <= 0) break;
+        const f = fit(p.steps, p.vol, room, money); if (!f) continue;
+        load.push({ ...p, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100 }); room -= f.n * p.vol; money -= f.cost; }
+      if (!load.length) continue;
+      const p0 = list[0], gain = load.reduce((s, x) => s + x.gain, 0), cost = load.reduce((s, x) => s + x.cost, 0), vol = load.reduce((s, x) => s + x.n * x.vol, 0);
+      out.push({ la:p0.la, lb:p0.lb, sa:p0.sa, sb:p0.sb, j:p0.j, jf:p0.jf, load:load.sort((x, y) => y.gain - x.gain), gain, cost, vol, m:gain / cost * 100, gpj:gain / Math.max(1, p0.j + (p0.jf || 0)) });
+    }
+    return out.sort((a, b) => b.gpj - a.gpj);
+  }
+
+  /* ---------- Affichage ---------- */
+  const SORTS = { gpj:'gain per jump', gain:'gain', m:'margin', j:'jumps' };
+  const sorter = k => k === 'j' ? (a, b) => (a.j + (a.jf || 0)) - (b.j + (b.jf || 0)) || b.gpj - a.gpj : (a, b) => b[k] - a[k];
+  const sysCell = sy => { const v = secOf(sy); return `<span class="mm-sys"><i style="color:${secColor(v)}">${secTxt(v)}</i> ${esc(nameOf(sy))}</span>`; };
+  const locCell = (loc, sy, cid) => { const n = locName(loc, cid); return `<span class="mm-loc" data-sys="${sy}" title="${esc(n)}&#10;Right-click: set destination">${isStruct(loc) ? '<b class="mm-ps" title="Player structure">PS</b> ' : ''}${esc(shortSt(n))}<small>${sysCell(sy)}</small></span>`; };
+  const jCell = x => `${x.j}${x.jf ? `<small class="in" title="Jumps from where you are to the purchase">+${x.jf}</small>` : ''}`;
+  function render(){
+    const out = $('#mmOut'); if (!RES) return;
+    if (!RES.pairs.length){
+      out.innerHTML = `<div class="empty">No deal with these limits${RES.cands ? ` (${RES.cands} items looked promising on the region-wide prices, none holds in the real orders of the allowed stations)` : ''}. Lower the minimum margin or the gain per unit, add regions or security levels.</div>${RES.stNote ? `<p class="note">${esc(RES.stNote)}</p>` : ''}`;
+      return;
+    }
+    const best = new Map(); const sk = ['gpj', 'gain', 'm'].includes(CFG.sort) ? CFG.sort : 'gpj';
+    for (const p of RES.pairs){ const o = best.get(p.id); if (!o || p[sk] > o[sk]) best.set(p.id, p); }
+    const items = [...best.values()].sort(sorter(CFG.sort)), tr = RES.trips.slice().sort(sorter(CFG.sort)), cid = RES.charId;
+    const th = (k, t, tip) => `<th class="r mm-sort${CFG.sort === k ? ' on' : ''}" data-sort="${k}" title="${esc(tip)}">${t}${CFG.sort === k ? ' ▾' : ''}</th>`;
+    const head = `<div class="mm-tabs" role="tablist"><button type="button" role="tab" data-tab="items" aria-selected="${CFG.tab === 'items'}">Items <b>${items.length}</b></button><button type="button" role="tab" data-tab="trips" aria-selected="${CFG.tab === 'trips'}">Trips <b>${tr.length}</b></button><span class="dim mm-at">Orders read at ${RES.at.toLocaleTimeString()} · sorted by ${SORTS[CFG.sort]}</span></div>`;
+    let html = '';
+    if (CFG.tab === 'trips'){
+      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Buy in</th><th>Sell in</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are)')}<th class="r">Items</th><th class="r" title="Money to put in">Cost</th><th class="r">m³</th>${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain of the trip after the sales tax: one cargo, within your budget')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
+        ${tr.slice(0, 60).map((t, i) => { const k = t.la + '>' + t.lb, open = OPEN === k; return `<tr class="mm-row${open ? ' open' : ''}" data-open="${k}"><td>${locCell(t.la, t.sa, cid)}</td><td>${locCell(t.lb, t.sb, cid)}</td><td class="r">${jCell(t)}</td><td class="r">${t.load.length}</td><td class="r">${isk(t.cost)}</td><td class="r">${fmt(t.vol)}</td><td class="r">${t.m.toFixed(0)} %</td><td class="r good"><b>${isk(t.gain)}</b></td><td class="r good"><b>${isk(t.gpj)}</b></td></tr>`
+          + (open ? `<tr class="mm-sub"><td colspan="9"><table class="mm-t mm-in"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Buy each</th><th class="r">Sell each</th><th class="r">Margin</th><th class="r">Gain</th></tr></thead><tbody>${t.load.map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}</td><td class="r">${isk(x.cost / x.n)}</td><td class="r">${isk(x.rev / x.n)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good">${isk(x.gain)}</td></tr>`).join('')}</tbody></table><button type="button" class="small" data-copy="${i}">Copy the shopping list</button></td></tr>` : ''); }).join('')}
+        </tbody></table></div>`;
+    } else {
+      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Item</th><th class="r" title="Units to buy: what the orders give within your limits, one cargo and your budget">Qty</th><th>Buy in</th><th class="r" title="Average price paid for each">Buy each</th><th>Sell in</th><th class="r" title="Average price received for each, before tax">Sell each</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are)')}${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain after the sales tax for these units')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
+        ${items.slice(0, 100).map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}<small>${fmt(x.n * x.vol)} m³</small></td><td>${locCell(x.la, x.sa, cid)}</td><td class="r">${isk(x.cost / x.n)}</td><td>${locCell(x.lb, x.sb, cid)}</td><td class="r">${isk(x.rev / x.n)}</td><td class="r">${jCell(x)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good"><b>${isk(x.gain)}</b><small>${isk(x.cost)} in</small></td><td class="r good"><b>${isk(x.gpj)}</b></td></tr>`).join('')}
+        </tbody></table></div>`;
+    }
+    const foot = [RES.stNote, RES.fromMeAsked && !RES.meSys ? 'Jumps from where you are not counted: your position is unknown or outside the systems allowed.' : '', RES.fails ? `${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''].filter(Boolean);
+    out.innerHTML = head + html + `<p class="note">Right-click a station to set the route there. Prices move: check them in game before you buy. ${foot.map(esc).join(' ')}</p>`;
+  }
+  const itemCell = x => `<span class="mm-it"><img src="https://images.evetech.net/types/${x.id}/icon?size=32" width="20" height="20" alt="" loading="lazy">${esc(x.name)}<button type="button" class="mm-cp" data-cpn="${esc(x.name)}" title="Copy the name" aria-label="Copy the name">⧉</button></span>`;
+  $('#mmGo').addEventListener('click', go);
+  $('#mmOut').addEventListener('click', e => {
+    const t = e.target.closest('[data-tab]'); if (t){ CFG.tab = t.dataset.tab; saveCfg(); render(); return; }
+    const s = e.target.closest('[data-sort]'); if (s){ CFG.sort = s.dataset.sort; saveCfg(); render(); return; }
+    const c = e.target.closest('[data-cpn]'); if (c){ navigator.clipboard.writeText(c.dataset.cpn).then(() => toast('Copied: ' + c.dataset.cpn), () => toast('Copy not allowed', true)); return; }
+    const cp = e.target.closest('[data-copy]');
+    if (cp){ const t = RES.trips.slice().sort(sorter(CFG.sort))[Number(cp.dataset.copy)]; if (t) navigator.clipboard.writeText(t.load.map(x => `${x.name} ${x.n}`).join('\n')).then(() => toast('Shopping list copied'), () => toast('Copy not allowed', true)); return; }
+    const r = e.target.closest('[data-open]'); if (r){ OPEN = OPEN === r.dataset.open ? '' : r.dataset.open; render(); }
+  });
+  // clic droit sur une station : le menu Set destination de la carte (modes de route habituels)
+  $('#mmOut').addEventListener('contextmenu', e => {
+    const l = e.target.closest('[data-sys]'); if (!l) return;
+    const b = B(); if (!b || !b.nodeMenu) return;
+    e.preventDefault(); const sy = Number(l.dataset.sys);
+    b.nodeMenu(String(sy), e.clientX, e.clientY, nameOf(sy));
+  });
+  drawForm();
+})();

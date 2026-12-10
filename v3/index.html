@@ -713,6 +713,7 @@ header.hud a.discord svg{width:17px;height:17px}
 .tr-legs{font-size:11px}
 </style>
 <link rel="stylesheet" href="asset-route.css?v=3">
+<link rel="stylesheet" href="market-widget.css?v=1">
 <style>
 /* ---------- Widget WH residents ---------- */
 .rw-form{display:flex}
@@ -1176,6 +1177,9 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" data-window="residents" aria-expanded="false">WH residents</button>
 <button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Residents register</button>
         </div>
+        <div class="tool-group" role="group" aria-label="ISK"><h2>ISK</h2>
+<button type="button" data-window="margins" aria-expanded="false" title="Items to buy in one station and sell in another, region by region: margin, gain per jump">Market margins</button>
+        </div>
         <div class="tool-group" role="group" aria-label="Tools"><h2>Tools</h2>
 <button type="button" data-window="roll" aria-expanded="false">Roll calculator</button>
 <button type="button" data-window="jp" aria-expanded="false">Jump planner</button>
@@ -1339,6 +1343,10 @@ body::after{bottom:var(--ads-clearance,0px)}
           <div id="hubBody"><span class="empty">Loading EVE-Scout connections…</span></div>
           <p class="note">Connections published by EVE-Scout (Signal Cartel), refreshed every 5 minutes.</p>
         </div>
+      </section>
+      <section class="widget" data-wid="margins">
+        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Market margins panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">17</span><h2>Market margins</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Market margins panel"><span class="chev">▾</span></button></div>
+        <div class="w-body mm"></div>
       </section>
       <section class="widget" data-wid="assets">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Asset route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">10</span><h2>Asset route</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Asset route panel"><span class="chev">▾</span></button></div>
@@ -1594,7 +1602,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=1"></script>
+<script src="map-util.js?v=2"></script>
 <script src="map-sync.js?v=1"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
@@ -1608,7 +1616,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="map-panels.js?v=1"></script>
 <script src="map-sigs.js?v=1"></script>
 <script src="map-access.js?v=1"></script>
-<script src="map-main.js?v=1"></script>
+<script src="map-main.js?v=2"></script>
 <script>
 {
   const frame = document.getElementById('rollFrame');
@@ -1965,6 +1973,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
 <script src="asset-route-widget.js?v=8"></script>
+<script src="market-widget.js?v=1"></script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){
@@ -2075,7 +2084,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       load(); new MutationObserver(load).observe(card, { attributes:true, attributeFilter:['class'] });
 
     } }
-  if (OPEN[o]){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); show(OPEN[o]); }
+  if (OPEN[o] || o === 'margins'){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); if (OPEN[o]) show(OPEN[o]); else document.querySelector('#toolMenu [data-window="margins"]')?.click(); }   // margins : fenêtre Market margins (section ISK du dock)
 })();
 </script>
 </body>

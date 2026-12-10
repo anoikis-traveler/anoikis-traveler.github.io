@@ -474,13 +474,19 @@ window.AnoikisBridge = Object.freeze({
   linkExpired: l => !!linkExpired(l),
   saveChainNames: obj => { if (canEdit()) put('chainNames', obj); },
   demo: () => !!demoMode,
-  chars: () => [tok, ...alts].filter(Boolean).map(x => ({ id:String(x.charId), name:x.charName, assets:hasScope(x, AS_SCOPE), loc:hasScope(x, SCOPES.split(' ')[0]), wp:hasScope(x, WP_SCOPE) })),
+  chars: () => [tok, ...alts].filter(Boolean).map(x => ({ id:String(x.charId), name:x.charName, assets:hasScope(x, AS_SCOPE), loc:hasScope(x, SCOPES.split(' ')[0]), wp:hasScope(x, WP_SCOPE), st:hasScope(x, ST_SCOPE) })),
   esi: async (charId, path, method) => {
     let x; if (tok && String(tok.charId) === String(charId)){ await ensureToken(); x = tok; }
     else { x = alts.find(a => String(a.charId) === String(charId)); if (!x) throw new Error('Character not logged in'); await ensureAltToken(x); }
     const r = await fetch(ESI + path, { method:method || 'GET', headers:{ Accept:'application/json', Authorization:'Bearer ' + x.access_token }, cache:'no-store' });
     if (!r.ok) throw new Error((r.status === 401 || r.status === 403 ? 'Refused by CCP' : 'ESI') + ' (' + r.status + ')');
     return r;
+  },
+  // même chose sans lever d'erreur : la réponse brute (statut et en-têtes, ex. accès refusé à une structure : 403)
+  esiRaw: async (charId, path) => {
+    let x; if (tok && String(tok.charId) === String(charId)){ await ensureToken(); x = tok; }
+    else { x = alts.find(a => String(a.charId) === String(charId)); if (!x) throw new Error('Character not logged in'); await ensureAltToken(x); }
+    return fetch(ESI + path, { headers:{ Accept:'application/json', Authorization:'Bearer ' + x.access_token }, cache:'no-store' });
   },
   jumpBridges: () => jbList().map(j => ({ ...j })),
   routeBridges: () => jbRouteList().map(j => ({ ...j })),
