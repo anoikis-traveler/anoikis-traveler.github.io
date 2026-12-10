@@ -260,5 +260,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 10/12/2026 : sur `test` : prix d'achat max refait (tous les objets recyclables, gain minimum, 5 hubs, détail du calcul) (3.0.16), dans le menu ISK de la carte (3.0.17), puis en arbre comme le marché d'EVE avec la vente directe seulement (3.0.18).
 - 10/12/2026 : `test` fusionnée dans `main` (Market margins, Buy to reprocess, prix d'achat max en arbre, plus de lien « New tab », signatures expirées retirées, Set destination : destination finale + waypoints nécessaires seulement, `compactWaypoints()` dans `galaxy.js`) (3.0.22). Rien en attente.
+- 11/12/2026 : `test` fusionnée dans `main` (suivi des sauts : une position vue il y a plus de 5 min ne relie plus le nouveau système à une ancienne chaîne) (3.0.23). Rien en attente.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
