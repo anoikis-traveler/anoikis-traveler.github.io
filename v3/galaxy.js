@@ -279,7 +279,8 @@
     const hubSet = new Set(hubIds);
     const L = Object.values(links).filter(l => l && nodes[l.a] && nodes[l.b]);
     const adj = {}; ids.forEach(id => adj[id] = []);
-    for (const l of L){ const a = String(l.a), b = String(l.b); if (hubSet.has(a) || hubSet.has(b)) continue; adj[a].push(b); adj[b].push(a); }
+    // deux chaînes ne font qu'une si elles ont un système en commun (une sortie k-space partagée) : une porte entre deux systèmes k-space ne les relie pas
+    for (const l of L){ const a = String(l.a), b = String(l.b); if (hubSet.has(a) || hubSet.has(b) || l.type === 'gate') continue; adj[a].push(b); adj[b].push(a); }
     const seen = new Set(hubIds), out = [];
     for (const root of ids){
       if (seen.has(root)) continue;
@@ -416,10 +417,23 @@
     saveChainPrefs({ keys:[...selected].filter(id => !hubChainKeys.has(id)), skipMe:previous === key ? null : previous });
   }
   const shownChains = () => { const s = chainSel(); return overlay.chains.filter(c => s.has(c.key)); };
+  /* Panneau W-space : par défaut toutes les chaînes cochées sur une seule page (Thera et Turnur gardent leur case) ;
+     « Separate » : une case par chaîne (ALPHA, BETA…). Choix gardé dans ce navigateur (merge). */
+  const MERGE_KEY = 'ALL';
+  let mergePref = store.get().merge !== false;   // lu une fois : le panneau est redessiné à chaque image
+  const mergeOn = () => mergePref;
+  function panelChains(list = shownChains()){
+    const reg = list.filter(c => c.kind === 'chain');
+    if (!mergeOn() || reg.length < 2) return list;
+    const m = { kind:'chain', key:MERGE_KEY, parts:reg, ids:[], J:[], exits:[], links:[], hubTags:{}, hasMe:reg.some(c => c.hasMe), name:reg.map(c => c.key).join(' · ') };
+    for (const c of reg){ m.ids.push(...c.ids); m.J.push(...c.J); m.exits.push(...c.exits); m.links.push(...c.links);
+      for (const k in c.hubTags) (m.hubTags[k] = m.hubTags[k] || []).push(...c.hubTags[k]); }
+    return [m, ...list.filter(c => c.kind !== 'chain')];
+  }
 
   /* ---------- Dessin ---------- */
   let hover = -1, selected = -1, raf = 0, on = false, focusKey = null;
-  const focusChain = () => focusKey ? shownChains().find(c => c.key === focusKey) || null : null;
+  const focusChain = () => focusKey ? panelChains().find(c => c.key === focusKey) || null : null;
   const SX = new Float32Array(N), SY = new Float32Array(N), SF = new Float32Array(N), VIS = new Uint8Array(N);
   const font = (w, s) => `${w} ${s}px "Saira Condensed","Arial Narrow",sans-serif`;
   const mono = s => `500 ${s}px "IBM Plex Mono",ui-monospace,monospace`;
@@ -597,7 +611,7 @@
     drawRoute(rad, room, z);
     if (!expandedChain()) drawKspaceWh(rad, now);
     // 10. chaînes wormhole affichées : panneau W-space, relié aux sorties k-space
-    drawPanel(SHOWN, T, z, room, rad, FC);
+    drawPanel(panelChains(SHOWN), T, z, room, rad, FC);
     // ce qui est dessiné après le panneau ne doit pas apparaître dessus (vue agrandie d'une chaîne, ou panneau W-space)
     const underPanel = i => { const r = activeRect(); return r[2] > 0 && inR(SX[i], SY[i], [r[0] - 30, r[1] - 30, r[2] + 60, r[3] + 60]); };
     if (overlay.me >= 0 && SF[overlay.me] && !isJn(overlay.nodes[overlay.meId]) && !underPanel(overlay.me)){
@@ -708,7 +722,7 @@
   let panelScroll = 0, panelMax = 0, cases = [];
   /* Vue agrandie d'une chaîne : presque toute la carte, sorties k-space comprises */
   let expandKey = null;
-  const expandedChain = () => expandKey ? shownChains().find(c => c.key === expandKey) || null : null;
+  const expandedChain = () => expandKey ? panelChains().find(c => c.key === expandKey) || null : null;
   function expandedRect(){
     const wr = wrap.getBoundingClientRect(), hc = wrap.querySelector('.hudctl');
     const bottom = Math.min(hc ? hc.getBoundingClientRect().top - wr.top - 12 : H - 60, trackTop(wr) - 10);
@@ -719,7 +733,7 @@
   const activeRect = () => expandedChain() ? expandedRect() : panelRect();
   function setExpand(key){
     expandKey = key; hud.classList.toggle('expanded', !!key);
-    if (key && !chainSel().has(key)){ showChain(key); renderChainList(); }
+    if (key && key !== MERGE_KEY && !chainSel().has(key)){ showChain(key); renderChainList(); }
     draw();
   }
   const inR = (x, y, r) => x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
@@ -877,7 +891,7 @@
       const exits = radial ? c.ids.filter(id => id !== c.hubId && nodes[id]) : [];
       const HL = radial ? hubLayout(c, inner[2]) : null;
       const hcx = inner[0] + inner[2] / 2, hcy = inner[1] + inner[3] / 2;
-      const compact = !radial && !EX ? compactJ(c, ov) : null;
+      const compact = !radial && !EX ? (c.parts ? Object.assign({}, ...c.parts.map(p => compactJ(p, ov) || {})) : compactJ(c, ov)) : null;
       const pts = (radial ? [c.hubId, ...exits] : EX ? c.ids : c.J).filter(id => nodes[id]).map(id => {
         const n = nodes[id];
         if (radial){ const [hx, hy] = HL.pos[id]; return { id, n, x:inner[0] + hx - hcx, y:inner[1] + hy - hcy }; }   // relatif au centre de la case
@@ -1078,11 +1092,11 @@
       ctx.fillStyle = accent; ctx.fillRect(bx, by, 3, bh);
       // titre
       ctx.font = font(700, 14); setLS(ctx, '.22em'); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = accent;
-      const title = (c.hasMe ? '★ ' : '') + (c.kind === 'hub' ? c.key : 'CHAIN ' + c.key);
+      const title = (c.hasMe ? '★ ' : '') + (c.kind === 'hub' ? c.key : c.parts ? 'ALL CHAINS' : 'CHAIN ' + c.key);
       ctx.fillText(title, bx + 12, by + 8);
       const tw = ctx.measureText(title).width;
       ctx.font = mono(9.5); setLS(ctx, '.04em'); ctx.fillStyle = 'rgba(125,140,166,.95)';
-      const info = c.kind === 'hub' ? `${c.J.length - 1} WH · ${c.exits.length} k-space` : `${c.name} · ${c.J.length} WH`;
+      const info = c.kind === 'hub' ? `${c.J.length - 1} WH · ${c.exits.length} k-space` : c.parts ? `${c.parts.length} chains · ${c.J.length} WH` : `${c.name} · ${c.J.length} WH`;
       if (bx + 22 + tw + ctx.measureText(info).width < btns[0].r[0] - 4) ctx.fillText(info, bx + 22 + tw, by + 11);
       // boutons zoom / zoom arrière / recadrer
       for (const b of btns){
@@ -1092,7 +1106,7 @@
       }
       ctx.textAlign = 'left';
       // pied : sorties
-      const exAll = c.exits.map(id => nodes[id].name), full = exAll.length ? '▲ ' + exAll.join(', ') : 'no k-space exit known';
+      const exAll = c.exits.map(id => (nodes[id] && nodes[id].name) || id), full = exAll.length ? '▲ ' + exAll.join(', ') : 'no k-space exit known';
       ctx.textBaseline = 'bottom'; ctx.font = mono(9.5); setLS(ctx, '.04em'); ctx.fillStyle = 'rgba(242,167,75,.85)';
       let foot = full; while (ctx.measureText(foot).width > bw - 24 && foot.length > 8) foot = foot.slice(0, -2);
       if (foot !== full) foot = foot.slice(0, -1) + '…';
@@ -1156,6 +1170,16 @@
         // joueurs : plus gros et plus vifs
         if (l3){ ctx.font = (me || pil.length) ? `700 ${10 * zf}px "IBM Plex Mono",ui-monospace,monospace` : mono(8.5 * zf); ctx.fillStyle = (!me && pil.length) ? '#5affe0' : c3; const t3 = fit(l3, inW); ctx.fillText(t3, rx + pad, ry + 37 * zf); }
         if (nodeIn(L, q.id)) boxHits.push({ x, y, w:cw, h:chh, i:chainIndex(n, q.id), key:c.key, id:q.id, ux:q.x, uy:q.y });
+      }
+      if (c.parts) for (const p of c.parts){
+        const top = p.J.map(String).filter(id => pos[id]).sort((a, b) => pos[a][1] - pos[b][1])[0]; if (!top) continue;
+        const [tx, ty] = pos[top], txt = (p.hasMe ? '★ ' : '') + p.key;
+        ctx.font = font(700, 12); setLS(ctx, '.18em'); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        const w = ctx.measureText(txt).width + 14, yb = ty - chh / 2 - 4;
+        ctx.fillStyle = 'rgba(3,6,12,.9)'; ctx.fillRect(tx - w / 2, yb - 16, w, 16);
+        ctx.strokeStyle = p.hasMe ? '#38c8ff' : '#f2a74b'; ctx.lineWidth = 1; ctx.strokeRect(tx - w / 2 + 0.5, yb - 15.5, w - 1, 15);
+        ctx.fillStyle = p.hasMe ? '#38c8ff' : '#f2a74b'; keepText(() => ctx.fillText(txt, tx, yb - 1));
+        setLS(ctx, '0px'); ctx.textAlign = 'left';
       }
       ctx.restore(); ctx.restore();
     }
@@ -1235,7 +1259,11 @@
     if (!cs.length) return;
     const sel = chainSel(), all = cs.every(c => sel.has(c.key));
     const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
-    chBody.innerHTML = `<label class="gx-all"><input type="checkbox" data-all${all ? ' checked' : ''}> Show all chains</label>` + cs.map(c => `
+    const mg = mergeOn();
+    chBody.innerHTML = `<div class="gx-merge" role="radiogroup" aria-label="How the W-space panel shows the chains">
+        <label title="Every chain on one page (Thera and Turnur keep their own box)"><input type="radio" name="gxMerge" value="1"${mg ? ' checked' : ''}> One page</label>
+        <label title="One box per chain: ALPHA, BETA…"><input type="radio" name="gxMerge" value="0"${mg ? '' : ' checked'}> Separate (Alpha, Beta…)</label></div>
+      <label class="gx-all"><input type="checkbox" data-all${all ? ' checked' : ''}> Show all chains</label>` + cs.map(c => `
       <div class="gx-row${sel.has(c.key) ? ' on' : ''}${focusKey === c.key ? ' focus' : ''}">
         <label${c.hasMe ? ' title="★ Your followed character is in this chain"' : ''}><input type="checkbox" data-key="${esc(c.key)}"${sel.has(c.key) ? ' checked' : ''}><b>${c.hasMe ? '★ ' : ''}${c.kind === 'hub' ? esc(c.key) : 'CHAIN ' + esc(c.key)}</b>
         <span>${c.kind === 'hub' ? (c.J.length - 1) + ' WH' : esc(c.name) + ' · ' + c.J.length + ' WH'} · ${c.exits.length} exit${c.exits.length > 1 ? 's' : ''}${c.exits.length ? ': ' + esc(c.exits.map(id => overlay.nodes[id].name).slice(0, 3).join(', ')) + (c.exits.length > 3 ? '…' : '') : ''}</span></label>
@@ -1243,7 +1271,9 @@
       </div>`).join('');
   }
   chBody.addEventListener('change', e => {
-    const x = e.target; if (x.type !== 'checkbox') return;
+    const x = e.target;
+    if (x.name === 'gxMerge'){ mergePref = x.value === '1'; store.set({ merge:mergePref }); focusKey = null; if (expandKey) setExpand(null); panelScroll = 0; renderChainList(); draw(); return; }
+    if (x.type !== 'checkbox') return;
     const had = shownChains().length > 0;
     const regular = overlay.chains.filter(c => !hubChainKeys.has(c.key));
     const mine = regular.find(c => c.hasMe);

@@ -197,7 +197,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.25 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.26 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -243,6 +243,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   un système k-space relié par un trou porte une boule « WH » (`.whball`). Un trou direct k-space → k-space (ex. HS → HS) est une courbe violette (`.link.kk`)
   en 2D et, sur la galaxie, `drawKspaceWh()` (liste `overlay.kwh`) trace une courbe avec une boule sur chaque système (aucune chaîne W-space ne les montrait).
   Suivi : un saut par trou depuis un système absent de la carte ajoute aussi ce système (W-space, ou k-space sans porte vers l'arrivée, `gateFrom()`).
+- Chaînes de la galaxie (`buildChains()` dans `galaxy.js`, 3.0.26) : deux chaînes ne font qu'une si elles ont un système en commun (sortie k-space partagée) ;
+  une porte entre deux systèmes k-space ne les relie pas. Noms ALPHA, BETA… (`nameChains()`). Panneau W-space : « One page » par défaut (`panelChains()`,
+  case `ALL` = toutes les chaînes cochées, nom de chaque chaîne au-dessus de son système le plus haut, Thera / Turnur à part) ou « Separate » (une case par chaîne) ;
+  choix gardé dans `anoikis.galaxy.v1` (`merge`), boutons en haut de la liste des chaînes.
 - Statics et types de trous (`loadWhData()` dans `map-sync.js`) : copie sur le site `v3/wh-data.json` (faite depuis les fichiers de Wanderer, licence MIT,
   `wormholes.json` et `wormholeSystems.json`), lue en premier ; Wanderer (raw.githubusercontent.com) seulement en secours. Cache 7 jours `whmap.data3`.
   Mettre à jour la copie si CCP change les statics (même format `{types, systems:{id:{st, eff}}}`) et incrémenter `wh-data.json?v=`.
