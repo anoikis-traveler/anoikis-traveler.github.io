@@ -708,6 +708,13 @@ const RX = [
   X('Show or hide the items of this system', 'Afficher ou cacher les objets de ce système', 'Gegenstände dieses Systems zeigen oder ausblenden', 'Mostrar u ocultar los objetos de este sistema');
   X('Count every item of this system in Where to sell the minerals', 'Compter tous les objets de ce système dans Où vendre le minerai', 'Alle Gegenstände dieses Systems bei „Wo die Mineralien verkaufen“ mitzählen', 'Contar todos los objetos de este sistema en Dónde vender los minerales');
   X('Buy', 'Acheter', 'Kaufen', 'Comprar'); X('at', 'à', 'in', 'en'); R(/^(\d+) stations$/, '$1 stations', '$1 Stationen', '$1 estaciones');
+  X('what to buy, station by station', 'quoi acheter, station par station', 'was zu kaufen ist, Station für Station', 'qué comprar, estación por estación'); X('In', 'À', 'In', 'En');
+  R(/^(\d+) items? to buy$/, '$1 objet(s) à acheter', '$1 Gegenstand/Gegenstände zu kaufen', '$1 objeto(s) a comprar');
+  X('cost', 'coût', 'Kosten', 'coste'); X('items', 'objets', 'Gegenstände', 'objetos'); X('minerals', 'minerai', 'Mineralien', 'minerales'); X('gain', 'gain', 'Gewinn', 'ganancia');
+  X('Item to buy', 'Objet à acheter', 'Zu kaufender Gegenstand', 'Objeto a comprar'); X('Units', 'Unités', 'Einheiten', 'Unidades'); X('Cost', 'Coût', 'Kosten', 'Coste'); X('Minerals', 'Minerai', 'Mineralien', 'Minerales');
+  X('Copy multibuy', 'Copier le multibuy', 'Multibuy kopieren', 'Copiar multibuy'); X('Copied: paste it in the multibuy window', 'Copié : colle-le dans la fenêtre multibuy', 'Kopiert: in das Multibuy-Fenster einfügen', 'Copiado: pégalo en la ventana multibuy');
+  X('Gain with the minerals sold at the best place (or the best hub if more)', 'Gain avec le minerai vendu au meilleur endroit (ou au meilleur hub s\'il rapporte plus)', 'Gewinn mit den Mineralien am besten Ort verkauft (oder im besten Handelszentrum, wenn mehr)', 'Ganancia con los minerales vendidos en el mejor lugar (o en el mejor hub si da más)');
+  X('Best gain among on site and the 5 hubs', 'Meilleur gain entre sur place et les 5 hubs', 'Bester Gewinn zwischen vor Ort und den 5 Handelszentren', 'Mejor ganancia entre in situ y los 5 hubs');
 }
 const li = { fr:0, de:1, es:2 }[lang];
 function t(s){

@@ -221,3 +221,15 @@ tr.brSub .it{padding-left:16px;position:relative}
 tr.brSub .it::before{content:"↳";position:absolute;left:0;color:var(--buy)}
 tr.brSub.last td{border-bottom:2px solid var(--buy)}
 .brBuy{display:inline-block;margin-top:4px;padding:2px 7px;border:1px solid #5fb8f266;border-radius:3px;background:#5fb8f21a;color:var(--text);font-size:12px;line-height:1.4}
+tr.brDet>td{padding:0 0 0 0;background:#5fb8f20b;border-bottom:2px solid var(--buy)}
+.brDetBox{position:sticky;left:0;box-sizing:border-box;margin:0 0 0 22px;padding:10px 12px;border-left:3px solid var(--buy)}
+.brDetT{width:100%}
+.brDetTitle{font-size:13px;margin:0 0 8px;color:var(--dim)}
+.brDetTitle b{color:var(--text)}
+.brSt{background:var(--panel);border:1px solid #5fb8f244;border-radius:5px;padding:8px 10px;margin:0 0 10px}
+.brStHead{font-size:14px;margin:0 0 3px}
+.brStSum{font-size:12.5px;color:var(--dim);margin:0 0 6px}
+.brStSum b{color:var(--text)}
+.brStBtns{margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.brDetT{border:none;background:none}
+.brDetT th,.brDetT td{padding:4px 8px}
