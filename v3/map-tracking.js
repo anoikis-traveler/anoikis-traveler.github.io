@@ -59,10 +59,12 @@ async function tickAlts(){
       }
       const id = loc.solar_system_id;
       if (id != null && (st.current != id || (!map.nodes[id] && canEdit()))){
-        const prev = st.current;
+        // same rule as arriveAt(): a position not seen during the last minutes (stored from an earlier visit) is not a jump origin
+        const prev = st.seen && now - st.seen < LOC_STALE ? st.current : null;
         await moveChar(prev, id, null, a.charName);
         st.current = id; me.alts[a.charId] = id; saveMe();
       }
+      if (id != null) st.seen = now;
     }catch(e){
       if (/Login refused/.test(e.message)){ alts = alts.filter(x => x.charId !== a.charId); saveAlts(); toast(`${a.charName}'s session expired: add this character again.`, true); }
     }
@@ -194,12 +196,18 @@ function creditProbe(by){
   const m = probeMonth(), cur = ((map.probe || {})[m] || {})[by.id] || {};
   put(`probe/${m}/${by.id}`, { name:by.name, n:(Number(cur.n) || 0) + 1, t:Date.now() });
 }
+/* A position seen more than LOC_STALE ago (page closed, tracking stopped, another character followed, ESI errors) is not a jump origin:
+   the pilot may have jumped several times since, so the new system starts its own chain instead of being linked to an old one. */
+const LOC_STALE = 5 * 60e3;
+function seenNow(){ const t = Date.now(), old = me.seen || 0; me.seen = t; if (t - old > 30e3) saveMe(); }
 async function arriveAt(id, info){
-  if (id == null || (me.current == id && (map.nodes[id] || !canEdit()))) return;
-  const prev = me.current, character = tabChar, demo = demoMode;
+  if (id == null) return;
+  if (me.current == id && (map.nodes[id] || !canEdit())){ if (!demoMode) seenNow(); return; }
+  const fresh = demoMode || (me.seen && Date.now() - me.seen < LOC_STALE);
+  const prev = fresh ? me.current : null, character = tabChar, demo = demoMode;
   await moveChar(prev, id, info, tok ? tok.charName : (demoMode ? 'Demo' : ''));
   if (character !== tabChar || demo !== demoMode) return;
-  me.current = id; saveMe();
+  me.current = id; if (!demo) me.seen = Date.now(); saveMe();
   followTo(id);
   // assets within range: on request only (button « 📦 Nearby »), no longer after each wormhole jump
 }
@@ -272,7 +280,8 @@ async function moveChar(prev, id, info, who){
   if (prev != null && prev != id && !map.nodes[prev] && !map.nodes[id]){
     try{ const d = info || await systemInfo(id); if (isJ(d.cls)) await ensureNode(prev, null); }catch(e){}
   }
-  await ensureNode(id, map.nodes[prev] ? prev : (map.nodes[me.current] ? me.current : null), info);
+  // no known origin on the map: a new group in a free spot (no longer next to the followed pilot's system, which belongs to another chain)
+  await ensureNode(id, map.nodes[prev] ? prev : null, info);
   if (prev != null && map.nodes[prev] && prev != id && !linkBetween(prev, id)){
     const gate = info ? !!info.gate : await gateConnected(prev, id);
     addLink(prev, id, gate);

@@ -197,7 +197,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.21 du 10/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.23 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -237,6 +237,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   La fiche du système (et sa fiche sur la galaxie) indique les signatures relevées.
   Le résultat d'Import s'affiche dans le panneau (`#sgMsg`, `sigSay()`). En vue globale (lecture seule, vue par défaut des persos du propriétaire),
   Import ouvre la carte qui contient le système (`openMapForSigs()`) puis importe dès que les données du serveur sont là (`sigAfterOpen`).
+- Suivi des sauts (`arriveAt()`, `tickAlts()`, `moveChar()` dans `map-tracking.js`) : la position gardée (`me.current`, `me.seen`) ne sert de point de départ d'un saut
+  que si elle a été vue il y a moins de `LOC_STALE` (5 min) ; sinon (page fermée, autre perso suivi, suivi arrêté) le nouveau système part dans une nouvelle chaîne, sans connexion.
 - Widgets Intel : `activity-widget.js` (activité ESI de la dernière heure), `intel-widget.js` (lit les journaux de chat EVE en local, Chrome/Edge),
   `residents-widget.js` (résidents WH d'après `v3/wh-residents/data/residents.json`).
 - Widget Fleet (`renderFleet()`, groupe Intel) : pilotes de la carte (liste de `renderPilots()`) avec leur vaisseau, case « dans la fleet », et en permanence « Who is where » :
