@@ -2,7 +2,7 @@
 #widgetWindows > [data-wid="margins"]{--widget-preferred:1180px}
 #widgetWindows > [data-wid="margins"].window-open{height:var(--widget-height,90%)}
 #widgetWindows > [data-wid="margins"] .w-body{flex:1}
-.mm{display:grid!important;grid-template-columns:250px minmax(0,1fr);gap:12px;align-items:start}
+.mm{display:grid!important;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:start}
 @media (max-width:900px){.mm{grid-template-columns:minmax(0,1fr)}}
 .mm-form{display:grid;gap:7px;position:sticky;top:0}
 .mm-form .f input,.mm-form .f select{width:100%}
@@ -38,7 +38,7 @@
 .mm-t th{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--hud);text-align:left;padding:5px 6px;border-bottom:1px solid var(--line-hi);position:sticky;top:0;background:#0a1120;white-space:nowrap;z-index:1}
 .mm-t th.mm-sort{cursor:pointer}
 .mm-t th.mm-sort:hover,.mm-t th.mm-sort.on{color:var(--accent)}
-.mm-t td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mm-t td{padding:4px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
 .mm-t td.r,.mm-t th.r{text-align:right;white-space:nowrap;font-family:var(--mono);font-size:11.5px}
 .mm-t td small{display:block;color:var(--dim);font-size:10px}
 .mm-t td.r small.in{display:inline;margin-left:2px}
@@ -48,12 +48,23 @@
 .mm-sub > td{background:rgba(2,5,10,.6);padding:6px 10px 10px}
 .mm-in{margin-bottom:6px}
 .mm-in th{position:static}
-.mm-it{display:flex;align-items:center;gap:6px;min-width:150px}
+.mm-it{display:flex;align-items:center;gap:6px;min-width:130px;max-width:210px}
 .mm-it img{flex:none}
 .mm-cp{clip-path:none;border:0;background:none;padding:0 2px;color:var(--dim);font-size:11px;min-height:0}
 .mm-cp:hover{color:var(--hud);box-shadow:none}
-.mm-loc{display:block;cursor:context-menu;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-loc{display:block;cursor:context-menu;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-loc:hover{color:#fff;text-decoration:underline dotted var(--hud)}
 .mm-loc small{display:block}
 .mm-sys i{font-style:normal;font-family:var(--mono)}
 .mm-ps{font-family:var(--mono);font-size:9px;font-weight:500;color:#141414;background:var(--accent);padding:0 3px}
+.mm-each{font-family:var(--mono);font-weight:500;color:var(--text)}
+.mm-t th{padding:5px 5px}
+@media (max-width:1500px){.mm-t{font-size:11.5px}.mm-t td.r,.mm-t th.r{font-size:11px}.mm-loc{max-width:150px}}
+/* le tableau tient dans la fenêtre : noms de stations sur plusieurs lignes, zone du tableau à hauteur fixe (barre horizontale visible si besoin) */
+.mm-loc{white-space:normal;max-width:none;min-width:90px;overflow-wrap:anywhere}
+.mm-it{min-width:110px}
+.mm-t th{white-space:normal}
+.mm-loc small{white-space:normal}
+.mm-t td.r small{white-space:nowrap}
+.mm-tw{max-height:calc(100dvh - var(--hdrh,58px) - 150px)}
+.mm-t{table-layout:auto}
