@@ -7,8 +7,8 @@
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.23';        // à augmenter à chaque mise à jour de la carte (map-*.js ou index.html)
-const APP_DATE = '10/12/2026';
+const APP_VERSION = '3.0.24';        // à augmenter à chaque mise à jour de la carte (map-*.js ou index.html)
+const APP_DATE = '11/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
 const SSO = 'https://login.eveonline.com/v2/oauth';
@@ -18,7 +18,7 @@ const AS_SCOPE = 'esi-assets.read_assets.v1', ST_SCOPE = 'esi-universe.read_stru
 const OPT_SCOPES = [WP_SCOPE, AS_SCOPE, ST_SCOPE];   // optional: login falls back without them if the EVE app lacks them
 const JB_SCOPE = 'esi-search.search_structures.v1';   // jump bridges: asked only once the player turns them on (see loadJumpBridges)
 const DATA_URL = 'https://raw.githubusercontent.com/wanderer-industries/wanderer/main/priv/repo/data/';
-const K = { cfg:'whmap.cfg', tok:'whmap.tok', map:'whmap.map', pkce:'whmap.pkce', me:'whmap.me', data:'whmap.data2', fb:'whmap.fb', alts:'whmap.alts' };
+const K = { cfg:'whmap.cfg', tok:'whmap.tok', map:'whmap.map', pkce:'whmap.pkce', me:'whmap.me', data:'whmap.data3', fb:'whmap.fb', alts:'whmap.alts' };
 const NW = 156, NH = 62;
 const HUBS = [
   { id:30000142, name:'Jita' }, { id:30002187, name:'Amarr' }, { id:30002659, name:'Dodixie' },

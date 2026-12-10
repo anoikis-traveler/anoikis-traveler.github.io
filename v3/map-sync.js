@@ -506,10 +506,19 @@ async function connectShared(){
 /* =========================================================
    Données de référence : types de trous et statics (Wanderer, licence MIT)
    ========================================================= */
+/* Copy hosted by the site (v3/wh-data.json, built from Wanderer's files) first: raw.githubusercontent.com can be blocked by an extension
+   or a network, and then every system showed its region instead of its statics. Wanderer stays the fallback. */
+const whDataOk = d => d && d.types && d.systems && Object.keys(d.types).length > 20 && Object.keys(d.systems).length > 1000;
 async function loadWhData(){
   const saved = store.get(K.data, null);
-  if (saved && Date.now() - saved.t < 7 * 864e5){ whData = { types:saved.types, systems:saved.systems, loaded:true }; scheduleRender(); return; }
+  if (whDataOk(saved) && Date.now() - saved.t < 7 * 864e5){ whData = { types:saved.types, systems:saved.systems, loaded:true }; scheduleRender(); return; }
   try{
+    const own = await fetch('wh-data.json?v=1').then(r => r.ok ? r.json() : null).catch(() => null);
+    if (whDataOk(own)){
+      whData = { types:own.types, systems:own.systems, loaded:true };
+      store.set(K.data, { t:Date.now(), types:own.types, systems:own.systems });
+      scheduleRender(); return;
+    }
     const [types, systems] = await Promise.all([
       fetch(DATA_URL + 'wormholes.json').then(r => { if (!r.ok) throw 0; return r.json(); }),
       fetch(DATA_URL + 'wormholeSystems.json').then(r => { if (!r.ok) throw 0; return r.json(); })
@@ -524,7 +533,7 @@ async function loadWhData(){
     store.set(K.data, { t:Date.now(), types:t, systems:s });
     scheduleRender();
   }catch(e){
-    if (saved){ whData = { types:saved.types, systems:saved.systems, loaded:true }; }
+    if (whDataOk(saved)){ whData = { types:saved.types, systems:saved.systems, loaded:true }; }
     else { whData.error = true; }
     scheduleRender();
   }

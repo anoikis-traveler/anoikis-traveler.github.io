@@ -440,6 +440,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
   await connectShared();
   renderAll(); center(); renderLock();
   if (sess.get('whmap.requestOpen') === '1') openMapRequest();
+  try{ localStorage.removeItem('whmap.data2'); }catch(e){}   // old copy of the wormhole data (now whmap.data3)
   loadWhData(); loadActivity();
   setInterval(() => { loadActivity(); if (!drag) render(); renderPilots(); renderKillAlarms(); }, 30000);
   setTimeout(pollKills, 4000); setInterval(pollKills, 2 * 60000);
