@@ -79,7 +79,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Page d'accueil (`index.html`, refaite le 09/12/2026)
 - Présente **uniquement la v3**. Pas de `site-nav.js`. Sections : accroche (capture galaxie + boutons Ouvrir la carte / Voir la démo / Demander une carte),
-  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 14 outils (dont Market margins, lien `/v3/?open=margins`, et ISK road trip, `/v3/?open=roadtrip`),
+  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 13 outils (dont Market margins, lien `/v3/?open=margins`),
   publicité `[data-ad="home"]`, encadré « Gratuit. Vraiment. » (visage animé `img/home/face.mp4`), FAQ courte, pied de page.
 - Données structurées JSON-LD `WebApplication` avec `price: 0` et `isAccessibleForFree` : à garder (le site est gratuit, c'est ce que lisent Google et les IA).
 - Langues : anglais dans le HTML, `T` (en/fr/de/es) en bas de page, appliqué en `innerHTML` sur `data-i18n`, `data-i18n-alt`, `data-i18n-aria` ; `title` et `description` traduits aussi.
@@ -137,21 +137,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   par recherche, arrêt si la limite d'erreurs d'ESI tombe sous 20. Pont de la carte : `AnoikisBridge.esiRaw(charId, path)` (réponse brute) et `chars()[].st`.
 - Clic droit sur une station : `AnoikisBridge.nodeMenu()` (menu Set destination de la carte, modes de route habituels, Add waypoint).
 
-## ISK road trip (section ISK du dock de la v3, `v3/roadtrip-widget.js` + `v3/roadtrip-widget.css`, 10/12/2026)
-- Fenêtre `[data-wid="roadtrip"]` de la carte (en anglais), `?open=roadtrip`. Réglages dans `localStorage` `anoikis.roadtrip`. Classes CSS `itr-*` (les `rt-*` sont au widget de route de la galaxie) + classes `.mm-*` de Market margins.
-- « Tournée des popottes » : mêmes étapes que Market margins pour les affaires (Fuzzwork → carnets ESI, stations NPC seulement, `match()`/`fit()`), 250 objets, 10 couples de stations par objet.
-  Seules les régions utiles sont lues (`regionDist()` : régions qui ont des systèmes de la sécurité choisie, à portée du départ) ; `candidates()` ne garde que les couples de régions
-  qu'une tournée peut relier (sauts max, départ compris) et, par objet, ses 3 meilleurs couples (sinon, avec toutes les régions, les objets retenus étaient inatteignables : aucun trajet).
-  Faisceau : au plus 4 pistes par station de départ ; jusqu'à 60 ensembles de stations différents optimisés (sinon une grosse affaire occupe toute la soute et tout se réduit à un aller simple).
-  Sans résultat, le message dit à quelle étape ça bloque (régions, objets, ordres réels, sauts).
-- Puis recherche en faisceau (`planTrips()`, largeur 30, jusqu'à « Max stops ») : on ajoute une station à la fois ; `evalSeq()` remplit la tournée par gain au m³, un objet occupe la soute et l'argent de l'arrêt d'achat à l'arrêt de vente (tronçon par tronçon).
-  Arrêts inutiles retirés, puis pour chaque ensemble de stations le meilleur ordre (toutes les permutations jusqu'à 6-7 arrêts, plus d'ISK par saut ; une seule tournée par ensemble).
-  Limite : sauts de toute la tournée (`maxJ`, départ et retour compris ; plus de limite par tronçon).
-- Affichage : cartes des tournées (6, puis « more »), tournées à 2 arrêts rangées à part (« Direct trips »). La tournée choisie : bilan, plan SVG de la route
-  (`routeMap()`, chemins par les portes `pathOf()`, coordonnées `G.x/G.y`, arrêts numérotés) et étapes (Sell / Buy avec « bought at » / « sell at » n°, tronçons : sauts, systèmes traversés, soute, objets à bord),
-  bouton ⌖ (menu Set destination), Copy the shopping list par arrêt, Copy the itinerary.
-- Départ : n'importe où, un système tapé, ou « Start from where I am » (`AnoikisBridge.me()`). « Come back to the start » : si la tournée part d'une station du système de départ (ou de n'importe où), elle y revient et y revend (`closed`).
-
 ## Buy to reprocess (`v3/buy-to-reprocess/`, code dans `v3/appraisal/app.js` `tabBuyRep()`, 10/12/2026)
 - Aussi dans la section ISK du dock de la v3 : bouton plein écran `#btnBuyRep` → cadre `#fsBuyRep` (`buy-to-reprocess/?embed=1&v=`).
 - Rendement selon les compétences du perso choisi (lues via la connexion de la page Fitting), taxes de vente et de recyclage.
@@ -199,8 +184,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Chaque `map-*.js` est chargé avec `?v=N` dans `v3/index.html` : incrémenter celui du fichier modifié.
 
 ## Carte v3 : repères techniques
-- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=roadtrip` ISK road trip, `?open=reprocess` Buy to reprocess (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.14 du 10/12/2026) : à augmenter à chaque mise à jour.
+- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran).
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.15 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -254,6 +239,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 10/12/2026 : sur `test` : section ISK du dock et outil Market margins (pas encore dans `main`).
 - 10/12/2026 : sur `test` : Buy to reprocess dans le menu ISK, meilleur endroit pour vendre le minerai, comparaison avec les 5 hubs (3.0.12).
 - 10/12/2026 : `test` fusionnée dans `main` (script de la carte v3 découpé en `v3/map-*.js`, route des assets : la page utilise le code du widget, noms des systèmes corrigés dans `galaxy-data.js`). Rien en attente.
-- 10/12/2026 : sur `test` : outil ISK road trip dans le menu ISK (3.0.14).
+- 10/12/2026 : outil ISK road trip (tournée commerciale, menu ISK) essayé sur `test` puis retiré à la demande du propriétaire (commits 22825ed, eef65a0, cfad7d1 annulés, le code reste dans l'historique).
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
