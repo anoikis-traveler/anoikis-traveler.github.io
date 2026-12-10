@@ -146,7 +146,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Prix max = valeur en vente directe × (1 − taxe de vente − taxe de recyclage) ÷ (1 + marge demandée) (`mxCalc()`).
 - 5 hubs (`MX_HUBS` : Jita, Amarr, Dodixie, Rens, Hek), à cocher (`MX.hubs`) ; le meilleur coché donne le prix max. Rendements : perso choisi (rendement de base de la station) ou manuels (`S.yieldOre`, `S.yieldScrap`).
 - Sur cette page, la carte de gauche ne garde que le choix du perso (CSS `body[data-page="maxbuy"]`). L'explorateur de région (persos du propriétaire) lit le groupe choisi dans l'arbre et la recherche (`mxRows()`).
-- Aussi dans la section ISK du dock de la v3 : bouton plein écran `#btnMaxBuy` → cadre `#fsMaxBuy` (`max-buy/?embed=1&v=`), `?open=maxbuy` ; pas de lien « New tab » dans ce cadre (la page à part a l'ancienne bannière) ; l'accueil et le guide y renvoient.
+- Aussi dans la section ISK du dock de la v3 : bouton plein écran `#btnMaxBuy` → cadre `#fsMaxBuy` (`max-buy/?embed=1&v=`), `?open=maxbuy` ; l'accueil et le guide y renvoient.
 - Textes traduits dans `v3/i18n.js` (blocs « Max buy price, rebuilt » et « Max buy price as a market tree »).
 
 ## Buy to reprocess (`v3/buy-to-reprocess/`, code dans `v3/appraisal/app.js` `tabBuyRep()`, 10/12/2026)
@@ -197,9 +197,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.19 du 10/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.20 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
-  bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
+  bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
   scopes `esi-search.search_structures.v1` et `esi-universe.read_structures.v1`) ; kills zKillboard en direct ; pilotes de la carte.
 - **Cartes des autres joueurs** (09/12/2026, le mode discret a été retiré) : personne, pas même les persos du propriétaire du site, ne voit la carte d'un autre joueur
