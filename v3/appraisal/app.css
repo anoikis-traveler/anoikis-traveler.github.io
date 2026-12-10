@@ -246,11 +246,30 @@ tr.brDet>td{padding:0 0 0 0;background:#5fb8f20b;border-bottom:2px solid var(--b
 #brSysW h3{margin:0 28px 4px 0;font-size:15px;color:var(--buy);letter-spacing:.04em;text-transform:uppercase}
 #brSysW .x{position:absolute;top:8px;right:8px;padding:2px 8px}
 #brSysW .brDetT{width:100%;font-size:12.5px}
-/* Max buy price: a line unfolds the detail of the calculation */
-.mxT tr.mxRow{cursor:pointer} .mxT tr.mxRow:hover td{background:var(--panel-2)} .mxT tr.mxRow.open td{background:var(--panel-2);border-bottom:none}
-.mxT .mxArr{color:var(--accent);width:10px;flex:none}
-.mxT tr.mxSub>td{padding:4px 10px 12px 30px;background:var(--bg)}
-.mxdt{width:auto;min-width:60%;font-size:12.5px;border-collapse:collapse;background:transparent}
+/* Max buy price: the market tree (groups down to the items, max price on each item) and the detail of the item chosen */
+body[data-page="maxbuy"] main{grid-template-columns:1fr;max-width:1500px}
+body[data-page="maxbuy"] main>.left,body[data-page="maxbuy"] main>#out{grid-column:1;grid-row:auto}
+body[data-page="maxbuy"] .left{position:static;max-height:none;overflow:visible}
+body[data-page="maxbuy"] .left .opts>:not(:first-child),body[data-page="maxbuy"] #progBanner{display:none!important}
+.mxw{display:grid;grid-template-columns:minmax(320px,5fr) minmax(0,6fr);gap:12px;align-items:start;margin-top:8px}
+@media (max-width:900px){ .mxw{grid-template-columns:1fr} }
+.mxL input[type=search]{width:100%;margin-bottom:6px}
+.mxtree{height:68vh;min-height:360px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:4px;padding:4px 0;font-size:12.5px;background:#0006}
+.mxtree .n,.mxtree .i{display:flex;gap:6px;align-items:center;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.mxtree .n:hover,.mxtree .i:hover{background:#ffffff0d}
+.mxtree .n.on{color:var(--accent)} .mxtree .i.on{background:#f2a74b26;color:var(--accent)}
+.mxtree .tw{width:12px;flex:none;color:var(--dim);text-align:center}
+.mxtree .lb{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mxtree .c{color:var(--dim);font-size:11px;margin-left:auto;padding-left:6px}
+.mxtree .i img{width:22px;height:22px;border-radius:3px;flex:none;background:var(--bg)}
+.mxtree .i .p{margin-left:auto;padding-left:10px;font-family:var(--mono);font-size:12px;color:var(--ok)}
+.mxR{border:1px solid var(--line);border-radius:4px;padding:12px;background:var(--panel);position:sticky;top:70px;min-width:0}
+.mxHead{display:flex;gap:10px;align-items:center} .mxHead img{width:48px;height:48px;border-radius:4px;background:var(--bg)} .mxHead h4{margin:0;font-size:15px}
+.mxBig{margin:10px 0 6px;padding:10px 12px;border:1px solid #5fd68a55;background:#5fd68a12;border-radius:5px;display:flex;flex-direction:column;gap:2px}
+.mxBig>span{font-size:12px;color:var(--dim)} .mxBig b{font-size:22px;color:var(--ok);font-family:var(--mono)} .mxBig small{color:var(--dim);font-size:11.5px}
+.mxHubs{display:flex;gap:6px;flex-wrap:wrap} .mxHubs>div{border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:12px;display:flex;flex-direction:column;min-width:86px}
+.mxHubs>div span{color:var(--dim)} .mxHubs>div b{font-family:var(--mono)} .mxHubs>div.on{border-color:#5fd68a88} .mxHubs>div.on b{color:var(--ok)}
+.mxdt{width:100%;font-size:12.5px;border-collapse:collapse;background:transparent;border:none}
 .mxdt th,.mxdt td{padding:3px 8px;border-bottom:1px solid var(--line);text-align:left}
 .mxdt th{color:var(--dim);font-weight:500;font-size:11.5px} .mxdt .r{text-align:right}
 .mxdt tr.sum td{border-top:1px solid var(--line);font-weight:600}
