@@ -68,3 +68,6 @@
 .mm-t td.r small{white-space:nowrap}
 .mm-tw{max-height:calc(100dvh - var(--hdrh,58px) - 150px)}
 .mm-t{table-layout:auto}
+/* un peu d'air à droite du tableau (la barre de défilement et le bord de la fenêtre) */
+.mm-tw{padding-right:14px}
+.mm-t td:last-child,.mm-t th:last-child{padding-right:12px}
