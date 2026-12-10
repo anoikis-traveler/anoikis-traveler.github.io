@@ -1340,6 +1340,29 @@
     const path = [], whs = [], jbs = []; for (let v = t; v !== -1; v = prev[v]){ path.push(v); whs.push(viaWh[v]); jbs.push(viaJb[v]); }
     path.reverse(); whs.reverse(); jbs.reverse(); return { path, wh:whs, jb:jbs };
   }
+  // Liste envoyée au jeu : seulement les points de passage nécessaires, la destination finale en dernier.
+  // Un tronçon est confié au pilote automatique d'EVE (sans point intermédiaire) quand il suit les portes, qu'il est aussi court que possible
+  // et qu'aucun autre trajet aussi court ne sort des systèmes permis par le mode (high-sec pour Safer / WH sans LS-NS, sinon tous).
+  function compactWaypoints(seq, mode, onRoute){
+    const adj = gateAdj(), strict = mode === 'safer' || mode === 'whhs';
+    const ok = v => !strict || onRoute.has(v) || (!ISWH[v] && !isPoch(v) && secRound(SEC[v]) >= 0.45);
+    const out = []; let a = 0;
+    while (a < seq.length - 1){
+      const s = seq[a], dist = new Int32Array(N).fill(-1), all = new Float64Array(N), good = new Float64Array(N), q = [s];
+      dist[s] = 0; all[s] = 1; good[s] = 1;
+      for (let h = 0; h < q.length; h++){ const u = q[h];
+        for (const v of adj[u]){
+          if (dist[v] === -1){ dist[v] = dist[u] + 1; q.push(v); }
+          if (dist[v] === dist[u] + 1){ all[v] += all[u]; if (ok(v)) good[v] += good[u]; }
+        } }
+      let j = a + 1;
+      if (adj[seq[a]].includes(seq[a + 1])){
+        while (j + 1 < seq.length && adj[seq[j]].includes(seq[j + 1]) && dist[seq[j + 1]] === j + 1 - a && good[seq[j + 1]] === all[seq[j + 1]]) j++;
+      }
+      out.push(seq[j]); a = j;
+    }
+    return out.map(i => IDS[i]);
+  }
   async function planDestination(destId, mode){
     const b = B(), t = idxOf(destId);
     const s = idxOf((b?.current() || { id:b?.me() }).id);
@@ -1366,8 +1389,9 @@
     let kWh = -1; for (let k = 1; k < route.path.length; k++) if (route.wh[k] && !ISWH[route.path[k - 1]]){ kWh = k; break; }
     const entrance = firstWh < 0 ? null : kWh > 0 ? route.path[kWh - 1] : route.path[firstWh - 1];
     const jumps = route.path.flatMap((i, k) => route.wh[k] ? [NAMES[route.path[k - 1]] + ' → ' + NAMES[i]] : []);
-    const waypoints = firstWh < 0 ? route.path.slice(1).map(i => IDS[i])
-      : kWh > 0 ? route.path.slice(1, kWh).filter(i => !ISWH[i]).map(i => IDS[i]) : route.path.slice(1, firstWh).map(i => IDS[i]);
+    const wpIdx = firstWh < 0 ? route.path.slice(1)
+      : kWh > 0 ? route.path.slice(1, kWh).filter(i => !ISWH[i]) : route.path.slice(1, firstWh);
+    const waypoints = wpIdx.length ? compactWaypoints([s, ...wpIdx], mode, new Set(route.path)) : [];
     let gates = 0, whs = 0, jbs = 0, ls = 0, ns = 0;   // résumé pour le choix du mode avant validation
     for (let k = 1; k < route.path.length; k++){ const v = route.path[k]; if (route.wh[k]) whs++; else if (route.jb[k]) jbs++; else gates++; if (ISWH[v]) continue; const sc = secRound(SEC[v]); if (sc <= 0) ns++; else if (sc < 0.45) ls++; }
     const bridges = route.path.flatMap((i, k) => route.jb[k] ? [NAMES[route.path[k - 1]] + ' » ' + NAMES[i]] : []);

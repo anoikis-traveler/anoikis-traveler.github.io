@@ -163,7 +163,8 @@ async function previewDestination(){
     const via = plan.names.length > 8 ? [...plan.names.slice(0, 4), '…', ...plan.names.slice(-3)] : plan.names;
     box.innerHTML = bits.join(' · ') + (risk ? ` · <span class="warn">⚠ ${risk}</span>` : ' · <span class="ok">high-sec only</span>') + '<br>' + esc(via.join(' → '))
       + (plan.bridges?.length ? '<br>🌉 Take the bridge' + (plan.bridges.length > 1 ? 's' : '') + ': ' + esc(plan.bridges.join(' · ')) : '')
-      + (plan.entranceName ? '<br>Waypoint sent to EVE: ' + esc(plan.entranceName) + ', then cross the wormhole.' : '');
+      + (plan.entranceName ? '<br>Waypoint sent to EVE: ' + esc(plan.entranceName) + ', then cross the wormhole.'
+        : '<br>Sent to EVE: ' + (plan.waypoints.length > 1 ? (plan.waypoints.length - 1) + ' waypoint' + (plan.waypoints.length > 2 ? 's' : '') + ' to keep this route, then the destination.' : 'the destination only.'));
   }catch(e){
     if (seq !== previewSeq) return;
     box.innerHTML = '<span class="err">' + esc(e.message || e) + '</span>'; go.disabled = true;
@@ -206,6 +207,7 @@ async function setDestination(id, add, mode){
     showRoute();
     if ((mode === 'wh' || mode === 'whhs') && plan.entranceName !== undefined && (plan.jumps || []).length) toast(waypoints.length ? 'Waypoint set to ' + plan.entranceName + '. Cross the wormhole there.' : 'You are at the wormhole entrance. Cross it manually.');
     else toast((add ? 'Waypoint added in game: ' : 'Destination set in game: ') + name + ' (' + tok.charName + ').'
+      + (!add && waypoints.length > 1 ? ' ' + (waypoints.length - 1) + ' waypoint' + (waypoints.length > 2 ? 's' : '') + ' before it, to keep this route.' : '')
       + (plan?.bridges?.length ? ' Take the jump bridge' + (plan.bridges.length > 1 ? 's' : '') + ': ' + plan.bridges.join(' · ') + '.' : ''));
   }catch(e){ toast(e.message + (sent ? ' Waypoints sent before the error: ' + sent + '.' : ''), true); }
   finally{ destinationBusy = false; }
