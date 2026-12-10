@@ -46,7 +46,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - `index.html` accueil (présente la v3 ; redirige les retours de connexion EVE selon le préfixe du `state`, voir plus bas)
 - `guide/` guide de la v3 (4 langues, captures dans `/img/home/`)
 - `v3/` la carte (`index.html`, `galaxy.js`, `galaxy-data.js`, widgets `*-widget.js`, `i18n.js`, `anoikis-roll.html`) et ses outils :
-  `appraisal/`, `asset-route/`, `buy-to-reprocess/`, `contracts/`, `jump-planner/`, `max-buy/`, `pi-planner/`, `trade-routes/`, `wallet/`, `wh-residents/`
+  `appraisal/`, `asset-route/`, `buy-to-reprocess/`, `contracts/`, `jump-planner/`, `max-buy/`, `pi-planner/`, `ship-build/`, `trade-routes/`, `wallet/`, `wh-residents/`
 - `fitting/`, `mail/` outils à part · `dons/` appli du propriétaire (PWA) · `admin/`, `private-stats/` pages du propriétaire · `privacy/`
 - `appraisal/data/` et `regions/data/` : **données** utilisées par les outils v3 (types, portes, systèmes, régions) — ne pas supprimer.
 - `tools/wh-residency/update.py` + `.github/workflows/wh-residents.yml` : le bot met à jour `v3/wh-residents/data/residents.json`
@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=34`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=35`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -79,7 +79,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Page d'accueil (`index.html`, refaite le 09/12/2026)
 - Présente **uniquement la v3**. Pas de `site-nav.js`. Sections : accroche (capture galaxie + boutons Ouvrir la carte / Voir la démo / Demander une carte),
-  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 13 outils (dont Market margins, lien `/v3/?open=margins`),
+  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 14 outils (dont Market margins, lien `/v3/?open=margins`, et Ship production),
   publicité `[data-ad="home"]`, encadré « Gratuit. Vraiment. » (visage animé `img/home/face.mp4`), FAQ courte, pied de page.
 - Données structurées JSON-LD `WebApplication` avec `price: 0` et `isAccessibleForFree` : à garder (le site est gratuit, c'est ce que lisent Google et les IA).
 - Langues : anglais dans le HTML, `T` (en/fr/de/es) en bas de page, appliqué en `innerHTML` sur `data-i18n`, `data-i18n-alt`, `data-i18n-aria` ; `title` et `description` traduits aussi.
@@ -151,6 +151,18 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Tableau resserré pour tenir en largeur (`.brTW`/`.brT` : gains abrégés, sauts sur une 3e ligne) ; s'il est encore trop large, il défile dans `.brTW`.
 - La fenêtre « Several good buys in one place » (`showSpots()`) n'est plus affichée par Buy to reprocess (`run.spots = []`).
 
+## Ship production (`v3/ship-build/`, `build.js` + `build.css`, 10/12/2026)
+- Orca, Charon, Providence, Obelisk, Fenrir, Bowhead. Page à part (bannière, `i18n.js`, bloc « Ship production ») et bouton plein écran `#btnShip` → cadre `#fsShip` dans la section ISK du dock (`?open=ships`).
+- Plans : `v3/ship-build/data/bp.json` (`bp` = produit → plan, quantité par run `n`, matériaux `m`), fait par `tools/ship-build/make_data.py` depuis EVE Ref (données SDE de CCP) ;
+  un vaisseau ajouté = son id dans `SHIPS` du script, relancer le script. Les produits de réaction et la PI ne sont jamais construits (achetés).
+- Quantités : `max(runs, ceil(round(base × runs × (1 − ME) × structure × rig, 2)))` ; ME du vaisseau et des composants, engineering complex −1 %, rig T1 2 % / T2 2,4 % × 1 / 1,9 / 2,1 (HS/LS/NS).
+  Frais de job si un système est donné : EIV (prix ajustés ESI) × (indice de fabrication + taxe de l'installation + 4 % SCC), pour chaque job.
+- Chaque pièce fabriquée : achetée toute faite ou construite, le moins cher (`node()`, choix forcé par pièce dans `S.force`). Deux passes : prix aux quantités de la pièce, puis prix fixés sur les quantités totales (`LEAF`).
+- Minéraux : `orePlan()` achète du minerai brut ou compressé (pas les « Batch Compressed ») tant que les minéraux encore nécessaires qu'il donne valent plus que son prix + taxe de recyclage
+  (présélection Fuzzwork par station, 24 minerais au plus lus dans ESI ; minerais achetés pour moins de 1 % de la facture de minerai, 1 m ISK au moins, écartés). Rendements : compétences du perso via la connexion Fitting, sinon rendement tapé.
+- Prix max : budget = vente nette × (1 − marge). « Max (all) » = prix × (budget − frais de job) ÷ achats ; « Max (alone) » = prix + (budget − coût) ÷ unités. « Buy if under » = coût unitaire de construction de la pièce.
+- Marché : la station du hub choisi (5 hubs). Achats aux ordres de vente (en remontant) ou avec ses ordres d'achat (+ courtage) ; vaisseau vendu aux ordres d'achat qui couvrent la station, avec un ordre de vente, ou à son prix. Réglages `localStorage` `ship.build`.
+
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
 - Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).
 - `match()` associe les ventes les moins chères d'une station aux achats les plus hauts d'une autre, unité par unité. `checkTop()` vérifie les meilleures routes.
@@ -184,8 +196,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Chaque `map-*.js` est chargé avec `?v=N` dans `v3/index.html` : incrémenter celui du fichier modifié.
 
 ## Carte v3 : repères techniques
-- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.15 du 10/12/2026) : à augmenter à chaque mise à jour.
+- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=ships` Ship production (plein écran).
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.16 du 10/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -240,5 +252,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 10/12/2026 : sur `test` : Buy to reprocess dans le menu ISK, meilleur endroit pour vendre le minerai, comparaison avec les 5 hubs (3.0.12).
 - 10/12/2026 : `test` fusionnée dans `main` (script de la carte v3 découpé en `v3/map-*.js`, route des assets : la page utilise le code du widget, noms des systèmes corrigés dans `galaxy-data.js`). Rien en attente.
 - 10/12/2026 : outil ISK road trip (tournée commerciale, menu ISK) essayé sur `test` puis retiré à la demande du propriétaire (commits 22825ed, eef65a0, cfad7d1 annulés, le code reste dans l'historique).
+- 10/12/2026 : sur `test` : outil Ship production (`v3/ship-build/`, menu ISK, accueil, guide) ; 3.0.16 (pas encore dans `main`).
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

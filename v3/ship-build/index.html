@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship production · Anoikis Traveler</title>
+<meta name="description" content="EVE Online: build an Orca, a freighter (Charon, Providence, Obelisk, Fenrir) or a Bowhead. The cheapest way to get every material (minerals, ore to reprocess, ready-made capital components) and the most you can pay for each purchase to keep your margin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../appraisal/app.css?v=9">
+<link rel="stylesheet" href="build.css?v=2">
+</head>
+<body class="wide"><script src="/site-nav.js?v=43"></script>
+<span class="sde" id="sdeVer" data-sitebar-right>loading items…</span>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Ship</h2>
+      <div class="opts">
+        <label>Ship <select id="ship"></select></label>
+        <label>Ships to build <input id="runs" type="number" min="1" max="100" step="1"></label>
+        <label title="Material efficiency of the ship's blueprint (0 to 10 %)">Ship blueprint ME <input id="meS" type="number" min="0" max="10" step="1"></label>
+        <label title="Material efficiency of the blueprints of the components you build (0 to 10 %)">Components ME <input id="meC" type="number" min="0" max="10" step="1"></label>
+        <label>Where you build <select id="fac"><option value="npc">NPC station</option><option value="ec">Engineering complex (−1 %)</option></select></label>
+        <label>Material rig <select id="rig"><option value="0">No rig</option><option value="2">T1 rig (−2 %)</option><option value="2.4">T2 rig (−2.4 %)</option></select></label>
+        <label title="The rig bonus is multiplied by 1 in high-sec, 1.9 in low-sec, 2.1 in null-sec and wormholes">Security <select id="sec"><option value="hs">High-sec</option><option value="ls">Low-sec</option><option value="ns">Null-sec / W-space</option></select></label>
+        <label title="Manufacturing cost index of this system, read from EVE (job fees). Empty: job fees not counted">Build system <input id="sys" list="sysList" placeholder="e.g. Sobaseki" autocomplete="off"></label>
+        <label title="Facility tax of the place you build (NPC station: 0.25 %). The SCC surcharge (4 %) is always added">Facility tax (%) <input id="ftax" type="number" min="0" max="50" step="0.05"></label>
+      </div>
+      <datalist id="sysList"></datalist>
+    </section>
+    <section class="card">
+      <h2>Market</h2>
+      <div class="opts">
+        <label style="grid-column:1/-1">Character <select id="char"></select><span id="charSt" class="dim" style="font-size:11.5px"></span></label>
+        <label style="grid-column:1/-1">Market <select id="hub"></select></label>
+        <label style="grid-column:1/-1">Buy the materials
+          <span class="seg" role="group" aria-label="Buy the materials"><button type="button" data-buy="sell" title="From the sell orders of the station, walking up the orders">At once (sell orders)</button><button type="button" data-buy="buyord" title="Your own buy orders, at the best buy order + 0.01 ISK, broker fee added">With buy orders</button></span></label>
+        <label style="grid-column:1/-1">Sell the ship
+          <span class="seg" role="group" aria-label="Sell the ship"><button type="button" data-sell="buy" title="To the buy orders that reach the station">At once (buy orders)</button><button type="button" data-sell="sell" title="Your own sell order, at the lowest sell order − 0.01 ISK, broker fee taken off">With a sell order</button><button type="button" data-sell="own" title="Type the price you will sell at">My price</button></span></label>
+        <label id="ownL" style="grid-column:1/-1" hidden>My sale price per ship (ISK) <input id="own" inputmode="decimal" placeholder="e.g. 1.6b"></label>
+        <label>Margin wanted (%) <input id="margin" type="number" min="0" max="90" step="1"></label>
+        <label title="Accounting lowers it (character)">Sales tax (%) <input id="tax" type="number" min="0" max="20" step="0.01"></label>
+        <label title="Broker Relations lowers it (character); standings not counted">Broker fee (%) <input id="broker" type="number" min="0" max="10" step="0.01"></label>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Ore</h2>
+      <div class="opts">
+        <label class="chk"><input id="ore" type="checkbox"> Buy ore or compressed ore to reprocess when it gives the minerals for less</label>
+        <label id="yieldL" title="Your ore reprocessing yield (no character chosen)">Ore yield (%) <input id="oreY" type="number" min="0" max="100" step="0.1"></label>
+        <label id="baseL" title="Base yield of the place you reprocess at (NPC station 50; a structure with rigs more). The character's skills are applied on top">Base yield of the place (%) <input id="base" type="number" min="0" max="100" step="0.5"></label>
+        <label title="Taken by the station or structure on what comes out (NPC station without standings: about 5 %)">Reprocessing tax (%) <input id="rtax" type="number" min="0" max="50" step="0.1"></label>
+      </div>
+      <div class="go"><button type="button" class="primary" id="go">Calculate</button></div>
+      <div id="progress" hidden><i></i></div>
+      <p class="hint" id="stat"></p>
+    </section>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="empty"><h3>Ship production</h3>
+      <p>Orca, Charon, Providence, Obelisk, Fenrir and Bowhead: what to buy and what to build, from the live order books of the market you choose.</p>
+      <p>Every capital component and part is compared: buy it ready-made, or build it from its materials. Minerals can come from ore or compressed ore to reprocess when that costs less.</p>
+      <p>Then, for every purchase, the most you can pay and still keep your margin on the sale of the ship.</p>
+    </div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<script src="/esi-en.js"></script>
+<script src="build.js?v=1"></script>
+</body>
+</html>
