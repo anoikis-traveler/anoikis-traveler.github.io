@@ -1354,10 +1354,11 @@ function tabBuyRep(box){
     const cell = (f, i) => { const x = f.per[i], pos = x.gain >= 0;
       const same = f.per.filter(z => (z.gain >= 0) === pos).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)), [op, bg] = SHADE[Math.min(SHADE.length - 1, Math.max(0, same.indexOf(x)))];
       const rgb = pos ? '95,214,138' : '239,90,90';
-      return `<td class="r num" style="color:rgba(${rgb},${op});background:rgba(${rgb},${bg})${same[0] === x ? ';font-weight:700' : ''}">${pos ? '' : '−'}${fmt(Math.abs(x.gain))}<small style="display:block;color:rgba(${rgb},${op * .85})">${x.profit >= 0 ? '+' : ''}${x.profit.toFixed(1)} %${i ? ` · ${jumpsTo(locSys[f.loc], DEST[i].sys)}` : ''}</small></td>`; };
+      const j = i ? jumpsTo(locSys[f.loc], DEST[i].sys) : '';
+      return `<td class="r num hc" title="${fmt(x.gain)} ISK${j ? ' · ' + j : ''}" style="color:rgba(${rgb},${op});background:rgba(${rgb},${bg})${same[0] === x ? ';font-weight:700' : ''}">${pos ? '' : '−'}${short(Math.abs(x.gain))}<small style="display:block;color:rgba(${rgb},${op * .85})">${x.profit >= 0 ? '+' : ''}${x.profit.toFixed(1)} %</small>${j ? `<small style="display:block;color:rgba(${rgb},${op * .7})">${j}</small>` : ''}</td>`; };
     const bestCell = f => { const b = f.bestAt; if (!b) return '<td class="r dim">—</td>';
       const pos = b.gain >= 0, rgb = pos ? '95,214,138' : '239,90,90', h = hubAt(b.loc), nm = NM[b.loc] || 'station ' + b.loc;
-      return `<td class="r num" style="color:rgb(${rgb});background:rgba(${rgb},.12);font-weight:700;border-left:2px solid rgba(${rgb},.5)" title="${esc(nm)}">${pos ? '' : '−'}${fmt(Math.abs(b.gain))}<small style="display:block;font-weight:500"><span>${b.profit >= 0 ? '+' : ''}${b.profit.toFixed(1)} %</span> · <span>${esc(h ? h.name : NM[b.sy] || '?')}</span>${jumpsTo(locSys[f.loc], b.sy) ? ` · <span>${jumpsTo(locSys[f.loc], b.sy)}</span>` : ''} <button type="button" class="small" data-wpset="${b.loc}" data-wpl="${esc(nm)}" title="Set destination in EVE: ${esc(nm)}" style="padding:0 5px">⤳</button></small></td>`; };
+      return `<td class="r num bc" style="color:rgb(${rgb});background:rgba(${rgb},.12);font-weight:700;border-left:2px solid rgba(${rgb},.5)" title="${esc(nm)} · ${fmt(b.gain)} ISK">${pos ? '' : '−'}${short(Math.abs(b.gain))}<small style="display:block;font-weight:500">${b.profit >= 0 ? '+' : ''}${b.profit.toFixed(1)} %</small><small style="display:block;font-weight:500"><span>${esc(h ? h.name : NM[b.sy] || '?')}</span>${jumpsTo(locSys[f.loc], b.sy) ? ` · <span>${jumpsTo(locSys[f.loc], b.sy)}</span>` : ''} <button type="button" class="small" data-wpset="${b.loc}" data-wpl="${esc(nm)}" title="Set destination in EVE: ${esc(nm)}" style="padding:0 5px">⤳</button></small></td>`; };
     // the box "where to sell the minerals": only the lines the user ticks (nothing ticked = nothing computed)
     const jO = sy => { const d = fromO && sy ? fromO.get(sy) : undefined; return d === undefined ? '—' : String(d); };
     const sumRow = (paid, label, sy, gross, net, best, extra) => { const g = net - paid, pos = g >= 0, rgb = pos ? '95,214,138' : '239,90,90';
@@ -1387,29 +1388,42 @@ function tabBuyRep(box){
         <td class="r num">${fmt(f.units)}</td><td class="r num">${fmtU(f.price)}</td>
         <td class="r num" title="Items: ${fmtM3(f.ivol)} m³ · minerals: ${fmtM3(f.mvol)} m³">${fmtM3(f.mvol)} m³<small style="display:block;color:var(--dim)">items ${fmtM3(f.ivol)} m³</small></td>
         ${DIRECT ? bestCell(f) : ''}${DEST.map((d, i) => cell(f, i)).join('')}</tr>`;
-    const NCOL = 5 + (DIRECT ? 1 : 0) + DEST.length;
-    // an unfolded system: what to buy there, station by station
-    const detRow = (g, gi) => { const bySt = new Map(); for (const f of g.items){ let l = bySt.get(f.loc); if (!l) bySt.set(f.loc, l = []); l.push(f); }
+    // a system with several items: the arrow opens a window with what to buy there (station by station) and where to sell the minerals
+    run.grp = GRP;
+    run.sysHtml = gi => { const g = GRP[gi], bySt = new Map(); for (const f of g.items){ let l = bySt.get(f.loc); if (!l) bySt.set(f.loc, l = []); l.push(f); }
       const gainOf = f => f.bestAt && f.bestAt.gain > f.gain ? f.bestAt.gain : f.gain;
+      const whereOf = f => f.bestAt && f.bestAt.gain > f.gain ? { nm:(hubAt(f.bestAt.loc) || {}).name || NM[f.bestAt.sy] || '', full:NM[f.bestAt.loc] || '', loc:f.bestAt.loc } : (() => { const i = f.per.indexOf(f.per.reduce((x, z) => z.gain > x.gain ? z : x)); return i ? { nm:DEST[i].name, full:DEST[i].full, loc:DEST[i].loc } : { nm:'On site', full:'', loc:null }; })();
+      const gc = v => `<b class="num" style="color:${v >= 0 ? 'var(--ok)' : 'var(--bad)'}">${v >= 0 ? '+' : '−'}${fmt(Math.abs(v))} ISK</b>`;
       const st = [...bySt.entries()].map(([loc, fs]) => { const nm = locName[loc] || 'station ' + loc, cost = fs.reduce((m, f) => m + f.paid, 0), mv = fs.reduce((m, f) => m + f.mvol, 0), iv = fs.reduce((m, f) => m + f.ivol, 0), gn = fs.reduce((m, f) => m + gainOf(f), 0);
-        return `<div class="brSt"><div class="brStHead">🏢 <b>${esc(nm)}</b></div>
-          <div class="brStSum"><span>${fs.length} item${fs.length > 1 ? 's' : ''} to buy</span> · <span>cost</span> <b class="num">${fmt(cost)} ISK</b> · <span>items</span> <b class="num">${fmtM3(iv)} m³</b> · <span>minerals</span> <b class="num">${fmtM3(mv)} m³</b> · <span>gain</span> <b class="num" style="color:${gn >= 0 ? 'var(--ok)' : 'var(--bad)'}">${gn >= 0 ? '+' : '−'}${fmt(Math.abs(gn))} ISK</b></div>
+        return `<div class="brSt"><div class="brStHead">🛒 <span>Buy at</span> <b>${esc(nm)}</b></div>
+          <div class="brStSum"><span>${fs.length} item${fs.length > 1 ? 's' : ''} to buy</span> · <span>cost</span> <b class="num">${fmt(cost)} ISK</b> · <span>items</span> <b class="num">${fmtM3(iv)} m³</b> · <span>minerals</span> <b class="num">${fmtM3(mv)} m³</b> · <span>gain</span> ${gc(gn)}</div>
           <div class="brStBtns">${wpBtns(loc, nm)} <button type="button" class="small" data-mbtxt="${esc(fs.map(f => `${f.it.name} ${f.units}`).join('\n'))}" title="Item names and units, to paste in EVE's multibuy">Copy multibuy</button></div>
-          <div style="overflow-x:auto"><table class="brDetT"><thead><tr><th></th><th>Item to buy</th><th class="r">Units</th><th class="r">Average price</th><th class="r">Cost</th><th class="r">Minerals</th><th class="r" title="${DIRECT ? 'Gain with the minerals sold at the best place (or the best hub if more)' : 'Best gain among on site and the 5 hubs'}">Gain</th></tr></thead><tbody>
-          ${fs.map(f => { const gg = gainOf(f), pl = f.bestAt && f.bestAt.gain > f.gain ? (hubAt(f.bestAt.loc) || {}).name || NM[f.bestAt.sy] || '' : (DEST[f.per.indexOf(f.per.reduce((x, z) => z.gain > x.gain ? z : x))] || {}).name || '';
-            return `<tr data-id="${f.id}" data-loc="${f.loc}"><td><input type="checkbox" data-pick="${f.id}" data-g="${gi}" aria-label="Count ${esc(f.it.name)} in Where to sell the minerals" title="Count this line in Where to sell the minerals"></td><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}</small></span></div></td>
-              <td class="r num"><b>${fmt(f.units)}</b></td><td class="r num">${fmtU(f.price)}</td><td class="r num">${fmt(f.paid)}</td><td class="r num">${fmtM3(f.mvol)} m³</td><td class="r num" style="color:${gg >= 0 ? 'var(--ok)' : 'var(--bad)'}">${gg >= 0 ? '+' : '−'}${fmt(Math.abs(gg))}<small style="display:block;color:var(--dim)">${esc(pl)}</small></td></tr>`; }).join('')}</tbody></table></div></div>`; }).join('');
-      return `<tr class="brDet" data-grp="${gi}"${run.open.has(gi) ? '' : ' hidden'}><td colspan="${NCOL}"><div class="brDetBox"><div class="brDetTitle">🌐 <span>In</span> <b>${esc(NM[g.sy] || sysNm(g.sy))}</b>: <span>what to buy, station by station</span></div>${st}</div></td></tr>`; };
-    const grpRow = (g, gi) => { const nm = NM[g.sy] || sysNm(g.sy), open = run.open.has(gi);
+          <table class="brDetT"><thead><tr><th>Item to buy</th><th class="r">Units</th><th class="r">Average price</th><th class="r">Cost</th><th class="r">Minerals</th><th>Sell the minerals at</th><th class="r">Gain</th></tr></thead><tbody>
+          ${fs.map(f => { const w = whereOf(f); return `<tr><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}</small></span></div></td>
+              <td class="r num"><b>${fmt(f.units)}</b></td><td class="r num">${fmtU(f.price)}</td><td class="r num">${fmt(f.paid)}</td><td class="r num">${fmtM3(f.mvol)} m³</td>
+              <td title="${esc(w.full || '')}"><span>${esc(w.nm)}</span>${w.loc ? ` <button type="button" class="small" data-wpset="${w.loc}" data-wpl="${esc(w.full || w.nm)}" title="Set destination in EVE: ${esc(w.full || w.nm)}" style="padding:0 5px">⤳</button>` : ''}</td><td class="r">${gc(gainOf(f))}</td></tr>`; }).join('')}</tbody></table></div>`; }).join('');
+      // the minerals of the whole system, sold together
+      const rows = [];
+      const sr = (label, x, sy, loc, full, best) => `<tr${best ? ' style="background:rgba(95,214,138,.1)"' : ''}><td>${label}${loc ? ` <button type="button" class="small" data-wpset="${loc}" data-wpl="${esc(full)}" title="Set destination in EVE: ${esc(full)}" style="padding:0 5px">⤳</button>` : ''}</td><td class="r num">${sy ? jumpsTo(g.sy, sy) || '—' : '—'}</td><td class="r">${gc(x.gain)}</td><td class="r num" style="color:${x.gain >= 0 ? 'var(--ok)' : 'var(--bad)'}">${x.profit >= 0 ? '+' : ''}${x.profit.toFixed(1)} %</td></tr>`;
+      const bestH = g.per.slice(1).reduce((x, z) => z.gain > x.gain ? z : x);
+      if (g.bestAt){ const nm = NM[g.bestAt.loc] || 'station ' + g.bestAt.loc; rows.push(sr(`🏆 <b>${esc(nm)}</b>`, g.bestAt, g.bestAt.sy, g.bestAt.loc, nm, g.bestAt.gain >= bestH.gain)); }
+      rows.push(sr('<span>On site</span> <small class="dim">(each item where it is bought)</small>', g.per[0], null, null, '', false));
+      BR_HUBS.forEach((h, i) => rows.push(sr(`<span>${esc(h.name)}</span>`, g.per[i + 1], h.sys, h.loc, h.full, (!g.bestAt || g.bestAt.gain < bestH.gain) && g.per[i + 1] === bestH)));
+      return `<h3 title="Drag to move">🌐 ${esc(NM[g.sy] || sysNm(g.sy))}${jumpTxt(g.sy) ? `<span class="dim" style="text-transform:none">${esc(jumpTxt(g.sy))}</span>` : ''}</h3>
+        <div class="brStSum"><span>${g.items.length} items to buy in this system</span> · <span>cost</span> <b class="num">${fmt(g.paid)} ISK</b> · <span>minerals</span> <b class="num">${fmtM3(g.mvol)} m³</b></div>
+        ${st}
+        <div class="brSt"><div class="brStHead">💰 <span>Sell all the minerals of this system together</span></div>
+          <table class="brDetT"><thead><tr><th>Sold at</th><th class="r" title="Jumps from this system">Jumps</th><th class="r">Gain</th><th class="r">Margin</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`; };
+    const grpRow = (g, gi) => { const nm = NM[g.sy] || sysNm(g.sy), open = false;
       const nSt = new Set(g.items.map(f => f.loc)).size;
       return `<tr class="brGrp${open ? ' open' : ''}" data-gid="${gi}" data-sys="${g.sy}"><td style="padding-right:0"><input type="checkbox" data-pickgrp="${gi}" title="Count every item of this system in Where to sell the minerals" aria-label="Count every item of ${esc(nm)}"></td>
-        <td><button type="button" class="small" data-grpfold="${gi}" aria-expanded="${open}" title="Show or hide the items of this system" style="padding:1px 6px">${open ? '▾' : '▸'}</button> 🌐 <b>${esc(nm)}</b>${jumpTxt(g.sy) ? `<span class="dim">${esc(jumpTxt(g.sy))}</span>` : ''}<small style="display:block;color:var(--dim)"><span>${g.items.length} items in this system</span>${nSt > 1 ? ` · <span>${nSt} stations</span>` : ''}</small></td>
+        <td><button type="button" class="small" data-grpfold="${gi}" title="What to buy in this system and where to sell the minerals" style="padding:1px 6px">▸</button> 🌐 <b>${esc(nm)}</b>${jumpTxt(g.sy) ? `<span class="dim">${esc(jumpTxt(g.sy))}</span>` : ''}<small style="display:block;color:var(--dim)"><span>${g.items.length} items in this system</span>${nSt > 1 ? ` · <span>${nSt} stations</span>` : ''}</small></td>
         <td class="r num">—</td><td class="r num" title="Paid for every item of the system">${fmt(g.paid)}<small style="display:block;color:var(--dim)">paid</small></td>
         <td class="r num">${fmtM3(g.mvol)} m³<small style="display:block;color:var(--dim)">items ${fmtM3(g.ivol)} m³</small></td>
         ${DIRECT ? bestCell(g) : ''}${DEST.map((d, i) => cell(g, i)).join('')}</tr>`; };
-    run.html = found.length ? '<div id="brSum"></div>' + `<table><thead><tr><th style="width:1px;padding-right:0"><input type="checkbox" data-pickall title="Tick or untick every line" aria-label="Tick or untick every line"></th><th>Item</th><th class="r">Units to buy</th><th class="r">Average price</th><th class="r" title="Items as bought / minerals after reprocessing">Volume</th>${DIRECT ? '<th class="r" title="The NPC station whose buy orders pay the most for these minerals, sold at once (regions read: the area and the 5 hubs)">Best place</th>' : ''}<th class="r" title="Reprocessed where you buy, minerals sold to the buy orders that reach that station">Gain on site</th>${BR_HUBS.map(h => `<th class="r" title="Reprocessed where you buy, minerals hauled to ${esc(h.full)}">→ ${esc(h.name)}</th>`).join('')}</tr></thead><tbody>
-      ${GRP.map((g, gi) => g.items.length < 2 ? itemRow(g.items[0], null) : grpRow(g, gi) + detRow(g, gi)).join('')}</tbody></table>
-      <p class="hint">Tick the lines you will buy: the box at the top adds up their minerals and tells where to sell them. Items bought in the same system share one line (▸ shows what to buy there, station by station); the minerals of that line are sold together. Computed on the whole lot, from the order books: the units you buy walk up the sell orders of one station (the best of the area) and are reprocessed there. Their minerals are sold ${DIRECT ? '<b>at the best place</b> (the NPC station whose buy orders pay the most, in the regions read), ' : ''}<b>on site</b> (buy orders whose range reaches that station), or hauled to one of the 5 hubs, <b>Jita</b>, <b>Amarr</b>, <b>Dodixie</b>, <b>Rens</b> or <b>Hek</b> (jumps shown under each gain; hauling cost not counted). ${BR.sellTo === 'sell' ? 'Minerals listed at the lowest sell price of the station. ' : ''}Volume: the minerals to haul (and the items as bought, in small). Taken off: ${BR.tax} % sales tax${BR.sellTo === 'sell' ? `, ${BR.broker} % broker fee` : ''} and ${BR.rtax} % reprocessing tax. Yield: ${CH ? esc(CH.name) + "'s skills" : 'your figures in the Reprocess & compress tab of the Appraisal page'}. Try a small lot first.</p>`
+    run.html = found.length ? '<div id="brSum"></div>' + `<div class="brTW"><table class="brT"><thead><tr><th style="width:1px;padding-right:0"><input type="checkbox" data-pickall title="Tick or untick every line" aria-label="Tick or untick every line"></th><th>Item</th><th class="r">Units to buy</th><th class="r">Average price</th><th class="r" title="Items as bought / minerals after reprocessing">Volume</th>${DIRECT ? '<th class="r" title="The NPC station whose buy orders pay the most for these minerals, sold at once (regions read: the area and the 5 hubs)">Best place</th>' : ''}<th class="r" title="Reprocessed where you buy, minerals sold to the buy orders that reach that station">Gain on site</th>${BR_HUBS.map(h => `<th class="r" title="Reprocessed where you buy, minerals hauled to ${esc(h.full)}">→ ${esc(h.name)}</th>`).join('')}</tr></thead><tbody>
+      ${GRP.map((g, gi) => g.items.length < 2 ? itemRow(g.items[0], null) : grpRow(g, gi)).join('')}</tbody></table></div>
+      <p class="hint">Tick the lines you will buy: the box at the top adds up their minerals and tells where to sell them. Items bought in the same system share one line: ▸ opens a window with what to buy there, station by station, and where to sell the minerals; the minerals of that line are sold together. Computed on the whole lot, from the order books: the units you buy walk up the sell orders of one station (the best of the area) and are reprocessed there. Their minerals are sold ${DIRECT ? '<b>at the best place</b> (the NPC station whose buy orders pay the most, in the regions read), ' : ''}<b>on site</b> (buy orders whose range reaches that station), or hauled to one of the 5 hubs, <b>Jita</b>, <b>Amarr</b>, <b>Dodixie</b>, <b>Rens</b> or <b>Hek</b> (jumps shown under each gain; hauling cost not counted). ${BR.sellTo === 'sell' ? 'Minerals listed at the lowest sell price of the station. ' : ''}Volume: the minerals to haul (and the items as bought, in small). Taken off: ${BR.tax} % sales tax${BR.sellTo === 'sell' ? `, ${BR.broker} % broker fee` : ''} and ${BR.rtax} % reprocessing tax. Yield: ${CH ? esc(CH.name) + "'s skills" : 'your figures in the Reprocess & compress tab of the Appraisal page'}. Try a small lot first.</p>`
       : `<p class="dim">No item of this kind pays ${BR.min} % or more right now in ${esc(hub.short || hub.name)}.</p>`;
     run.locName = locName;
     run.spots = [];   // the "Several good buys in one place" window is no longer shown: a system's line unfolds what to buy there
@@ -1472,21 +1486,30 @@ function wireSpots(run){ const b = document.querySelector('#brRes [data-spots]')
 function wirePick(run){
   const res = $('#brRes'); if (!res || !run.sum) return;
   const boxes = [...res.querySelectorAll('[data-pick]')], all = res.querySelector('[data-pickall]');
-  const grps = [...res.querySelectorAll('[data-pickgrp]')], inGrp = gi => boxes.filter(b => b.dataset.g === gi);
+  const grps = [...res.querySelectorAll('[data-pickgrp]')];
   const state = (box, list) => { const n = list.filter(b => b.checked).length; box.checked = n === list.length && n > 0; box.indeterminate = n > 0 && n < list.length; };
-  const sync = () => { if (all) state(all, boxes); grps.forEach(g => state(g, inGrp(g.dataset.pickgrp))); };
+  const gIds = gi => (run.grp && run.grp[gi] ? run.grp[gi].items : []).map(f => f.id);
+  const sync = () => { const ids = [...boxes.map(b => Number(b.dataset.pick)), ...grps.flatMap(g => gIds(g.dataset.pickgrp))];
+    if (all){ const n = ids.filter(id => run.sel.has(id)).length; all.checked = n === ids.length && n > 0; all.indeterminate = n > 0 && n < ids.length; }
+    grps.forEach(g => { const l = gIds(g.dataset.pickgrp), n = l.filter(id => run.sel.has(id)).length; g.checked = n === l.length && n > 0; g.indeterminate = n > 0 && n < l.length; }); };
   const setBox = (b, on) => { b.checked = on; const id = Number(b.dataset.pick); if (on) run.sel.add(id); else run.sel.delete(id); };
-  grps.forEach(g => g.onchange = () => { inGrp(g.dataset.pickgrp).forEach(b => setBox(b, g.checked)); sync(); run.sum(); });
-  res.querySelectorAll('[data-grpfold]').forEach(btn => btn.onclick = () => { const gi = btn.dataset.grpfold, k = Number(gi), open = !run.open.has(k);
-    if (open) run.open.add(k); else run.open.delete(k); btn.textContent = open ? '▾' : '▸'; btn.setAttribute('aria-expanded', String(open)); btn.closest('tr').classList.toggle('open', open);
-    res.querySelectorAll(`tr[data-grp="${gi}"]`).forEach(t => t.hidden = !open); });
+  grps.forEach(g => g.onchange = () => { for (const id of gIds(g.dataset.pickgrp)){ if (g.checked) run.sel.add(id); else run.sel.delete(id); } sync(); run.sum(); });
+  res.querySelectorAll('[data-grpfold]').forEach(btn => btn.onclick = () => showSys(run, Number(btn.dataset.grpfold)));
   boxes.forEach(b => { b.checked = run.sel.has(Number(b.dataset.pick)); b.onchange = () => { const id = Number(b.dataset.pick); if (b.checked) run.sel.add(id); else run.sel.delete(id); sync(); run.sum(); }; });
-  if (all) all.onchange = () => { boxes.forEach(b => setBox(b, all.checked)); sync(); run.sum(); };
-  // the unfolded panel stays in the visible part of the table (which can be wider than the screen)
-  const fitDet = () => { const w = res.clientWidth; res.querySelectorAll('.brDetBox').forEach(d => d.style.width = Math.max(320, w - 34) + 'px'); };
-  fitDet(); if (!res.dataset.fitDet){ res.dataset.fitDet = 1; addEventListener('resize', () => { const r = $('#brRes'); if (r) r.querySelectorAll('.brDetBox').forEach(d => d.style.width = Math.max(320, r.clientWidth - 34) + 'px'); }); }
-  res.querySelectorAll('[data-mbtxt]').forEach(b => b.onclick = async () => { try{ await navigator.clipboard.writeText(b.dataset.mbtxt); toast('Copied: paste it in the multibuy window'); }catch(e){ toast('Copy refused by the browser', true); } });
+  if (all) all.onchange = () => { boxes.forEach(b => setBox(b, all.checked)); grps.forEach(g => gIds(g.dataset.pickgrp).forEach(id => all.checked ? run.sel.add(id) : run.sel.delete(id))); sync(); run.sum(); };
   sync(); run.sum();
+}
+// Buy to reprocess: the window of one system (what to buy there, where to sell the minerals)
+function showSys(run, gi){
+  let d = document.getElementById('brSysW');
+  if (!d){ d = document.createElement('dialog'); d.id = 'brSysW'; d.setAttribute('aria-label', 'What to buy in this system'); document.body.appendChild(d); }
+  d.innerHTML = `<button type="button" class="small x" aria-label="Close">✕</button>` + run.sysHtml(gi);
+  d.querySelector('.x').onclick = () => d.close();
+  d.querySelectorAll('[data-mbtxt]').forEach(b => b.onclick = async () => { try{ await navigator.clipboard.writeText(b.dataset.mbtxt); toast('Copied: paste it in the multibuy window'); }catch(e){ toast('Copy refused by the browser', true); } });
+  wireWp(d);
+  if (!d.open) d.show();
+  d.scrollTop = 0;
+  dragBy(d, d.querySelector('h3'), 'appr.brSysPos');
 }
 
 /* --- Freight --- */

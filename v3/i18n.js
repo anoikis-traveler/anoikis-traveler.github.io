@@ -715,6 +715,11 @@ const RX = [
   X('Copy multibuy', 'Copier le multibuy', 'Multibuy kopieren', 'Copiar multibuy'); X('Copied: paste it in the multibuy window', 'Copié : colle-le dans la fenêtre multibuy', 'Kopiert: in das Multibuy-Fenster einfügen', 'Copiado: pégalo en la ventana multibuy');
   X('Gain with the minerals sold at the best place (or the best hub if more)', 'Gain avec le minerai vendu au meilleur endroit (ou au meilleur hub s\'il rapporte plus)', 'Gewinn mit den Mineralien am besten Ort verkauft (oder im besten Handelszentrum, wenn mehr)', 'Ganancia con los minerales vendidos en el mejor lugar (o en el mejor hub si da más)');
   X('Best gain among on site and the 5 hubs', 'Meilleur gain entre sur place et les 5 hubs', 'Bester Gewinn zwischen vor Ort und den 5 Handelszentren', 'Mejor ganancia entre in situ y los 5 hubs');
+  X('Buy at', 'Acheter à', 'Kaufen in', 'Comprar en'); X('Sell the minerals at', 'Vendre le minerai à', 'Mineralien verkaufen in', 'Vender los minerales en');
+  R(/^(\d+) items to buy in this system$/, '$1 objets à acheter dans ce système', '$1 Gegenstände in diesem System zu kaufen', '$1 objetos a comprar en este sistema');
+  X('Sell all the minerals of this system together', 'Vendre ensemble tout le minerai de ce système', 'Alle Mineralien dieses Systems zusammen verkaufen', 'Vender juntos todos los minerales de este sistema');
+  X('Jumps from this system', 'Sauts depuis ce système', 'Sprünge ab diesem System', 'Saltos desde este sistema'); X('What to buy in this system and where to sell the minerals', 'Quoi acheter dans ce système et où vendre le minerai', 'Was in diesem System kaufen und wo die Mineralien verkaufen', 'Qué comprar en este sistema y dónde vender los minerales');
+  X('Drag to move', 'Glisser pour déplacer', 'Zum Verschieben ziehen', 'Arrastrar para mover');
 }
 const li = { fr:0, de:1, es:2 }[lang];
 function t(s){

@@ -233,3 +233,16 @@ tr.brDet>td{padding:0 0 0 0;background:#5fb8f20b;border-bottom:2px solid var(--b
 .brStBtns{margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .brDetT{border:none;background:none}
 .brDetT th,.brDetT td{padding:4px 8px}
+/* Buy to reprocess : tableau resserré (il tient dans la largeur, sinon il défile) et fenêtre d'un système */
+.brTW{overflow-x:auto;max-width:100%}
+.brT th,.brT td{padding-left:6px;padding-right:6px}
+.brT td.hc{font-size:12.5px;white-space:nowrap}
+.brT td.hc small{font-size:10.5px}
+.brT th{white-space:normal}
+.brT .it{max-width:280px}
+.brT td.bc{max-width:150px;white-space:normal}
+.brT td.bc small{font-size:10.5px}
+#brSysW{position:fixed;inset:auto 18px 18px auto;width:min(760px,calc(100vw - 36px));max-height:min(80vh,calc(100vh - 90px));overflow:auto;background:var(--panel);border:1px solid var(--buy);border-radius:6px;box-shadow:0 10px 40px #000a;padding:12px 14px;z-index:9;margin:0;color:var(--text)}
+#brSysW h3{margin:0 28px 4px 0;font-size:15px;color:var(--buy);letter-spacing:.04em;text-transform:uppercase}
+#brSysW .x{position:absolute;top:8px;right:8px;padding:2px 8px}
+#brSysW .brDetT{width:100%;font-size:12.5px}
