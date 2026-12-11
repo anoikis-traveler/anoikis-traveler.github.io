@@ -1,0 +1,5 @@
+
+# Corp Finder bot: daily shards and ESI cache (kept in the GitHub Actions cache)
+tools/corp-finder/days/
+tools/corp-finder/corp_info.json
+tools/corp-finder/age_cut.json

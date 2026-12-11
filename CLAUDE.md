@@ -247,6 +247,17 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
 - Textes traduits dans `v3/i18n.js` (bloc « Anoikis Roamer »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
+## Corp Finder (`tools/corp-finder/update.py`, en préparation, **seulement sur `test`**, 11/12/2026)
+- Né de l'analyse de r/Eve (oct.-déc. 2026) : trouver une corporation est la demande la plus fréquente sans bon outil (l'outil du jeu se fie aux annonces).
+- Bot : archives de killmails d'EVE Ref (tout New Eden, ~2 Mo / jour), 90 jours. Par corporation : kills, pertes, pilotes actifs, heures (UTC, chaîne de 24 chiffres 0-9),
+  espace (`hs/ls/ns/wh/pv/th`), 3 régions principales, taille des combats (solo, 2-10, 11-50, 51+), types de pertes (`pod/npc/mine/haul/str/pvp`, `sk` = structures tuées),
+  part de guerre des factions (`faction_id` sur le killmail), part de pilotes de moins de 6 mois (`yg` : seuil d'identifiant trouvé par recherche binaire sur les anniversaires ESI),
+  tendance `tr` (dernier tiers contre les deux d'avant, ramené à la corporation médiane), fiche ESI (membres, alliance, création, taxe), langue et mots-clés de la description (`fl`).
+- Sortie : `v3/corp-finder/data/index.json` (liste) et `detail/<id % 64>.json` (description, 10 régions). Aucun nom ni identifiant de pilote publié.
+  Données jour par jour (`days/`), cache ESI (`corp_info.json`) et seuil d'âge (`age_cut.json`) hors de git (`.gitignore`) : cache de GitHub Actions.
+- Limite : une corporation sans aucun killmail (industrie pure en high-sec) n'apparaît pas.
+- Reste à faire : workflow hebdomadaire, page `/v3/corp-finder/` (questionnaire heures / activité / profil / langue, cartes triées, fiche), intégration (dock Intel, accueil, guide, sitemap, 4 langues).
+
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
 - Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).
 - `match()` associe les ventes les moins chères d'une station aux achats les plus hauts d'une autre, unité par unité. `checkTop()` vérifie les meilleures routes.
