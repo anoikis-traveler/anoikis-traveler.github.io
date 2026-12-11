@@ -190,6 +190,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Page cachée (le joueur est dans EVE) : le navigateur arrête l'animation et ralentit les minuteurs ; une horloge dans un Worker (`startTicker()`, 1 s) relance la lecture
   de la fleet et fait partir la destination à l'heure. Un membre relit la fleet partagée toutes les 1,5 s.
   Chaque membre choisit (`cfg.destMode`) : `auto` (envoyée tout de suite, `DEST_WAIT` = 0), `ask` (« La mettre dans mon jeu » / « Refuser »), `never`. Drapeau violet et trajet en tirets violets sur la carte.
+- Fenêtres flottantes de la carte (`.fw`, `floatW(el, clé)`) : déplaçables par l'en-tête, repliables, position gardée. Liste de la fleet = widget `#fleetW` (`roam.fleetW`, en haut à droite,
+  condensée : région dans l'infobulle du système, défile au-delà de 42vh), plus dans le panneau de gauche.
 - Couleur des systèmes (`cfg.color`, widget flottant `#colW` sur la carte : déplaçable par son en-tête, repliable, position dans `roam.colW`, `colWidget()` ; boutons Sec / Grey / Activity puis NPC / Ships / Pods / PvP / Jumps) : `sec` (statut de sécurité, défaut), `grey`, `act` = activité de la dernière heure (`cfg.stat` : NPC tués, vaisseaux,
   capsules, vaisseaux + capsules, sauts ; ESI `system_kills` / `system_jumps`), du bleu au rouge en échelle log, maximum = celui des systèmes affichés (tout New Eden pour le fond),
   valeur à côté du nom ; échelle `#lgCol` dans le widget (`legCol()`). Les systèmes de la zone en surbrillance sont plus gros (`sysR()`).
@@ -234,7 +236,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.44 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.45 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,

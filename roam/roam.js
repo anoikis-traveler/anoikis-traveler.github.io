@@ -588,7 +588,7 @@ function list(){
     const ms = groups.get(k).sort((a, b) => (b.boss - a.boss) || ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || nm(a.id).localeCompare(nm(b.id)));
     const a = k >= 0 ? ACT.get(IDS[k]) : null, d = FROM_BOSS.get(k);
     const head = k < 0 ? '<span class="dim">Unknown system</span>' :
-      `<b class="sn" data-noi18n>${esc(NAMES[k])}</b> <span class="sec ${secClass(k)}">${secTxt(k)}</span> <span class="dim" data-noi18n>${esc(regName(k))}</span>` +
+      `<b class="sn" data-noi18n title="${esc(regName(k))}">${esc(NAMES[k])}</b> <span class="sec ${secClass(k)}">${secTxt(k)}</span>` +
       (d ? ` <span class="jd">${d} j</span>` : '') + (VIS.has(k) ? '' : ' <span class="dim">· out of range</span>') +
       (a && (a.ship || a.pod) ? ` <span class="kill" title="Ship and pod kills in the last hour">✖ ${a.ship + a.pod}</span>` : '');
     return `<div class="grp${k === selSys ? ' on' : ''}" data-sys="${k}"><div class="gh">${head}<span class="gc">${ms.length}</span></div>` +
@@ -857,36 +857,42 @@ function legCol(){
     : cfg.color === 'sec' ? `1.0 <b class="grad gs"></b> 0.0 <i style="background:#7c74e8"></i><span>WH</span> <i style="background:#d65a9a"></i><span>Pochven</span>` : '';
 }
 /* widget « System colours » : flottant sur la carte, déplaçable par son en-tête, repliable ; position gardée dans roam.colW */
-function colWidget(){
-  const w = $('#colW'), view = $('#view'), pos = store.get('roam.colW', {});
+/* fenêtre flottante de la carte (.fw) : déplaçable par son en-tête (.wh), repliable (bouton .wm) ; position et repli gardés dans localStorage[key] */
+function floatW(w, key, onFold){
+  const view = $('#view'), pos = store.get(key, {}), fb = w.querySelector('.wm');
   const place = () => { if (pos.x == null) return; const mx = Math.max(0, view.clientWidth - w.offsetWidth), my = Math.max(0, view.clientHeight - w.offsetHeight);
-    w.style.left = Math.min(mx, Math.max(0, pos.x)) + 'px'; w.style.top = Math.min(my, Math.max(0, pos.y)) + 'px'; };
+    w.style.right = 'auto'; w.style.left = Math.min(mx, Math.max(0, pos.x)) + 'px'; w.style.top = Math.min(my, Math.max(0, pos.y)) + 'px'; };
+  const fold = () => { w.classList.toggle('min', !!pos.min); fb.textContent = pos.min ? '▸' : '▾'; fb.title = pos.min ? 'Unfold' : 'Fold'; place(); if (onFold) onFold(); };
+  fb.addEventListener('click', () => { pos.min = !pos.min; store.set(key, pos); fold(); });
+  let drag = null;
+  w.querySelector('.wh').addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    drag = { dx:e.clientX - w.offsetLeft, dy:e.clientY - w.offsetTop }; w.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  w.addEventListener('pointermove', e => { if (!drag) return; pos.x = e.clientX - drag.dx; pos.y = e.clientY - drag.dy; place(); });
+  w.addEventListener('pointerup', () => { if (!drag) return; drag = null; pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set(key, pos); });
+  window.addEventListener('resize', place);
+  fold();
+  return place;
+}
+function colWidget(){
+  const w = $('#colW'), place = floatW(w, 'roam.colW');
   const show = () => {
-    w.classList.toggle('min', !!pos.min); $('#cwMin').textContent = pos.min ? '▸' : '▾'; $('#cwMin').title = pos.min ? 'Unfold' : 'Fold';
     for (const b of w.querySelectorAll('[data-c]')) b.setAttribute('aria-pressed', String(b.dataset.c === cfg.color));
     for (const b of w.querySelectorAll('[data-s]')) b.setAttribute('aria-pressed', String(b.dataset.s === cfg.stat));
     $('#cwStat').hidden = cfg.color !== 'act'; legKey = ''; legCol(); place();
   };
   w.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'cwMin'){ pos.min = !pos.min; store.set('roam.colW', pos); }
-    else if (b.dataset.c){ cfg.color = b.dataset.c; saveCfg(); }
+    if (b.dataset.c){ cfg.color = b.dataset.c; saveCfg(); }
     else if (b.dataset.s){ cfg.stat = b.dataset.s; saveCfg(); }
     show();
   });
-  let drag = null;
-  $('#colW .wh').addEventListener('pointerdown', e => {
-    if (e.target.closest('button')) return;
-    drag = { dx:e.clientX - w.offsetLeft, dy:e.clientY - w.offsetTop }; w.setPointerCapture(e.pointerId); e.preventDefault();
-  });
-  w.addEventListener('pointermove', e => { if (!drag) return; pos.x = e.clientX - drag.dx; pos.y = e.clientY - drag.dy; place(); });
-  w.addEventListener('pointerup', () => { if (!drag) return; drag = null; pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set('roam.colW', pos); });
-  window.addEventListener('resize', place);
   show();
 }
 /* ---------- réglages ---------- */
 function wire(){
-  colWidget();
+  colWidget(); floatW($('#fleetW'), 'roam.fleetW');
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
   for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc'], ['#cShare', 'share']]){

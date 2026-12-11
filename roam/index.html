@@ -110,13 +110,23 @@ details p{margin:6px 0}
 #legend .bs{background:#ffd84a;width:8px;height:8px}
 #legend .ds{color:#c88cff;margin-right:5px}
 #legend .lx{color:#ff4646;margin-right:5px}
-#colW{position:absolute;top:10px;left:10px;z-index:2;background:rgba(14,20,36,.93);border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--dim);box-shadow:0 4px 18px rgba(0,0,0,.45);user-select:none;touch-action:none}
-#colW .wh{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 7px;cursor:move;color:var(--text);font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
-#colW .grip{color:var(--dim)} #colW .grow{flex:1}
-#colW button{font:600 11.5px var(--body);padding:2px 7px;background:#141c30}
-#colW #cwMin{padding:0 6px;border:0;background:none;color:var(--dim)}
-#colW .wb{padding:2px 7px 7px;display:flex;flex-direction:column;gap:5px}
-#colW.min .wb{display:none}
+/* fenêtres flottantes de la carte */
+.fw{position:absolute;z-index:2;background:rgba(14,20,36,.93);border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--dim);box-shadow:0 4px 18px rgba(0,0,0,.45);user-select:none;touch-action:none}
+.fw .wh{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 7px;cursor:move;color:var(--text);font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.fw .grip{color:var(--dim)} .fw .grow{flex:1}
+.fw button{font:600 11.5px var(--body);padding:2px 7px;background:#141c30}
+.fw .wm{padding:0 6px;border:0;background:none;color:var(--dim)}
+.fw .wb{padding:2px 7px 7px;display:flex;flex-direction:column;gap:5px}
+.fw.min .wb{display:none}
+#colW{top:10px;left:10px}
+#fleetW{top:50px;right:10px;width:250px}
+#fleetW #cnt{color:var(--accent)}
+#fleetW .wb{padding:0 0 4px}
+#fleetW #list{max-height:42vh;overflow:auto;margin:0;user-select:text}
+#fleetW .grp{padding:3px 7px}
+#fleetW .gh{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fleetW .gc{font-size:10.5px;padding:0 5px}
+#fleetW .mem{grid-template-columns:12px auto 1fr auto;gap:5px;padding:0 0 0 3px;font-size:12px;line-height:1.35}
 #colW .seg{display:flex} #colW .seg button{border-radius:0;margin-left:-1px} #colW .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0} #colW .seg button:last-child{border-radius:0 4px 4px 0}
 #colW .seg button[aria-pressed="true"]{background:var(--accent);color:#1a1004;border-color:var(--accent)}
 #colW #cwStat[hidden]{display:none}
@@ -133,7 +143,7 @@ details p{margin:6px 0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16213a;border:1px solid var(--line);border-radius:6px;padding:8px 14px;z-index:30}
 #toast.bad{border-color:#6b2a2a;color:#ffb3b3}
 #toast[hidden]{display:none}
-@media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #list{max-height:none} }
+@media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #fleetW #list{max-height:30vh} }
 </style>
 </head>
 <body>
@@ -205,18 +215,18 @@ details p{margin:6px 0}
       <label><input type="checkbox" id="cNpc"> NPC kills too</label></div>
       <div id="kills"></div>
     </section>
-    <section class="card grow">
-      <h2>Fleet <span id="cnt"></span></h2>
-      <div id="list"></div>
-    </section>
     <aside data-ad="tool" aria-label="Advertisement" hidden style="flex:none;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:4px">Advertisement</span><div class="ad-in"></div></aside>
   </aside>
   <main id="view">
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
     <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
-    <div id="colW" aria-label="System colours">
-      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>System colours</b><span class="grow"></span><button type="button" id="cwMin" title="Fold">▾</button></div>
+    <div id="fleetW" class="fw" aria-label="Fleet">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Fleet</b> <span id="cnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wb"><div id="list"></div></div>
+    </div>
+    <div id="colW" class="fw" aria-label="System colours">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>System colours</b><span class="grow"></span><button type="button" class="wm" id="cwMin" title="Fold">▾</button></div>
       <div class="wb">
         <span class="seg" id="cwCol"><button type="button" data-c="sec" title="Security status">Sec</button><button type="button" data-c="grey" title="Grey">Grey</button><button type="button" data-c="act" title="Activity (last hour)">Activity</button></span>
         <span class="seg" id="cwStat"><button type="button" data-s="npc" title="NPC kills">NPC</button><button type="button" data-s="ship" title="Ships killed">Ships</button><button type="button" data-s="pod" title="Pods killed">Pods</button><button type="button" data-s="kills" title="Ships and pods killed">PvP</button><button type="button" data-s="jumps" title="Jumps">Jumps</button></span>
@@ -230,7 +240,7 @@ details p{margin:6px 0}
 <div id="toast" hidden></div>
 <script src="/v3/i18n.js?v=50"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=18"></script>
+<script src="roam.js?v=19"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>
