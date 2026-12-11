@@ -23,6 +23,39 @@ function sigDeadline(s){
   const t0 = Math.max(Number(s.t) || 0, Number(s.lifeT) || 0);
   return t0 ? t0 + maxWhLife() * 3600e3 : null;
 }
+/* Durée de vie d'une connexion (fiche de la connexion ou signature) : < 4 h et < 1 h cochent aussi EOL */
+function linkLifePatch(l, v, at){
+  const t = Number(at) || Date.now(), upd = { life:v || '', lifeT:v ? t : null };
+  if (v === 'eol' || v === 'dying'){ upd.eol = true; upd.eolAt = l.eol && l.eolAt ? Math.min(l.eolAt, t) : t; }
+  return upd;
+}
+/* La connexion qui correspond à une signature de trou de ver du système n : déjà liée, sinon celle vers le système écrit dans « Leads to »,
+   sinon le même code de trou, sinon la seule connexion WH du système quand il n'a qu'une signature de trou. null = on ne sait pas. */
+function sigLink(n, s){
+  const id = String(n.id), key = id + '/' + s.id;
+  const ls = linksArr().filter(l => l.type !== 'gate' && l.src !== 'eve-scout' && (String(l.a) === id || String(l.b) === id));
+  if (!ls.length) return null;
+  const tied = ls.find(l => l.sig === key); if (tied) return tied;
+  const free = ls.filter(l => !l.sig || !String(l.sig).startsWith(id + '/'));
+  const other = l => map.nodes[String(l.a) === id ? l.b : l.a];
+  const note = String(s.note || '').trim().toLowerCase();
+  if (note){ const m = free.filter(l => { const o = other(l); return o && o.name && note.includes(String(o.name).toLowerCase()); }); if (m.length === 1) return m[0]; }
+  const code = String(s.type || '').trim().toUpperCase();
+  if (code && code !== 'K162'){ const m = free.filter(l => l.wh === code); if (m.length === 1) return m[0]; }
+  if (free.length === 1 && arr(n.sigs).filter(sigIsWh).length === 1) return free[0];
+  return null;
+}
+/* Reporte la durée de vie d'une signature sur sa connexion (pour que la connexion parte aussi à la fin de sa vie) */
+function sigLifeToLink(n, s){
+  if (!sigIsWh(s) || !canEdit()) return;
+  const l = sigLink(n, s), short = !!SIG_LIFE_H[s.life];
+  if (!l){ if (short) sigSay(n.id, 'Life saved on the signature only: write where it leads (Leads to) so the map knows which connection it is.'); return; }
+  if ((l.life || '') === (s.life || '') && l.sig === n.id + '/' + s.id) return;
+  patch(`links/${l.id}`, Object.assign(linkLifePatch(l, s.life, s.lifeT), { sig:n.id + '/' + s.id }));
+  lastSelKey = '';
+  const o = map.nodes[String(l.a) === String(n.id) ? l.b : l.a];
+  if (short) sigSay(n.id, `Life also set on the connection ${n.name} ↔ ${o ? o.name : '?'}.`);
+}
 /* Appelée par sweepExpired() : retire les signatures expirées depuis plus de LINK_GRACE */
 function sweepSigs(){
   const now = Date.now();
@@ -104,7 +137,8 @@ function renderSigs(){
         <td class="del"><button type="button" class="small" data-sdel="${i}" title="Remove ${esc(s.id)}" aria-label="Remove ${esc(s.id)}">✕</button></td></tr>`; }).join('')}</tbody></table>
       <datalist id="sgWhCodes"><option value="K162">${Object.keys(whData.types || {}).sort().map(c => `<option value="${esc(c)}">${esc(destTxt(whData.types[c]))}</option>`).join('')}</datalist>` : '<span class="empty">No signatures saved for this system.</span>'}`;
   // une modification enregistre la liste entière (même chemin que l'import)
-  const saveSig = (i, f, v) => { if (!canEdit()){ readOnlyToast(); return; } const list = (n.sigs || []).map(x => Object.assign({}, x)); if (!list[i]) return; list[i][f] = v; if (f === 'life') list[i].lifeT = v ? Date.now() : null; put(`nodes/${n.id}/sigs`, list); };
+  const saveSig = (i, f, v) => { if (!canEdit()){ readOnlyToast(); return; } const list = (n.sigs || []).map(x => Object.assign({}, x)); if (!list[i]) return; list[i][f] = v; if (f === 'life') list[i].lifeT = v ? Date.now() : null; put(`nodes/${n.id}/sigs`, list);
+    if (f === 'life' || (/note|type/.test(f) && list[i].life)) sigLifeToLink(map.nodes[n.id] || n, list[i]); };
   box.querySelectorAll('tr[data-si]').forEach(tr => {
     const i = Number(tr.dataset.si);
     tr.querySelectorAll('[data-sf]').forEach(el => el.addEventListener('change', () => { saveSig(i, el.dataset.sf, el.value.trim()); if (/group|life|mass|size/.test(el.dataset.sf)) sigKey = ''; }));
