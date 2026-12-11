@@ -825,6 +825,14 @@ const RX = [
   X('ships', 'vaisseaux', 'Schiffe', 'naves'); X('pods', 'capsules', 'Kapseln', 'cápsulas'); X('jumps', 'sauts', 'Sprünge', 'saltos');
   X('Log in with EVE to see your fleet on the map.', 'Connecte-toi avec EVE pour voir ta fleet sur la carte.', 'Melde dich mit EVE an, um deine Flotte auf der Karte zu sehen.', 'Conéctate con EVE para ver tu flota en el mapa.');
   X('Waiting for positions…', 'En attente des positions…', 'Warte auf Positionen…', 'Esperando las posiciones…');
+  X('Live kills', 'Kills en direct', 'Live-Kills', 'Muertes en directo'); X('Show kills under', 'Montrer les kills de moins de', 'Kills zeigen unter', 'Mostrar muertes de menos de');
+  X('min', 'min', 'Min.', 'min'); X('NPC kills too', 'Kills de PNJ aussi', 'Auch NPC-Kills', 'También muertes de NPC');
+  X('No kill in the systems shown.', 'Aucun kill dans les systèmes affichés.', 'Kein Kill in den gezeigten Systemen.', 'Ninguna muerte en los sistemas mostrados.');
+  X('Kill under the chosen minutes', 'Kill de moins des minutes choisies', 'Kill innerhalb der gewählten Minuten', 'Muerte de menos de los minutos elegidos');
+  X('Open on zKillboard', 'Ouvrir sur zKillboard', 'Auf zKillboard öffnen', 'Abrir en zKillboard');
+  X('zKillboard is limiting requests, retrying later…', 'zKillboard limite les demandes, nouvel essai plus tard…', 'zKillboard begrenzt die Anfragen, neuer Versuch später…', 'zKillboard limita las peticiones, se reintentará más tarde…');
+  X('zKillboard unreachable, retrying…', 'zKillboard injoignable, nouvel essai…', 'zKillboard nicht erreichbar, neuer Versuch…', 'zKillboard no responde, reintentando…');
+  X('Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.', 'Les kills en direct viennent de zKillboard dès leur publication : une croix rouge sur le système, plus vive quand le kill est récent, pendant les minutes choisies. Kills d\'avant l\'ouverture de la page : seulement les dernières minutes.', 'Live-Kills kommen von zKillboard, sobald sie gemeldet sind: ein rotes Kreuz am System, heller, je frischer der Kill ist, für die gewählten Minuten. Kills von vor dem Öffnen der Seite: nur die letzten Minuten.', 'Las muertes en directo vienen de zKillboard en cuanto se publican: una cruz roja en el sistema, más viva cuanto más reciente, durante los minutos elegidos. Muertes de antes de abrir la página: solo los últimos minutos.');
   R(/^Updated (\d+) s ago$/, 'Mis à jour il y a $1 s', 'Vor $1 s aktualisiert', 'Actualizado hace $1 s'); R(/^next in (\d+) s$/, 'suivant dans $1 s', 'nächstes in $1 s', 'siguiente en $1 s');
   R(/^Logged in: (.+)$/, 'Connecté : $1', 'Angemeldet: $1', 'Conectado: $1'); R(/^EVE refused the login: (.+)$/, 'EVE a refusé la connexion : $1', 'EVE hat die Anmeldung abgelehnt: $1', 'EVE rechazó la conexión: $1');
 }

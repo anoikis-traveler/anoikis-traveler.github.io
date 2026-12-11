@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false }, store.get('roam.cfg', {}));
 const saveCfg = () => store.set('roam.cfg', cfg);
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
@@ -125,6 +125,55 @@ async function loadActivity(){
   (k.data || []).forEach(x => ACT.set(x.system_id, { ship:x.ship_kills, pod:x.pod_kills, npc:x.npc_kills, jumps:0 }));
   (j.data || []).forEach(x => { const a = ACT.get(x.system_id) || { ship:0, pod:0, npc:0, jumps:0 }; a.jumps = x.ship_jumps; ACT.set(x.system_id, a); });
 }
+
+/* ---------- Kills en direct : flux temps réel de zKillboard (R2Z2), comme la galaxie de la v3 ----------
+   Chaque kill publié est lu une fois (fichiers numérotés) ; gardés 2 h dans ce navigateur (roam.kills) ;
+   la carte montre ceux de moins de cfg.liveMin minutes dans les systèmes affichés. */
+const LK_URL = 'https://r2z2.zkillboard.com/ephemeral/', LK_KEEP = 2 * 3600e3;
+let LK = (store.get('roam.kills', []) || []).filter(k => Date.now() - k.t < LK_KEEP);
+const lkSeen = new Set(LK.map(k => k.id));
+let lkSeq = 0, lkLatest = 0, lkChecked = 0, lkErr = '', lkSaveT = 0, lkDirty = false;
+const liveMs = () => Math.max(1, Math.min(120, Math.round(Number(cfg.liveMin) || 15))) * 60000;
+const killAge = k => Math.max(0, Date.now() - k.t);
+const ageTxt = ms => { const m = Math.floor(ms / 60000); return m < 1 ? '<1 min' : m + ' min'; };
+function lkAdd(j){
+  const e = j && j.esi; if (!e || !j.killmail_id || lkSeen.has(j.killmail_id)) return;
+  lkSeen.add(j.killmail_id); if (lkSeen.size > 20000) lkSeen.clear();
+  const t = Date.parse(e.killmail_time); if (!(Date.now() - t < LK_KEEP)) return;
+  const v = e.victim || {};
+  LK.push({ id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:(j.zkb && j.zkb.totalValue) || 0, npc:!!(j.zkb && j.zkb.npc), seen:performance.now() });
+  if (LK.length > 6000) LK = LK.filter(k => Date.now() - k.t < LK_KEEP).slice(-6000);
+  lkDirty = true; needList = true;
+  clearTimeout(lkSaveT); lkSaveT = setTimeout(() => store.set('roam.kills', LK.filter(k => Date.now() - k.t < LK_KEEP).map(k => ({ ...k, seen:0 }))), 3000);
+}
+async function lkSeqNow(){ const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' }); if (!r.ok) throw r; return (await r.json()).sequence | 0; }
+async function lkStep(){
+  let wait = 30000;
+  if (document.hidden && lkSeq){ setTimeout(lkStep, 5000); return; }
+  try{
+    if (!lkSeq){ lkLatest = await lkSeqNow(); lkChecked = Date.now(); lkSeq = Math.max(1, lkLatest - 80); wait = 400; }
+    else {
+      const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
+      if (r.ok){ lkAdd(await r.json()); lkSeq++; wait = 400; }
+      else if (r.status === 404){
+        if (Date.now() - lkChecked > 120000){ lkLatest = await lkSeqNow(); lkChecked = Date.now(); }
+        if (lkLatest - lkSeq > 1500) lkSeq = lkLatest - 80; else if (lkLatest > lkSeq) lkSeq++;
+        wait = 3000;
+      } else throw r;
+    }
+    lkErr = '';
+  }catch(err){ const lim = err && (err.status === 429 || err.status === 403); wait = lim ? 120000 : 30000; lkErr = lim ? 'zKillboard is limiting requests, retrying later…' : 'zKillboard unreachable, retrying…'; }
+  setTimeout(lkStep, wait);
+}
+/* kills récents (moins de cfg.liveMin minutes) dans les systèmes affichés, par système */
+function liveKills(){
+  const by = new Map(); if (!cfg.live) return by;
+  const win = liveMs();
+  for (const k of LK){ if (k.npc && !cfg.liveNpc) continue; if (killAge(k) >= win) continue; const i = IDX.get(k.sys); if (i == null || !VIS.has(i)) continue; (by.get(i) || by.set(i, []).get(i)).push(k); }
+  return by;
+}
+async function killNames(list){ await names([...list.map(k => k.ty), ...list.map(k => k.ch)].filter(Boolean)); }
+const iskTxt = v => v >= 1e9 ? (v / 1e9).toFixed(1) + ' B' : v >= 1e6 ? Math.round(v / 1e6) + ' M' : v >= 1e3 ? Math.round(v / 1e3) + ' k' : String(Math.round(v));
 
 /* ---------- La fleet ---------- */
 const M = new Map();                     // charId → membre { id, ship, sys (index), station, role, boss, from, moveT, trail:[[sysId, t]] }
@@ -267,7 +316,7 @@ function status(){
   $('#tick').innerHTML = lastOk ? `<span>Updated ${ago} s ago</span> · <span>next in ${nx} s</span>` : '';
 }
 function list(){
-  needList = false;
+  needList = false; killList();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -290,6 +339,17 @@ function list(){
   const html = opts.map(([v, t], k) => `<option value="${esc(v)}"${k > 1 ? ' data-noi18n' : ''}>${esc(t)}</option>`).join('');
   if (sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
   sel.value = opts.some(o => o[0] === cur) ? cur : 'fleet';
+}
+let lkListAt = 0;
+function killList(){
+  const box = $('#kills'); if (!box) return;
+  lkListAt = Date.now();
+  const all = [...liveKills().values()].flat().sort((a, b) => b.t - a.t);
+  $('#kCnt').textContent = all.length ? `(${all.length})` : '';
+  if (all.some(k => (k.ty && !NAMEC[k.ty]) || (k.ch && !NAMEC[k.ch]))) killNames(all.slice(0, 60)).then(() => { needList = true; });
+  box.innerHTML = !cfg.live ? '' : (lkErr ? `<p class="warn">${lkErr}</p>` : '') + (all.length ? all.slice(0, 60).map(k => { const i = IDX.get(k.sys), d = FROM_BOSS.get(i);
+    return `<a class="lk" href="https://zkillboard.com/kill/${k.id}/" target="_blank" rel="noopener" data-sys="${i}" title="Open on zKillboard"><span class="kt">${ageTxt(killAge(k))}</span><span class="kn" data-noi18n><b>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br>${esc(k.ty ? nm(k.ty) : '?')}${k.ch ? ' · ' + esc(nm(k.ch)) : ''}</span><span class="ki">${iskTxt(k.isk)}</span></a>`; }).join('')
+    : '<p class="dim">No kill in the systems shown.</p>');
 }
 function whoList(){
   const cs = chars(), sel = $('#who');
@@ -369,6 +429,16 @@ function frame(now){
     }
     ctx.globalAlpha = 1;
   }
+  // kills de moins de X minutes : croix rouge, d'autant plus vive que le kill est récent ; un kill qui vient d'arriver lance une onde
+  const LKS = liveKills(), win = liveMs();
+  for (const [i, ks] of LKS){
+    const p = pp(i), r = Math.max(2, 3.6 * p.f), young = Math.min(...ks.map(killAge)), a = 0.35 + 0.65 * (1 - young / win), sz = 5 + Math.min(5, ks.length);
+    ctx.strokeStyle = `rgba(255,70,70,${a})`; ctx.lineWidth = 2.5;
+    const cx = p.x - r - 9, cy = p.y + r + 7;
+    ctx.beginPath(); ctx.moveTo(cx - sz, cy - sz); ctx.lineTo(cx + sz, cy + sz); ctx.moveTo(cx + sz, cy - sz); ctx.lineTo(cx - sz, cy + sz); ctx.stroke();
+    if (ks.length > 1){ ctx.font = '700 10px "IBM Plex Mono",monospace'; ctx.fillStyle = `rgba(255,140,140,${a})`; ctx.fillText(String(ks.length), cx, cy + sz + 11); }
+    for (const k of ks){ const el = now - (k.seen || 0); if (k.seen && el < 2500){ const q = el / 2500; ctx.strokeStyle = `rgba(255,80,80,${1 - q})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6 + q * 40, 0, 7); ctx.stroke(); } }
+  }
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
   const prio = i => occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
   const lab = ids.filter(i => cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
@@ -393,17 +463,22 @@ function frame(now){
     });
   }
   if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
-  if (needList) list();
+  if (needList || Date.now() - lkListAt > 30000) list();
   if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); }
 }
 
 /* ---------- souris / doigts ---------- */
 function pick(x, y){ let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } } return best; }
+function liveTip(i){
+  const ks = (liveKills().get(i) || []).sort((a, b) => b.t - a.t).slice(0, 6);
+  return ks.length ? `<div class="lkt">${ks.map(k => `<div><span class="kt">✖ ${ageTxt(killAge(k))}</span> <span data-noi18n>${esc(k.ty ? nm(k.ty) : '?')}${k.ch ? ' · ' + esc(nm(k.ch)) : ''}</span> <span class="dim">${iskTxt(k.isk)} ISK</span></div>`).join('')}</div>` : '';
+}
 function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
+    liveTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
@@ -441,9 +516,14 @@ cv.addEventListener('dblclick', () => { cam.zoom = 1; cam.px = cam.py = 0; fit(f
 function wire(){
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
-  for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow']]){
+  for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc']]){
     const c = $(id); c.checked = !!cfg[k]; c.onchange = () => { cfg[k] = c.checked; saveCfg(); if (k === 'follow' && c.checked){ cam.px = cam.py = 0; fit(false); } };
   }
+  const lm = $('#liveMin'); lm.value = cfg.liveMin;
+  lm.onchange = () => { cfg.liveMin = Math.max(1, Math.min(120, Math.round(Number(lm.value) || 15))); lm.value = cfg.liveMin; saveCfg(); needList = true; };
+  for (const c of ['#cLive', '#cNpc']) $(c).addEventListener('change', () => { needList = true; });
+  $('#kills').addEventListener('mouseover', e => { const a = e.target.closest('.lk'); hover = a ? Number(a.dataset.sys) : null; });
+  $('#kills').addEventListener('mouseleave', () => { hover = null; });
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
   $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
   $('#btnLogin').onclick = () => { const t = tokOf(cfg.who); login(t && !scopesOf(t).includes(FLEET_SCOPE) ? t : null); };
@@ -463,7 +543,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  await poll(); fit(true);
+  await poll(); fit(true); lkStep();
   requestAnimationFrame(frame);
 })();
 })();

@@ -47,6 +47,12 @@ details p{margin:6px 0}
 .sec{font:600 12px var(--mono)} .sec.hs{color:#4ecef8} .sec.ls{color:#dc6d07} .sec.ns{color:#e05a4f} .sec.wh{color:#9d93ff}
 .jd{font:12px var(--mono);color:var(--accent)}
 .kill{font:12px var(--mono);color:#ff8a8a}
+.mn{gap:4px!important} .mn input{width:56px;background:#0a0f1c;border:1px solid var(--line);color:var(--text);border-radius:4px;padding:2px 5px;font:13px var(--mono)}
+#kills{max-height:210px;overflow:auto;margin:6px -6px 0}
+.lk{display:grid;grid-template-columns:48px 1fr auto;gap:6px;padding:4px 6px;border-top:1px solid #182238;color:var(--text);text-decoration:none;font-size:12.5px;line-height:1.35}
+.lk:hover{background:#2a1416}
+.kt{color:#ff7a7a;font:600 12px var(--mono)} .ki{color:var(--dim);font:12px var(--mono)}
+#tip .lkt{margin-top:4px;border-top:1px solid #3a2430;padding-top:3px}
 .mem{display:grid;grid-template-columns:18px auto 1fr auto;gap:6px;align-items:baseline;padding:1px 0 1px 6px;cursor:pointer;font-size:13px}
 .mem:hover .pn{color:#fff;text-decoration:underline}
 .mem .ro{color:var(--accent);text-align:center} .mem .ro .boss{color:#ffd84a;font-style:normal}
@@ -63,6 +69,7 @@ details p{margin:6px 0}
 #legend .rg{border:2px solid var(--accent);background:none}
 #legend .kl{background:rgba(239,70,70,.5)}
 #legend .bs{background:#ffd84a;width:8px;height:8px}
+#legend .lx{color:#ff4646;margin-right:5px}
 #legend .tr{width:16px;height:3px;border-radius:2px;background:var(--accent)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16213a;border:1px solid var(--line);border-radius:6px;padding:8px 14px;z-index:30}
 #toast.bad{border-color:#6b2a2a;color:#ffb3b3}
@@ -70,7 +77,7 @@ details p{margin:6px 0}
 @media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #list{max-height:none} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=45"></script>
+<body><script src="/site-nav.js?v=46"></script>
 <div id="app">
   <aside id="side">
     <section class="card">
@@ -89,6 +96,7 @@ details p{margin:6px 0}
         <p>EVE only tells the fleet boss where each member is. Open this page with the character who holds the boss role (in game: right-click your name in the fleet window, Make fleet boss).</p>
         <p>Not the boss? The page shows the characters you logged in on this site instead.</p>
         <p>EVE refreshes the fleet every 5 seconds. Kills and jumps of the last hour come from EVE too (refreshed every hour).</p>
+        <p>Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.</p>
         <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
       </details>
     </section>
@@ -105,6 +113,12 @@ details p{margin:6px 0}
       </div>
       <div class="row"><button id="bClear" type="button">Clear the trails</button></div>
     </section>
+    <section class="card" id="kCard">
+      <h2>Live kills <span id="kCnt"></span></h2>
+      <div class="chk"><label><input type="checkbox" id="cLive"> Show kills under</label><label class="mn"><input type="number" id="liveMin" min="1" max="120" step="1"> min</label>
+      <label><input type="checkbox" id="cNpc"> NPC kills too</label></div>
+      <div id="kills"></div>
+    </section>
     <section class="card grow">
       <h2>Fleet <span id="cnt"></span></h2>
       <div id="list"></div>
@@ -115,12 +129,12 @@ details p{margin:6px 0}
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
     <div id="tools"><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
-    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="tr"></i>Trail</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
+    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="tr"></i>Trail</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
   </main>
 </div>
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=3"></script>
+<script src="roam.js?v=4"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>
