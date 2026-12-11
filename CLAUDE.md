@@ -197,7 +197,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.27 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.28 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -224,6 +224,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   (« Expired (automatic) »). Après une suppression (auto ou à la main), `pruneIfAlone()` retire seulement les systèmes restés sans aucune connexion
   (sauf Thera / Turnur et un système où se trouve un pilote) : le reste de la chaîne garde ses connexions.
 - Clic droit (menus `nodeMenu()` / `linkMenu()`, aussi dans la vue galaxie via `AnoikisBridge.nodeMenu/linkMenu` : système ou connexion du panneau W-space, système de la galaxie sans « Delete system » ; la courbe et l'étiquette vers un système k-space aussi). En vue globale, Delete ouvre la carte concernée puis supprime (`openMapThen()`, `delState()`) : les `pointerdown` du bouton droit sont ignorés (2D `svg`, 3D `#vol`), sinon la capture du pointeur et le nouveau rendu font perdre la cible ; en 3D un seul `contextmenu` sur `#vol` cherche le système puis la connexion sous le curseur.
+- **Couleurs des liaisons (3.0.28)** : vert, orange et rouge sont **réservés** aux liaisons entre deux systèmes k-space, selon la sécurité des deux côtés :
+  vert HS↔HS, orange LS↔HS et LS↔LS, rouge 0.0↔HS/LS/0.0 (Pochven compte comme 0.0). Porte, jump bridge ou trou de ver direct : même règle.
+  2D/3D : `linkSec()` (`map-render.js`, classes `s-hs/s-ls/s-ns`), variables `--lk-hs/--lk-ls/--lk-ns` (modifiables dans Legend ⚙) ; galaxie : `secLk()` dans `galaxy.js`
+  (cases du panneau, courbe d'un trou k-space → k-space, sorties de Turnur). Aucune autre liaison n'utilise ces couleurs : masse réduite cyan, critique rose,
+  EOL violet, expirée blanche (`--lk-expired`), courbes des sorties W-space sans vert/orange/rouge (`LINK_PAL`), sorties de Thera en violet.
 - Bouton Aa de la galaxie (`noText`) : masque seulement les noms de régions, de systèmes et de hubs de commerce de la carte de fond ; chaînes, sorties, routes, kills, pilotes, Thera / Turnur et panneaux restent.
 - Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms, kills zKillboard) ; WH, chaînes, Thera et routes gardent leur éclat.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), fermable par ✕ (`rtHide`, la route reste ; il se rouvre à la prochaine destination ou avec ⤢ Fit), se déplie quand une route est définie ;
@@ -279,5 +284,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 11/12/2026 : `test` fusionnée dans `main` (chaînes de la galaxie : séparées sauf système k-space commun, panneau W-space sur une seule page par défaut ou une case par chaîne, guide mis à jour) (3.0.26). Rien en attente.
 
 - 11/12/2026 : `test` fusionnée dans `main` (un saut par jump bridge n'est plus enregistré comme un trou de ver) (3.0.27). Rien en attente.
+
+- 11/12/2026 : sur `test` : vert / orange / rouge réservés aux liaisons k-space selon la sécurité (3.0.28).
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

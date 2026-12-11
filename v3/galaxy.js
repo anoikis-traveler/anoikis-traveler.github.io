@@ -30,6 +30,10 @@
   for (const R of REGIONS) R.h = R.n ? R.h / R.n : 0;
   const REG_ORDER = REGIONS.slice().sort((a, b) => b.n - a.n);
   const WH_CLASS = { A:'C1', B:'C2', C:'C3', D:'C4', E:'C5', F:'C6', G:'Thera', H:'C13', K:'Drifter' };
+  // couleurs des liaisons (variables CSS de la carte, modifiables dans Legend ⚙) ; vert / orange / rouge = liaison k-space selon la sécurité
+  const LKC = {}, lkVar = (k, d) => (k in LKC) ? LKC[k] : (LKC[k] = getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim() || d);
+  const LK_SEC = { HS:0, LS:1, NS:2, POCH:2 }, LK_DEF = { hs:'#4fc36b', ls:'#e0a43a', ns:'#e05a4f' };
+  const secLk = (ca, cb) => { const x = LK_SEC[ca], y = LK_SEC[cb]; if (x == null || y == null) return null; const k = ['hs', 'ls', 'ns'][Math.max(x, y)]; return lkVar('lk-' + k, LK_DEF[k]); };
   const WH_COL = { C1:'#52b6e8', C2:'#4f8de8', C3:'#7c74e8', C4:'#b06ce0', C5:'#e06cb8', C6:'#e85a6c', Thera:'#e8d25a', C13:'#9aa6b8', Drifter:'#5ad6c6' };
   // Couleurs de sécurité façon EVE (1.0 bleu → 0.0 rouge)
   const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
@@ -255,7 +259,7 @@
   const J_CLS = new Set(['C1','C2','C3','C4','C5','C6','THERA','C13','DRIFT']);
   const CLS_COL = { C1:WH_COL.C1, C2:WH_COL.C2, C3:WH_COL.C3, C4:WH_COL.C4, C5:WH_COL.C5, C6:WH_COL.C6, THERA:WH_COL.Thera, C13:WH_COL.C13, DRIFT:WH_COL.Drifter, POCH:'#d65a9a', HS:'#4ecef8', LS:'#dc6d07', NS:'#bb1116' };
   const CLS_DEF = Object.assign({}, CLS_COL);
-  addEventListener('anoikis:colors', e => { Object.assign(CLS_COL, CLS_DEF, e.detail || {}); kick(); });
+  addEventListener('anoikis:colors', e => { for (const k in LKC) delete LKC[k]; Object.assign(CLS_COL, CLS_DEF, e.detail || {}); kick(); });
   const CLS_LBL = { THERA:'Thera', DRIFT:'Drifter', POCH:'Pochven' };
   function chainIndex(node, id){
     if (byId.has(String(id))) return byId.get(String(id));
@@ -667,7 +671,7 @@
   }
 
   /* Couleurs des liaisons vers le k-space : une par trou de ver, bien distinctes */
-  const LINK_PAL = ['#ff9f1c', '#2ec4ff', '#ff4d9d', '#7bff6b', '#c77dff', '#ffd60a', '#00f5d4', '#ff6b6b', '#4d96ff', '#f15bb5'];
+  const LINK_PAL = ['#2ec4ff', '#c77dff', '#00f5d4', '#f15bb5', '#4d96ff', '#e8ecf5', '#b9a3ff', '#7fd4ff'];   // sans vert, orange ni rouge (réservés aux liaisons k-space)
   function drawHubLinks(hubs){
     ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = 1;
     for (const c of hubs){
@@ -684,7 +688,8 @@
         const dx = bx - ax;
         const rise = Math.max(25, Math.min(115, Math.hypot(dx, by - ay) * 0.24));
         const crest = Math.min(ay, by) - rise;
-        const col = CLS_COL[overlay.nodes[id].cls] || colorOf(end);
+        // Turnur (low-sec) ↔ k-space : couleur de sécurité de la liaison ; Thera (W-space) ↔ k-space : violet (trou de ver), jamais vert / orange / rouge
+        const col = secLk((overlay.nodes[c.hubId] || {}).cls, overlay.nodes[id].cls) || '#b48cff';
         ctx.beginPath(); ctx.moveTo(ax, ay);
         ctx.bezierCurveTo(ax + dx * 0.18, crest, bx - dx * 0.22, crest, bx, by);
         ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke();
@@ -703,10 +708,11 @@
   /* ---------- Cadres des chaînes (comme le cadre ANOIKIS · W-SPACE) ---------- */
   let boxHits = [], linkHits = [];   // linkHits : traits des connexions dans les cases (clic droit → menu de la connexion)
   const NW = 156, NH = 62;   // taille d'un système sur la carte de chaîne (pour reprendre sa disposition)
-  function linkStyle(l){
+  function linkStyle(l, na, nb){
     const b = B();
-    if (b && b.linkExpired && b.linkExpired(l)) return { col:'#ff4d4d', dash:[7, 6] };   // durée de vie dépassée : supprimée 30 min plus tard
-    return { col: l.eol ? '#c07cff' : l.mass === 'critical' ? '#ef5a5a' : l.mass === 'reduced' ? '#f2c94b' : '#f2a74b',
+    if (b && b.linkExpired && b.linkExpired(l)) return { col:lkVar('lk-expired', '#e8ecf5'), dash:[7, 6] };   // durée de vie dépassée : supprimée 30 min plus tard
+    const sc = secLk(na && na.cls, nb && nb.cls);
+    return { col: sc || (l.eol ? lkVar('eol', '#c07cff') : l.mass === 'critical' ? lkVar('lk-critical', '#ff5fd7') : l.mass === 'reduced' ? lkVar('lk-reduced', '#38c8ff') : lkVar('lk-fresh', '#8fb0d8')),
              dash: l.type === 'gate' ? [2, 4] : l.mass === 'reduced' ? [9, 5] : l.mass === 'critical' ? [4, 4] : [] };
   }
   /* Vue propre à chaque chaîne du panneau : zoom (k) et décalage (x, y), indépendants de la galaxie */
@@ -846,7 +852,8 @@
       const ax = SX[ia], ay = SY[ia], bx = SX[ib], by = SY[ib], mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
       const cx = mx - dy * 0.22, cy = my + dx * 0.22;
       ctx.setLineDash([]); ctx.lineCap = 'round';
-      ctx.shadowColor = '#b48cff'; ctx.shadowBlur = 16; ctx.lineWidth = 6; ctx.strokeStyle = l.eol ? 'rgba(255,120,200,.9)' : 'rgba(180,140,255,.9)';
+      { const sk = ia => ISWH[ia] ? null : isPoch(ia) ? 'POCH' : secRound(SEC[ia]) >= 0.5 ? 'HS' : secRound(SEC[ia]) > 0 ? 'LS' : 'NS', sc = secLk(sk(ia), sk(ib)) || '#b48cff';
+        ctx.shadowColor = sc; ctx.shadowBlur = 16; ctx.lineWidth = 6; ctx.strokeStyle = sc; }
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke();
       ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#efe6ff'; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -ph * 36;
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
@@ -1034,7 +1041,7 @@
       ctx.fillStyle = 'rgba(4,8,16,.94)'; ctx.fillRect(lx - tw / 2, ly - 10, tw, 20);
       ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(lx - tw / 2 + 0.5, ly - 9.5, tw - 1, 19);
       badge(lx - tw / 2 + 11, ly, num, col, 8);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = state === 'EOL' ? '#c07cff' : state === 'critical' ? '#ef5a5a' : state === 'reduced' ? '#f2c94b' : '#eaf2ff';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = state === 'EOL' ? '#c07cff' : state === 'critical' ? lkVar('lk-critical', '#ff5fd7') : state === 'reduced' ? lkVar('lk-reduced', '#38c8ff') : '#eaf2ff';
       ctx.fillText(txt, lx - tw / 2 + 23, ly + 1);
     }
     ctx.globalAlpha = 1;
@@ -1123,7 +1130,7 @@
       for (const l of c.links){
         const a = String(l.a), b = String(l.b); if (!pos[a] || !pos[b]) continue;
         if (c.kind === 'hub' && (a === c.hubId || b === c.hubId)) continue;   // Thera / Turnur : les groupes suffisent, pas de traits en étoile
-        const st = linkStyle(l);
+        const st = linkStyle(l, overlay.nodes[a], overlay.nodes[b]);
         ctx.beginPath(); ctx.moveTo(pos[a][0], pos[a][1]); ctx.lineTo(pos[b][0], pos[b][1]);
         ctx.strokeStyle = st.col; ctx.setLineDash(st.dash); ctx.lineWidth = 1.8; ctx.stroke();
         if (l.id) linkHits.push({ x1:pos[a][0], y1:pos[a][1], x2:pos[b][0], y2:pos[b][1], id:l.id, clip:inner.slice() });

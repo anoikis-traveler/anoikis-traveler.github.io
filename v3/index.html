@@ -21,7 +21,8 @@
   --accent:#f2a74b; --ok:#5fd68a; --warn:#f2c94b; --bad:#ef5a5a; --eol:#c07cff;
   --hs:#4fc36b; --ls:#e0a43a; --ns:#e05a4f; --c1:#52b6e8; --c2:#4f8de8; --c3:#7c74e8; --c4:#b06ce0;
   --c5:#e06cb8; --c6:#e85a6c; --thera:#e8d25a; --c13:#9aa6b8; --drift:#5ad6c6; --poch:#d65a9a;
-  --lk-fresh:#8fb0d8; --lk-reduced:#f2c94b; --lk-critical:#ef5a5a; --lk-gate:#3c4a66;
+  --lk-fresh:#8fb0d8; --lk-reduced:#38c8ff; --lk-critical:#ff5fd7; --lk-gate:#3c4a66; --lk-expired:#e8ecf5;
+  --lk-hs:#4fc36b; --lk-ls:#e0a43a; --lk-ns:#e05a4f;   /* vert, orange, rouge : réservés aux liaisons entre deux systèmes k-space (HS↔HS, LS↔HS/LS, 0.0↔tout) */
   --display:"Saira Condensed","Arial Narrow",sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:dark;
 }
@@ -197,13 +198,12 @@ svg#vol.panning{cursor:grabbing}
 .whm-ring{fill:#140d2a;stroke:#b48cff;stroke-width:2.5}
 .whm-core{fill:none;stroke:#e2d4ff;stroke-width:1.6;stroke-dasharray:6 4}
 .whm-t{font-family:var(--mono);font-size:7px;font-weight:800;fill:#fff;letter-spacing:.04em}
-.whmark.eol .whm-ring{stroke:var(--eol)} .whmark.expired .whm-ring{stroke:#ff4d4d}
+.whmark.eol .whm-ring{stroke:var(--eol)} .whmark.expired .whm-ring{stroke:var(--lk-expired)}
 @media (prefers-reduced-motion:no-preference){.whm-core{animation:whSpin 3s linear infinite;transform-box:fill-box;transform-origin:center}.whm-glow{animation:whGlow 2.4s ease-in-out infinite}}
 @keyframes whSpin{to{transform:rotate(360deg)}}
 @keyframes whGlow{50%{fill:rgba(180,140,255,.38)}}
 #map.focus .whmark:not(.pairlink):not(.whball){opacity:.08} #map.route .whmark:not(.onroute):not(.whball){opacity:.22}
 .whball{pointer-events:auto} .whball .whm-t{font-size:10px}
-#map .link.kk:not(.expired):not(.eol){stroke:#b48cff}
 #map .link.kk{stroke-width:6;filter:drop-shadow(0 0 6px rgba(180,140,255,.9))}   /* trou de ver direct k-space → k-space : courbe violette */
 .link-hit{stroke:transparent;stroke-width:16;fill:none;cursor:pointer}
 .link.gate{stroke:var(--lk-gate);stroke-width:2;stroke-dasharray:2 5}
@@ -211,10 +211,15 @@ svg#vol.panning{cursor:grabbing}
 .link.reduced{stroke:var(--lk-reduced);stroke-dasharray:10 5}
 .link.critical{stroke:var(--lk-critical);stroke-dasharray:4 4}
 .link.eol{stroke:var(--eol)}
-.link.expired{stroke:#ff4d4d;stroke-width:3;stroke-dasharray:7 6;animation:lkExp 1.2s linear infinite}
+.link.expired{stroke:var(--lk-expired);stroke-width:3;stroke-dasharray:7 6;animation:lkExp 1.2s linear infinite}
 @keyframes lkExp{to{stroke-dashoffset:-26}}
 @media (prefers-reduced-motion:reduce){.link.expired{animation:none}}
 .link.sel{filter:drop-shadow(0 0 4px var(--accent))}
+/* liaison entre deux systèmes k-space : couleur selon la sécurité des deux côtés (porte, jump bridge ou trou de ver direct) */
+#map .link.s-hs:not(.expired),#vol .link.s-hs:not(.expired){stroke:var(--lk-hs)}
+#map .link.s-ls:not(.expired),#vol .link.s-ls:not(.expired){stroke:var(--lk-ls)}
+#map .link.s-ns:not(.expired),#vol .link.s-ns:not(.expired){stroke:var(--lk-ns)}
+#map .link.gate[class*=" s-"],#vol .link.gate[class*=" s-"]{stroke-width:2.5}
 .lt{font-family:var(--mono);font-size:10px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 .mpanel{position:absolute;left:12px;top:12px;width:250px;max-height:calc(100% - 200px);overflow:auto;background:rgba(14,20,36,.92);border:1px solid var(--line);border-radius:4px;z-index:5;backdrop-filter:blur(4px)}
 .mphead{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 10px;font-family:var(--display);font-size:1rem;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);text-align:left}
@@ -1322,6 +1327,9 @@ body::after{bottom:var(--ads-clearance,0px)}
             <span><i style="border-color:var(--lk-critical);border-top-style:dotted"></i>Mass critical</span>
             <span><i style="border-color:var(--eol)"></i>End of life (EOL)</span>
             <span><i style="border-color:var(--lk-gate);border-top-style:dotted;border-top-width:2px"></i>Stargate</span>
+            <span><i style="border-color:var(--lk-hs)"></i>High-sec ↔ high-sec</span>
+            <span><i style="border-color:var(--lk-ls)"></i>Low-sec ↔ high-sec or low-sec</span>
+            <span><i style="border-color:var(--lk-ns)"></i>Null-sec ↔ any k-space</span>
             <span><b class="ka" style="opacity:.6"></b>Recent kill (under 15 min)</span>
             <span><b class="ka" style="box-shadow:0 0 8px var(--bad)"></b>Alarm: 3+ kills in 10 min</span>
           </div>
@@ -1631,7 +1639,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=17"></script>
+<script src="map-util.js?v=18"></script>
 <script src="map-sync.js?v=2"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
@@ -1640,7 +1648,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="map-dest.js?v=2"></script>
 <script src="map-tracking.js?v=4"></script>
 <script src="map-demo.js?v=1"></script>
-<script src="map-render.js?v=3"></script>
+<script src="map-render.js?v=4"></script>
 <script src="map-postits.js?v=1"></script>
 <script src="map-panels.js?v=1"></script>
 <script src="map-sigs.js?v=2"></script>
@@ -1997,7 +2005,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 })();
 </script>
 <script src="galaxy-data.js?v=2"></script>
-<script src="galaxy.js?v=55"></script>
+<script src="galaxy.js?v=56"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
@@ -2024,7 +2032,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* ===== Couleurs de la carte : réglage par utilisateur (dans ce navigateur) ===== */
 (function(){
   const KEY = 'anoikis.colors.v1', root = document.documentElement;
-  const LINKS = [['lk-fresh','Stable wormhole',''],['lk-reduced','Mass reduced','dashed'],['lk-critical','Mass critical','dotted'],['eol','End of life (EOL)',''],['lk-gate','Stargate','dotted']];
+  const LINKS = [['lk-fresh','Stable wormhole',''],['lk-reduced','Mass reduced','dashed'],['lk-critical','Mass critical','dotted'],['eol','End of life (EOL)',''],['lk-gate','Stargate','dotted'],['lk-hs','High-sec ↔ high-sec',''],['lk-ls','Low-sec ↔ high/low-sec',''],['lk-ns','Null-sec ↔ any k-space','']];
   const SYS = [['hs','High-sec'],['ls','Low-sec'],['ns','Null-sec'],['c1','C1'],['c2','C2'],['c3','C3'],['c4','C4'],['c5','C5'],['c6','C6'],['thera','Thera'],['c13','C13 (shattered)'],['drift','Drifter'],['poch','Pochven']];
   const GX = { hs:'HS', ls:'LS', ns:'NS', c1:'C1', c2:'C2', c3:'C3', c4:'C4', c5:'C5', c6:'C6', thera:'THERA', c13:'C13', drift:'DRIFT', poch:'POCH' };
   let user = {}; try{ user = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}

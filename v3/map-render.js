@@ -3,6 +3,10 @@
    Part of the v3 map script, split by theme: these files share one global scope and are loaded in order by v3/index.html,
    then map-main.js runs the start-up code (state, event wiring, init) in its original order. */
 'use strict';
+/* liaison entre deux systèmes k-space : vert HS↔HS, orange LS↔HS/LS, rouge 0.0 (ou Pochven) ↔ tout ; ces trois couleurs ne servent qu'à ça */
+const LINK_SEC = { HS:0, LS:1, NS:2, POCH:2 };
+const linkSec = l => { const x = LINK_SEC[map.nodes[l.a]?.cls], y = LINK_SEC[map.nodes[l.b]?.cls];
+  return x == null || y == null ? '' : ' s-' + ['hs', 'ls', 'ns'][Math.max(x, y)]; };
 
 
 /* =========================================================
@@ -147,7 +151,7 @@ function render(){
     const x1 = a.x + NW/2, y1 = a.y + NH/2, x2 = b.x + NW/2, y2 = b.y + NH/2;
     const isSel = sel && sel.kind === 'link' && sel.id === l.id;
     const pl = isPairLink(l), onr = !!(route && route.links.includes(l.id));
-    const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '');
+    const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '') + linkSec(l);
     // trou de ver direct entre deux systèmes k-space (ex. HS → HS) : liaison en courbe
     const kk = l.type !== 'gate' && l.src !== 'eve-scout' && !isJ(a.cls) && !isJ(b.cls);
     const cx = (x1 + x2) / 2 - (y2 - y1) * 0.22, cy = (y1 + y2) / 2 + (x2 - x1) * 0.22;
@@ -176,7 +180,7 @@ function render(){
       const lines = [l1.join(' · '), l2.join(' · ')].filter(Boolean);
       lines.forEach((txt, i) => {
         const f = l.src === 'eve-scout' ? (HUB_IDS.includes(Number(l.a)) ? 0.7 : 0.3) : 0.5;
-        const t = el('text', { x:f === 0.5 ? mx : x1 + (x2 - x1) * f, y:(f === 0.5 ? my - 20 : y1 + (y2 - y1) * f - 8) - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:linkExpired(l) ? '#ff4d4d' : l.eol ? 'var(--eol)' : '#a9c1e0' }, glab);
+        const t = el('text', { x:f === 0.5 ? mx : x1 + (x2 - x1) * f, y:(f === 0.5 ? my - 20 : y1 + (y2 - y1) * f - 8) - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:linkExpired(l) ? 'var(--lk-expired)' : l.eol ? 'var(--eol)' : '#a9c1e0' }, glab);
         t.textContent = txt;
       });
     }
@@ -389,13 +393,13 @@ function renderVolume(){
       const l = it.l, w = Math.max(1.2, 3 * (it.a.s + it.b.s) / 2);
       const isSel = sel && sel.kind === 'link' && sel.id === l.id;
       const pl = isPairLink(l), onr = !!(routeV && routeV.links.includes(l.id));
-      const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '');
+      const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '') + linkSec(l);
       if (onr) el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'routeglow', 'stroke-width':(w * 4).toFixed(1) }, scene);
       el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:cls, style:`stroke-width:${w.toFixed(2)}px` }, scene);
       const hit = el('line', { x1:it.a.x, y1:it.a.y, x2:it.b.x, y2:it.b.y, class:'link-hit' }, scene); hit.dataset.link = l.id;
       if (l.type !== 'gate' && (l.wh || l.eol || linkExpired(l)) && (l.src !== 'eve-scout' || isSel || onr)){
         const li = lifeInfo(l);
-        const t = el('text', { x:(it.a.x + it.b.x) / 2, y:(it.a.y + it.b.y) / 2 - 6, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:li && li.expired ? '#ff4d4d' : l.eol ? 'var(--eol)' : '#a9c1e0' }, scene);
+        const t = el('text', { x:(it.a.x + it.b.x) / 2, y:(it.a.y + it.b.y) / 2 - 6, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:li && li.expired ? 'var(--lk-expired)' : l.eol ? 'var(--eol)' : '#a9c1e0' }, scene);
         t.textContent = [l.wh, li && (l.eol || li.expired) ? li.label : ''].filter(Boolean).join(' · ');
       }
       continue;
