@@ -174,7 +174,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Jetons partagés avec la carte (`whmap.tok.<id>`), connexion `state` `rm`. Réglages `roam.cfg`, traces (3 h) `roam.trail`, noms `roam.names`. `?sample` = fleet d'exemple qui bouge, sans connexion.
 - Partage aux membres (case `cShare`, `cfg.share`, cochée par défaut) : la page du boss envoie son jeton au serveur `anoikis-live` (op `roamPublish`, WebSocket comme la carte) ;
   le serveur relit lui-même la fleet sur ESI (boss seulement) et la garde 60 s en mémoire. Un perso de cette fleet la relit (`roamGet`, mode `shared`), même sans la permission fleet,
-  **seulement sur cette page : aucune écriture dans les accès de la carte**. `roamStop` arrête le partage. Code serveur : branche `roam-share` du dépôt `anoikis-live` (pas encore en ligne au 11/12/2026, alors que la page est sur `main`).
+  **seulement sur cette page : aucune écriture dans les accès de la carte**. `roamStop` arrête le partage. Code serveur : branche `roam-share` du dépôt `anoikis-live` (fusionnée dans `main` d'`anoikis-live` le 11/12/2026).
 - Tout New Eden est dessiné très estompé (`drawGalaxy()`, k-space seulement, noms des régions de loin) ; la zone à N sauts ressort. Boutons 2D / 3D (`cfg.view`, 2D = vue de dessus à plat,
   glisser = déplacer), New Eden (`galaxyView`, cadrage sur les systèmes reliés par des portes `KFIT`), Fit.
 - Membre d'une fleet partagée : « Centrer sur › Moi » (`self` = perso choisi), point cyan « Toi » ; s'il quitte la fleet (ou si le boss ferme la page), la vue partagée se ferme d'elle-même (`leftAt`, message).
@@ -321,6 +321,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 11/12/2026 : `test` fusionnée dans `main` (vert / orange / rouge réservés à la sécurité des liaisons et des sorties WH, Thera / Turnur compris, EOL qui clignote) (3.0.29). Rien en attente.
 
 - 11/12/2026 : `test` fusionnée dans `main` (page Anoikis Roamer `/roam/` : carte 3D en direct de la fleet, page autonome, kills en direct, destination de la fleet Shorter / Safer, widget de route ; liens depuis l'accueil, le guide et le dock de la v3) (3.0.39).
-  Le partage aux membres attend la mise en ligne de la branche `roam-share` d'`anoikis-live` et les permissions fleet / waypoint dans les applis EVE.
+  Serveur : `roam-share` fusionnée dans `main` d'`anoikis-live` le même jour. Reste à cocher les permissions fleet / waypoint dans les applis EVE.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
