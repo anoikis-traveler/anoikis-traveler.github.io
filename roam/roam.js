@@ -331,6 +331,9 @@ async function destSet(sysIdx, rmode){
     setDestLocal(null); destMsg = 'Fleet destination cleared.'; destBad = false; return;
   }
   const sysId = IDS[sysIdx]; let shared = false;
+  if (mode === 'shared'){                                         // membre : dans son jeu seulement, la destination de la fleet ne change pas
+    await wpSend(me, sysId, rmode, sysOf(me.charId) ?? destFrom()); needList = true; return;
+  }
   // sans fleet partagée (pas boss, partage coupé, serveur sans ce service) : seulement dans le jeu du perso choisi
   if (mode === 'fleet' && cfg.share){ try{ const r = await lv(me, 'roamDest', { sys:sysId, mode:rmode }); shared = true; setDestLocal(Object.assign({ mode:rmode }, r.dest)); }catch(e){} }
   if (!shared) setDestLocal({ sys:sysId, t:Date.now(), mode:rmode });
@@ -398,12 +401,15 @@ function routeUI(){
 const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW'] }, { side:'right', ids:['dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
-  for (const s of STACKS){ let y = top;
+  const ad = adRect();
+  for (const s of STACKS){ let y = top, x = 10, wide = 0; const end = s.side === 'left' && ad ? ad.t - 8 : bottom;   // à gauche : au-dessus de la publicité
     for (const id of s.ids){ const w = $('#' + id); if (!w || w.hidden || w.classList.contains('moved')) continue;
-      const wb = w.querySelector('.wb'), room = bottom - y - (w.querySelector('.wh').offsetHeight || 24);
+      const wb = w.querySelector('.wb'), hh = w.querySelector('.wh').offsetHeight || 24;
+      if (y > top && end - y - hh < 70){ x += wide + 8; y = top; wide = 0; }        // plus de place dans cette colonne : une colonne à côté
+      const room = end - y - hh;
       // la fenêtre se raccourcit (son contenu défile) pour tenir au-dessus de la légende
       const mh = Math.max(30, room) + 'px'; if (wb.style.maxHeight !== mh){ wb.style.maxHeight = mh; wb.style.overflowY = 'auto'; }
-      w.style.top = y + 'px'; w.style[s.side] = '10px'; y += w.offsetHeight + 8; } }
+      w.style.top = y + 'px'; w.style[s.side] = x + 'px'; y += w.offsetHeight + 8; wide = Math.max(wide, w.offsetWidth); } }
 }
 /* la légende remonte au-dessus du widget de route, tant qu'aucun des deux n'a été déplacé */
 let LEG_PLACE = null, RT_PLACE = null;
@@ -413,10 +419,13 @@ function destUI(){
   const card = $('#dCard'); if (!card) return;
   const show = mode !== 'none'; card.hidden = !show; if (!show) return;
   const own = mode === 'chars';                                  // pas de fleet partagée : la destination va seulement dans le jeu du perso choisi
-  $('#dBoss').hidden = mode === 'shared';
+  $('#dBoss').hidden = false;                                    // un membre peut aussi mettre une destination dans son propre jeu
+  $('#dClr').hidden = mode === 'shared';                         // la destination de la fleet reste au FC
+  $('#dLab').hidden = false;
   $('#dHead').textContent = own ? 'Destination' : 'Fleet destination';
-  $('#dLab').textContent = own ? 'System (or click it on the map)' : 'Fleet commander: system (or click it on the map)';
-  $('#dSet').textContent = own ? 'Set destination in my game' : 'Set destination for the fleet';
+  const mine = own || mode === 'shared';                         // membre : seulement dans son jeu
+  $('#dLab').textContent = mode === 'shared' ? 'Only in my game: system (or click it on the map)' : own ? 'System (or click it on the map)' : 'Fleet commander: system (or click it on the map)';
+  $('#dSet').textContent = mine ? 'Set destination in my game' : 'Set destination for the fleet';
   $('#dFol').hidden = mode !== 'shared';
   if ($('#dMode').value !== cfg.destMode) $('#dMode').value = cfg.destMode;
   const p = DEST ? gatePath(destFrom(), DEST.sys, DEST.mode) : null;
@@ -889,10 +898,15 @@ function legCol(){
 }
 /* widget « System colours » : flottant sur la carte, déplaçable par son en-tête, repliable ; position gardée dans roam.colW */
 /* fenêtre flottante de la carte (.fw) : déplaçable par son en-tête (.wh), repliable (bouton .wm) ; position et repli gardés dans localStorage[key] */
+/* emplacement de la publicité (en bas à gauche) : aucune fenêtre ne s'y pose */
+const adRect = () => { const a = $('#adBox'); return a && !a.hidden && a.offsetWidth ? { t:a.offsetTop, r:a.offsetLeft + a.offsetWidth } : null; };
+const PLACES = [];                                                         // repositionnement des fenêtres déplacées (taille changée, publicité affichée)
 function floatW(w, key, onFold, head){
   const view = $('#view'), pos = store.get(key, {}), fb = w.querySelector('.wm');
   const place = () => { if (pos.x == null) return; const mx = Math.max(0, view.clientWidth - w.offsetWidth), my = Math.max(0, view.clientHeight - w.offsetHeight);
-    w.classList.add('moved'); w.style.right = w.style.bottom = 'auto'; w.style.left = Math.min(mx, Math.max(0, pos.x)) + 'px'; w.style.top = Math.min(my, Math.max(0, pos.y)) + 'px'; };
+    let x = Math.min(mx, Math.max(0, pos.x)), y = Math.min(my, Math.max(0, pos.y)); const ad = adRect();
+    if (ad && x < ad.r && y + w.offsetHeight > ad.t){ if (ad.t - w.offsetHeight - 8 >= 0) y = ad.t - w.offsetHeight - 8; else x = Math.min(mx, ad.r + 8); }   // jamais sur la publicité
+    w.classList.add('moved'); w.style.right = w.style.bottom = 'auto'; w.style.left = x + 'px'; w.style.top = y + 'px'; };
   const fold = () => { if (fb){ w.classList.toggle('min', !!pos.min); fb.textContent = pos.min ? '▸' : '▾'; fb.title = pos.min ? 'Unfold' : 'Fold'; } place(); if (onFold) onFold(); };
   if (fb) fb.addEventListener('click', () => { pos.min = !pos.min; store.set(key, pos); fold(); });
   let drag = null;
@@ -904,7 +918,7 @@ function floatW(w, key, onFold, head){
   w.addEventListener('pointerup', () => { if (!drag) return; drag = null; pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set(key, pos); });
   window.addEventListener('resize', place);
   fold();
-  place.moved = () => pos.x != null;
+  place.moved = () => pos.x != null; PLACES.push(place);
   return place;
 }
 function colWidget(){
@@ -926,7 +940,7 @@ function colWidget(){
 function wire(){
   colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW');
   floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
-  stackW(); if (window.ResizeObserver){ const ro = new ResizeObserver(() => stackW()); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); }
+  stackW(); if (window.ResizeObserver){ const ro = new ResizeObserver(() => { stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
   LEG_PLACE = floatW($('#legend'), 'roam.legW'); if (window.ResizeObserver) new ResizeObserver(() => stackW()).observe($('#legend')); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };

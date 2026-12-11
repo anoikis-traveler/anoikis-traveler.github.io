@@ -26,8 +26,7 @@ a{color:#8fc3ff}
 .langs button:hover{color:var(--text)} .langs button[aria-pressed="true"]{background:#c88cff;color:#170b28}
 html.embed #top{display:none}
 @media (max-width:600px){ #top .tag{display:none} }
-#app{flex:1;display:grid;grid-template-columns:330px 1fr;grid-template-rows:minmax(0,1fr);min-height:0}
-#side{display:flex;flex-direction:column;gap:10px;padding:10px;background:var(--panel2);border-right:1px solid var(--line);min-height:0;overflow-y:auto;overflow-x:hidden}
+#app{flex:1;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);min-height:0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px 12px}
 .card.grow{flex:1;min-height:160px;display:flex;flex-direction:column}
 h1{font:700 22px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 4px} h1 b{color:var(--accent);font-weight:inherit}
@@ -136,8 +135,14 @@ details p{margin:6px 0}
 #pilotW .wb,#viewW .wb,#dCard .wb{display:block;max-height:60vh;overflow:auto}
 #pilotW details p{font-size:12px}
 /* le panneau de gauche ne garde que la publicité : caché quand elle n'est pas affichée */
-#app:not(:has(#side > aside:not([hidden]))){grid-template-columns:1fr}
-#side:not(:has(> aside:not([hidden]))){display:none}
+/* publicité : toujours en bas à gauche de la carte, au-dessus de tout (aucune fenêtre ne s'y pose) */
+#adBox{position:absolute;left:10px;bottom:10px;z-index:60;width:300px;box-sizing:content-box;padding:3px 4px 4px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;text-align:center}
+#adBox[hidden]{display:none}
+#adBox .adl{display:block;font:500 9px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:2px}
+#adBox .ad-in{width:300px;height:100px;overflow:hidden}
+#adBox .ad-ph{height:100px;display:grid;place-items:center;color:var(--dim);border:1px dashed var(--line)}
+#view:has(#adBox:not([hidden])) #legend:not(.moved),#view:has(#adBox:not([hidden])) #route:not(.moved){left:330px}
+html.embed #adBox{display:none}
 #killW #kCnt{color:#ff8c8c}
 #killW .kr{display:flex;align-items:center;gap:5px;white-space:nowrap;user-select:none}
 #killW .kr label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text)}
@@ -172,7 +177,7 @@ details p{margin:6px 0}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16213a;border:1px solid var(--line);border-radius:6px;padding:8px 14px;z-index:30}
 #toast.bad{border-color:#6b2a2a;color:#ffb3b3}
 #toast[hidden]{display:none}
-@media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #fleetW #list{max-height:30vh} }
+@media (max-width:860px){ .card.grow{min-height:0} #fleetW #list{max-height:30vh} }
 </style>
 </head>
 <body>
@@ -184,11 +189,9 @@ details p{margin:6px 0}
   <span class="langs" data-langs aria-label="Language"></span>
 </header>
 <div id="app">
-  <aside id="side">
-    <aside data-ad="tool" aria-label="Advertisement" hidden style="flex:none;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:4px">Advertisement</span><div class="ad-in"></div></aside>
-  </aside>
   <main id="view">
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
+    <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl">Advertisement</span><div class="ad-in"></div></aside>
     <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
     <div id="pilotW" class="fw" aria-label="Character">
@@ -279,9 +282,9 @@ details p{margin:6px 0}
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=54"></script>
+<script src="/v3/i18n.js?v=55"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=30"></script>
+<script src="roam.js?v=33"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

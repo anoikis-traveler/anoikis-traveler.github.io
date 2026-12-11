@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=54`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=55`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -194,11 +194,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Blocages (3.0.50) : délai de 15 s pour ESI et le jeton (`tmo()`), 8 s pour ouvrir le WebSocket ; une relecture bloquée plus de 30 s est abandonnée (`pollAt`, `pollGen`).
   Un raté de `roamGet` (serveur injoignable = `undefined`, ou fleet absente) ne ferme la vue partagée qu'après `SH_GRACE` (20 s) sans réponse valable (`shOkAt`).
   Le serveur garde les fleets partagées **en mémoire** d'un Durable Object avec hibernation : vidée, la fleet revient à la publication suivante du boss (≤ 5 s), mais la destination est perdue.
+  Un membre (mode `shared`) garde le champ et les modes : « Mettre la destination dans mon jeu » ne va que dans SON jeu (la destination de la fleet ne change pas, pas de Effacer).
   Chaque membre choisit (`cfg.destMode`) : `auto` (envoyée tout de suite, `DEST_WAIT` = 0), `ask` (« La mettre dans mon jeu » / « Refuser »), `never`. Drapeau violet et trajet en tirets violets sur la carte.
 - Fenêtres flottantes de la carte (`.fw`, `floatW(el, clé)`) : déplaçables par l'en-tête, repliables, position gardée.
   **Tout est en fenêtres sur la carte** (3.0.49) : Character `#pilotW` (connexion, partage, état), View `#viewW` (sauts, centrage, cases), destination `#dCard` (`roam.pilotW/viewW/destW`).
-  Le panneau de gauche ne garde que la publicité (caché sans elle, `:has()`). Fenêtres pas encore déplacées : empilées par `stackW()` (`STACKS` : à gauche Character, View, couleurs, kills ;
-  à droite destination puis Fleet), sous la barre d'outils, raccourcies pour s'arrêter au-dessus de la légende (contenu qui défile), relancé par un `ResizeObserver`. Liste de la fleet = widget `#fleetW` (`roam.fleetW`, en haut à droite,
+  Plus de panneau de gauche : publicité `#adBox` (`data-ad="v3"`, 300×100) **fixe en bas à gauche de la carte, au-dessus de tout** (z-index 60, cachée dans le cadre de la v3) ;
+  aucune fenêtre ne s'y pose (`adRect()` : `stackW()` s'arrête au-dessus, `floatW` repousse une fenêtre déplacée dessus, `PLACES` relancé par le `ResizeObserver`), légende et route commencent à sa droite. Fenêtres pas encore déplacées : empilées par `stackW()` (`STACKS` : à gauche Character, View, couleurs, kills ;
+  à droite destination puis Fleet), sous la barre d'outils, raccourcies pour s'arrêter au-dessus de la légende (contenu qui défile), nouvelle colonne à côté s'il reste moins de 70 px, relancé par un `ResizeObserver`. Liste de la fleet = widget `#fleetW` (`roam.fleetW`, en haut à droite,
   condensée : région dans l'infobulle du système, défile au-delà de 42vh), plus dans le panneau de gauche.
   Chaque système de la liste se replie (bouton ▸/▾ `.gt`, `GRP_MIN` gardé dans `roam.grpMin`), le nombre de persos de la fleet reste affiché. Un membre (mode `shared`) voit la même liste que le FC.
   Légende (`#legend`, `roam.legW`) et widget de route (`#route`, `roam.routeW`, poignée = sa ligne d'en-tête `.rh`, garde son propre repli `roam.rtMin`) aussi ;
