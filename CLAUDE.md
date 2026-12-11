@@ -256,7 +256,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Sortie : `v3/corp-finder/data/index.json` (liste) et `detail/<id % 64>.json` (description, 10 régions). Aucun nom ni identifiant de pilote publié.
   Données jour par jour (`days/`), cache ESI (`corp_info.json`) et seuil d'âge (`age_cut.json`) hors de git (`.gitignore`) : cache de GitHub Actions.
 - Limite : une corporation sans aucun killmail (industrie pure en high-sec) n'apparaît pas.
-- Reste à faire : workflow hebdomadaire, page `/v3/corp-finder/` (questionnaire heures / activité / profil / langue, cartes triées, fiche), intégration (dock Intel, accueil, guide, sitemap, 4 langues).
+- Page `v3/corp-finder/` (`index.html` + `cf.js`, bannière `site-nav.js`, pub `[data-ad="tool"]`) : heures de jeu en heure locale (barre de 24 cases), activités, profil
+  (nouveau / de retour / vétéran), langue, taille, cases sans Discord / sans alliance / cacher « ne recrute pas » ; réglages dans `localStorage` `corpfinder.cfg`.
+  Note = heures (38 %) + activités (34 %) + profil + activité réelle, × confiance (jours actifs et nombre de killmails). Fiche au clic (charge `detail/<id % 64>.json`).
+  Textes traduits dans `v3/i18n.js` (bloc « Corp Finder »). Données sur 90 jours commitées à la main le 11/12 (7 443 corporations).
+- Reste à faire : workflow hebdomadaire (cache Actions pour `days/`), intégration (dock Intel, accueil, guide, sitemap). Accès pour l'instant par l'adresse seulement.
 
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
 - Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).
