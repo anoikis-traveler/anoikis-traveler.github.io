@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter' }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc' }, store.get('roam.cfg', {}));
 const saveCfg = () => store.set('roam.cfg', cfg);
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
@@ -34,6 +34,20 @@ const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#7
 const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
 const secTxt = i => isWh(i) ? 'WH' : secRound(SEC[i]).toFixed(1).replace('-0.0', '0.0');
 const colorOf = i => { if (isWh(i)) return '#7c74e8'; if (regName(i) === 'Pochven') return '#d65a9a'; const s = secRound(SEC[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))]; };
+/* couleur des systèmes (cfg.color) : 'sec' = statut de sécurité comme dans EVE, 'grey' = tous gris,
+   'act' = activité de la dernière heure (cfg.stat, ESI system_kills / system_jumps) : du bleu (peu) au rouge (beaucoup), échelle log,
+   le maximum étant celui des systèmes affichés autour de la fleet (tout New Eden pour le fond) ; gris foncé = rien */
+const STATS = { npc:a => a.npc, ship:a => a.ship, pod:a => a.pod, kills:a => a.ship + a.pod, jumps:a => a.jumps };
+const STAT_NAME = { npc:'NPC kills', ship:'Ships killed', pod:'Pods killed', kills:'Ships and pods killed', jumps:'Jumps' };
+const GREY = '#8a94a8', ACT_NONE = '#3a4254';
+const RAMP = [[45,80,170], [40,170,215], [100,210,120], [245,215,70], [245,135,40], [235,50,50]];
+const rampCol = t => { t = Math.max(0, Math.min(1, Math.round(t * 16) / 16)) * (RAMP.length - 1); const k = Math.min(RAMP.length - 2, Math.floor(t)), f = t - k, a = RAMP[k], b = RAMP[k + 1];
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`; };
+const statOf = i => { const a = ACT.get(IDS[i]); return a ? (STATS[cfg.stat] || STATS.npc)(a) : 0; };
+const sysColor = (i, mx) => { if (cfg.color === 'grey') return GREY; if (cfg.color !== 'act') return colorOf(i); const v = statOf(i); return v > 0 ? rampCol(Math.log1p(v) / Math.log1p(Math.max(1, mx))) : ACT_NONE; };
+let visMax = 1;
+/* rayon d'un système : plus gros dans la zone en surbrillance autour de la fleet */
+const sysR = (i, p) => VIS.has(i) ? Math.max(3.5, 6 * p.f) : Math.max(2, 3.6 * p.f);
 const secClass = i => isWh(i) ? 'wh' : SEC[i] >= 0.45 ? 'hs' : SEC[i] > 0 ? 'ls' : 'ns';
 /* systèmes à n sauts au plus des départs (Map index → sauts) */
 function ball(starts, n){
@@ -139,7 +153,9 @@ async function loadActivity(){
   ACT.clear();
   (k.data || []).forEach(x => ACT.set(x.system_id, { ship:x.ship_kills, pod:x.pod_kills, npc:x.npc_kills, jumps:0 }));
   (j.data || []).forEach(x => { const a = ACT.get(x.system_id) || { ship:0, pod:0, npc:0, jumps:0 }; a.jumps = x.ship_jumps; ACT.set(x.system_id, a); });
+  for (const k of Object.keys(STATS)){ let m = 1; for (const a of ACT.values()) m = Math.max(m, STATS[k](a)); GMAX[k] = m; }
 }
+const GMAX = {};   // maximum de chaque statistique dans tout New Eden (fond de la carte)
 
 /* ---------- Kills en direct : flux temps réel de zKillboard (R2Z2), comme la galaxie de la v3 ----------
    Chaque kill publié est lu une fois (fichiers numérotés) ; gardés 2 h dans ce navigateur (roam.kills) ;
@@ -663,7 +679,7 @@ function drawGalaxy(){
   ctx.strokeStyle = 'rgba(120,140,185,.07)'; ctx.lineWidth = 1; ctx.stroke();
   // systèmes : un tracé par couleur de sécurité
   const byCol = new Map();
-  for (const i of KSPACE){ if (!BOK[i] || VIS.has(i)) continue; const c = colorOf(i); (byCol.get(c) || byCol.set(c, []).get(c)).push(i); }
+  for (const i of KSPACE){ if (!BOK[i] || VIS.has(i)) continue; const c = sysColor(i, GMAX[cfg.stat]); (byCol.get(c) || byCol.set(c, []).get(c)).push(i); }
   ctx.globalAlpha = 0.16;
   for (const [c, list] of byCol){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) ctx.rect(BX[i] - 1, BY[i] - 1, 2, 2); ctx.fill(); }
   ctx.globalAlpha = 1;
@@ -717,12 +733,13 @@ function frame(now){
   const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
   const ids = [...new Set([...vis, ...occ.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
   const t = now / 1000;
+  if (cfg.color === 'act'){ let m = 1; for (const i of ids) m = Math.max(m, statOf(i)); visMax = m; }
   ctx.textAlign = 'center';
   for (const i of ids){
-    const p = pp(i), r = Math.max(2, 3.6 * p.f), inVis = VIS.has(i);
+    const p = pp(i), r = sysR(i, p), inVis = VIS.has(i);
     if (cfg.kills){ const a = ACT.get(IDS[i]); if (a && a.ship + a.pod > 0){ const rr = r + 4 + 3 * Math.log2(1 + a.ship + a.pod) + 1.5 * Math.sin(t * 3); ctx.fillStyle = 'rgba(239,70,70,.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, 7); ctx.fill(); } }
     ctx.globalAlpha = inVis ? 1 : 0.45;
-    ctx.fillStyle = colorOf(i); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = sysColor(i, visMax); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
     if (i === selSys || i === hover){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 7); ctx.stroke(); }
     const here = occ.get(i);
     if (here){
@@ -733,7 +750,7 @@ function frame(now){
   // kills de moins de X minutes : croix rouge, d'autant plus vive que le kill est récent ; un kill qui vient d'arriver lance une onde
   const LKS = liveKills(), win = liveMs();
   for (const [i, ks] of LKS){
-    const p = pp(i), r = Math.max(2, 3.6 * p.f), young = Math.min(...ks.map(killAge)), a = 0.35 + 0.65 * (1 - young / win), sz = 5 + Math.min(5, ks.length);
+    const p = pp(i), r = sysR(i, p), young = Math.min(...ks.map(killAge)), a = 0.35 + 0.65 * (1 - young / win), sz = 5 + Math.min(5, ks.length);
     ctx.strokeStyle = `rgba(255,70,70,${a})`; ctx.lineWidth = 2.5;
     const cx = p.x - r - 9, cy = p.y + r + 7;
     ctx.beginPath(); ctx.moveTo(cx - sz, cy - sz); ctx.lineTo(cx + sz, cy + sz); ctx.moveTo(cx + sz, cy - sz); ctx.lineTo(cx - sz, cy + sz); ctx.stroke();
@@ -744,20 +761,21 @@ function frame(now){
   const prio = i => occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
   const lab = ids.filter(i => cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
   for (const i of lab){
-    const p = pp(i), r = Math.max(2, 3.6 * p.f), here = occ.get(i), pr = prio(i);
+    const p = pp(i), r = sysR(i, p), here = occ.get(i), pr = prio(i);
     ctx.font = (here ? '600 12px ' : '11px ') + '"IBM Plex Sans",system-ui,sans-serif';
-    const w = ctx.measureText(NAMES[i]).width, y = p.y - r - (here ? 12 : 5), bx = [p.x - w / 2 - 2, y - 11, p.x + w / 2 + 2, y + 3];
+    const v = cfg.color === 'act' ? statOf(i) : 0, txt = v > 0 ? NAMES[i] + ' · ' + v : NAMES[i];
+    const w = ctx.measureText(txt).width, y = p.y - r - (here ? 12 : 5), bx = [p.x - w / 2 - 2, y - 11, p.x + w / 2 + 2, y + 3];
     if (pr > 1 && boxes.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) continue;
     boxes.push(bx);
     ctx.fillStyle = here ? '#ffe2b8' : 'rgba(205,215,235,' + (VIS.get(i) === cfg.jumps ? .55 : .8) + ')';
-    ctx.fillText(NAMES[i], p.x, y);
+    ctx.fillText(txt, p.x, y);
     if (here){ const bw = 18; ctx.fillStyle = '#f2a74b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x + r + 6, p.y - 8, bw, 16, 7) : ctx.rect(p.x + r + 6, p.y - 8, bw, 16); ctx.fill();
       ctx.font = '700 11px "IBM Plex Mono",monospace'; ctx.fillStyle = '#1a1004'; ctx.fillText(String(here.length), p.x + r + 6 + bw / 2, p.y + 4); boxes.push([p.x + r + 4, p.y - 9, p.x + r + 26, p.y + 9]); }
   }
   // pilotes : petits points autour de leur système, glissent d'un système à l'autre après un saut
   for (const [i, here] of occ){
     here.forEach((m, n) => {
-      const p = pp(i), a = (n / here.length) * Math.PI * 2 + t * 0.35, rad = Math.max(2, 3.6 * p.f) + 7;
+      const p = pp(i), a = (n / here.length) * Math.PI * 2 + t * 0.35, rad = sysR(i, p) + 7;
       let x = p.x + Math.cos(a) * rad, y = p.y + Math.sin(a) * rad;
       if (m.from != null && now - m.moveT < 1600){ const q = pp(m.from), e = ease((now - m.moveT) / 1600); x = q.x + (x - q.x) * e; y = q.y + (y - q.y) * e; }
       const self = (mode === 'shared' || mode === 'fleet') && m.id === Number(cfg.who);
@@ -767,7 +785,7 @@ function frame(now){
   }
   if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
   if (needList || Date.now() - lkListAt > 30000) list();
-  if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); }
+  if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); legCol(); }
 }
 
 /* ---------- souris / doigts ---------- */
@@ -823,8 +841,21 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015)); if (cam.zoom * cam.s < cam.ts * 0.5) galaxyView = false; }, { passive:false });
 cv.addEventListener('dblclick', () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); });
 
+/* légende de la couleur des systèmes (sécurité, ou activité : échelle de 0 au maximum des systèmes affichés) */
+let legKey = '';
+function legCol(){
+  const el = $('#lgCol'); if (!el) return;
+  const key = cfg.color + cfg.stat + visMax; if (key === legKey) return; legKey = key;
+  el.hidden = cfg.color === 'grey';
+  el.innerHTML = cfg.color === 'act'
+    ? `<span>${STAT_NAME[cfg.stat] || ''}</span> <span>(last hour):</span> 0 <b class="grad ga"></b> ${visMax}`
+    : `<span>Security status:</span> 1.0 <b class="grad gs"></b> 0.0 <i style="background:#7c74e8"></i><span>W-space</span> <i style="background:#d65a9a"></i><span>Pochven</span>`;
+}
 /* ---------- réglages ---------- */
 function wire(){
+  const cm = $('#colMode'), st = $('#actStat'); cm.value = cfg.color; st.value = cfg.stat; st.hidden = cfg.color !== 'act';
+  cm.onchange = () => { cfg.color = cm.value; st.hidden = cfg.color !== 'act'; saveCfg(); legKey = ''; legCol(); };
+  st.onchange = () => { cfg.stat = st.value; saveCfg(); legKey = ''; legCol(); };
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
   for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc'], ['#cShare', 'share']]){

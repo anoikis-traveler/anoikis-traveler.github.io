@@ -110,6 +110,10 @@ details p{margin:6px 0}
 #legend .bs{background:#ffd84a;width:8px;height:8px}
 #legend .ds{color:#c88cff;margin-right:5px}
 #legend .lx{color:#ff4646;margin-right:5px}
+#legend .grad{display:inline-block;width:70px;height:8px;border-radius:4px;vertical-align:0;margin:0 3px}
+#legend .gs{background:linear-gradient(90deg,#2c75e1,#4ecef8,#60dba3,#71e554,#f3fd82,#dc6d07,#ce440f,#bb1116,#722020)}
+#legend .ga{background:linear-gradient(90deg,#3a4254 0 8%,rgb(45,80,170) 8%,rgb(40,170,215),rgb(100,210,120),rgb(245,215,70),rgb(245,135,40),rgb(235,50,50))}
+#legend #lgCol i{width:8px;height:8px;margin-left:6px}
 #legend .tr{width:16px;height:3px;border-radius:2px;background:var(--accent)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16213a;border:1px solid var(--line);border-radius:6px;padding:8px 14px;z-index:30}
 #toast.bad{border-color:#6b2a2a;color:#ffb3b3}
@@ -154,6 +158,9 @@ details p{margin:6px 0}
       <input type="range" id="jumps" min="1" max="20" step="1">
       <label for="around">Centre on</label>
       <select id="around"></select>
+      <label for="colMode">System colours</label>
+      <select id="colMode"><option value="sec">Security status</option><option value="grey">Grey</option><option value="act">Activity (last hour)</option></select>
+      <select id="actStat" aria-label="Statistic" hidden><option value="npc">NPC kills</option><option value="ship">Ships killed</option><option value="pod">Pods killed</option><option value="kills">Ships and pods killed</option><option value="jumps">Jumps</option></select>
       <div class="chk">
         <label><input type="checkbox" id="cNames"> System names</label>
         <label><input type="checkbox" id="cKills"> Kills (last hour)</label>
@@ -197,13 +204,13 @@ details p{margin:6px 0}
     <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
     <div id="route" hidden aria-label="Route to the destination"><div class="rh"><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
-    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
+    <div id="legend"><span id="lgCol"></span><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=47"></script>
+<script src="/v3/i18n.js?v=48"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=15"></script>
+<script src="roam.js?v=16"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>
