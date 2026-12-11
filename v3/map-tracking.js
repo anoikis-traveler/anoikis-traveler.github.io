@@ -281,13 +281,14 @@ async function moveChar(prev, id, info, who){
   if (prev != null && prev != id && !map.nodes[prev] && !demoMode){
     try{
       const d = info || await systemInfo(id), p = await systemInfo(prev);
-      if (isJ(d.cls) || isJ(p.cls) || !(await gateFrom(p.stargates, id))) await ensureNode(prev, map.nodes[id] ? id : null, p);
+      if (isJ(d.cls) || isJ(p.cls) || !(await gateFrom(p.stargates, id) || await jbJump(prev, id))) await ensureNode(prev, map.nodes[id] ? id : null, p);
     }catch(e){}
   }
   // no known origin on the map: a new group in a free spot (no longer next to the followed pilot's system, which belongs to another chain)
   await ensureNode(id, map.nodes[prev] ? prev : null, info);
   if (prev != null && map.nodes[prev] && prev != id && !linkBetween(prev, id)){
-    const gate = info ? !!info.gate : await gateConnected(prev, id);
+    // a jump bridge (Ansiblex) is not a wormhole: the connection is drawn like a gate
+    const gate = info ? !!info.gate : (await gateConnected(prev, id) || await jbJump(prev, id));
     addLink(prev, id, gate);
   }
   const from = prev != null && map.nodes[prev] ? map.nodes[prev].name : '–';
@@ -300,6 +301,24 @@ async function gateFrom(stargates, b){
     try{ const g = await esi(`/universe/stargates/${sg}/`); if (g.destination && g.destination.system_id == b) return true; }catch(e){}
   }
   return false;
+}
+/* true si le saut a → b passe par un jump bridge (Ansiblex) et non par un trou de ver.
+   Liste des JB lue pour le perso de l'onglet (ou en démo) : elle seule décide. Sans liste : deux systèmes null-sec k-space
+   à 5 années-lumière au plus (portée d'un Ansiblex) sans porte entre eux = jump bridge. */
+const JB_LY = 9.4607e15;
+async function jbJump(a, b){
+  const same = j => (j.a == a && j.b == b) || (j.a == b && j.b == a);
+  const list = demoMode ? demoJbList() : jbOwn();
+  if (list.some(same)) return true;
+  if (demoMode || list.length) return false;
+  try{
+    const [x, y] = await Promise.all([systemInfo(a), systemInfo(b)]);
+    if (x.cls !== 'NS' || y.cls !== 'NS') return false;
+    const [p, q] = await Promise.all([esi(`/universe/systems/${a}/`), esi(`/universe/systems/${b}/`)]);
+    if (!p.position || !q.position) return false;
+    const d = Math.hypot(p.position.x - q.position.x, p.position.y - q.position.y, p.position.z - q.position.z) / JB_LY;
+    return d <= 5.05;
+  }catch(e){ return false; }
 }
 function trimLog(){
   const keys = Object.keys(map.log).sort((a, b) => (map.log[a].t || 0) - (map.log[b].t || 0));
