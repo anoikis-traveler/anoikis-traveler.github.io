@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=56`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=57`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -197,8 +197,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Un membre (mode `shared`) garde le champ et les modes : « Mettre la destination dans mon jeu » ne va que dans SON jeu (la destination de la fleet ne change pas, pas de Effacer).
   Chaque membre choisit (`cfg.destMode`) : `auto` (envoyée tout de suite, `DEST_WAIT` = 0), `ask` (« La mettre dans mon jeu » / « Refuser »), `never`. Drapeau violet et trajet en tirets violets sur la carte.
 - Fenêtres flottantes de la carte (`.fw`, `floatW(el, clé)`) : déplaçables par l'en-tête, repliables, position gardée.
-  Ancrage en haut (`DOCKABLE`, ordre dans `roam.dock`, `layoutDock()`) : une fenêtre lâchée à moins de `DOCK_SNAP` (30 px) du haut (bande `#dockZone` allumée pendant le déplacement)
-  s'aligne en rangée à gauche de la barre d'outils (rangée suivante si plus de place), la tirer plus bas la décroche ; bouton « ⊤ Dock » `#bDock` = tout ancrer / tout libérer.
+  Ancrage à gauche (`DOCKABLE`, ordre dans `roam.dock`, `layoutDock()`) : une fenêtre lâchée à moins de `DOCK_SNAP` (30 px) du bord gauche (bande `#dockZone` allumée pendant le déplacement)
+  s'empile en colonne de haut en bas, au-dessus de la publicité et de la légende (colonne suivante si plus de place ; repliées, même largeur 210 px), la tirer vers la droite la décroche ;
+  bouton « ⊣ Dock » `#bDock` = tout ancrer / tout libérer ; les fenêtres non ancrées de gauche s'empilent à droite de la colonne (`dockRight`).
+  Titres courts : Pilot, View, Colours, Kills, Destination, Fleet, Legend.
   **Tout est en fenêtres sur la carte** (3.0.49) : Character `#pilotW` (connexion, partage, état), View `#viewW` (sauts, centrage, cases), destination `#dCard` (`roam.pilotW/viewW/destW`).
   Plus de panneau de gauche : publicité `#adBox` (`data-ad="v3"`, 300×100) **fixe en bas à gauche de la carte, au-dessus de tout** (z-index 60, cachée dans le cadre de la v3) ;
   aucune fenêtre ne s'y pose (`adRect()` : `stackW()` s'arrête au-dessus, `floatW` repousse une fenêtre déplacée dessus, `PLACES` relancé par le `ResizeObserver`), légende et route commencent à sa droite. Fenêtres pas encore déplacées : empilées par `stackW()` (`STACKS` : à gauche Character, View, couleurs, kills ;

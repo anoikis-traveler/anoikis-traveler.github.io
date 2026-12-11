@@ -398,26 +398,27 @@ function routeUI(){
   placeLegend();
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
-/* ancrage en haut : les fenêtres posées dans la bande du haut s'alignent en rangée (ordre gardé dans roam.dock) */
+/* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
 const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
-let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockHead = 0;
+let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const saveDock = () => store.set('roam.dock', DOCK);
 function layoutDock(){
-  const view = $('#view'), tools = $('#tools'), ad = adRect(), lg = $('#legend');
-  const lgTop = lg && !lg.classList.contains('moved') ? lg.offsetTop : view.clientHeight;
-  let x = 10, y = 6, rowH = 0, maxX = tools.offsetLeft - 8; dockHead = 0;
+  // colonne sur le bord gauche, de haut en bas ; plus de place au-dessus de la publicité : colonne suivante à droite
+  const view = $('#view'), ad = adRect(), lg = $('#legend'), H = lg && !lg.classList.contains('moved') ? lg.offsetTop : view.clientHeight;   // au-dessus de la légende
+  let x = 10, y = 6, wide = 0; dockRight = 0;
   for (const id of DOCK){ const w = $('#' + id); if (!w || w.hidden) continue;
-    if (x > 10 && x + w.offsetWidth > maxX){ x = 10; y += rowH + 6; rowH = 0; maxX = view.clientWidth - 10; }   // plus de place : rangée suivante
+    const hh = w.querySelector('.wh').offsetHeight || 24, end = () => (ad && x < ad.r ? ad.t : H) - 8;
+    if (y > 6 && end() - y - hh < 70){ x += wide + 6; y = 6; wide = 0; }
     w.classList.add('moved', 'docked'); w.style.right = w.style.bottom = 'auto'; w.style.left = x + 'px'; w.style.top = y + 'px';
-    const wb = w.querySelector('.wb'), hh = w.querySelector('.wh').offsetHeight || 24, end = (ad && x < ad.r ? Math.min(ad.t, lgTop) : lgTop) - 8;
-    const mh = Math.max(60, end - y - hh) + 'px'; if (wb && wb.style.maxHeight !== mh){ wb.style.maxHeight = mh; wb.style.overflowY = 'auto'; }   // le contenu défile au-dessus de la légende
-    x += w.offsetWidth + 6; rowH = Math.max(rowH, w.offsetHeight); dockHead = Math.max(dockHead, y + hh); }
+    const wb = w.querySelector('.wb'), mh = Math.max(60, end() - y - hh) + 'px';
+    if (wb && wb.style.maxHeight !== mh){ wb.style.maxHeight = mh; wb.style.overflowY = 'auto'; }   // le contenu défile au-dessus de la publicité
+    y += w.offsetHeight + 6; wide = Math.max(wide, w.offsetWidth); dockRight = Math.max(dockRight, x + w.offsetWidth); }
   const b = $('#bDock'); if (b) b.setAttribute('aria-pressed', String(DOCKABLE.every(id => DOCK.includes(id))));
 }
 function undock(id){ DOCK = DOCK.filter(d => d !== id); saveDock(); const w = $('#' + id); if (w) w.classList.remove('docked'); layoutDock(); }
-function dockAt(id, cx){
+function dockAt(id, cy){
   DOCK = DOCK.filter(d => d !== id);
-  let i = DOCK.findIndex(d => { const e = $('#' + d); return e && !e.hidden && e.offsetTop < 40 && e.offsetLeft + e.offsetWidth / 2 > cx; });
+  let i = DOCK.findIndex(d => { const e = $('#' + d); return e && !e.hidden && e.offsetLeft < 40 && e.offsetTop + e.offsetHeight / 2 > cy; });
   if (i < 0) i = DOCK.length; DOCK.splice(i, 0, id); saveDock(); layoutDock();
 }
 function dockAll(){
@@ -431,9 +432,10 @@ function dockAll(){
 }
 const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW'] }, { side:'right', ids:['dCard', 'fleetW'] }];
 function stackW(){
-  const view = $('#view'), top = Math.max(($('#tools').offsetHeight || 30) + 18, dockHead + 8), lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
+  const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
-  for (const s of STACKS){ let y = top, x = 10, wide = 0; const end = s.side === 'left' && ad ? ad.t - 8 : bottom;   // à gauche : au-dessus de la publicité
+  for (const s of STACKS){ let y = top, x = s.side === 'left' && dockRight ? dockRight + 8 : 10, wide = 0;   // à gauche : à droite de la colonne ancrée
+    const end = s.side === 'left' && ad ? ad.t - 8 : bottom;   // à gauche : au-dessus de la publicité
     for (const id of s.ids){ const w = $('#' + id); if (!w || w.hidden || w.classList.contains('moved')) continue;
       const wb = w.querySelector('.wb'), hh = w.querySelector('.wh').offsetHeight || 24;
       if (y > top && end - y - hh < 70){ x += wide + 8; y = top; wide = 0; }        // plus de place dans cette colonne : une colonne à côté
@@ -453,7 +455,7 @@ function destUI(){
   $('#dBoss').hidden = false;                                    // un membre peut aussi mettre une destination dans son propre jeu
   $('#dClr').hidden = mode === 'shared';                         // la destination de la fleet reste au FC
   $('#dLab').hidden = false;
-  $('#dHead').textContent = own ? 'Destination' : 'Fleet destination';
+  $('#dHead').textContent = 'Destination';
   const mine = own || mode === 'shared';                         // membre : seulement dans son jeu
   $('#dLab').textContent = mode === 'shared' ? 'Only in my game: system (or click it on the map)' : own ? 'System (or click it on the map)' : 'Fleet commander: system (or click it on the map)';
   $('#dSet').textContent = mine ? 'Set destination in my game' : 'Set destination for the fleet';
@@ -950,10 +952,10 @@ function floatW(w, key, onFold, head){
     if (DOCKABLE.includes(w.id)) view.classList.add('dragging');
   });
   w.addEventListener('pointermove', e => { if (!drag) return; pos.x = e.clientX - drag.dx; pos.y = e.clientY - drag.dy; place();
-    $('#dockZone').classList.toggle('hot', DOCKABLE.includes(w.id) && pos.y < DOCK_SNAP); });
+    $('#dockZone').classList.toggle('hot', DOCKABLE.includes(w.id) && pos.x < DOCK_SNAP); });
   w.addEventListener('pointerup', () => { if (!drag) return; drag = null; view.classList.remove('dragging'); $('#dockZone').classList.remove('hot');
     pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set(key, pos);
-    if (DOCKABLE.includes(w.id) && pos.y < DOCK_SNAP) dockAt(w.id, pos.x + w.offsetWidth / 2); else { const wb = w.querySelector('.wb'); if (wb && w.classList.contains('moved')) wb.style.maxHeight = ''; } });
+    if (DOCKABLE.includes(w.id) && pos.x < DOCK_SNAP) dockAt(w.id, pos.y + w.offsetHeight / 2); else { const wb = w.querySelector('.wb'); if (wb && w.classList.contains('moved')) wb.style.maxHeight = ''; } });
   window.addEventListener('resize', place);
   fold();
   place.moved = () => pos.x != null || DOCK.includes(w.id); PLACES.push(place);
