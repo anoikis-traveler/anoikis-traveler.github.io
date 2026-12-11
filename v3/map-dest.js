@@ -68,14 +68,14 @@ function overviewOwnerOfLink(id){
   for (const [o, m] of overview.maps) if (m && m.links && m.links[id]) return o;
   return '';
 }
-async function openMapThen(owner, ready, act){
-  toast('Opening the map to make the change…');
+async function openMapThen(owner, ready, act, needEdit = true){
+  toast(needEdit ? 'Opening the map to make the change…' : 'Opening the map…');
   overviewChoice = 'single'; slot.mapOwner = owner; saveCfg(); sel = null; lastSelKey = '';
   await connectShared(); renderAll(); center();
   const t0 = Date.now();
   while (Date.now() - t0 < 30e3){
     if (!overview && $('#syncState').classList.contains('on') && ready()){
-      if (!canEdit()){ toast('Not deleted: read only. The owner of this map has not given this character the right to edit it.', true); return; }
+      if (needEdit && !canEdit()){ toast('Not deleted: read only. The owner of this map has not given this character the right to edit it.', true); return; }
       act(); return;
     }
     await new Promise(r => setTimeout(r, 400));
@@ -107,10 +107,20 @@ function linkMenu(id, x, y){
     const b = ev.target.closest('button'); if (!b || b.disabled) return;
     closeNodeMenu();
     if (b.hasAttribute('data-del')){ if (!canEdit() && overview && owner) openMapThen(owner, () => !!map.links[id], () => deleteLink(id)).catch(e => toast(e.message, true)); else deleteLink(id); }
-    else if (overview){ toast('Details open on the map itself: click “Single map”.'); }
-    else select('link', id);
+    else if (overview && owner) openMapThen(owner, () => !!map.links[id], () => showLinkDetails(id), false).catch(e => toast(e.message, true));
+    else if (overview) toast('Details open on the map itself: click “Single map”.');
+    else showLinkDetails(id);
   });
   m.querySelector('button')?.focus();
+}
+/* Fiche d'une connexion : la sélectionne et ouvre la fenêtre « Selected system » du dock (fermée par défaut, la fiche y est dessinée) */
+function showLinkDetails(id){
+  if (!map.links[id]) return;
+  select('link', id);
+  setTimeout(() => {
+    const b = document.querySelector('#toolMenu [data-window="selection"], #dockSupport [data-window="selection"]');
+    if (b && !b.disabled && b.getAttribute('aria-expanded') !== 'true') b.click();
+  }, 0);
 }let nodeMenuEl = null, nodeMenuSeq = 0;
 function closeNodeMenu(){ if (nodeMenuEl){ nodeMenuEl.remove(); nodeMenuEl = null; } }
 function nodeMenu(id, x, y, name){

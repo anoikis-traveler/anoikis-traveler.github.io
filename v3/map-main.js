@@ -141,7 +141,7 @@ window.addEventListener('storage', e => {
     let g = ev.target.closest && ev.target.closest('.vnode');
     if (!g && document.elementsFromPoint) g = document.elementsFromPoint(ev.clientX, ev.clientY).map(x => x.closest && x.closest('.vnode')).find(Boolean) || null;
     const linkId = !g && ev.target.dataset && ev.target.dataset.link;
-    if (linkId){ select('link', linkId); return; }
+    if (linkId){ showLinkDetails(linkId); return; }
     vd = { sx:ev.clientX, sy:ev.clientY, yaw:vcam.yaw, pitch:vcam.pitch, px:vcam.px, py:vcam.py, pan:ev.shiftKey, multi:ev.ctrlKey || ev.shiftKey || ev.metaKey, node:g ? g.dataset.node : null, moved:false };
     vs.classList.add('panning'); try{ vs.setPointerCapture(ev.pointerId); }catch(e){}
   });
@@ -165,7 +165,7 @@ window.addEventListener('storage', e => {
 const svg = $('#map');
 svg.addEventListener('pointerdown', ev => {
   if (drag || ev.button === 2) return;   // bouton droit : laissé au menu (contextmenu)
-  if (ev.target.dataset && ev.target.dataset.link){ select('link', ev.target.dataset.link); return; }
+  if (ev.target.dataset && ev.target.dataset.link){ showLinkDetails(ev.target.dataset.link); return; }
   drag = { pan:true, sx:ev.clientX, sy:ev.clientY, ox:view.x, oy:view.y, moved:false };
   svg.classList.add('panning'); try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
 });
