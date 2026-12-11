@@ -198,7 +198,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Fenêtres flottantes de la carte (`.fw`, `floatW(el, clé)`) : déplaçables par l'en-tête, repliables, position gardée.
   **Tout est en fenêtres sur la carte** (3.0.49) : Character `#pilotW` (connexion, partage, état), View `#viewW` (sauts, centrage, cases), destination `#dCard` (`roam.pilotW/viewW/destW`).
   Le panneau de gauche ne garde que la publicité (caché sans elle, `:has()`). Fenêtres pas encore déplacées : empilées par `stackW()` (`STACKS` : à gauche Character, View, couleurs, kills ;
-  à droite Fleet, destination), sous la barre d'outils, raccourcies pour s'arrêter au-dessus de la légende (contenu qui défile), relancé par un `ResizeObserver`. Liste de la fleet = widget `#fleetW` (`roam.fleetW`, en haut à droite,
+  à droite destination puis Fleet), sous la barre d'outils, raccourcies pour s'arrêter au-dessus de la légende (contenu qui défile), relancé par un `ResizeObserver`. Liste de la fleet = widget `#fleetW` (`roam.fleetW`, en haut à droite,
   condensée : région dans l'infobulle du système, défile au-delà de 42vh), plus dans le panneau de gauche.
   Chaque système de la liste se replie (bouton ▸/▾ `.gt`, `GRP_MIN` gardé dans `roam.grpMin`), le nombre de persos de la fleet reste affiché. Un membre (mode `shared`) voit la même liste que le FC.
   Légende (`#legend`, `roam.legW`) et widget de route (`#route`, `roam.routeW`, poignée = sa ligne d'en-tête `.rh`, garde son propre repli `roam.rtMin`) aussi ;

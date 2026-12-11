@@ -395,7 +395,7 @@ function routeUI(){
   placeLegend();
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
-const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW'] }, { side:'right', ids:['fleetW', 'dCard'] }];
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW'] }, { side:'right', ids:['dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   for (const s of STACKS){ let y = top;
