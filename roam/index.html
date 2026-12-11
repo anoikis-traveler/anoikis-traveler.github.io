@@ -143,10 +143,10 @@ details p{margin:6px 0}
       <div class="row"><button id="bClear" type="button">Clear the trails</button></div>
     </section>
     <section class="card" id="dCard" hidden>
-      <h2>Fleet destination</h2>
+      <h2 id="dHead">Fleet destination</h2>
       <div id="dCur"></div>
       <div id="dBoss">
-        <label for="dIn">Fleet commander: system (or click it on the map)</label>
+        <label for="dIn" id="dLab">Fleet commander: system (or click it on the map)</label>
         <input id="dIn" list="dList" autocomplete="off" placeholder="e.g. Tama">
         <datalist id="dList"></datalist>
         <div class="row"><button id="dSet" class="primary" type="button">Set destination for the fleet</button><button id="dClr" type="button">Clear</button></div>
@@ -179,9 +179,9 @@ details p{margin:6px 0}
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=42"></script>
+<script src="/v3/i18n.js?v=43"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=9"></script>
+<script src="roam.js?v=10"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

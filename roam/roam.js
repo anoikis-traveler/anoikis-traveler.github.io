@@ -224,7 +224,12 @@ async function wpSend(tok, sysId){
   if (!tok || !scopesOf(tok).includes(WP_SCOPE)){ destMsg = 'This character has not given the permission to set destinations yet.'; destBad = true; return false; }
   const r = await esi(`/ui/autopilot/waypoint/?add_to_beginning=false&clear_other_waypoints=true&destination_id=${sysId}`, tok, { method:'POST' });
   const ok = r.status === 204 || r.status === 200;
-  destMsg = ok ? 'Destination set in game: ' + nmS : 'EVE refused the destination (is the character online?)'; destBad = !ok;
+  destMsg = ok ? 'Destination set in game: ' + nmS
+    : r.status === 401 || r.status === 403 ? 'EVE refused the destination: log in again with EVE and accept the permission to set destinations.'
+    : r.status === 0 ? 'EVE could not be reached: check your connection.'
+    : r.status === 420 ? 'Too many errors with EVE: wait a minute.'
+    : `EVE refused the destination (error ${r.status}): is the character logged in to the game?`;
+  destBad = !ok;
   try{ if (window.atVoice) window.atVoice(ok ? 'sent' : 'fail', nmS); }catch(e){}
   return ok;
 }
@@ -262,11 +267,13 @@ async function destSet(sysIdx){
     setDestLocal(null); destMsg = 'Fleet destination cleared.'; destBad = false; return;
   }
   const sysId = IDS[sysIdx]; let shared = false;
-  try{ const r = await lv(me, 'roamDest', { sys:sysId }); shared = true; setDestLocal(r.dest); }catch(e){ setDestLocal({ sys:sysId, t:Date.now() }); }
+  // sans fleet partagée (pas boss, partage coupé, serveur sans ce service) : seulement dans le jeu du perso choisi
+  if (mode === 'fleet' && cfg.share){ try{ const r = await lv(me, 'roamDest', { sys:sysId }); shared = true; setDestLocal(r.dest); }catch(e){} }
+  if (!shared) setDestLocal({ sys:sysId, t:Date.now() });
   destDone[me.charId] = DEST && DEST.t; store.set('roam.destDone', destDone);
   const ok = await wpSend(me, sysId);
-  if (!shared){ destMsg = (ok ? 'Destination set in your game only: ' : 'Destination not sent: ') + 'fleet sharing is off or the map server does not offer it.'; destBad = true; }
-  else if (ok) destMsg = 'Sent to the fleet: ' + NAMES[sysIdx];
+  if (ok && shared) destMsg = 'Sent to the fleet: ' + NAMES[sysIdx];
+  else if (ok && mode === 'fleet'){ destMsg = 'Destination set in your game only: fleet sharing is off or the map server does not offer it yet.'; destBad = true; }
   needList = true;
 }
 /* trajet par les portes (le plus court) d'un système à un autre, pour le dessin et le nombre de sauts */
@@ -282,12 +289,16 @@ function gatePath(a, z){
 function destFrom(){ const m = mode === 'shared' ? (M.get(Number(cfg.who)) || M.get(bossId)) : M.get(bossId) || M.get(Number(cfg.who)); return m ? m.sys : null; }
 function destUI(){
   const card = $('#dCard'); if (!card) return;
-  const show = mode === 'fleet' || mode === 'shared' || mode === 'sample'; card.hidden = !show; if (!show) return;
-  $('#dBoss').hidden = !(mode === 'fleet' || mode === 'sample');
+  const show = mode !== 'none'; card.hidden = !show; if (!show) return;
+  const own = mode === 'chars';                                  // pas de fleet partagée : la destination va seulement dans le jeu du perso choisi
+  $('#dBoss').hidden = mode === 'shared';
+  $('#dHead').textContent = own ? 'Destination' : 'Fleet destination';
+  $('#dLab').textContent = own ? 'System (or click it on the map)' : 'Fleet commander: system (or click it on the map)';
+  $('#dSet').textContent = own ? 'Set destination in my game' : 'Set destination for the fleet';
   $('#dFol').hidden = mode !== 'shared';
   if ($('#dMode').value !== cfg.destMode) $('#dMode').value = cfg.destMode;
   const p = DEST ? gatePath(destFrom(), DEST.sys) : null;
-  $('#dCur').innerHTML = DEST ? `<span>Fleet destination:</span> <b data-noi18n>${esc(NAMES[DEST.sys])}</b> <span class="sec ${secClass(DEST.sys)}">${secTxt(DEST.sys)}</span>` + (p ? ` <span class="jd">${p.length - 1} j</span>` : '') : '<span class="dim">No fleet destination.</span>';
+  $('#dCur').innerHTML = DEST ? `<span>${own ? 'Destination:' : 'Fleet destination:'}</span> <b data-noi18n>${esc(NAMES[DEST.sys])}</b> <span class="sec ${secClass(DEST.sys)}">${secTxt(DEST.sys)}</span>` + (p ? ` <span class="jd">${p.length - 1} j</span>` : '') : (own ? '' : '<span class="dim">No fleet destination.</span>');
   const t = tokOf(cfg.who), noWp = mode !== 'sample' && t && !scopesOf(t).includes(WP_SCOPE);
   $('#dPerm').hidden = !noWp;
   $('#dMsg').innerHTML = destMsg ? `<span class="${destBad ? 'warn' : 'ok'}">${esc(destMsg)}</span>` : '';
@@ -728,7 +739,10 @@ function wire(){
   $('#kills').addEventListener('mouseover', e => { const a = e.target.closest('.lk'); hover = a ? Number(a.dataset.sys) : null; });
   $('#kills').addEventListener('mouseleave', () => { hover = null; });
   const dl = $('#dList'); dl.innerHTML = KSPACE.map(i => NAMES[i]).sort().map(n => `<option value="${esc(n)}">`).join('');
-  const pickDest = () => { const i = BYNAME.get($('#dIn').value.trim().toLowerCase()); if (i == null){ destMsg = 'Unknown system.'; destBad = true; destUI(); return null; } return i; };
+  const SORTED = KSPACE.slice().sort((a, b) => NAMES[a].localeCompare(NAMES[b]));
+  const pickDest = () => { const q = $('#dIn').value.trim().toLowerCase(); let i = BYNAME.get(q);
+    if (i == null && q){ i = SORTED.find(k => NAMES[k].toLowerCase().startsWith(q)); if (i == null) i = SORTED.find(k => NAMES[k].toLowerCase().includes(q)); if (i != null) $('#dIn').value = NAMES[i]; }
+    if (i == null){ destMsg = 'Unknown system.'; destBad = true; destUI(); return null; } return i; };
   $('#dSet').onclick = () => { const i = pickDest(); if (i == null) return; if (mode === 'sample'){ setDestLocal({ sys:IDS[i], t:Date.now() }); destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; } destSet(i).then(destUI); };
   $('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dSet').click(); });
   $('#dClr').onclick = () => { if (mode === 'sample'){ setDestLocal(null); destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
