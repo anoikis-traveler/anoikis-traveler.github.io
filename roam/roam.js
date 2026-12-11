@@ -567,6 +567,12 @@ async function pollEve(){
   const me = await fresh(tokOf(cfg.who) || all[0] || null);
   if (!me){ mode = 'none'; why = all.length ? 'The EVE login of this character has expired: log in again.' : ''; M.clear(); return 15000; }
   if (cfg.who !== String(me.charId)){ cfg.who = String(me.charId); saveCfg(); }
+  // en même temps : la position de mes persos lue directement chez EVE (sans attendre le serveur ni la page du boss)
+  const locP = Promise.all(all.slice(0, 12).map(async t0 => {
+    const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) return null;
+    const v = await readLoc(t).catch(() => null); return v ? { t, v } : null;
+  })).then(l => l.filter(Boolean));
+  if (mode === 'chars') locP.then(l => { if (mode === 'chars' && l.length){ applyMembers(charRows(l)); render(); } });   // sans fleet partagée : affichées dès qu'EVE répond, sans attendre le serveur
   // 1. la fleet du perso (ESI : cache 60 s)
   if (scopesOf(me).includes(FLEET_SCOPE)){
     if (Date.now() - fleetAt > 55000 || !fleetId){
@@ -579,7 +585,9 @@ async function pollEve(){
       if (r.status === 200 && r.data){
         mode = 'fleet'; why = '';
         names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]).then(() => { needList = true; });   // les positions d'abord, les noms ensuite
-        applyMembers(r.data.map(x => ({ id:x.character_id, sysId:x.solar_system_id, ship:x.ship_type_id, station:x.station_id || x.structure_id || null, role:x.role })));
+        // mes persos : leur position lue directement (la position dans les données de fleet d'EVE peut avoir jusqu'à ~30 s de retard)
+        const mine = new Map((await locP).map(o => [o.t.charId, o.v]));
+        applyMembers(r.data.map(x => { const v = mine.get(x.character_id); return { id:x.character_id, sysId:v ? v.sys : x.solar_system_id, ship:x.ship_type_id, station:v ? v.station : (x.station_id || x.structure_id || null), role:x.role }; }));
         sharePublish(me).then(() => { if (!destAsked && shareOk){ destAsked = true; shareRead(me).then(d => { if (d && d.dest) setDestLocal(d.dest); }); } });
         return nextRead(r.exp, 5000);
       }
@@ -588,12 +596,6 @@ async function pollEve(){
     why = fleetId ? 'notboss' : 'nofleet';
   } else why = 'noscope';
   // 2. la fleet partagée par son boss sur le serveur de la carte (on en est membre)
-  // en même temps : la position de mes persos lue directement chez EVE (sans attendre le serveur ni la page du boss)
-  const locP = Promise.all(all.slice(0, 12).map(async t0 => {
-    const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) return null;
-    const v = await readLoc(t).catch(() => null); return v ? { t, v } : null;
-  })).then(l => l.filter(Boolean));
-  if (mode === 'chars') locP.then(l => { if (mode === 'chars' && l.length){ applyMembers(charRows(l)); render(); } });   // sans fleet partagée : affichées dès qu'EVE répond, sans attendre le serveur
   const sh = await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
   const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
   if (mode === 'shared' && !inIt){
