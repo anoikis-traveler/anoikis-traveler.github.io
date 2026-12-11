@@ -287,6 +287,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 11/12/2026 : `test` fusionnée dans `main` (un saut par jump bridge n'est plus enregistré comme un trou de ver) (3.0.27). Rien en attente.
 
-- 11/12/2026 : sur `test` : vert / orange / rouge réservés à la sécurité des liaisons et des sorties WH (3.0.28), sorties de Thera / Turnur aussi, EOL qui clignote (3.0.29).
+- 11/12/2026 : `test` fusionnée dans `main` (vert / orange / rouge réservés à la sécurité des liaisons et des sorties WH, Thera / Turnur compris, EOL qui clignote) (3.0.29). Rien en attente.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
