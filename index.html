@@ -12,6 +12,7 @@
   else if (/^ad/.test(st)) location.replace('admin/' + location.search);             // the site owner's map list
   else if (/^ml/.test(st)) location.replace('mail/' + location.search);              // EVE mail
   else if (/^p3/.test(st)) location.replace('v3/pi-planner/' + location.search);     // PI planner
+  else if (/^rm/.test(st)) location.replace('roam/' + location.search);              // Fleet roam tracker
   else if (/^(m3|rv|rg)/.test(st)) location.replace('v3/' + location.search);        // the map
   else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v3/?demo'); // the map's demo
   else if ((location.search && !(q.has('lang') && [...q.keys()].length === 1)) || /^#(config|a)=/.test(location.hash)) location.replace('v3/' + location.search + location.hash);

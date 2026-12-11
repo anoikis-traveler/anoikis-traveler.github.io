@@ -1,0 +1,464 @@
+/* Anoikis Traveler · Fleet roam tracker (/roam/)
+   Carte 3D en direct d'une fleet en roaming :
+   - le chef de fleet (fleet boss) lit ESI /fleets/{id}/members/ (actualisé par EVE toutes les 5 s) : système, vaisseau, rôle de chaque membre ;
+     ESI ne donne la liste des membres qu'au chef de fleet ; sinon, la page montre les persos connectés sur le site (/characters/{id}/location/) ;
+   - autour de la fleet (ou d'un membre), les systèmes à N sauts par les portes (réglable), en 3D avec la vraie position des systèmes
+     (galaxy-data.js, SDE de CCP) ; rotation, zoom, déplacement à la souris ;
+   - traces des déplacements (gardées 3 h dans ce navigateur), kills et sauts de la dernière heure (ESI, actualisés toutes les 10 min).
+   Les jetons EVE sont ceux de la carte v3 (localStorage whmap.tok.<id>) ; connexion : state "rm" (la racine du site renvoie ici).
+   ?sample : une fleet d'exemple qui se déplace, sans connexion. */
+(function(){
+'use strict';
+const G = window.ANOIKIS_GALAXY;
+const ESI = 'https://esi.evetech.net/latest', SSO = 'https://login.eveonline.com/v2/oauth';
+const MAP_SCOPES = ['esi-location.read_location.v1', 'esi-location.read_online.v1', 'esi-location.read_ship_type.v1'];
+const FLEET_SCOPE = 'esi-fleets.read_fleet.v1';
+const SAMPLE = new URLSearchParams(location.search).has('sample');
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+                set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true }, store.get('roam.cfg', {}));
+const saveCfg = () => store.set('roam.cfg', cfg);
+let toastT = 0;
+function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
+
+/* ---------- New Eden : systèmes et portes ---------- */
+const N = G.id.length, IDS = G.id, NAMES = G.n.split('|'), SEC = G.sec, REG = G.r, REGN = G.regions, VEX = 1.5;
+const IDX = new Map(); for (let i = 0; i < N; i++) IDX.set(IDS[i], i);
+const ADJ = Array.from({ length:N }, () => []);
+for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; ADJ[a].push(b); ADJ[b].push(a); }
+const isWh = i => !!REGN[REG[i]][3];
+const regName = i => REGN[REG[i]][0];
+const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
+const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
+const secTxt = i => isWh(i) ? 'WH' : secRound(SEC[i]).toFixed(1).replace('-0.0', '0.0');
+const colorOf = i => { if (isWh(i)) return '#7c74e8'; if (regName(i) === 'Pochven') return '#d65a9a'; const s = secRound(SEC[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))]; };
+const secClass = i => isWh(i) ? 'wh' : SEC[i] >= 0.45 ? 'hs' : SEC[i] > 0 ? 'ls' : 'ns';
+/* systèmes à n sauts au plus des départs (Map index → sauts) */
+function ball(starts, n){
+  const dist = new Map(); let fr = [];
+  for (const s of starts) if (s != null && !dist.has(s)){ dist.set(s, 0); fr.push(s); }
+  for (let d = 1; d <= n && fr.length; d++){ const nx = []; for (const a of fr) for (const b of ADJ[a]) if (!dist.has(b)){ dist.set(b, d); nx.push(b); } fr = nx; }
+  return dist;
+}
+
+/* ---------- Connexion EVE (jetons partagés avec la carte v3) ---------- */
+const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }catch(e){ return {}; } };
+const scopesOf = t => { const s = jwt((t && t.access_token) || '').scp || []; return Array.isArray(s) ? s : [s]; };
+let CID = null;
+async function clientId(){ if (CID) return CID; try{ const r = await fetch('/site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); CID = j.clientId; } }catch(e){} return CID; }
+const chars = () => { const o = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId) o.push(t); } } }catch(e){} return o.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); };
+const tokOf = id => id ? store.get('whmap.tok.' + id, null) : null;
+async function fresh(t){
+  if (!t) return null;
+  t = tokOf(t.charId) || t;                                    // la carte a peut-être déjà renouvelé ce jeton
+  if (Date.now() < (t.exp || 0) - 60000) return t;
+  const cid = await clientId(); if (!cid || !t.refresh_token) return null;
+  try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'refresh_token', refresh_token:t.refresh_token, client_id:cid }) });
+    if (!r.ok) return null; const j = await r.json(), c = jwt(j.access_token), n = { ...t, access_token:j.access_token, refresh_token:j.refresh_token || t.refresh_token, exp:(c.exp || 0) * 1000 };
+    store.set('whmap.tok.' + t.charId, n); return n; }catch(e){ return null; }
+}
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function login(t){
+  const cid = await clientId(); if (!cid){ toast('No EVE application set for the site', true); return; }
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = 'rm' + b64(crypto.getRandomValues(new Uint8Array(12)));          // "rm" : la racine du site renvoie la réponse ici
+  sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state }));
+  const scope = [...new Set([...(t ? scopesOf(t) : []), ...MAP_SCOPES, FLEET_SCOPE])].join(' ');
+  const url = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:location.origin + '/', client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
+  location.href = url;
+}
+async function callback(){
+  const q = new URLSearchParams(location.search); if (!q.has('code') && !q.has('error')) return;
+  history.replaceState(null, '', location.pathname);
+  if (q.has('error')){
+    const d = q.get('error_description') || q.get('error');
+    toast(/scope/i.test(d) ? 'The site\'s EVE application does not offer the fleet permission yet.' : 'EVE refused the login: ' + d, true); return;
+  }
+  const saved = JSON.parse(sessionStorage.getItem('roam.pkce') || 'null'); sessionStorage.removeItem('roam.pkce');
+  if (!saved || saved.state !== q.get('state')) return;
+  try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'authorization_code', code:q.get('code'), client_id:await clientId(), code_verifier:saved.verifier }) });
+    if (!r.ok) throw new Error(); const j = await r.json(), c = jwt(j.access_token), id = Number(String(c.sub || '').split(':').pop());
+    const old = tokOf(id) || {};
+    store.set('whmap.tok.' + id, { ...old, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000, charId:id, charName:c.name || old.charName || '' });
+    cfg.who = String(id); saveCfg(); toast('Logged in: ' + (c.name || id));
+  }catch(e){ toast('EVE refused the login', true); }
+}
+
+/* ---------- ESI ---------- */
+let esiWait = 0;
+async function esi(path, tok, opt){
+  opt = opt || {};
+  if (Date.now() < esiWait) return { status:420 };
+  const h = {}; if (tok) h.Authorization = 'Bearer ' + tok.access_token; if (opt.body) h['Content-Type'] = 'application/json';
+  try{
+    const r = await fetch(ESI + path, { method:opt.method || 'GET', headers:h, body:opt.body ? JSON.stringify(opt.body) : undefined });
+    const rem = Number(r.headers.get('x-esi-error-limit-remain'));
+    if (r.status === 420 || (r.headers.has('x-esi-error-limit-remain') && rem < 15)) esiWait = Date.now() + 1000 * (Number(r.headers.get('x-esi-error-limit-reset')) || 60);
+    return { status:r.status, data:r.ok ? await r.json() : null };
+  }catch(e){ return { status:0 }; }
+}
+const NAMEC = store.get('roam.names', {});
+async function names(ids){
+  const need = [...new Set(ids.filter(id => id && !NAMEC[id]))];
+  for (let k = 0; k < need.length; k += 900){
+    const part = need.slice(k, k + 900), r = await esi('/universe/names/', null, { method:'POST', body:part });
+    if (r.data) r.data.forEach(x => { NAMEC[x.id] = x.name; });
+    else for (const id of part){ const one = await esi('/universe/names/', null, { method:'POST', body:[id] }); NAMEC[id] = one.data && one.data[0] ? one.data[0].name : '#' + id; }
+  }
+  if (need.length){ const k = Object.keys(NAMEC); if (k.length > 4000) k.slice(0, k.length - 3000).forEach(x => delete NAMEC[x]); store.set('roam.names', NAMEC); }
+}
+const nm = id => NAMEC[id] || '…';
+
+/* kills et sauts de la dernière heure, par système (ESI, cache 1 h, relu toutes les 10 min) */
+const ACT = new Map(); let actAt = 0;
+async function loadActivity(){
+  if (Date.now() - actAt < 600000) return; actAt = Date.now();
+  const [k, j] = await Promise.all([esi('/universe/system_kills/'), esi('/universe/system_jumps/')]);
+  ACT.clear();
+  (k.data || []).forEach(x => ACT.set(x.system_id, { ship:x.ship_kills, pod:x.pod_kills, npc:x.npc_kills, jumps:0 }));
+  (j.data || []).forEach(x => { const a = ACT.get(x.system_id) || { ship:0, pod:0, npc:0, jumps:0 }; a.jumps = x.ship_jumps; ACT.set(x.system_id, a); });
+}
+
+/* ---------- La fleet ---------- */
+const M = new Map();                     // charId → membre { id, ship, sys (index), station, role, boss, from, moveT, trail:[[sysId, t]] }
+const TRAILS = store.get('roam.trail', {});
+const TRAIL_MAX = 30, TRAIL_AGE = 3 * 3600e3;
+let mode = SAMPLE ? 'sample' : 'none', bossId = null, fleetId = null, fleetAt = 0, lastOk = 0, why = '', nextAt = 0, timer = 0;
+function saveTrails(){
+  const now = Date.now();
+  for (const k of Object.keys(TRAILS)){ TRAILS[k] = TRAILS[k].filter(p => now - p[1] < TRAIL_AGE).slice(-TRAIL_MAX); if (!TRAILS[k].length) delete TRAILS[k]; }
+  store.set('roam.trail', TRAILS);
+}
+/* liste reçue : [{ id, sysId, ship, station, role }] ; garde les déplacements pour l'animation et les traces */
+function applyMembers(list){
+  const seen = new Set(), now = Date.now();
+  for (const x of list){
+    seen.add(x.id);
+    const sys = IDX.has(x.sysId) ? IDX.get(x.sysId) : null;
+    let m = M.get(x.id);
+    if (!m){ m = { id:x.id, sys, from:null, moveT:0 }; M.set(x.id, m); }
+    else if (m.sys !== sys && sys != null){ m.from = m.sys; m.moveT = performance.now(); }
+    Object.assign(m, { sys, sysId:x.sysId, ship:x.ship, station:x.station, role:x.role || '', boss:x.id === bossId });
+    if (sys != null){ const tr = TRAILS[x.id] || (TRAILS[x.id] = []); if (!tr.length || tr[tr.length - 1][0] !== x.sysId) tr.push([x.sysId, now]); }
+  }
+  for (const id of [...M.keys()]) if (!seen.has(id)) M.delete(id);
+  saveTrails(); lastOk = now;
+}
+
+const ROLE = { fleet_commander:['★', 'Fleet commander'], wing_commander:['◆', 'Wing commander'], squad_commander:['▲', 'Squad commander'], squad_member:['', 'Squad member'] };
+const ROLE_ORDER = ['fleet_commander', 'wing_commander', 'squad_commander', 'squad_member', ''];
+
+async function poll(){
+  clearTimeout(timer);
+  let delay = 5000;
+  try{
+    if (mode === 'sample'){ sampleStep(); delay = 5000; }
+    else delay = await pollEve();
+  }catch(e){ delay = 10000; }
+  render(); loadActivity().then(() => { needList = true; });
+  nextAt = Date.now() + delay; timer = setTimeout(poll, delay);
+}
+async function pollEve(){
+  const all = chars();
+  const me = await fresh(tokOf(cfg.who) || all[0] || null);
+  if (!me){ mode = 'none'; why = all.length ? 'The EVE login of this character has expired: log in again.' : ''; M.clear(); return 15000; }
+  if (cfg.who !== String(me.charId)){ cfg.who = String(me.charId); saveCfg(); }
+  // 1. la fleet du perso (ESI : cache 60 s)
+  if (scopesOf(me).includes(FLEET_SCOPE)){
+    if (Date.now() - fleetAt > 55000 || !fleetId){
+      const f = await esi(`/characters/${me.charId}/fleet/`, me); fleetAt = Date.now();
+      if (f.status === 200 && f.data){ fleetId = f.data.fleet_id; bossId = f.data.fleet_boss_id; }
+      else if (f.status === 404){ fleetId = null; bossId = null; }
+    }
+    if (fleetId && bossId === me.charId){
+      const r = await esi(`/fleets/${fleetId}/members/`, me);
+      if (r.status === 200 && r.data){
+        await names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]);
+        mode = 'fleet'; why = '';
+        applyMembers(r.data.map(x => ({ id:x.character_id, sysId:x.solar_system_id, ship:x.ship_type_id, station:x.station_id || x.structure_id || null, role:x.role })));
+        return 5000;
+      }
+      if (r.status === 404 || r.status === 403){ fleetAt = 0; }
+    }
+    why = fleetId ? 'notboss' : 'nofleet';
+  } else why = 'noscope';
+  // 2. sinon : les persos connectés sur ce navigateur
+  mode = 'chars';
+  const list = [];
+  for (const t0 of all.slice(0, 12)){
+    const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) continue;
+    const [loc, ship] = await Promise.all([esi(`/characters/${t.charId}/location/`, t), esi(`/characters/${t.charId}/ship/`, t)]);
+    if (!loc.data) continue;
+    NAMEC[t.charId] = t.charName;
+    list.push({ id:t.charId, sysId:loc.data.solar_system_id, ship:ship.data ? ship.data.ship_type_id : null, station:loc.data.station_id || loc.data.structure_id || null, role:'' });
+  }
+  bossId = null;
+  await names(list.map(x => x.ship));
+  applyMembers(list);
+  return 6000;
+}
+
+/* ---------- fleet d'exemple (?sample) ---------- */
+const SAMPLE_SHIPS = ['Sabre', 'Loki', 'Huginn', 'Svipul', 'Stiletto', 'Cynabal', 'Scimitar', 'Jackdaw', 'Confessor', 'Hecate', 'Vagabond', 'Loki'];
+let sampleBoss = null;
+function sampleStep(){
+  if (!M.size){
+    const start = IDX.get(30002813) ?? 0;                     // Tama
+    bossId = -1;
+    SAMPLE_SHIPS.forEach((s, k) => { NAMEC[-1 - k] = 'Sample pilot ' + (k + 1); NAMEC['s' + k] = s; });
+    applyMembers(SAMPLE_SHIPS.map((s, k) => ({ id:-1 - k, sysId:IDS[start], ship:'s' + k, role:k ? 'squad_member' : 'fleet_commander' })));
+    sampleBoss = start; return;
+  }
+  // le FC avance d'un saut une fois sur deux (sans revenir en arrière), les autres le suivent, avec un peu de retard ou un éclaireur devant
+  const b = M.get(-1); const prev = (TRAILS[-1] || []).map(p => p[0]);
+  if (Math.random() < 0.55){ const opts = ADJ[b.sys].filter(n => !isWh(n) && !prev.slice(-6).includes(IDS[n])); if (opts.length) sampleBoss = opts[Math.floor(Math.random() * opts.length)]; }
+  const path = (a, z) => { if (a === z) return a; const par = new Map([[a, -1]]); let fr = [a]; while (fr.length && !par.has(z)){ const nx = []; for (const x of fr) for (const y of ADJ[x]) if (!par.has(y)){ par.set(y, x); nx.push(y); } fr = nx; } let c = z; while (par.get(c) !== a && par.get(c) !== -1 && par.has(c)) c = par.get(c); return par.has(z) ? c : a; };
+  const list = [];
+  for (const m of M.values()){
+    let s = m.sys;
+    if (m.id === -1) s = sampleBoss;
+    else if (m.id === -2 && Math.random() < 0.5){ const o = ADJ[sampleBoss]; s = o[Math.floor(Math.random() * o.length)]; }   // l'éclaireur
+    else if (s !== sampleBoss && Math.random() < 0.75) s = path(s, sampleBoss);
+    list.push({ id:m.id, sysId:IDS[s], ship:m.ship, role:m.role });
+  }
+  applyMembers(list);
+}
+
+/* ---------- Ce qu'on montre ---------- */
+let VIS = new Map(), ANCHOR = [], FROM_BOSS = new Map(), needList = true, selSys = null, hover = null;
+function anchorMembers(){
+  const ms = [...M.values()].filter(m => m.sys != null);
+  if (cfg.around === 'me'){ const id = mode === 'fleet' || mode === 'sample' ? bossId : Number(cfg.who); const m = M.get(id); return m && m.sys != null ? [m] : ms.slice(0, 1); }
+  if (/^m:/.test(cfg.around)){ const m = M.get(Number(cfg.around.slice(2))); if (m && m.sys != null) return [m]; }
+  return ms;
+}
+let lastKey = '';
+function render(){
+  const am = anchorMembers();
+  ANCHOR = [...new Set(am.map(m => m.sys))];
+  VIS = ball(ANCHOR, cfg.jumps);
+  const ref = (M.get(bossId) || M.get(Number(cfg.who)) || am[0] || {}).sys;
+  FROM_BOSS = ref != null ? ball([ref], 60) : new Map();
+  const key = [...VIS.keys()].sort((a, b) => a - b).join(',');
+  if (key !== lastKey){ lastKey = key; if (cfg.follow) fit(false); }
+  needList = true;
+}
+
+/* ---------- Liste à gauche ---------- */
+function status(){
+  const st = $('#st'), n = M.size;
+  let h = '';
+  if (mode === 'sample') h = '<b class="warn">Sample fleet: not real pilots.</b> <a href="./">Track my fleet</a>';
+  else if (mode === 'fleet') h = `<span class="ok">● Live fleet</span> <span>Fleet boss:</span> <b data-noi18n>${esc(nm(bossId))}</b>`;
+  else if (mode === 'chars') h = '<span class="ok">● Live</span> <span>Your characters logged in on this site</span>';
+  else h = chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
+  const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
+  if (mode === 'chars' && W[why]) h += `<br><span class="warn">${W[why]}</span>`;
+  else if (mode === 'none' && why) h += `<br><span class="warn">${why}</span>`;
+  $('#st').innerHTML = h;
+  const ago = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null, nx = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
+  $('#tick').innerHTML = lastOk ? `<span>Updated ${ago} s ago</span> · <span>next in ${nx} s</span>` : '';
+}
+function list(){
+  needList = false;
+  const groups = new Map();
+  for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
+  const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
+  $('#cnt').textContent = M.size ? `(${M.size})` : '';
+  const roleOf = m => ROLE[m.role] || ['', ''];
+  $('#list').innerHTML = M.size ? order.map(k => {
+    const ms = groups.get(k).sort((a, b) => (b.boss - a.boss) || ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || nm(a.id).localeCompare(nm(b.id)));
+    const a = k >= 0 ? ACT.get(IDS[k]) : null, d = FROM_BOSS.get(k);
+    const head = k < 0 ? '<span class="dim">Unknown system</span>' :
+      `<b class="sn" data-noi18n>${esc(NAMES[k])}</b> <span class="sec ${secClass(k)}">${secTxt(k)}</span> <span class="dim" data-noi18n>${esc(regName(k))}</span>` +
+      (d ? ` <span class="jd">${d} j</span>` : '') + (VIS.has(k) ? '' : ' <span class="dim">· out of range</span>') +
+      (a && (a.ship || a.pod) ? ` <span class="kill" title="Ship and pod kills in the last hour">✖ ${a.ship + a.pod}</span>` : '');
+    return `<div class="grp${k === selSys ? ' on' : ''}" data-sys="${k}"><div class="gh">${head}<span class="gc">${ms.length}</span></div>` +
+      ms.map(m => `<div class="mem" data-id="${m.id}" title="Centre the map on this pilot"><span class="ro" title="${esc(roleOf(m)[1])}">${m.boss ? '<i class="boss">★</i>' : roleOf(m)[0]}</span><span class="pn" data-noi18n>${esc(nm(m.id))}</span><span class="sh" data-noi18n>${esc(m.ship ? nm(m.ship) : '')}</span>${m.station ? '<span class="dk" title="Docked">⌂</span>' : ''}</div>`).join('') + '</div>';
+  }).join('') : '<p class="dim">No pilot yet.</p>';
+  // « Centrer sur »
+  const sel = $('#around'), cur = cfg.around;
+  const opts = [['fleet', 'Whole fleet'], ['me', mode === 'chars' ? 'The character chosen above' : 'Fleet boss']]
+    .concat([...M.values()].sort((a, b) => nm(a.id).localeCompare(nm(b.id))).map(m => ['m:' + m.id, nm(m.id)]));
+  const html = opts.map(([v, t], k) => `<option value="${esc(v)}"${k > 1 ? ' data-noi18n' : ''}>${esc(t)}</option>`).join('');
+  if (sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
+  sel.value = opts.some(o => o[0] === cur) ? cur : 'fleet';
+}
+function whoList(){
+  const cs = chars(), sel = $('#who');
+  sel.innerHTML = cs.length ? cs.map(t => `<option value="${t.charId}" data-noi18n>${esc(t.charName)}${scopesOf(t).includes(FLEET_SCOPE) ? '' : ' ⚠'}</option>`).join('') : '<option value="">(no character)</option>';
+  if (cs.some(t => String(t.charId) === cfg.who)) sel.value = cfg.who; else if (cs.length) cfg.who = String(cs[0].charId);
+  const t = tokOf(cfg.who);
+  $('#btnLogin').textContent = !cs.length ? 'Log in with EVE' : t && !scopesOf(t).includes(FLEET_SCOPE) ? 'Give the fleet permission' : 'Add a character';
+  $('#perm').hidden = !(t && !scopesOf(t).includes(FLEET_SCOPE));
+}
+
+/* ---------- 3D ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const cam = { yaw:0.35, pitch:0.95, cx:0, cy:0, cz:0, s:0.05, tcx:0, tcy:0, tcz:0, ts:0.05, zoom:1, px:0, py:0 };
+function size(){ const r = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+function fit(instant){
+  const pts = [...VIS.keys()]; if (!pts.length) return;
+  let x = 0, y = 0, z = 0; for (const i of pts){ x += G.x[i]; y += G.h[i] * VEX; z += G.y[i]; }
+  x /= pts.length; y /= pts.length; z /= pts.length;
+  // échelle : l'étendue des systèmes vue sous l'angle actuel de la caméra (sans perspective) remplit l'écran, marges comprises
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  let ex = 0, ey = 0;
+  for (const i of pts){ const dx = G.x[i] - x, up = G.h[i] * VEX - y, dz = G.y[i] - z, z1 = dx * sy + dz * cy;
+    ex = Math.max(ex, Math.abs(dx * cy - dz * sy)); ey = Math.max(ey, Math.abs(z1 * sp - up * cp)); }
+  const ts = Math.min((W / 2 - 50) / Math.max(ex, 12), (H / 2 - 60) / Math.max(ey, 12));
+  Object.assign(cam, { tcx:x, tcy:y, tcz:z, ts:Math.max(0.0005, ts * 0.92) });
+  if (instant){ Object.assign(cam, { cx:x, cy:y, cz:z, s:cam.ts }); }
+}
+/* monde : x à droite, y (données) vers le bas de la vue de dessus, h vers le haut ; pitch = π/2 : vue de dessus comme la galaxie */
+function proj(i){
+  const dx = G.x[i] - cam.cx, up = G.h[i] * VEX - cam.cy, dz = G.y[i] - cam.cz;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy;
+  const sx = x1, syv = z1 * sp - up * cp, d = z1 * cp + up * sp;
+  const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), f = D / Math.max(D * 0.25, D - d * s);
+  return { x:W / 2 + cam.px + sx * s * f, y:H / 2 + cam.py + syv * s * f, f, d };
+}
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+let P = new Map();
+function frame(now){
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  const k = 0.12; cam.cx += (cam.tcx - cam.cx) * k; cam.cy += (cam.tcy - cam.cy) * k; cam.cz += (cam.tcz - cam.cz) * k; cam.s += (cam.ts - cam.s) * k;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+  P = new Map(); const pp = i => { let p = P.get(i); if (!p){ p = proj(i); P.set(i, p); } return p; };
+  const vis = [...VIS.keys()];
+  // portes
+  ctx.lineWidth = 1;
+  for (const a of vis) for (const b of ADJ[a]) if (b > a && VIS.has(b)){
+    const pa = pp(a), pb = pp(b), edge = Math.max(VIS.get(a), VIS.get(b)) === cfg.jumps;
+    ctx.strokeStyle = regName(a) !== regName(b) ? 'rgba(190,140,255,.35)' : 'rgba(140,170,220,' + (edge ? .18 : .32) + ')';
+    ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+  }
+  // portes vers l'extérieur (amorces)
+  ctx.strokeStyle = 'rgba(140,170,220,.12)';
+  for (const a of vis) if (VIS.get(a) === cfg.jumps) for (const b of ADJ[a]) if (!VIS.has(b)){ const pa = pp(a), pb = pp(b); ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pa.x + (pb.x - pa.x) * 0.25, pa.y + (pb.y - pa.y) * 0.25); ctx.stroke(); }
+  // traces
+  if (cfg.trails) for (const m of M.values()){
+    const tr = (TRAILS[m.id] || []).map(p => IDX.get(p[0])).filter(i => i != null); if (tr.length < 2) continue;
+    ctx.strokeStyle = m.boss ? 'rgba(242,167,75,.85)' : 'rgba(242,167,75,.28)'; ctx.lineWidth = m.boss ? 2.5 : 1.5; ctx.setLineDash(m.boss ? [] : [4, 4]);
+    ctx.beginPath(); tr.forEach((i, n) => { const p = pp(i); n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // systèmes, du plus loin au plus près
+  const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
+  const ids = [...new Set([...vis, ...occ.keys()])].sort((a, b) => pp(a).d - pp(b).d);
+  const t = now / 1000;
+  ctx.textAlign = 'center';
+  for (const i of ids){
+    const p = pp(i), r = Math.max(2, 3.6 * p.f), inVis = VIS.has(i);
+    if (cfg.kills){ const a = ACT.get(IDS[i]); if (a && a.ship + a.pod > 0){ const rr = r + 4 + 3 * Math.log2(1 + a.ship + a.pod) + 1.5 * Math.sin(t * 3); ctx.fillStyle = 'rgba(239,70,70,.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, 7); ctx.fill(); } }
+    ctx.globalAlpha = inVis ? 1 : 0.45;
+    ctx.fillStyle = colorOf(i); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+    if (i === selSys || i === hover){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 7); ctx.stroke(); }
+    const here = occ.get(i);
+    if (here){
+      ctx.strokeStyle = '#f2a74b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r + 7 + Math.sin(t * 2.4) * 1.2, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
+  const prio = i => occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
+  const lab = ids.filter(i => cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
+  for (const i of lab){
+    const p = pp(i), r = Math.max(2, 3.6 * p.f), here = occ.get(i), pr = prio(i);
+    ctx.font = (here ? '600 12px ' : '11px ') + '"IBM Plex Sans",system-ui,sans-serif';
+    const w = ctx.measureText(NAMES[i]).width, y = p.y - r - (here ? 12 : 5), bx = [p.x - w / 2 - 2, y - 11, p.x + w / 2 + 2, y + 3];
+    if (pr > 1 && boxes.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) continue;
+    boxes.push(bx);
+    ctx.fillStyle = here ? '#ffe2b8' : 'rgba(205,215,235,' + (VIS.get(i) === cfg.jumps ? .55 : .8) + ')';
+    ctx.fillText(NAMES[i], p.x, y);
+    if (here){ const bw = 18; ctx.fillStyle = '#f2a74b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x + r + 6, p.y - 8, bw, 16, 7) : ctx.rect(p.x + r + 6, p.y - 8, bw, 16); ctx.fill();
+      ctx.font = '700 11px "IBM Plex Mono",monospace'; ctx.fillStyle = '#1a1004'; ctx.fillText(String(here.length), p.x + r + 6 + bw / 2, p.y + 4); boxes.push([p.x + r + 4, p.y - 9, p.x + r + 26, p.y + 9]); }
+  }
+  // pilotes : petits points autour de leur système, glissent d'un système à l'autre après un saut
+  for (const [i, here] of occ){
+    here.forEach((m, n) => {
+      const p = pp(i), a = (n / here.length) * Math.PI * 2 + t * 0.35, rad = Math.max(2, 3.6 * p.f) + 7;
+      let x = p.x + Math.cos(a) * rad, y = p.y + Math.sin(a) * rad;
+      if (m.from != null && now - m.moveT < 1600){ const q = pp(m.from), e = ease((now - m.moveT) / 1600); x = q.x + (x - q.x) * e; y = q.y + (y - q.y) * e; }
+      ctx.fillStyle = m.boss ? '#ffd84a' : '#fff'; ctx.beginPath(); ctx.arc(x, y, m.boss ? 3.6 : 2.6, 0, 7); ctx.fill();
+    });
+  }
+  if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
+  if (needList) list();
+  if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); }
+}
+
+/* ---------- souris / doigts ---------- */
+function pick(x, y){ let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } } return best; }
+function tip(i, x, y){
+  const el = $('#tip'); if (i == null){ el.hidden = true; return; }
+  const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
+  el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
+    (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
+    (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
+    (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
+  el.hidden = false;
+  const r = cv.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.min(r.width - w - 6, x + 14) + 'px'; el.style.top = Math.min(r.height - h - 6, y + 14) + 'px';
+}
+const ptrs = new Map(); let drag = null, pinch = 0;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
+  drag = { x:e.offsetX, y:e.offsetY, moved:false, pan:e.button === 2 || e.shiftKey };
+  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag){ hover = pick(e.offsetX, e.offsetY); tip(hover, e.offsetX, e.offsetY); cv.style.cursor = hover != null ? 'pointer' : 'grab'; return; }
+  const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
+  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) cam.zoom = Math.max(0.15, Math.min(12, cam.zoom * d / pinch)); pinch = d; drag.moved = true; return; }
+  const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  if (drag.pan){ cam.px += dx; cam.py += dy; }
+  else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(Math.PI / 2, cam.pitch + dy * 0.006)); }
+  drag.x = e.offsetX; drag.y = e.offsetY; tip(null);
+  void old;
+});
+const up = e => {
+  ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0;
+  if (drag && !drag.moved && ptrs.size === 0){ const i = pick(e.offsetX, e.offsetY); selSys = i === selSys ? null : i; needList = true; if (selSys != null){ const g = document.querySelector(`.grp[data-sys="${selSys}"]`); if (g) setTimeout(() => document.querySelector(`.grp[data-sys="${selSys}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }), 30); } }
+  if (ptrs.size === 0) drag = null;
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', () => { if (!drag){ hover = null; tip(null); } });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.15, Math.min(12, cam.zoom * Math.exp(-e.deltaY * 0.0015))); }, { passive:false });
+cv.addEventListener('dblclick', () => { cam.zoom = 1; cam.px = cam.py = 0; fit(false); });
+
+/* ---------- réglages ---------- */
+function wire(){
+  const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
+  j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
+  for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow']]){
+    const c = $(id); c.checked = !!cfg[k]; c.onchange = () => { cfg[k] = c.checked; saveCfg(); if (k === 'follow' && c.checked){ cam.px = cam.py = 0; fit(false); } };
+  }
+  $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
+  $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
+  $('#btnLogin').onclick = () => { const t = tokOf(cfg.who); login(t && !scopesOf(t).includes(FLEET_SCOPE) ? t : null); };
+  $('#bFit').onclick = () => { cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
+  $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
+  $('#bClear').onclick = () => { for (const k of Object.keys(TRAILS)) delete TRAILS[k]; for (const m of M.values()) if (m.sysId) TRAILS[m.id] = [[m.sysId, Date.now()]]; saveTrails(); };
+  $('#list').addEventListener('click', e => {
+    const m = e.target.closest('.mem'); if (m){ cfg.around = 'm:' + m.dataset.id; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); return; }
+    const g = e.target.closest('.gh'); if (g){ const k = Number(g.parentNode.dataset.sys); selSys = k >= 0 && k !== selSys ? k : null; needList = true; }
+  });
+  window.addEventListener('resize', () => { size(); fit(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() > nextAt + 2000) poll(); });
+}
+
+(async function start(){
+  size(); wire();
+  if (!SAMPLE) await callback();
+  whoList();
+  if (SAMPLE){ $('#login').hidden = true; }
+  await poll(); fit(true);
+  requestAnimationFrame(frame);
+})();
+})();

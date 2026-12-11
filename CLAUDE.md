@@ -47,7 +47,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - `guide/` guide de la v3 (4 langues, captures dans `/img/home/`)
 - `v3/` la carte (`index.html`, `galaxy.js`, `galaxy-data.js`, widgets `*-widget.js`, `i18n.js`, `anoikis-roll.html`) et ses outils :
   `appraisal/`, `asset-route/`, `buy-to-reprocess/`, `contracts/`, `jump-planner/`, `max-buy/`, `pi-planner/`, `trade-routes/`, `wallet/`, `wh-residents/`
-- `fitting/`, `mail/` outils à part · `dons/` appli du propriétaire (PWA) · `admin/`, `private-stats/` pages du propriétaire · `privacy/`
+- `fitting/`, `mail/`, `roam/` outils à part · `dons/` appli du propriétaire (PWA) · `admin/`, `private-stats/` pages du propriétaire · `privacy/`
 - `appraisal/data/` et `regions/data/` : **données** utilisées par les outils v3 (types, portes, systèmes, régions) — ne pas supprimer.
 - `tools/wh-residency/update.py` + `.github/workflows/wh-residents.yml` : le bot met à jour `v3/wh-residents/data/residents.json`
   chaque lundi à 04:23 UTC (commits « WH residents: data update »). On ne modifie pas ces fichiers de données à la main.
@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=36`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=37`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -70,7 +70,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Retours de connexion EVE (`index.html`, racine)
 - `redirect_uri` = racine du site. Le préfixe du `state` dit où renvoyer : `m3` → `v3/`, `a3` → `v3/appraisal/` (aussi utilisé par asset route et wallet),
-  `p3` → `v3/pi-planner/`, `ml` → `mail/`, `ad` → `admin/`, `ps` → `private-stats/`. Anciens préfixes `rv`/`rg` et anciens liens `?…`/`#config=` → `v3/`. `?demo` → `v3/?demo`.
+  `p3` → `v3/pi-planner/`, `rm` → `roam/`, `ml` → `mail/`, `ad` → `admin/`, `ps` → `private-stats/`. Anciens préfixes `rv`/`rg` et anciens liens `?…`/`#config=` → `v3/`. `?demo` → `v3/?demo`.
 
 ## Google Search Console
 - Fichiers de vérification `googledc1d30a36613b139.html` à la racine et dans `guide/`. **Ne jamais les supprimer**.
@@ -162,6 +162,15 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   (meilleur endroit, sur place, 5 hubs, sauts depuis le système).
 - Tableau resserré pour tenir en largeur (`.brTW`/`.brT` : gains abrégés, sauts sur une 3e ligne) ; s'il est encore trop large, il défile dans `.brTW`.
 - La fenêtre « Several good buys in one place » (`showSpots()`) n'est plus affichée par Buy to reprocess (`run.spots = []`).
+
+## Fleet roam (`roam/`, page à part, 11/12/2026)
+- Carte 3D en direct d'une fleet en roaming (`roam/index.html` + `roam/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
+- Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
+  Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
+- Permission `esi-fleets.read_fleet.v1` : doit être cochée dans l'appli EVE du site (et dans celle du test), sinon EVE refuse la connexion (message « does not offer the fleet permission »).
+- Jetons partagés avec la carte (`whmap.tok.<id>`), connexion `state` `rm`. Réglages `roam.cfg`, traces (3 h) `roam.trail`, noms `roam.names`. `?sample` = fleet d'exemple qui bouge, sans connexion.
+- Sauts affichés autour de la fleet réglables (1 à 20), centrage sur toute la fleet, le boss ou un membre ; noms sans chevauchement (fleet d'abord).
+- Textes traduits dans `v3/i18n.js` (bloc « Fleet roam tracker »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
 - Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).
@@ -288,5 +297,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 11/12/2026 : `test` fusionnée dans `main` (un saut par jump bridge n'est plus enregistré comme un trou de ver) (3.0.27). Rien en attente.
 
 - 11/12/2026 : `test` fusionnée dans `main` (vert / orange / rouge réservés à la sécurité des liaisons et des sorties WH, Thera / Turnur compris, EOL qui clignote) (3.0.29). Rien en attente.
+
+- 11/12/2026 : sur `test` : page Fleet roam (`/roam/`, carte 3D en direct de la fleet), pas encore dans `main`.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

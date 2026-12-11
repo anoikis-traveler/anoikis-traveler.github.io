@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/esi-en.js?v=1"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleet roam tracker · Anoikis Traveler</title>
+<meta name="description" content="Live 3D map of your EVE Online fleet on a roam: every member's system, refreshed every 5 seconds, with the systems a chosen number of jumps around.">
+<link rel="canonical" href="https://anoikistraveler.com/roam/">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070a12;--panel:#0e1424;--panel2:#0b1120;--line:#24314c;--text:#e2e8f3;--dim:#8b98b0;--accent:#f2a74b;--ok:#5fd68a;--warn:#f2c94b;--bad:#ef5a5a;
+  --display:"Saira Condensed",sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",monospace;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--body);display:flex;flex-direction:column}
+a{color:#8fc3ff}
+#app{flex:1;display:grid;grid-template-columns:330px 1fr;grid-template-rows:minmax(0,1fr);min-height:0}
+#side{display:flex;flex-direction:column;gap:10px;padding:10px;background:var(--panel2);border-right:1px solid var(--line);min-height:0;overflow-y:auto;overflow-x:hidden}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px 12px}
+.card.grow{flex:1;min-height:160px;display:flex;flex-direction:column}
+h1{font:700 22px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 4px} h1 b{color:var(--accent);font-weight:inherit}
+h2{font:700 14px var(--display);letter-spacing:.12em;text-transform:uppercase;margin:0 0 6px;color:var(--dim)}
+p{margin:4px 0}
+label{display:block;margin:6px 0 2px;font-size:13px;color:var(--dim)}
+select,input[type=range]{width:100%}
+select{background:#0a0f1c;border:1px solid var(--line);color:var(--text);border-radius:5px;padding:5px 7px;font:13.5px var(--body)}
+input[type=range]{accent-color:var(--accent)}
+output{color:var(--accent);font:700 14px var(--mono)}
+button{font:600 13px var(--body);background:#141c30;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:#3a4d75}
+button.primary{background:var(--accent);color:#1a1004;border-color:var(--accent)}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chk{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-top:6px}
+.chk label{display:flex;gap:6px;align-items:center;margin:0;color:var(--text)}
+.dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+.st{font-size:13px;margin-top:8px}
+#tick{font:12px var(--mono);color:var(--dim);margin-top:2px;min-height:1em}
+details{font-size:13px;color:var(--dim);margin-top:6px} summary{cursor:pointer;color:var(--text)}
+details p{margin:6px 0}
+#list{flex:1;overflow:auto;margin:0 -6px}
+.grp{border-top:1px solid #182238;padding:6px}
+.grp.on{background:#1a2a48;border-radius:5px}
+.gh{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;cursor:pointer}
+.gh .sn{color:#ffe2b8}
+.gc{margin-left:auto;background:var(--accent);color:#1a1004;border-radius:9px;padding:0 7px;font:700 11.5px var(--mono)}
+.sec{font:600 12px var(--mono)} .sec.hs{color:#4ecef8} .sec.ls{color:#dc6d07} .sec.ns{color:#e05a4f} .sec.wh{color:#9d93ff}
+.jd{font:12px var(--mono);color:var(--accent)}
+.kill{font:12px var(--mono);color:#ff8a8a}
+.mem{display:grid;grid-template-columns:18px auto 1fr auto;gap:6px;align-items:baseline;padding:1px 0 1px 6px;cursor:pointer;font-size:13px}
+.mem:hover .pn{color:#fff;text-decoration:underline}
+.mem .ro{color:var(--accent);text-align:center} .mem .ro .boss{color:#ffd84a;font-style:normal}
+.mem .sh{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mem .dk{color:var(--dim)}
+#view{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 45%,#101a30 0%,#070a12 70%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#tools{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+#tools button{background:rgba(14,20,36,.88)}
+#tip{position:absolute;pointer-events:none;background:rgba(14,20,36,.96);border:1px solid #3a4d75;border-radius:6px;padding:7px 10px;font-size:13px;max-width:300px;z-index:3}
+#tip .tm{margin-top:4px;color:#ffe2b8} #tip i{color:var(--dim)}
+#legend{position:absolute;left:10px;bottom:10px;background:rgba(14,20,36,.85);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--dim);display:flex;gap:12px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+#legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#legend .rg{border:2px solid var(--accent);background:none}
+#legend .kl{background:rgba(239,70,70,.5)}
+#legend .bs{background:#ffd84a;width:8px;height:8px}
+#legend .tr{width:16px;height:3px;border-radius:2px;background:var(--accent)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16213a;border:1px solid var(--line);border-radius:6px;padding:8px 14px;z-index:30}
+#toast.bad{border-color:#6b2a2a;color:#ffb3b3}
+#toast[hidden]{display:none}
+@media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #list{max-height:none} }
+</style>
+</head>
+<body><script src="/site-nav.js?v=45"></script>
+<div id="app">
+  <aside id="side">
+    <section class="card">
+      <h1>Fleet <b>roam</b></h1>
+      <p class="dim">Live 3D map of your fleet: where every member is, refreshed every 5 seconds by EVE.</p>
+      <div id="login">
+        <label for="who">Character</label>
+        <select id="who"></select>
+        <div class="row"><button id="btnLogin" class="primary" type="button">Log in with EVE</button><a href="?sample" style="align-self:center;font-size:13px">See a sample fleet</a></div>
+        <p id="perm" class="warn" style="font-size:13px" hidden>This character has not given the fleet permission yet.</p>
+      </div>
+      <div id="st" class="st"></div>
+      <div id="tick"></div>
+      <details>
+        <summary>How it works</summary>
+        <p>EVE only tells the fleet boss where each member is. Open this page with the character who holds the boss role (in game: right-click your name in the fleet window, Make fleet boss).</p>
+        <p>Not the boss? The page shows the characters you logged in on this site instead.</p>
+        <p>EVE refreshes the fleet every 5 seconds. Kills and jumps of the last hour come from EVE too (refreshed every hour).</p>
+        <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
+      </details>
+    </section>
+    <section class="card">
+      <label for="jumps">Jumps shown around the fleet: <output id="jOut"></output></label>
+      <input type="range" id="jumps" min="1" max="20" step="1">
+      <label for="around">Centre on</label>
+      <select id="around"></select>
+      <div class="chk">
+        <label><input type="checkbox" id="cNames"> System names</label>
+        <label><input type="checkbox" id="cKills"> Kills (last hour)</label>
+        <label><input type="checkbox" id="cTrails"> Trails</label>
+        <label><input type="checkbox" id="cFollow"> Follow the fleet</label>
+      </div>
+      <div class="row"><button id="bClear" type="button">Clear the trails</button></div>
+    </section>
+    <section class="card grow">
+      <h2>Fleet <span id="cnt"></span></h2>
+      <div id="list"></div>
+    </section>
+    <aside data-ad="tool" aria-label="Advertisement" hidden style="flex:none;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:4px">Advertisement</span><div class="ad-in"></div></aside>
+  </aside>
+  <main id="view">
+    <canvas id="cv" aria-label="3D map of the fleet"></canvas>
+    <div id="tools"><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
+    <div id="tip" hidden></div>
+    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="tr"></i>Trail</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
+  </main>
+</div>
+<div id="toast" hidden></div>
+<script src="/v3/galaxy-data.js"></script>
+<script src="roam.js?v=2"></script>
+<script src="/ads.js?v=6"></script>
+<script src="/visit.js?v=2"></script>
+</body>
+</html>
