@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=58`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=59`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -195,6 +195,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   en mode `shared` elle remplace celle relayée par le boss ; `roamGet` n'est pas attendu plus de 3 s avant d'afficher mes persos.
   3.0.53 : **ESI n'envoie plus de durée de cache** (ni `Expires` ni `Cache-Control`, seulement `Date` et `Etag`) : sans `cache:'no-store'` (comme la carte v3), le navigateur
   pouvait resservir une ancienne position pendant des minutes. `esi()` lit donc les routes avec jeton en `no-store`. Positions relues toutes les 4,5 s, vaisseau toutes les 30 s.
+  Relevé sous l'état de la fenêtre Pilot (`DIAG`) : « Ma position lue il y a N s » (code d'EVE si ≠ 200), « Fleet lue… » (boss), « Fleet lue par le serveur… » (membre, âge de `sh.t`),
+  « EVE demande d'attendre » (429 : `Retry-After` respecté via `esiWait`). En mode `chars`, mes persos s'affichent dès qu'EVE répond, sans attendre `roamGet`.
 - Passages par wormhole (3.0.53, `whNote()`, `roam.wh` = `{fleet, list:[{a, b, t, n}]}`) : un perso de la fleet passe d'un système à un autre sans porte entre eux (`ADJ`),
   sauf deux null-sec à 5 al au plus (jump bridge probable, `lyDist()` : positions des données en 1/100 al) et une capsule en station (mort, jump clone) ; vu il y a moins de 90 s.
   Gardés tant que la fleet ne change pas (`whFleet()` : id de la fleet ESI ou `roamGet` `fleet`), 48 h au plus ; « Effacer traces et WH » les retire.

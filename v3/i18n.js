@@ -904,6 +904,8 @@ const RX = [
   X('New route from the current position', 'Nouvelle route depuis la position actuelle', 'Neue Route ab der aktuellen Position', 'Nueva ruta desde la posición actual');
   R(/^(\d+) jumps$/, '$1 sauts', '$1 Sprünge', '$1 saltos'); R(/^(\d+) left$/, 'encore $1', 'noch $1', 'quedan $1');
   R(/^(\d+) low\/null-sec$/, '$1 en low/null-sec', '$1 in Low-/Nullsec', '$1 en low/null-sec');
+  R(/^My position read (\d+) s ago$/, 'Ma position lue il y a $1 s', 'Meine Position vor $1 s gelesen', 'Mi posición leída hace $1 s'); R(/^Fleet read (\d+) s ago$/, 'Fleet lue il y a $1 s', 'Flotte vor $1 s gelesen', 'Flota leída hace $1 s');
+  R(/^Fleet read by the server (\d+) s ago$/, 'Fleet lue par le serveur il y a $1 s', 'Flotte vor $1 s vom Server gelesen', 'Flota leída por el servidor hace $1 s'); R(/^EVE asks to wait (\d+) s$/, 'EVE demande d\'attendre $1 s', 'EVE bittet, $1 s zu warten', 'EVE pide esperar $1 s');
   R(/^Updated (\d+) s ago$/, 'Mis à jour il y a $1 s', 'Vor $1 s aktualisiert', 'Actualizado hace $1 s'); R(/^next in (\d+) s$/, 'suivant dans $1 s', 'nächstes in $1 s', 'siguiente en $1 s');
   R(/^Logged in: (.+)$/, 'Connecté : $1', 'Angemeldet: $1', 'Conectado: $1'); R(/^EVE refused the login: (.+)$/, 'EVE a refusé la connexion : $1', 'EVE hat die Anmeldung abgelehnt: $1', 'EVE rechazó la conexión: $1');
 }

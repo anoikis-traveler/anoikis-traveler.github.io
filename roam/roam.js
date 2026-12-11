@@ -134,6 +134,7 @@ async function esi(path, tok, opt){
     const r = await fetch(ESI + path, { method:opt.method || 'GET', headers:h, body:opt.body ? JSON.stringify(opt.body) : undefined, signal:tmo(15000),
       cache:tok ? 'no-store' : 'default' });   // comme la carte v3 : jamais une ancienne copie du navigateur pour une position ou la fleet
     const rem = Number(r.headers.get('x-esi-error-limit-remain'));
+    if (r.status === 429) esiWait = Date.now() + 1000 * (Number(r.headers.get('retry-after')) || 10);   // limite de requêtes d'EVE : on attend ce qu'EVE demande
     if (r.status === 420 || (r.headers.has('x-esi-error-limit-remain') && rem < 15)) esiWait = Date.now() + 1000 * (Number(r.headers.get('x-esi-error-limit-reset')) || 60);
     const ex = Date.parse(r.headers.get('expires') || '');
     return { status:r.status, data:r.ok ? await r.json() : null, exp:isFinite(ex) ? ex : 0 };
@@ -548,17 +549,19 @@ function startTicker(){
   catch(e){ setInterval(tick, 1000); }
 }
 /* position d'un perso chez EVE (cache d'EVE : 5 s) ; gardée jusqu'à la fin de ce cache pour ne pas redemander pour rien */
-const LOC = new Map();
+const LOC = new Map(), DIAG = { loc:null, fleet:null, shared:null };   // relevé affiché sous l'état : quand et comment chaque source a répondu
 async function readLoc(t){
   const c = LOC.get(t.charId); if (c && Date.now() < c.exp) return c;
   const needShip = !c || Date.now() - c.shipAt > 30000;                  // le vaisseau : toutes les 30 s (et après un saut), pour rester sous les limites d'EVE
   const [loc, ship] = await Promise.all([esi(`/characters/${t.charId}/location/`, t), needShip ? esi(`/characters/${t.charId}/ship/`, t) : null]);
+  DIAG.loc = { status:loc.status, at:Date.now(), char:t.charId };
   if (!loc.data) return c || null;
   const now = Date.now(), sys = loc.data.solar_system_id, moved = c && c.sys !== sys;
   const v = { sys, station:loc.data.station_id || loc.data.structure_id || null, ship:ship && ship.data ? ship.data.ship_type_id : (c ? c.ship : null), shipAt:ship && ship.data ? now : (moved ? 0 : (c ? c.shipAt : 0)),
     exp:loc.exp > now ? Math.min(now + 6000, loc.exp) : now + 4500 };   // EVE ne donne plus toujours sa durée de cache : relue toutes les 4,5 s, comme la carte v3 (5 s)
   LOC.set(t.charId, v); return v;
 }
+const charRows = l => l.map(({ t, v }) => { NAMEC[t.charId] = t.charName; return { id:t.charId, sysId:v.sys, ship:v.ship, station:v.station, role:'' }; });
 async function pollEve(){
   const all = chars();
   const me = await fresh(tokOf(cfg.who) || all[0] || null);
@@ -572,7 +575,7 @@ async function pollEve(){
       else if (f.status === 404){ fleetId = null; bossId = null; }
     }
     if (fleetId && bossId === me.charId){
-      const r = await esi(`/fleets/${fleetId}/members/`, me);
+      const r = await esi(`/fleets/${fleetId}/members/`, me); DIAG.fleet = { status:r.status, at:Date.now() };
       if (r.status === 200 && r.data){
         mode = 'fleet'; why = '';
         names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]).then(() => { needList = true; });   // les positions d'abord, les noms ensuite
@@ -590,6 +593,7 @@ async function pollEve(){
     const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) return null;
     const v = await readLoc(t).catch(() => null); return v ? { t, v } : null;
   })).then(l => l.filter(Boolean));
+  if (mode === 'chars') locP.then(l => { if (mode === 'chars' && l.length){ applyMembers(charRows(l)); render(); } });   // sans fleet partagée : affichées dès qu'EVE répond, sans attendre le serveur
   const sh = await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
   const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
   if (mode === 'shared' && !inIt){
@@ -603,15 +607,15 @@ async function pollEve(){
     names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]).then(() => { needList = true; });   // les positions d'abord
     const mine = new Map((await locP).map(o => [o.t.charId, o.v]));      // mes persos : leur position directe, plus fraîche que celle relayée par le boss
     applyMembers(sh.members.map(x => { const v = mine.get(x.id); return v ? { id:x.id, sysId:v.sys, ship:v.ship || x.ship, station:v.station, role:x.role } : { id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role }; }));
-    lastOk = sh.t || lastOk; whFleet(sh.fleet);
+    lastOk = sh.t || lastOk; whFleet(sh.fleet); DIAG.shared = { t:sh.t || 0, at:Date.now() };
     destFollow(me, sh.dest || null);
     return 1000;                                                          // lecture en mémoire sur le serveur : positions et destination arrivent vite
   }
   // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
   let exp = 0;                                                               // tous les persos en même temps, lus pendant la question au serveur
-  const list = (await locP).map(({ t, v }) => { NAMEC[t.charId] = t.charName; if (!exp || v.exp < exp) exp = v.exp;
-    return { id:t.charId, sysId:v.sys, ship:v.ship, station:v.station, role:'' }; });
+  const l = await locP; for (const { v } of l) if (!exp || v.exp < exp) exp = v.exp;
+  const list = charRows(l);
   bossId = null;
   applyMembers(list);
   names(list.map(x => x.ship)).then(() => { needList = true; });
@@ -682,7 +686,12 @@ function status(){
   else if (mode === 'none' && why) h += `<br><span class="warn">${why}</span>`;
   $('#st').innerHTML = h;
   const ago = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null, nx = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
-  $('#tick').innerHTML = lastOk ? `<span>Updated ${ago} s ago</span> · <span>next in ${nx} s</span>` : '';
+  const sec = t => Math.max(0, Math.round((Date.now() - t) / 1000)), d = [];
+  if (DIAG.loc && mode !== 'sample') d.push(`<span>My position read ${sec(DIAG.loc.at)} s ago</span>` + (DIAG.loc.status !== 200 ? ` · <b class="warn" data-noi18n>EVE ${DIAG.loc.status || '—'}</b>` : ''));
+  if (DIAG.fleet && mode === 'fleet') d.push(`<span>Fleet read ${sec(DIAG.fleet.at)} s ago</span>` + (DIAG.fleet.status !== 200 ? ` · <b class="warn" data-noi18n>EVE ${DIAG.fleet.status || '—'}</b>` : ''));
+  if (DIAG.shared && mode === 'shared') d.push(`<span>Fleet read by the server ${DIAG.shared.t ? sec(DIAG.shared.t) : 0} s ago</span>`);
+  if (Date.now() < esiWait) d.push(`<b class="warn">EVE asks to wait ${Math.ceil((esiWait - Date.now()) / 1000)} s</b>`);
+  $('#tick').innerHTML = (lastOk ? `<span>Updated ${ago} s ago</span> · <span>next in ${nx} s</span>` : '') + (d.length ? '<div class="dg">' + d.join('<br>') + '</div>' : '');
 }
 /* systèmes repliés dans la liste de la fleet (id EVE du système, -1 = inconnu), gardés dans roam.grpMin */
 const GRP_MIN = new Set(store.get('roam.grpMin', []));
