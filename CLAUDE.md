@@ -169,6 +169,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Tutoriel** `roam/tutorial/index.html` (4 langues, page généré : anglais dans le HTML, `T.fr/de/es` en bas, mêmes clés que `data-i18n`, `at.lang`) :
   principe, commandant de fleet (boss, connexion, partage, lien, destination), membres (connexion, état, page ouverte, mode de destination, plusieurs persos),
   fonctions, problèmes, encadré de don. Lié depuis l'en-tête de Roamer, le guide (`f3_p2`, `m_tuto`) et `sitemap.xml`. Un libellé de Roamer changé = le changer aussi dans le tutoriel.
+- **Envois du serveur** (v1.0, `roamPush()` dans `anoikis-live`) : dès que la fleet change (position envoyée par un membre qui a changé, nouvelle lecture chez EVE, destination),
+  le serveur envoie `{push:'roam', data}` (comme `roamGet`) aux pages des membres et `{push:'roamSelf', self}` à la page du boss (sockets marqués `roam` par `roamGet` / `roamPublish` / `roamSelf`).
+  Les messages sortants sont gratuits chez Cloudflare (20 messages entrants = 1 requête, 100 000 requêtes / jour sur l'offre gratuite, partagées avec la carte v3) :
+  la page (`onPush()`, `SHP`, `applyShared()`, `applyFleet()`) ne redemande `roamGet` que toutes les `SH_ASK` (10 s) en secours, ou si aucun envoi n'est arrivé depuis 15 s.
 - **Comptage des connexions** (appli Dons, onglet Visites, carte `#roamStats`, `refreshRoam()`) : `anoikis-live` note chaque perso vu sur la page par jour (heure de Paris)
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.

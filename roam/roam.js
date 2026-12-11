@@ -247,7 +247,7 @@ function lvOpen(tok){
   const p = LV.ready = (async () => {
     const url = await liveUrl(); if (!url) throw new Error('No live server');
     const ws = new WebSocket(url.replace(/\/+$/, '').replace(/^http/, 'ws') + '/ws'); LV.ws = ws;
-    ws.onmessage = e => { if (e.data === 'pong') return; let m; try{ m = JSON.parse(e.data); }catch(x){ return; } const w = LV.wait.get(m.id); if (w){ LV.wait.delete(m.id); w(m); } };
+    ws.onmessage = e => { if (e.data === 'pong') return; let m; try{ m = JSON.parse(e.data); }catch(x){ return; } if (m.push){ onPush(m); return; } const w = LV.wait.get(m.id); if (w){ LV.wait.delete(m.id); w(m); } };
     ws.onclose = () => { if (LV.ws === ws){ LV.ws = null; LV.ready = null; } };
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('Live server unreachable'));
       setTimeout(() => { if (ws.readyState !== 1){ try{ ws.close(); }catch(e){} rej(new Error('Live server unreachable')); } }, 8000); });   // connexion qui ne s'ouvre jamais
@@ -265,6 +265,28 @@ function sendSelf(me, v){
   if (!me || !v) return; const k = v.sys + ':' + v.station + ':' + v.ship;
   if (k === selfSent.k && Date.now() - selfSent.t < 10000) return; selfSent = { k, t:Date.now() };
   lv(me, 'roamSelf', { sys:v.sys, station:v.station, ship:v.ship }).catch(() => {});   // serveur plus ancien : « Unknown operation », sans gêne
+}
+/* Envois du serveur (roamPush) dès que la fleet change : un saut d'un membre, une nouvelle lecture chez EVE, la destination.
+   Membre : la fleet entière (mêmes données que roamGet) ; boss : les positions envoyées par les pages des membres.
+   Les messages du serveur sont gratuits chez Cloudflare : la page ne redemande la fleet (roamGet) que toutes les SH_ASK ms, en secours. */
+const SH_ASK = 10000;
+let SHP = { data:null, at:0, getAt:0 }, lastFleetRows = null;
+function onPush(m){
+  if (m.push === 'roam' && m.data){ SHP.data = m.data; SHP.at = Date.now(); if (mode === 'shared') applyShared(m.data, true); }
+  else if (m.push === 'roamSelf' && Array.isArray(m.self)){ SELF = { list:m.self, at:Date.now() }; if (mode === 'fleet' && lastFleetRows) applyFleet(lastFleetRows.rows, lastFleetRows.mine); }
+}
+const ownLoc = () => { const o = new Map(); for (const t of chars()){ const v = LOC.get(t.charId); if (v && Date.now() - v.exp < 30000) o.set(t.charId, v); } return o; };
+function applyFleet(rows, mine){
+  lastFleetRows = { rows, mine };
+  applyMembers(rows.map(x => { const v = mine.get(x.character_id), o = v ? null : selfOf(x.character_id);   // mes persos, sinon la position envoyée par la page du membre
+    return { id:x.character_id, sysId:v ? v.sys : o ? o.sys : x.solar_system_id, ship:x.ship_type_id, station:v ? v.station : o ? o.station : (x.station_id || x.structure_id || null), role:x.role }; }));
+  if (!polling) render();
+}
+function applyShared(sh, pushed){
+  const mine = ownLoc();                                                      // mes persos : leur position directe, plus fraîche que celle relayée par le serveur
+  applyMembers(sh.members.map(x => { const v = mine.get(x.id); return v ? { id:x.id, sysId:v.sys, ship:v.ship || x.ship, station:v.station, role:x.role } : { id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role }; }));
+  lastOk = sh.t || lastOk; DIAG.shared = { t:sh.t || 0, at:Date.now(), push:!!pushed };
+  if (pushed){ shOkAt = Date.now(); if (!polling) render(); }   // la destination suit à la relecture suivante (chaque seconde, avec ces données)
 }
 const selfOf = id => Date.now() - SELF.at < 12000 ? SELF.list.find(x => x.id === id) : null;
 async function sharePublish(me){
@@ -607,8 +629,7 @@ async function pollEve(){
         names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]).then(() => { needList = true; });   // les positions d'abord, les noms ensuite
         // mes persos : leur position lue directement (la position dans les données de fleet d'EVE peut avoir jusqu'à ~30 s de retard)
         const mine = new Map((await locP).map(o => [o.t.charId, o.v]));
-        applyMembers(r.data.map(x => { const v = mine.get(x.character_id), o = v ? null : selfOf(x.character_id);   // mes persos, sinon la position envoyée par la page du membre
-          return { id:x.character_id, sysId:v ? v.sys : o ? o.sys : x.solar_system_id, ship:x.ship_type_id, station:v ? v.station : o ? o.station : (x.station_id || x.structure_id || null), role:x.role }; }));
+        applyFleet(r.data, mine);
         if (cfg.share) sendSelf(me, mine.get(me.charId));
         sharePublish(me).then(() => { if (!destAsked && shareOk){ destAsked = true; shareRead(me).then(d => { if (d && d.dest) setDestLocal(d.dest); }); } });
         return nextRead(r.exp, 5000);
@@ -618,7 +639,10 @@ async function pollEve(){
     why = fleetId ? 'notboss' : 'nofleet';
   } else why = 'noscope';
   // 2. la fleet partagée par son boss sur le serveur de la carte (on en est membre)
-  const sh = await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
+  // le serveur envoie la fleet dès qu'elle change (onPush) : on ne la redemande que toutes les 10 s, en secours (ou si les envois n'arrivent pas)
+  const pushOk = mode === 'shared' && SHP.data && Date.now() - SHP.at < 15000 && Date.now() - SHP.getAt < SH_ASK;
+  const sh = pushOk ? SHP.data : await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
+  if (!pushOk && sh !== undefined){ SHP.getAt = Date.now(); if (sh) SHP.data = sh; }
   const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
   if (mode === 'shared' && !inIt){
     // un raté (serveur injoignable, relecture du boss en retard) ne ferme pas la vue : elle reste 20 s sur la dernière position connue
@@ -630,11 +654,11 @@ async function pollEve(){
     bossId = sh.boss; mode = 'shared'; why = '';
     names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]).then(() => { needList = true; });   // les positions d'abord
     const mine = new Map((await locP).map(o => [o.t.charId, o.v]));      // mes persos : leur position directe, plus fraîche que celle relayée par le boss
-    applyMembers(sh.members.map(x => { const v = mine.get(x.id); return v ? { id:x.id, sysId:v.sys, ship:v.ship || x.ship, station:v.station, role:x.role } : { id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role }; }));
-    sendSelf(me, mine.get(me.charId));                                      // ma position pour la page du boss et les autres membres
-    lastOk = sh.t || lastOk; whFleet(sh.fleet); DIAG.shared = { t:sh.t || 0, at:Date.now() };
+    applyShared(sh, false);
+    sendSelf(me, mine.get(me.charId));                                      // ma position pour la page du boss et les autres membres (le serveur l'envoie aux autres)
+    whFleet(sh.fleet);
     destFollow(me, sh.dest || null);
-    return 1000;                                                          // lecture en mémoire sur le serveur : positions et destination arrivent vite
+    return 1000;                                                          // ma position (lue chez EVE toutes les 4,5 s) ; la fleet arrive par les envois du serveur
   }
   // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
