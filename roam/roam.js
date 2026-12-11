@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d' }, store.get('roam.cfg', {}));
 const saveCfg = () => store.set('roam.cfg', cfg);
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
@@ -219,7 +219,7 @@ async function shareRead(me){
 const M = new Map();                     // charId → membre { id, ship, sys (index), station, role, boss, from, moveT, trail:[[sysId, t]] }
 const TRAILS = store.get('roam.trail', {});
 const TRAIL_MAX = 30, TRAIL_AGE = 3 * 3600e3;
-let mode = SAMPLE ? 'sample' : 'none', bossId = null, fleetId = null, fleetAt = 0, lastOk = 0, why = '', nextAt = 0, timer = 0;
+let leftAt = 0, mode = SAMPLE ? 'sample' : 'none', bossId = null, fleetId = null, fleetAt = 0, lastOk = 0, why = '', nextAt = 0, timer = 0;
 function saveTrails(){
   const now = Date.now();
   for (const k of Object.keys(TRAILS)){ TRAILS[k] = TRAILS[k].filter(p => now - p[1] < TRAIL_AGE).slice(-TRAIL_MAX); if (!TRAILS[k].length) delete TRAILS[k]; }
@@ -281,7 +281,9 @@ async function pollEve(){
   } else why = 'noscope';
   // 2. la fleet partagée par son boss sur le serveur de la carte (on en est membre)
   const sh = await shareRead(me);
-  if (sh && Array.isArray(sh.members)){
+  const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
+  if (mode === 'shared' && !inIt){ leftAt = Date.now(); M.clear(); }        // plus dans la fleet (ou le boss a fermé sa page) : la vue partagée se ferme toute seule
+  if (inIt){
     bossId = sh.boss; mode = 'shared'; why = '';
     await names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]);
     applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
@@ -334,6 +336,7 @@ function sampleStep(){
 let VIS = new Map(), ANCHOR = [], FROM_BOSS = new Map(), needList = true, selSys = null, hover = null;
 function anchorMembers(){
   const ms = [...M.values()].filter(m => m.sys != null);
+  if (cfg.around === 'self'){ const m = M.get(Number(cfg.who)); if (m && m.sys != null) return [m]; }
   if (cfg.around === 'me'){ const id = mode === 'chars' ? Number(cfg.who) : bossId; const m = M.get(id); return m && m.sys != null ? [m] : ms.slice(0, 1); }
   if (/^m:/.test(cfg.around)){ const m = M.get(Number(cfg.around.slice(2))); if (m && m.sys != null) return [m]; }
   return ms;
@@ -346,7 +349,7 @@ function render(){
   const ref = (M.get(bossId) || M.get(Number(cfg.who)) || am[0] || {}).sys;
   FROM_BOSS = ref != null ? ball([ref], 60) : new Map();
   const key = [...VIS.keys()].sort((a, b) => a - b).join(',');
-  if (key !== lastKey){ lastKey = key; if (cfg.follow) fit(false); }
+  if (key !== lastKey){ lastKey = key; if (cfg.follow && !galaxyView) fit(false); }
   needList = true;
 }
 
@@ -361,7 +364,8 @@ function status(){
   else if (mode === 'chars') h = '<span class="ok">● Live</span> <span>Your characters logged in on this site</span>';
   else h = chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
   const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
-  if (mode === 'chars' && W[why]) h += `<br><span class="warn">${W[why]}</span>`;
+  if (mode === 'chars' && leftAt && Date.now() - leftAt < 120000) h += '<br><span class="warn">You are no longer in the shared fleet (or its boss closed the page): the fleet view is closed.</span>';
+  else if (mode === 'chars' && W[why]) h += `<br><span class="warn">${W[why]}</span>`;
   else if (mode === 'none' && why) h += `<br><span class="warn">${why}</span>`;
   $('#st').innerHTML = h;
   const ago = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null, nx = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
@@ -386,9 +390,9 @@ function list(){
   }).join('') : '<p class="dim">No pilot yet.</p>';
   // « Centrer sur »
   const sel = $('#around'), cur = cfg.around;
-  const opts = [['fleet', 'Whole fleet'], ['me', mode === 'chars' ? 'The character chosen above' : 'Fleet boss']]
+  const opts = [['fleet', 'Whole fleet'], ['me', mode === 'chars' ? 'The character chosen above' : 'Fleet boss']].concat(mode === 'shared' || mode === 'fleet' ? [['self', 'Me (the character chosen above)']] : [])
     .concat([...M.values()].sort((a, b) => nm(a.id).localeCompare(nm(b.id))).map(m => ['m:' + m.id, nm(m.id)]));
-  const html = opts.map(([v, t], k) => `<option value="${esc(v)}"${k > 1 ? ' data-noi18n' : ''}>${esc(t)}</option>`).join('');
+  const html = opts.map(([v, t], k) => `<option value="${esc(v)}"${/^m:/.test(v) ? ' data-noi18n' : ''}>${esc(t)}</option>`).join('');
   if (sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
   sel.value = opts.some(o => o[0] === cur) ? cur : 'fleet';
 }
@@ -417,14 +421,21 @@ const cv = $('#cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 const cam = { yaw:0.35, pitch:0.95, cx:0, cy:0, cz:0, s:0.05, tcx:0, tcy:0, tcz:0, ts:0.05, zoom:1, px:0, py:0 };
 function size(){ const r = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
-function fit(instant){
-  const pts = [...VIS.keys()]; if (!pts.length) return;
-  let x = 0, y = 0, z = 0; for (const i of pts){ x += G.x[i]; y += G.h[i] * VEX; z += G.y[i]; }
-  x /= pts.length; y /= pts.length; z /= pts.length;
+/* 2D : la vue de dessus à plat (hauteur ignorée), comme la galaxie de la v3 ; 3D : la vraie hauteur des systèmes */
+const is3d = () => cfg.view !== '2d';
+const hOf = i => is3d() ? G.h[i] * VEX : 0;
+const KSPACE = []; for (let i = 0; i < N; i++) if (!isWh(i)) KSPACE.push(i);       // New Eden sans le W-space (rangé à part dans les données)
+const KFIT = KSPACE.filter(i => ADJ[i].length);                                    // cadrage de New Eden : systèmes reliés par des portes (pas les systèmes isolés)
+let galaxyView = false;                                                          // vue d'ensemble demandée (bouton New Eden)
+function fit(instant, list){
+  const pts = list || [...VIS.keys()]; if (!pts.length) return;
+  const mm = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+  for (const i of pts){ const a = G.x[i], b = hOf(i), c = G.y[i]; if (a < mm[0]) mm[0] = a; if (a > mm[1]) mm[1] = a; if (b < mm[2]) mm[2] = b; if (b > mm[3]) mm[3] = b; if (c < mm[4]) mm[4] = c; if (c > mm[5]) mm[5] = c; }
+  const x = (mm[0] + mm[1]) / 2, y = (mm[2] + mm[3]) / 2, z = (mm[4] + mm[5]) / 2;
   // échelle : l'étendue des systèmes vue sous l'angle actuel de la caméra (sans perspective) remplit l'écran, marges comprises
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   let ex = 0, ey = 0;
-  for (const i of pts){ const dx = G.x[i] - x, up = G.h[i] * VEX - y, dz = G.y[i] - z, z1 = dx * sy + dz * cy;
+  for (const i of pts){ const dx = G.x[i] - x, up = hOf(i) - y, dz = G.y[i] - z, z1 = dx * sy + dz * cy;
     ex = Math.max(ex, Math.abs(dx * cy - dz * sy)); ey = Math.max(ey, Math.abs(z1 * sp - up * cp)); }
   const ts = Math.min((W / 2 - 50) / Math.max(ex, 12), (H / 2 - 60) / Math.max(ey, 12));
   Object.assign(cam, { tcx:x, tcy:y, tcz:z, ts:Math.max(0.0005, ts * 0.92) });
@@ -432,12 +443,50 @@ function fit(instant){
 }
 /* monde : x à droite, y (données) vers le bas de la vue de dessus, h vers le haut ; pitch = π/2 : vue de dessus comme la galaxie */
 function proj(i){
-  const dx = G.x[i] - cam.cx, up = G.h[i] * VEX - cam.cy, dz = G.y[i] - cam.cz;
+  const dx = G.x[i] - cam.cx, up = hOf(i) - cam.cy, dz = G.y[i] - cam.cz;
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy;
   const sx = x1, syv = z1 * sp - up * cp, d = z1 * cp + up * sp;
   const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), f = D / Math.max(D * 0.25, D - d * s);
   return { x:W / 2 + cam.px + sx * s * f, y:H / 2 + cam.py + syv * s * f, f, d };
+}
+/* tout New Eden, très estompé : portes, systèmes (couleur de sécurité), noms des régions de loin ; la zone choisie est dessinée par-dessus */
+const BX = new Float32Array(N), BY = new Float32Array(N), BOK = new Uint8Array(N);
+let REG_C = null;
+function regionCenters(){
+  const acc = REGN.map(() => [0, 0, 0, 0]);
+  for (const i of KSPACE){ const a = acc[REG[i]]; a[0] += G.x[i]; a[1] += G.y[i]; a[2] += G.h[i] * VEX; a[3]++; }
+  return acc.map((a, k) => a[3] ? { k, x:a[0] / a[3], y:a[1] / a[3], h:a[2] / a[3], n:a[3] } : null).filter(Boolean);
+}
+function drawGalaxy(){
+  const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), ox = W / 2 + cam.px, oy = H / 2 + cam.py, flat = !is3d();
+  for (const i of KSPACE){
+    const dx = G.x[i] - cam.cx, up = (flat ? 0 : G.h[i] * VEX) - cam.cy, dz = G.y[i] - cam.cz;
+    const x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp, f = D / Math.max(D * 0.25, D - d * s);
+    const x = ox + x1 * s * f, y = oy + (z1 * sp - up * cp) * s * f;
+    BX[i] = x; BY[i] = y; BOK[i] = x > -40 && x < W + 40 && y > -40 && y < H + 40 ? 1 : 0;
+  }
+  // portes : un seul tracé
+  ctx.beginPath();
+  for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; if (!(BOK[a] || BOK[b]) || isWh(a) || (VIS.has(a) && VIS.has(b))) continue; ctx.moveTo(BX[a], BY[a]); ctx.lineTo(BX[b], BY[b]); }
+  ctx.strokeStyle = 'rgba(120,140,185,.07)'; ctx.lineWidth = 1; ctx.stroke();
+  // systèmes : un tracé par couleur de sécurité
+  const byCol = new Map();
+  for (const i of KSPACE){ if (!BOK[i] || VIS.has(i)) continue; const c = colorOf(i); (byCol.get(c) || byCol.set(c, []).get(c)).push(i); }
+  ctx.globalAlpha = 0.16;
+  for (const [c, list] of byCol){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) ctx.rect(BX[i] - 1, BY[i] - 1, 2, 2); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // noms des régions quand on voit loin
+  if (s < 0.12){
+    REG_C = REG_C || regionCenters();
+    ctx.font = '600 12px "Saira Condensed","Arial Narrow",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(170,185,215,' + Math.min(0.4, (0.12 - s) * 6) + ')';
+    for (const r of REG_C){
+      const dx = r.x - cam.cx, up = (flat ? 0 : r.h) - cam.cy, dz = r.y - cam.cz, x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp, f = D / Math.max(D * 0.25, D - d * s);
+      const x = ox + x1 * s * f, y = oy + (z1 * sp - up * cp) * s * f;
+      if (x > -60 && x < W + 60 && y > -20 && y < H + 20) ctx.fillText(REGN[r.k][0].toUpperCase(), x, y);
+    }
+  }
 }
 const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 let P = new Map();
@@ -448,6 +497,7 @@ function frame(now){
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
   P = new Map(); const pp = i => { let p = P.get(i); if (!p){ p = proj(i); P.set(i, p); } return p; };
   const vis = [...VIS.keys()];
+  drawGalaxy(now);
   // portes
   ctx.lineWidth = 1;
   for (const a of vis) for (const b of ADJ[a]) if (b > a && VIS.has(b)){
@@ -466,7 +516,7 @@ function frame(now){
   }
   // systèmes, du plus loin au plus près
   const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
-  const ids = [...new Set([...vis, ...occ.keys()])].sort((a, b) => pp(a).d - pp(b).d);
+  const ids = [...new Set([...vis, ...occ.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
   const t = now / 1000;
   ctx.textAlign = 'center';
   for (const i of ids){
@@ -511,7 +561,9 @@ function frame(now){
       const p = pp(i), a = (n / here.length) * Math.PI * 2 + t * 0.35, rad = Math.max(2, 3.6 * p.f) + 7;
       let x = p.x + Math.cos(a) * rad, y = p.y + Math.sin(a) * rad;
       if (m.from != null && now - m.moveT < 1600){ const q = pp(m.from), e = ease((now - m.moveT) / 1600); x = q.x + (x - q.x) * e; y = q.y + (y - q.y) * e; }
-      ctx.fillStyle = m.boss ? '#ffd84a' : '#fff'; ctx.beginPath(); ctx.arc(x, y, m.boss ? 3.6 : 2.6, 0, 7); ctx.fill();
+      const self = (mode === 'shared' || mode === 'fleet') && m.id === Number(cfg.who);
+      ctx.fillStyle = m.boss ? '#ffd84a' : self ? '#5ad6ff' : '#fff'; ctx.beginPath(); ctx.arc(x, y, m.boss || self ? 3.6 : 2.6, 0, 7); ctx.fill();
+      if (self){ ctx.strokeStyle = '#5ad6ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.stroke(); }
     });
   }
   if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
@@ -520,7 +572,15 @@ function frame(now){
 }
 
 /* ---------- souris / doigts ---------- */
-function pick(x, y){ let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } } return best; }
+let GS = 0.01;   // échelle qui montre tout New Eden
+function galaxyScale(){ const save = { tcx:cam.tcx, tcy:cam.tcy, tcz:cam.tcz, ts:cam.ts }; fit(false, KFIT); GS = cam.ts; Object.assign(cam, save); }
+const clampZoom = z => Math.max(GS * 0.6 / Math.max(cam.s, 1e-6), Math.min(40, z));
+function pick(x, y){
+  let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } }
+  if (best != null) return best;
+  bd = 7 * 7; for (const i of KSPACE){ if (!BOK[i]) continue; const d = (BX[i] - x) ** 2 + (BY[i] - y) ** 2; if (d < bd){ bd = d; best = i; } }
+  return best;
+}
 function liveTip(i){
   const ks = (liveKills().get(i) || []).sort((a, b) => b.t - a.t).slice(0, 6);
   return ks.length ? `<div class="lkt">${ks.map(k => `<div><span class="kt">✖ ${ageTxt(killAge(k))}</span> <span data-noi18n>${esc(k.ty ? nm(k.ty) : '?')}${k.ch ? ' · ' + esc(nm(k.ch)) : ''}</span> <span class="dim">${iskTxt(k.isk)} ISK</span></div>`).join('')}</div>` : '';
@@ -540,13 +600,13 @@ function tip(i, x, y){
 const ptrs = new Map(); let drag = null, pinch = 0;
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
-  drag = { x:e.offsetX, y:e.offsetY, moved:false, pan:e.button === 2 || e.shiftKey };
+  drag = { x:e.offsetX, y:e.offsetY, moved:false, pan:e.button === 2 || e.shiftKey || !is3d() };
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
 });
 cv.addEventListener('pointermove', e => {
   if (!drag){ hover = pick(e.offsetX, e.offsetY); tip(hover, e.offsetX, e.offsetY); cv.style.cursor = hover != null ? 'pointer' : 'grab'; return; }
   const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
-  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) cam.zoom = Math.max(0.15, Math.min(12, cam.zoom * d / pinch)); pinch = d; drag.moved = true; return; }
+  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) cam.zoom = clampZoom(cam.zoom * d / pinch); pinch = d; drag.moved = true; return; }
   const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
   if (drag.pan){ cam.px += dx; cam.py += dy; }
   else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(Math.PI / 2, cam.pitch + dy * 0.006)); }
@@ -561,8 +621,8 @@ const up = e => {
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { if (!drag){ hover = null; tip(null); } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.15, Math.min(12, cam.zoom * Math.exp(-e.deltaY * 0.0015))); }, { passive:false });
-cv.addEventListener('dblclick', () => { cam.zoom = 1; cam.px = cam.py = 0; fit(false); });
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015)); if (cam.zoom * cam.s < cam.ts * 0.5) galaxyView = false; }, { passive:false });
+cv.addEventListener('dblclick', () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); });
 
 /* ---------- réglages ---------- */
 function wire(){
@@ -579,14 +639,20 @@ function wire(){
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
   $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
   $('#btnLogin').onclick = () => { const t = tokOf(cfg.who); login(t && !scopesOf(t).includes(FLEET_SCOPE) ? t : null); };
-  $('#bFit').onclick = () => { cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
+  $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
   $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
+  $('#bGal').onclick = () => { galaxyView = true; cam.zoom = 1; cam.px = cam.py = 0; fit(false, KFIT); };
+  const setView = v => { cfg.view = v; saveCfg(); $('#b2d').setAttribute('aria-pressed', String(v === '2d')); $('#b3d').setAttribute('aria-pressed', String(v !== '2d')); $('#bTop').hidden = v === '2d';
+    if (v === '2d'){ cam.yaw = 0; cam.pitch = Math.PI / 2; } else if (cam.pitch > 1.5) cam.pitch = 0.95;
+    REG_C = null; galaxyScale(); cam.px = cam.py = 0; galaxyView ? fit(false, KFIT) : fit(false); };
+  $('#b2d').onclick = () => setView('2d'); $('#b3d').onclick = () => setView('3d');
+  setView(cfg.view === '2d' ? '2d' : '3d');
   $('#bClear').onclick = () => { for (const k of Object.keys(TRAILS)) delete TRAILS[k]; for (const m of M.values()) if (m.sysId) TRAILS[m.id] = [[m.sysId, Date.now()]]; saveTrails(); };
   $('#list').addEventListener('click', e => {
     const m = e.target.closest('.mem'); if (m){ cfg.around = 'm:' + m.dataset.id; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); return; }
     const g = e.target.closest('.gh'); if (g){ const k = Number(g.parentNode.dataset.sys); selSys = k >= 0 && k !== selSys ? k : null; needList = true; }
   });
-  window.addEventListener('resize', () => { size(); fit(true); });
+  window.addEventListener('resize', () => { size(); galaxyScale(); galaxyView ? fit(true, KFIT) : fit(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() > nextAt + 2000) poll(); });
 }
 
@@ -595,7 +661,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  await poll(); fit(true); lkStep();
+  galaxyScale(); await poll(); fit(true); lkStep();
   requestAnimationFrame(frame);
 })();
 })();

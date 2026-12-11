@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=39`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=40`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -172,6 +172,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Partage aux membres (case `cShare`, `cfg.share`, cochée par défaut) : la page du boss envoie son jeton au serveur `anoikis-live` (op `roamPublish`, WebSocket comme la carte) ;
   le serveur relit lui-même la fleet sur ESI (boss seulement) et la garde 60 s en mémoire. Un perso de cette fleet la relit (`roamGet`, mode `shared`), même sans la permission fleet,
   **seulement sur cette page : aucune écriture dans les accès de la carte**. `roamStop` arrête le partage. Code serveur : branche `roam-share` du dépôt `anoikis-live` (pas encore en ligne au 11/12/2026).
+- Tout New Eden est dessiné très estompé (`drawGalaxy()`, k-space seulement, noms des régions de loin) ; la zone à N sauts ressort. Boutons 2D / 3D (`cfg.view`, 2D = vue de dessus à plat,
+  glisser = déplacer), New Eden (`galaxyView`, cadrage sur les systèmes reliés par des portes `KFIT`), Fit.
+- Membre d'une fleet partagée : « Centrer sur › Moi » (`self` = perso choisi), point cyan « Toi » ; s'il quitte la fleet (ou si le boss ferme la page), la vue partagée se ferme d'elle-même (`leftAt`, message).
 - Kills en direct : flux zKillboard R2Z2 (comme la galaxie), gardés 2 h dans `roam.kills` ; carte et liste « Live kills » = kills de moins de `cfg.liveMin` minutes (1 à 120, 15 par défaut) dans les systèmes affichés (croix rouge, onde à l'arrivée), PNJ en option. Au chargement, seuls les ~80 derniers kills publiés sont relus.
 - Sauts affichés autour de la fleet réglables (1 à 20), centrage sur toute la fleet, le boss ou un membre ; noms sans chevauchement (fleet d'abord).
 - Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Fleet roam », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roam/?v=`).
@@ -212,7 +215,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Fleet roam (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.32 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.33 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,

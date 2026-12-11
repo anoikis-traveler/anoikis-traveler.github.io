@@ -63,12 +63,16 @@ details p{margin:6px 0}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #tools{position:absolute;top:10px;right:10px;display:flex;gap:6px}
 #tools button{background:rgba(14,20,36,.88)}
+#tools .seg{display:flex} #tools .seg button{border-radius:0} #tools .seg button:first-child{border-radius:5px 0 0 5px} #tools .seg button:last-child{border-radius:0 5px 5px 0;margin-left:-1px}
+#tools button[aria-pressed="true"]{background:var(--accent);color:#1a1004;border-color:var(--accent)}
+#tools button[hidden]{display:none}
 #tip{position:absolute;pointer-events:none;background:rgba(14,20,36,.96);border:1px solid #3a4d75;border-radius:6px;padding:7px 10px;font-size:13px;max-width:300px;z-index:3}
 #tip .tm{margin-top:4px;color:#ffe2b8} #tip i{color:var(--dim)}
 #legend{position:absolute;left:10px;bottom:10px;background:rgba(14,20,36,.85);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px;color:var(--dim);display:flex;gap:12px;flex-wrap:wrap;max-width:calc(100% - 20px)}
 #legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #legend .rg{border:2px solid var(--accent);background:none}
 #legend .kl{background:rgba(239,70,70,.5)}
+#legend .me{background:#5ad6ff;width:8px;height:8px;box-shadow:0 0 0 2px rgba(90,214,255,.45)}
 #legend .bs{background:#ffd84a;width:8px;height:8px}
 #legend .lx{color:#ff4646;margin-right:5px}
 #legend .tr{width:16px;height:3px;border-radius:2px;background:var(--accent)}
@@ -78,7 +82,7 @@ details p{margin:6px 0}
 @media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #list{max-height:none} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=47"></script>
+<body><script src="/site-nav.js?v=48"></script>
 <div id="app">
   <aside id="side">
     <section class="card">
@@ -96,10 +100,11 @@ details p{margin:6px 0}
       <details>
         <summary>How it works</summary>
         <p>EVE only tells the fleet boss where each member is. Open this page with the character who holds the boss role (in game: right-click your name in the fleet window, Make fleet boss).</p>
-        <p>Not the boss? If your fleet boss has this page open, you see the whole fleet too (sent by the site's server, only to the characters in that fleet, only on this page: it gives no access to the map). Otherwise the page shows the characters you logged in on this site.</p>
+        <p>Not the boss? If your fleet boss has this page open, you see the whole fleet too (sent by the site's server, only to the characters in that fleet, only on this page: it gives no access to the map). Otherwise the page shows the characters you logged in on this site. In “Centre on”, choose “Me” to centre the map on yourself when you are away from the fleet. If you leave the fleet, the fleet view closes by itself.</p>
         <p>EVE refreshes the fleet every 5 seconds. Kills and jumps of the last hour come from EVE too (refreshed every hour).</p>
         <p>Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.</p>
         <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
+        <p>The whole of New Eden is drawn, faded; the systems within the chosen number of jumps stand out. 2D: flat top view, drag to move. New Eden: zoom out to the whole galaxy.</p>
       </details>
     </section>
     <section class="card">
@@ -129,14 +134,14 @@ details p{margin:6px 0}
   </aside>
   <main id="view">
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
-    <div id="tools"><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
+    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
-    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="tr"></i>Trail</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
+    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
   </main>
 </div>
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=5"></script>
+<script src="roam.js?v=7"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>
