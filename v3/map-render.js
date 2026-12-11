@@ -26,6 +26,8 @@ function linkDeadline(l){
   if (l.src === 'eve-scout') return l.expires || null;
   const d = [], t = typeInfo(l.wh);
   if (l.eol && l.eolAt) d.push(l.eolAt + 4 * 3600e3);
+  // durée lue dans Show info (< 1 day, < 4 h, < 1 h), saisie sur la connexion ou reportée depuis sa signature
+  const lh = SIG_LIFE_H[l.life]; if (lh && l.lifeT) d.push(l.lifeT + lh * 3600e3);
   if (t && t.life && l.created) d.push(l.created + t.life * 3600e3);
   // sans durée connue (K162, code inconnu) : aucun trou de ver ne vit plus longtemps que le plus long type du catalogue (48 h)
   if (!d.length && l.created){ const mx = maxWhLife(); if (mx) d.push(l.created + mx * 3600e3); }
@@ -45,8 +47,39 @@ function pruneIfAlone(id){
   put(`nodes/${id}`, null);
   if (sel && sel.kind === 'node' && String(sel.id) === String(id)){ sel = null; lastSelKey = ''; }
 }
+/* Vue globale (persos du propriétaire du site, lecture seule) : les connexions expirées des cartes affichées sont aussi retirées,
+   directement sur chaque carte ; une écriture refusée par le serveur est réessayée au plus toutes les 10 min, sans message. */
+const ovSweepTried = new Map();
+function sweepOverview(){
+  if (!overview || demoMode || !isSiteChar()) return;
+  const now = Date.now();
+  for (const [o, m] of overview.maps){
+    for (const id in (m && m.links) || {}){
+      const l = m.links[id]; if (!l || l.src === 'eve-scout') continue;
+      const ex = linkExpired(l); if (!ex || ex.left > 0) continue;
+      const k = o + '/' + id; if (now - (ovSweepTried.get(k) || 0) < 10 * 60e3) continue;
+      ovSweepTried.set(k, now);
+      ovDropLink(o, m, l).catch(() => {});
+    }
+  }
+}
+async function ovDropLink(o, m, l){
+  const base = `maps/${o}/data`, A = m.nodes && m.nodes[l.a], B = m.nodes && m.nodes[l.b];
+  await fbReq('DELETE', `${base}/links/${l.id}`);
+  fbReq('PUT', `${base}/dellog/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, { t:Date.now(), who:'Expired (automatic)', whoId:'', kind:'link',
+    a:A ? A.name : String(l.a), b:B ? B.name : String(l.b), type:l.type || 'wh', wh:l.wh || '', size:l.size || '', age:l.created ? Math.round((Date.now() - l.created) / 60000) : null }).catch(() => {});
+  if (m.links) delete m.links[l.id];
+  const pilotAt = sid => Object.values(m.pilots || {}).some(p => p && Date.now() - (p.t || 0) < 3 * 60000 && (String(p.sys) === sid || Object.values(p.alts || {}).some(a => a && String(a.sys) === sid)));
+  for (const nid of [String(l.a), String(l.b)]){
+    if (!m.nodes || !m.nodes[nid] || HUB_IDS.includes(Number(nid))) continue;
+    if (Object.values(m.links || {}).some(x => x && (String(x.a) === nid || String(x.b) === nid)) || pilotAt(nid)) continue;
+    await fbReq('DELETE', `${base}/nodes/${nid}`).catch(() => {});
+  }
+  if (overview) queueOverviewRefresh(overview, o);
+}
 function sweepExpired(){
-  if (!canEdit() || overview || demoMode) return;
+  if (overview){ sweepOverview(); return; }
+  if (!canEdit() || demoMode) return;
   if (shared() && !$('#syncState').classList.contains('on')) return;   // données du serveur pas encore là
   for (const l of linksArr()){
     if (l.src === 'eve-scout') continue;   // gérées par syncHubLinks
@@ -68,9 +101,15 @@ function lifeInfo(l){
     const remain = (l.expires - now) / 60000;
     return { label:(remain < 240 ? 'EOL ' : '') + '≤ ' + fmtDur(remain), remain, eol:remain < 240 };
   }
+  const lh = SIG_LIFE_H[l.life], lifeLeft = lh && l.lifeT ? (l.lifeT + lh * 3600e3 - now) / 60000 : null;
   if (l.eol){
     const since = l.eolAt || now;
-    return { label:'EOL ≤ ' + fmtDur(240 - (now - since) / 60000), remain:240 - (now - since) / 60000, eol:true };
+    const remain = Math.min(240 - (now - since) / 60000, lifeLeft == null ? Infinity : lifeLeft);
+    return { label:'EOL ≤ ' + fmtDur(remain), remain, eol:true };
+  }
+  if (lifeLeft != null){
+    const remain = t && t.life && ageMin != null ? Math.min(lifeLeft, t.life * 60 - ageMin) : lifeLeft;
+    return { label:'≤ ' + fmtDur(remain), remain, eol:false };
   }
   if (t && t.life && ageMin != null){
     const remain = t.life * 60 - ageMin;

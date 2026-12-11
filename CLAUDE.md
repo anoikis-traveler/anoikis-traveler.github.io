@@ -281,7 +281,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.55 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.56 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -303,9 +303,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS), « Add waypoint » et « Delete system » ;
   clic droit sur une connexion : `linkMenu()` (Details, Delete connection). Suppressions : `deleteNode()` / `deleteLink()`.
 - Fin de vie des connexions (`linkDeadline()`, d'après ce qui est renseigné : EOL coché avec `eolAt` = 4 h, code du trou = `created` + durée du type ;
+  durée lue dans Show info `life` (`decay` < 1 day, `eol` < 4 h, `dying` < 1 h, `SIG_LIFE_H`) avec `lifeT` = `lifeT` + durée, choisie dans la fiche de la connexion (« Life left », `linkLifePatch()`)
+  ou reportée depuis la signature du trou (`sigLifeToLink()`, `sigLink()` : signature déjà liée `l.sig` = `<système>/<sig>`, sinon le système écrit dans « Leads to », sinon le code du trou,
+  sinon la seule connexion WH du système s'il n'a qu'une signature de trou) ;
   sinon `created` + la plus longue durée du catalogue, 48 h, `maxWhLife()`) : une fois dépassée, la connexion est dessinée en tirets rouges animés (`.link.expired`, libellé « EXPIRED · removed in … »)
   pendant `LINK_GRACE` (30 min), puis `sweepExpired()` (toutes les 30 s, client qui peut modifier, données serveur chargées) la supprime et la note dans le journal
-  (« Expired (automatic) »). Après une suppression (auto ou à la main), `pruneIfAlone()` retire seulement les systèmes restés sans aucune connexion
+  (« Expired (automatic) »). En vue globale (persos du propriétaire), `sweepOverview()` / `ovDropLink()` retirent aussi les connexions expirées des cartes affichées, directement sur chaque carte
+  (`maps/<o>/data/...`, écriture refusée = réessayée au plus toutes les 10 min, sans message). Après une suppression (auto ou à la main), `pruneIfAlone()` retire seulement les systèmes restés sans aucune connexion
   (sauf Thera / Turnur et un système où se trouve un pilote) : le reste de la chaîne garde ses connexions.
 - Clic droit (menus `nodeMenu()` / `linkMenu()`, aussi dans la vue galaxie via `AnoikisBridge.nodeMenu/linkMenu` : système ou connexion du panneau W-space, système de la galaxie sans « Delete system » ; la courbe et l'étiquette vers un système k-space aussi). En vue globale, Delete ouvre la carte concernée puis supprime (`openMapThen()`, `delState()`) : les `pointerdown` du bouton droit sont ignorés (2D `svg`, 3D `#vol`), sinon la capture du pointeur et le nouveau rendu font perdre la cible ; en 3D un seul `contextmenu` sur `#vol` cherche le système puis la connexion sous le curseur.
 - **Couleurs des liaisons (3.0.28-29)** : vert, orange et rouge sont **réservés** à la sécurité. Sortie WH (W-space ↔ k-space, Thera et Turnur compris) :

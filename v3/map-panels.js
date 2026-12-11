@@ -101,7 +101,7 @@ function renderLinkPanel(box){
   const passRows = (l.passes || []).slice(-8).reverse().map(p => `<tr><td>${esc(p.who || '?')}</td><td>${esc(p.ship || '')}</td><td class="mono r">${fmtMkg(p.mass)}</td><td class="mono">${p.hot ? 'hot' : 'cold'}</td></tr>`).join('');
   box.innerHTML = `
     <div class="big" style="font-size:1.5rem">${esc(a ? a.name : '?')} ↔ ${esc(b ? b.name : '?')}</div>
-    ${li && li.expired ? `<div class="badline"><b>Expired</b>: its life (as entered) is over. Removed automatically in ${fmtDur(Math.max(0, li.left / 60000))}, with the systems left without any connection. Untick EOL or change the hole code if it is still up.</div>` : ''}
+    ${li && li.expired ? `<div class="badline"><b>Expired</b>: its life (as entered) is over. Removed automatically in ${fmtDur(Math.max(0, li.left / 60000))}, with the systems left without any connection. Untick EOL or change the life left or the hole code if it is still up.</div>` : ''}
     ${ageMin != null ? `<div class="dim">Found ${fmtDur(ageMin)} ago${li && li.remain != null && !li.expired ? ` · <b style="color:${li.eol ? 'var(--eol)' : 'var(--text)'}">${li.eol ? 'closes in under ' + fmtDur(li.remain) : 'at most ' + fmtDur(li.remain) + ' of life left'}</b>` : ''}</div>` : ''}
     <div class="grid2">
       <label class="f">Type<select id="lType"><option value="wh">Wormhole</option><option value="gate">Stargate</option></select></label>
@@ -111,6 +111,7 @@ function renderLinkPanel(box){
       <label class="f">Mass<select id="lMass"><option value="fresh">Stable (over 50%)</option><option value="reduced">Reduced (under 50%)</option><option value="critical">Critical (under 10%)</option></select></label>
       <label class="f">Max size<select id="lSize"><option value="?">Unknown</option><option value="S">S: frigates, destroyers</option><option value="M">M: up to battlecruisers</option><option value="L">L: battleships</option><option value="XL">XL: capitals</option></select></label>
     </div>
+    ${l.type !== 'gate' ? `<div class="grid2"><label class="f">Life left (Show info)<select id="lLife" title="${l.lifeT ? 'Set ' + fmtDur((Date.now() - l.lifeT) / 60000) + ' ago' : 'What Show info on the wormhole says'}">${SIG_LIFE.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select></label></div>` : ''}
     <label class="row" style="font-size:13px"><input type="checkbox" id="lEol"> End of life (EOL, under 4 h)</label>
     ${t ? `<div class="box res">Leads to <b>${esc(destTxt(t))}</b> · total mass <b>${fmtMkg(t.total)}</b> (±10%) · per jump <b>${fmtMkg(t.jump)}</b> · lifetime <b>${t.life} h</b>${t.regen ? ` · regenerates ${fmtMkg(t.regen)}/day` : ''}</div>` : ''}
     ${l.type !== 'gate' ? `
@@ -140,7 +141,16 @@ function renderLinkPanel(box){
     if (ti && ti.jump && (!l.size || l.size === '?')) upd.size = ti.jump <= 5e6 ? 'S' : ti.jump <= 62e6 ? 'M' : ti.jump <= 375e6 ? 'L' : 'XL';
     patch(`links/${l.id}`, upd); lastSelKey = '';
   });
-  $('#lEol').addEventListener('change', e => { patch(`links/${l.id}`, { eol:e.target.checked, eolAt:e.target.checked ? Date.now() : null }); lastSelKey = ''; });
+  $('#lEol').addEventListener('change', e => {
+    const on = e.target.checked, upd = { eol:on, eolAt:on ? Date.now() : null };
+    if (!on && (l.life === 'eol' || l.life === 'dying')){ upd.life = ''; upd.lifeT = null; }
+    patch(`links/${l.id}`, upd); lastSelKey = '';
+  });
+  const lifeEl = $('#lLife');
+  if (lifeEl){
+    lifeEl.value = l.life || '';
+    lifeEl.addEventListener('change', e => { patch(`links/${l.id}`, linkLifePatch(l, e.target.value)); lastSelKey = ''; });
+  }
   $('#lDel').addEventListener('click', () => deleteLink(l.id));
   if (l.type === 'gate') return;
 
