@@ -189,6 +189,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   progression du pilote suivi (FC, ou soi-même pour un membre : passés cochés, « Fleet » / « You »), nouvelle route s'il en sort ; clic sur un système = le sélectionner et centrer ; repliable (`roam.rtMin`) ; la légende remonte au-dessus.
   Page cachée (le joueur est dans EVE) : le navigateur arrête l'animation et ralentit les minuteurs ; une horloge dans un Worker (`startTicker()`, 1 s) relance la lecture
   de la fleet et fait partir la destination à l'heure. Un membre relit la fleet partagée toutes les 1,5 s.
+  Blocages (3.0.50) : délai de 15 s pour ESI et le jeton (`tmo()`), 8 s pour ouvrir le WebSocket ; une relecture bloquée plus de 30 s est abandonnée (`pollAt`, `pollGen`).
+  Un raté de `roamGet` (serveur injoignable = `undefined`, ou fleet absente) ne ferme la vue partagée qu'après `SH_GRACE` (20 s) sans réponse valable (`shOkAt`).
+  Le serveur garde les fleets partagées **en mémoire** d'un Durable Object avec hibernation : vidée, la fleet revient à la publication suivante du boss (≤ 5 s), mais la destination est perdue.
   Chaque membre choisit (`cfg.destMode`) : `auto` (envoyée tout de suite, `DEST_WAIT` = 0), `ask` (« La mettre dans mon jeu » / « Refuser »), `never`. Drapeau violet et trajet en tirets violets sur la carte.
 - Fenêtres flottantes de la carte (`.fw`, `floatW(el, clé)`) : déplaçables par l'en-tête, repliables, position gardée.
   **Tout est en fenêtres sur la carte** (3.0.49) : Character `#pilotW` (connexion, partage, état), View `#viewW` (sauts, centrage, cases), destination `#dCard` (`roam.pilotW/viewW/destW`).
@@ -243,7 +246,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.49 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.50 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,

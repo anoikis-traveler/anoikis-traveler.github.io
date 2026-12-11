@@ -65,12 +65,14 @@ let CID = null;
 async function clientId(){ if (CID) return CID; try{ const r = await fetch('/site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); CID = j.clientId; } }catch(e){} return CID; }
 const chars = () => { const o = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId) o.push(t); } } }catch(e){} return o.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); };
 const tokOf = id => id ? store.get('whmap.tok.' + id, null) : null;
+/* délai maximal d'une requête : sans lui, une requête d'ESI ou d'EVE qui ne répond jamais bloquait la relecture de la fleet */
+const tmo = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 async function fresh(t){
   if (!t) return null;
   t = tokOf(t.charId) || t;                                    // la carte a peut-être déjà renouvelé ce jeton
   if (Date.now() < (t.exp || 0) - 60000) return t;
   const cid = await clientId(); if (!cid || !t.refresh_token) return null;
-  try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'refresh_token', refresh_token:t.refresh_token, client_id:cid }) });
+  try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'refresh_token', refresh_token:t.refresh_token, client_id:cid }), signal:tmo(15000) });
     if (!r.ok) return null; const j = await r.json(), c = jwt(j.access_token), n = { ...t, access_token:j.access_token, refresh_token:j.refresh_token || t.refresh_token, exp:(c.exp || 0) * 1000 };
     store.set('whmap.tok.' + t.charId, n); return n; }catch(e){ return null; }
 }
@@ -128,7 +130,7 @@ async function esi(path, tok, opt){
   if (Date.now() < esiWait) return { status:420 };
   const h = {}; if (tok) h.Authorization = 'Bearer ' + tok.access_token; if (opt.body) h['Content-Type'] = 'application/json';
   try{
-    const r = await fetch(ESI + path, { method:opt.method || 'GET', headers:h, body:opt.body ? JSON.stringify(opt.body) : undefined });
+    const r = await fetch(ESI + path, { method:opt.method || 'GET', headers:h, body:opt.body ? JSON.stringify(opt.body) : undefined, signal:tmo(15000) });
     const rem = Number(r.headers.get('x-esi-error-limit-remain'));
     if (r.status === 420 || (r.headers.has('x-esi-error-limit-remain') && rem < 15)) esiWait = Date.now() + 1000 * (Number(r.headers.get('x-esi-error-limit-reset')) || 60);
     return { status:r.status, data:r.ok ? await r.json() : null };
@@ -230,7 +232,8 @@ function lvOpen(tok){
     const ws = new WebSocket(url.replace(/\/+$/, '').replace(/^http/, 'ws') + '/ws'); LV.ws = ws;
     ws.onmessage = e => { if (e.data === 'pong') return; let m; try{ m = JSON.parse(e.data); }catch(x){ return; } const w = LV.wait.get(m.id); if (w){ LV.wait.delete(m.id); w(m); } };
     ws.onclose = () => { if (LV.ws === ws){ LV.ws = null; LV.ready = null; } };
-    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('Live server unreachable')); });
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('Live server unreachable'));
+      setTimeout(() => { if (ws.readyState !== 1){ try{ ws.close(); }catch(e){} rej(new Error('Live server unreachable')); } }, 8000); });   // connexion qui ne s'ouvre jamais
     await lvSend({ op:'auth', token:tok.access_token }, ws);
     return ws;
   })();
@@ -419,8 +422,9 @@ function destUI(){
   $('#dPerm').hidden = !noWp;
   $('#dMsg').innerHTML = destMsg ? `<span class="${destBad ? 'warn' : 'ok'}">${esc(destMsg)}</span>` : '';
 }
+let shOkAt = 0; const SH_GRACE = 20000;
 async function shareRead(me){
-  try{ const r = await lv(me, 'roamGet'); return r.data || null; }catch(e){ return null; }
+  try{ const r = await lv(me, 'roamGet'); return r.data || null; }catch(e){ return undefined; }   // undefined = serveur injoignable (≠ pas de fleet)
 }
 
 /* ---------- La fleet ---------- */
@@ -452,14 +456,15 @@ function applyMembers(list){
 const ROLE = { fleet_commander:['★', 'Fleet commander'], wing_commander:['◆', 'Wing commander'], squad_commander:['▲', 'Squad commander'], squad_member:['', 'Squad member'] };
 const ROLE_ORDER = ['fleet_commander', 'wing_commander', 'squad_commander', 'squad_member', ''];
 
-let polling = false;
+let polling = false, pollAt = 0, pollGen = 0;
 async function poll(){
-  clearTimeout(timer); polling = true;
+  clearTimeout(timer); polling = true; pollAt = Date.now(); const gen = ++pollGen;
   let delay = 5000;
   try{
     if (mode === 'sample'){ sampleStep(); delay = 5000; }
     else delay = await pollEve();
   }catch(e){ delay = 10000; }
+  if (gen !== pollGen) return;                                              // relecture abandonnée par le garde-fou : une plus récente a pris le relais
   polling = false;
   render(); loadActivity().then(() => { needList = true; });
   nextAt = Date.now() + delay; timer = setTimeout(poll, delay);
@@ -468,7 +473,8 @@ async function poll(){
    les minuteurs de la page (jusqu'à une fois par minute) ; ceux d'un Worker continuent. Elle relance la lecture de la fleet
    à l'heure et fait partir la destination de la fleet dans le jeu sans attendre que la page soit regardée. */
 function startTicker(){
-  const tick = () => { destTick(); if (!polling && Date.now() > nextAt + 300) poll(); };
+  const tick = () => { destTick(); if (polling && Date.now() - pollAt > 30000) polling = false;   // relecture bloquée : on repart
+    if (!polling && Date.now() > nextAt + 300) poll(); };
   try{ const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type:'text/javascript' }))); w.onmessage = tick; }
   catch(e){ setInterval(tick, 1000); }
 }
@@ -500,8 +506,13 @@ async function pollEve(){
   // 2. la fleet partagée par son boss sur le serveur de la carte (on en est membre)
   const sh = await shareRead(me);
   const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
-  if (mode === 'shared' && !inIt){ leftAt = Date.now(); M.clear(); }        // plus dans la fleet (ou le boss a fermé sa page) : la vue partagée se ferme toute seule
+  if (mode === 'shared' && !inIt){
+    // un raté (serveur injoignable, relecture du boss en retard) ne ferme pas la vue : elle reste 20 s sur la dernière position connue
+    if (Date.now() - shOkAt < SH_GRACE) return 1500;
+    leftAt = Date.now(); M.clear();                                         // plus dans la fleet (ou le boss a fermé sa page) : la vue partagée se ferme toute seule
+  }
   if (inIt){
+    shOkAt = Date.now();
     bossId = sh.boss; mode = 'shared'; why = '';
     await names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]);
     applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
