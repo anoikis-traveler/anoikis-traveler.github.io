@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corp Finder · Anoikis Traveler</title>
+<meta name="description" content="EVE Online: find a corporation that plays when you play and does what you want, from what corporations really do (90 days of killmails), not from their ads. Free.">
+<link rel="canonical" href="https://anoikistraveler.com/v3/corp-finder/">
+<style>
+:root{
+  --bg:#05080f; --panel:#0b1120; --panel2:#0e1526; --line:#1d2740; --line-hi:#2c3c5e;
+  --text:#e2e8f3; --dim:#8d9ab4; --accent:#f2a74b; --hud:#38c8ff; --ok:#5fd68a; --warn:#f2c14b; --bad:#ef5a5a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+h2{font-family:"Saira Condensed","Arial Narrow",sans-serif}
+main{max-width:1500px;margin:0 auto;padding:16px;display:grid;grid-template-columns:350px minmax(0,1fr);gap:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:1.15rem;letter-spacing:.05em;text-transform:uppercase}
+.q{margin:0 0 14px}
+.q>span{display:block;font-size:12px;color:var(--dim);margin-bottom:5px}
+input,select{background:var(--panel2);border:1px solid var(--line-hi);color:var(--text);border-radius:4px;padding:7px 9px;font:inherit}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+button{font:inherit;cursor:pointer;background:var(--panel2);border:1px solid var(--line-hi);color:var(--text);border-radius:4px;padding:6px 10px}
+button:hover{border-color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips button{font-size:12.5px;padding:4px 9px;border-radius:14px}
+.chips button[aria-pressed="true"]{background:var(--accent);color:#1b1206;border-color:var(--accent);font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row select{flex:1}
+.chk{display:flex;gap:7px;align-items:flex-start;font-size:13px;margin:4px 0;cursor:pointer}
+.chk input{margin-top:3px}
+.hint{font-size:12px;color:var(--dim);margin:6px 0 0}
+#hours{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;margin-top:6px;cursor:pointer;user-select:none}
+#hours i{height:16px;background:var(--panel2);border:1px solid var(--line)}
+#hours i.on{background:var(--hud);border-color:var(--hud)}
+.hlab{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:var(--dim)}
+#out{min-height:300px}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.head #nameQ{flex:1;min-width:180px}
+.meta{font-size:12.5px;color:var(--dim)}
+.corp{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:8px}
+.corp>.top{display:grid;grid-template-columns:48px minmax(0,1fr) 190px 56px;gap:12px;align-items:center;padding:10px 12px;cursor:pointer}
+.corp>.top:hover{background:rgba(56,200,255,.04)}
+.corp img{width:48px;height:48px;border-radius:4px;background:var(--panel2)}
+.nm{font-weight:600}.nm small{color:var(--dim);font-weight:400}
+.al{font-size:12px;color:var(--dim)}
+.why{font-size:12px;margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.why span{color:var(--dim)} .why b{color:var(--text);font-weight:600}
+.bd{display:inline-block;padding:0 6px;border-radius:3px;font-size:11px;border:1px solid var(--line);white-space:nowrap;margin-right:4px}
+.bd.ok{color:var(--ok);border-color:#24533a}.bd.warn{color:var(--warn);border-color:#5a4d1f}.bd.hud{color:var(--hud);border-color:#1f4a5e}
+.strip{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;height:26px;align-items:end}
+.strip i{background:var(--hud);opacity:.85;min-height:1px}
+.strip i.u{background:var(--accent)}
+.sc{text-align:center;font:600 18px "IBM Plex Mono",ui-monospace,monospace;color:var(--accent)}
+.sc small{display:block;font-size:10px;color:var(--dim);font-weight:400}
+.det{border-top:1px solid var(--line);padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.det h3{margin:0 0 6px;font:500 11px "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.bar{display:grid;grid-template-columns:110px 1fr 44px;gap:6px;align-items:center;font-size:12.5px;margin:2px 0}
+.bar>i{display:block;height:8px;background:var(--line)}
+.bar>i>i{display:block;height:100%;background:var(--hud)}
+.bar>b{font-weight:400;text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:11.5px}
+.big{grid-column:1/-1}
+.chart{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:70px;align-items:end}
+.chart i{background:var(--hud)} .chart i.u{background:var(--accent)}
+.desc{white-space:pre-wrap;font-size:12.5px;color:var(--dim);max-height:220px;overflow:auto;background:var(--panel2);padding:8px;border-radius:4px}
+.links a{margin-right:12px;font-size:13px}
+.empty{text-align:center;color:var(--dim);padding:40px 16px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.more{width:100%;margin-top:4px}
+.ad-in{min-height:90px}
+@media (max-width:900px){ main{grid-template-columns:1fr} .corp>.top{grid-template-columns:40px minmax(0,1fr) 48px} .corp>.top .strip{display:none} }
+</style>
+</head>
+<body><script src="/site-nav.js?v=55"></script>
+<main>
+  <div class="left">
+    <section class="card">
+      <h2>Find your corporation</h2>
+      <div class="q"><span>When do you play? (your local time, click or drag)</span>
+        <div id="hours" role="group" aria-label="Hours you play"></div>
+        <div class="hlab"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
+      </div>
+      <div class="q"><span>What do you want to do?</span>
+        <div class="chips" id="acts">
+          <button type="button" data-a="small">Small gang PvP</button>
+          <button type="button" data-a="fleet">Big fleets</button>
+          <button type="button" data-a="wh">Wormholes</button>
+          <button type="button" data-a="fw">Faction warfare</button>
+          <button type="button" data-a="ns">Null-sec</button>
+          <button type="button" data-a="ls">Low-sec</button>
+          <button type="button" data-a="hs">High-sec</button>
+          <button type="button" data-a="pv">Pochven</button>
+          <button type="button" data-a="pve">PvE</button>
+          <button type="button" data-a="mine">Mining</button>
+          <button type="button" data-a="haul">Industry &amp; hauling</button>
+          <button type="button" data-a="str">Structure fights</button>
+        </div>
+      </div>
+      <div class="q"><span>You are</span>
+        <div class="chips" id="who">
+          <button type="button" data-w="new">New to EVE</button>
+          <button type="button" data-w="back">Coming back</button>
+          <button type="button" data-w="vet">Veteran</button>
+        </div>
+      </div>
+      <div class="q"><span>Language and size</span>
+        <div class="row">
+          <select id="lang" aria-label="Language">
+            <option value="">Any language</option><option value="en">English</option><option value="fr">French</option>
+            <option value="de">German</option><option value="es">Spanish</option><option value="pt">Portuguese</option><option value="ru">Russian</option>
+          </select>
+          <select id="size" aria-label="Size">
+            <option value="">Any size</option><option value="s">Small (under 50)</option><option value="m">Medium (50 to 500)</option><option value="l">Large (over 500)</option>
+          </select>
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" id="noDisc"><span>No Discord mentioned</span></label>
+      <label class="chk"><input type="checkbox" id="noAlli"><span>Not in an alliance</span></label>
+      <label class="chk"><input type="checkbox" id="hideClosed" checked><span>Hide corporations that say they are not recruiting</span></label>
+      <p class="hint">Everything comes from public killmails of the last 90 days and the corporations' public sheets: what they really do, not what their ads say. A corporation that never kills nor loses a ship (pure industry in high-sec) is not listed.</p>
+    </section>
+    <aside data-ad="tool" aria-label="Advertisement" hidden style="text-align:center;margin-bottom:14px">
+      <span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px">Advertisement</span>
+      <div class="ad-in"></div></aside>
+  </div>
+  <div id="out" aria-live="polite">
+    <div class="head"><input id="nameQ" placeholder="Search a corporation, ticker or alliance" spellcheck="false" aria-label="Search a corporation"><span class="meta" id="meta"></span></div>
+    <div id="list"><p class="meta" style="padding:20px">Loading the corporations…</p></div>
+  </div>
+</main>
+<script src="/ads.js?v=6"></script>
+<script src="cf.js?v=1"></script>
+</body>
+</html>
