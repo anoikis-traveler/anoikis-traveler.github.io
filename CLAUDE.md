@@ -199,6 +199,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   « EVE demande d'attendre » (429 : `Retry-After` respecté via `esiWait`). En mode `chars`, mes persos s'affichent dès qu'EVE répond, sans attendre `roamGet`.
   Mesuré le 11/12 (relevé « Fleet lue il y a 1 s ») : **la position dans `/fleets/{id}/members/` peut avoir ~30 s de retard** sur le jeu, alors que `/characters/{id}/location/` suit vite.
   3.0.54 : en mode `fleet` aussi, mes persos prennent leur position directe (`locP` lancé au début de `pollEve()`). Les autres membres restent à la vitesse des données de fleet d'EVE.
+  3.0.55 : op serveur `roamSelf` (`anoikis-live` 35dd64a) : la page de chaque membre (et du boss) envoie la position de SON perso choisi (`sendSelf()`, quand elle change et toutes les 10 s) ;
+  le serveur la met à la place des données d'EVE 30 s (`ROAM_SELF_TTL`) dans `roamGet` et dans la réponse de `roamPublish` (`self`, lue par la page du boss : `SELF`, `selfOf()`).
+  Une seule connexion au serveur par page (`LV`) : les alts du même navigateur n'envoient pas leur position aux autres (ils l'ont direct sur cette page).
 - Passages par wormhole (3.0.53, `whNote()`, `roam.wh` = `{fleet, list:[{a, b, t, n}]}`) : un perso de la fleet passe d'un système à un autre sans porte entre eux (`ADJ`),
   sauf deux null-sec à 5 al au plus (jump bridge probable, `lyDist()` : positions des données en 1/100 al) et une capsule en station (mort, jump clone) ; vu il y a moins de 90 s.
   Gardés tant que la fleet ne change pas (`whFleet()` : id de la fleet ESI ou `roamGet` `fleet`), 48 h au plus ; « Effacer traces et WH » les retire.
@@ -266,7 +269,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.54 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.55 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
