@@ -29,6 +29,8 @@ function classify(region, sec){
 const isJ = c => ['C1','C2','C3','C4','C5','C6','THERA','C13','DRIFT'].includes(c);
 const isK = c => ['HS','LS','NS','POCH'].includes(c);
 const isRealId = id => /^\d+$/.test(String(id));
+/* Abyssal Deadspace (filament, Proving Grounds): ids 32xxxxxx. Never put on the map: the pilot comes back where they left */
+const isAbyss = id => Number(id) >= 32000000 && Number(id) < 33000000;
 
 /* =========================================================
    ESI

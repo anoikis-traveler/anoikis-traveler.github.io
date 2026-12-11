@@ -57,7 +57,7 @@ async function tickAlts(){
         let sn = String(sh.ship_name || '').trim(); if (/^u['"]|\\x[0-9a-f]{2}/i.test(sn)) sn = '';
         st.ship = sn ? `${sn} (${typeName})` : typeName; st.shipType = typeName;
       }
-      const id = loc.solar_system_id;
+      const id = isAbyss(loc.solar_system_id) ? null : loc.solar_system_id;
       if (id != null && (st.current != id || (!map.nodes[id] && canEdit()))){
         // same rule as arriveAt(): a position not seen during the last minutes (stored from an earlier visit) is not a jump origin
         const prev = st.seen && now - st.seen < LOC_STALE ? st.current : null;
@@ -201,7 +201,7 @@ function creditProbe(by){
 const LOC_STALE = 5 * 60e3;
 function seenNow(){ const t = Date.now(), old = me.seen || 0; me.seen = t; if (t - old > 30e3) saveMe(); }
 async function arriveAt(id, info){
-  if (id == null) return;
+  if (id == null || isAbyss(id)) return;
   if (me.current == id && (map.nodes[id] || !canEdit())){ if (!demoMode) seenNow(); return; }
   const fresh = demoMode || (me.seen && Date.now() - me.seen < LOC_STALE);
   const prev = fresh ? me.current : null, character = tabChar, demo = demoMode;
@@ -276,6 +276,17 @@ function showAssetAlert(sysId, range, near, why){
 /* Ajoute le système, la connexion depuis le système précédent et une ligne de journal (si le droit de modifier le permet) */
 async function moveChar(prev, id, info, who){
   if (!canEdit()) return;
+  // k-space → k-space (Pochven compris) sans porte ni jump bridge : filament, jump drive, mort ou jump clone, pas un trou de ver.
+  // Le nouveau système part dans son propre groupe, sans connexion ; un vrai trou k-space → k-space se relie à la main (Ctrl + clic sur les deux systèmes).
+  if (prev != null && prev != id && !info && !demoMode){
+    try{
+      const d = await systemInfo(id), p = map.nodes[prev] || await systemInfo(prev);
+      if (isK(d.cls) && isK(p.cls) && !(await gateFrom(p.stargates, id) || await jbJump(prev, id))){
+        toast(`${who ? who + ': ' : ''}${p.name} → ${d.name} without a stargate (filament, jump drive, clone…): not taken as a wormhole, not linked. If it was a wormhole, Ctrl + click both systems to link them.`, false, 9000);
+        prev = null;
+      }
+    }catch(e){}
+  }
   // saut par un trou de ver depuis un système qui n'est pas sur la carte (W-space, ou k-space vers k-space sans porte entre les deux, ex. HS → HS) :
   // on ajoute aussi ce système, pour que le trou soit relié des deux côtés. Un saut par porte depuis un système absent ne l'ajoute pas.
   if (prev != null && prev != id && !map.nodes[prev] && !demoMode){

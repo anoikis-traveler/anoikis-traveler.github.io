@@ -233,7 +233,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.42 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.43 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -282,6 +282,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Import ouvre la carte qui contient le système (`openMapForSigs()`) puis importe dès que les données du serveur sont là (`sigAfterOpen`).
 - Suivi des sauts (`arriveAt()`, `tickAlts()`, `moveChar()` dans `map-tracking.js`) : la position gardée (`me.current`, `me.seen`) ne sert de point de départ d'un saut
   que si elle a été vue il y a moins de `LOC_STALE` (5 min) ; sinon (page fermée, autre perso suivi, suivi arrêté) le nouveau système part dans une nouvelle chaîne, sans connexion.
+  Filaments (3.0.43) : un saut k-space → k-space (Pochven compris) sans porte ni jump bridge (filament, jump drive, mort, jump clone) n'est **pas** un trou de ver :
+  le nouveau système part dans son propre groupe, sans connexion, avec un message (un vrai trou k → k se relie à la main, Ctrl + clic). L'Abyss (ids 32xxxxxx, isAbyss()) est ignoré : le pilote reste noté dans son système de départ.
 - Trous de ver bien visibles (3.0.25) : en 2D chaque connexion WH a un trait épais lumineux et un tourbillon « WH » au milieu (`.whmark`) ;
   un système k-space relié par un trou porte une boule « WH » (`.whball`). Un trou direct k-space → k-space (ex. HS → HS) est une courbe violette (`.link.kk`)
   en 2D et, sur la galaxie, `drawKspaceWh()` (liste `overlay.kwh`) trace une courbe avec une boule sur chaque système (aucune chaîne W-space ne les montrait).
