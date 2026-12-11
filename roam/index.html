@@ -32,6 +32,7 @@ button:hover{border-color:#3a4d75}
 button.primary{background:var(--accent);color:#1a1004;border-color:var(--accent)}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chk{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-top:6px}
+.shr{display:flex;gap:6px;align-items:flex-start;color:var(--text);margin-top:8px} .shr input{margin-top:3px}
 .chk label{display:flex;gap:6px;align-items:center;margin:0;color:var(--text)}
 .dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
 .st{font-size:13px;margin-top:8px}
@@ -77,7 +78,7 @@ details p{margin:6px 0}
 @media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #list{max-height:none} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=46"></script>
+<body><script src="/site-nav.js?v=47"></script>
 <div id="app">
   <aside id="side">
     <section class="card">
@@ -88,13 +89,14 @@ details p{margin:6px 0}
         <select id="who"></select>
         <div class="row"><button id="btnLogin" class="primary" type="button">Log in with EVE</button><a href="?sample" style="align-self:center;font-size:13px">See a sample fleet</a></div>
         <p id="perm" class="warn" style="font-size:13px" hidden>This character has not given the fleet permission yet.</p>
+        <label class="shr"><input type="checkbox" id="cShare"> Fleet boss: let the fleet members follow the fleet on this page</label>
       </div>
       <div id="st" class="st"></div>
       <div id="tick"></div>
       <details>
         <summary>How it works</summary>
         <p>EVE only tells the fleet boss where each member is. Open this page with the character who holds the boss role (in game: right-click your name in the fleet window, Make fleet boss).</p>
-        <p>Not the boss? The page shows the characters you logged in on this site instead.</p>
+        <p>Not the boss? If your fleet boss has this page open, you see the whole fleet too (sent by the site's server, only to the characters in that fleet, only on this page: it gives no access to the map). Otherwise the page shows the characters you logged in on this site.</p>
         <p>EVE refreshes the fleet every 5 seconds. Kills and jumps of the last hour come from EVE too (refreshed every hour).</p>
         <p>Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.</p>
         <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
@@ -134,7 +136,7 @@ details p{margin:6px 0}
 </div>
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=4"></script>
+<script src="roam.js?v=5"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true }, store.get('roam.cfg', {}));
 const saveCfg = () => store.set('roam.cfg', cfg);
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
@@ -175,6 +175,46 @@ function liveKills(){
 async function killNames(list){ await names([...list.map(k => k.ty), ...list.map(k => k.ch)].filter(Boolean)); }
 const iskTxt = v => v >= 1e9 ? (v / 1e9).toFixed(1) + ' B' : v >= 1e6 ? Math.round(v / 1e6) + ' M' : v >= 1e3 ? Math.round(v / 1e3) + ' k' : String(Math.round(v));
 
+/* ---------- Partage par le serveur de la carte (anoikis-live) ----------
+   Le boss envoie son jeton (roamPublish) : le serveur lit lui-même la fleet sur ESI et la garde 60 s.
+   Un membre de cette fleet la relit (roamGet), même sans la permission fleet : seulement sur cette page, aucun accès à la carte. */
+const LV = { ws:null, ready:null, seq:0, wait:new Map(), who:'', exp:0 };
+let shareMsg = '', shareOk = false;
+async function liveUrl(){ try{ const r = await fetch('/site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); return j.live || ''; } }catch(e){} return ''; }
+function lvSend(o, ws){
+  return new Promise((res, rej) => {
+    const id = ++LV.seq;
+    LV.wait.set(id, m => m.ok ? res(m) : rej(Object.assign(new Error(m.error || 'Server error'), { status:m.status })));
+    setTimeout(() => { if (LV.wait.delete(id)) rej(new Error('No answer from the server')); }, 10000);
+    try{ ws.send(JSON.stringify({ id, ...o })); }catch(e){ LV.wait.delete(id); rej(e); }
+  });
+}
+function lvOpen(tok){
+  if (LV.ready && LV.who === String(tok.charId) && Date.now() < LV.exp - 30000) return LV.ready;
+  try{ if (LV.ws) LV.ws.close(); }catch(e){}
+  LV.who = String(tok.charId); LV.exp = tok.exp || 0;
+  const p = LV.ready = (async () => {
+    const url = await liveUrl(); if (!url) throw new Error('No live server');
+    const ws = new WebSocket(url.replace(/\/+$/, '').replace(/^http/, 'ws') + '/ws'); LV.ws = ws;
+    ws.onmessage = e => { if (e.data === 'pong') return; let m; try{ m = JSON.parse(e.data); }catch(x){ return; } const w = LV.wait.get(m.id); if (w){ LV.wait.delete(m.id); w(m); } };
+    ws.onclose = () => { if (LV.ws === ws){ LV.ws = null; LV.ready = null; } };
+    await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('Live server unreachable')); });
+    await lvSend({ op:'auth', token:tok.access_token }, ws);
+    return ws;
+  })();
+  p.catch(() => { if (LV.ready === p) LV.ready = null; });
+  return p;
+}
+async function lv(tok, op, extra){ const ws = await lvOpen(tok); return lvSend({ op, ...(extra || {}) }, ws); }
+async function sharePublish(me){
+  if (!cfg.share){ if (shareOk){ shareOk = false; lv(me, 'roamStop').catch(() => {}); } shareMsg = ''; return; }
+  try{ const r = await lv(me, 'roamPublish', { token:me.access_token }); shareOk = true; shareMsg = ''; void r; }
+  catch(e){ shareOk = false; shareMsg = /Unknown operation/.test(e.message) ? 'The map server does not offer fleet sharing yet.' : 'Fleet not shared: ' + e.message; }
+}
+async function shareRead(me){
+  try{ const r = await lv(me, 'roamGet'); return r.data || null; }catch(e){ return null; }
+}
+
 /* ---------- La fleet ---------- */
 const M = new Map();                     // charId → membre { id, ship, sys (index), station, role, boss, from, moveT, trail:[[sysId, t]] }
 const TRAILS = store.get('roam.trail', {});
@@ -232,13 +272,23 @@ async function pollEve(){
         await names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]);
         mode = 'fleet'; why = '';
         applyMembers(r.data.map(x => ({ id:x.character_id, sysId:x.solar_system_id, ship:x.ship_type_id, station:x.station_id || x.structure_id || null, role:x.role })));
+        sharePublish(me);
         return 5000;
       }
       if (r.status === 404 || r.status === 403){ fleetAt = 0; }
     }
     why = fleetId ? 'notboss' : 'nofleet';
   } else why = 'noscope';
-  // 2. sinon : les persos connectés sur ce navigateur
+  // 2. la fleet partagée par son boss sur le serveur de la carte (on en est membre)
+  const sh = await shareRead(me);
+  if (sh && Array.isArray(sh.members)){
+    bossId = sh.boss; mode = 'shared'; why = '';
+    await names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]);
+    applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
+    lastOk = sh.t || lastOk;
+    return 5000;
+  }
+  // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
   const list = [];
   for (const t0 of all.slice(0, 12)){
@@ -284,7 +334,7 @@ function sampleStep(){
 let VIS = new Map(), ANCHOR = [], FROM_BOSS = new Map(), needList = true, selSys = null, hover = null;
 function anchorMembers(){
   const ms = [...M.values()].filter(m => m.sys != null);
-  if (cfg.around === 'me'){ const id = mode === 'fleet' || mode === 'sample' ? bossId : Number(cfg.who); const m = M.get(id); return m && m.sys != null ? [m] : ms.slice(0, 1); }
+  if (cfg.around === 'me'){ const id = mode === 'chars' ? Number(cfg.who) : bossId; const m = M.get(id); return m && m.sys != null ? [m] : ms.slice(0, 1); }
   if (/^m:/.test(cfg.around)){ const m = M.get(Number(cfg.around.slice(2))); if (m && m.sys != null) return [m]; }
   return ms;
 }
@@ -305,7 +355,9 @@ function status(){
   const st = $('#st'), n = M.size;
   let h = '';
   if (mode === 'sample') h = '<b class="warn">Sample fleet: not real pilots.</b> <a href="./">Track my fleet</a>';
-  else if (mode === 'fleet') h = `<span class="ok">● Live fleet</span> <span>Fleet boss:</span> <b data-noi18n>${esc(nm(bossId))}</b>`;
+  else if (mode === 'fleet') h = `<span class="ok">● Live fleet</span> <span>Fleet boss:</span> <b data-noi18n>${esc(nm(bossId))}</b>` +
+    (cfg.share ? (shareOk ? '<br><span class="dim">Fleet members can follow it on this page too.</span>' : shareMsg ? `<br><span class="warn">${esc(shareMsg)}</span>` : '') : '');
+  else if (mode === 'shared') h = `<span class="ok">● Live fleet</span> <span>Shared by the fleet boss:</span> <b data-noi18n>${esc(nm(bossId))}</b>`;
   else if (mode === 'chars') h = '<span class="ok">● Live</span> <span>Your characters logged in on this site</span>';
   else h = chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
   const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
@@ -516,7 +568,7 @@ cv.addEventListener('dblclick', () => { cam.zoom = 1; cam.px = cam.py = 0; fit(f
 function wire(){
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
-  for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc']]){
+  for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc'], ['#cShare', 'share']]){
     const c = $(id); c.checked = !!cfg[k]; c.onchange = () => { cfg[k] = c.checked; saveCfg(); if (k === 'follow' && c.checked){ cam.px = cam.py = 0; fit(false); } };
   }
   const lm = $('#liveMin'); lm.value = cfg.liveMin;
