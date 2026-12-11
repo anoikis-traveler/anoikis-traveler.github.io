@@ -60,12 +60,25 @@ async function fresh(t){
     store.set('whmap.tok.' + t.charId, n); return n; }catch(e){ return null; }
 }
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/* permissions que l'appli EVE du site n'offre pas (connexion jamais revenue) ; oublié après 12 h pour réessayer si l'appli a été corrigée */
+const noApp = () => { const v = store.get('roam.noApp', null); return v && Array.isArray(v.s) && Date.now() - v.t < 12 * 3600e3 ? v.s : []; };
+const setNoApp = list => store.set('roam.noApp', { s:list, t:Date.now() });
 async function login(t){
   const cid = await clientId(); if (!cid){ toast('No EVE application set for the site', true); return; }
   const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = 'rm' + b64(crypto.getRandomValues(new Uint8Array(12)));          // "rm" : la racine du site renvoie la réponse ici
   sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state }));
-  const scope = [...new Set([...(t ? scopesOf(t) : []), ...MAP_SCOPES, FLEET_SCOPE, WP_SCOPE])].join(' ');
+  // permissions en option (fleet, destinations) : si l'appli EVE du site ne les a pas, EVE affiche une page d'erreur et ne revient jamais ici.
+  // Une connexion qui n'est pas revenue (moins de 30 min) : la suivante se fait sans la dernière permission en option demandée (comme la carte v3).
+  let opt = [FLEET_SCOPE, WP_SCOPE];
+  const last = store.get('roam.loginOpt', null);
+  if (last && Date.now() - last.t < 30 * 60e3 && Array.isArray(last.opt)) opt = last.opt.slice(0, Math.max(0, last.opt.length - 1));
+  // la fleet manque plus souvent que les destinations (déjà utilisées par la carte) : on la retire en premier
+  if (last && opt.length === 1 && last.opt.length === 2) opt = [WP_SCOPE];
+  const dropped = [FLEET_SCOPE, WP_SCOPE].filter(x => !opt.includes(x));
+  if (dropped.length){ setNoApp(dropped); toast(dropped.includes(FLEET_SCOPE) ? 'Logging in without the fleet permission: the site\'s EVE application does not offer it yet.' : 'Logging in without the optional permissions: the site\'s EVE application does not offer them yet.', true); }
+  store.set('roam.loginOpt', { t:Date.now(), opt });
+  const scope = [...new Set([...(t ? scopesOf(t).filter(x => !dropped.includes(x)) : []), ...MAP_SCOPES, ...opt])].join(' ');
   const url = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:location.origin + '/', client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
   // dans le cadre plein écran de la carte v3 : la page de connexion d'EVE refuse les cadres, tout l'onglet part et revient sur la carte, fenêtre ouverte
   let top = null; try{ if (window.top !== window.self && window.top.location.origin === location.origin) top = window.top; }catch(e){}
@@ -75,6 +88,8 @@ async function login(t){
 async function callback(){
   const q = new URLSearchParams(location.search); if (!q.has('code') && !q.has('error')) return;
   history.replaceState(null, '', location.pathname);
+  const tried = store.get('roam.loginOpt', null); try{ localStorage.removeItem('roam.loginOpt'); }catch(e){}
+  if (tried && Array.isArray(tried.opt) && q.has('code')) setNoApp(noApp().filter(x => !tried.opt.includes(x)));
   if (q.has('error')){
     const d = q.get('error_description') || q.get('error');
     toast(/scope/i.test(d) ? 'The site\'s EVE application does not offer the fleet permission yet.' : 'EVE refused the login: ' + d, true); return;
@@ -456,7 +471,7 @@ function status(){
   else if (mode === 'shared') h = `<span class="ok">● Live fleet</span> <span>Shared by the fleet boss:</span> <b data-noi18n>${esc(nm(bossId))}</b>`;
   else if (mode === 'chars') h = '<span class="ok">● Live</span> <span>Your characters logged in on this site</span>';
   else h = chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
-  const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
+  const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:noApp().includes(FLEET_SCOPE) ? 'The site\'s EVE application does not offer the fleet permission yet: only your own characters are shown.' : 'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
   if (mode === 'chars' && leftAt && Date.now() - leftAt < 120000) h += '<br><span class="warn">You are no longer in the shared fleet (or its boss closed the page): the fleet view is closed.</span>';
   else if (mode === 'chars' && W[why]) h += `<br><span class="warn">${W[why]}</span>`;
   else if (mode === 'none' && why) h += `<br><span class="warn">${why}</span>`;
@@ -505,8 +520,9 @@ function whoList(){
   sel.innerHTML = cs.length ? cs.map(t => `<option value="${t.charId}" data-noi18n>${esc(t.charName)}${scopesOf(t).includes(FLEET_SCOPE) ? '' : ' ⚠'}</option>`).join('') : '<option value="">(no character)</option>';
   if (cs.some(t => String(t.charId) === cfg.who)) sel.value = cfg.who; else if (cs.length) cfg.who = String(cs[0].charId);
   const t = tokOf(cfg.who);
-  $('#btnLogin').textContent = !cs.length ? 'Log in with EVE' : t && !scopesOf(t).includes(FLEET_SCOPE) ? 'Give the fleet permission' : 'Add a character';
-  $('#perm').hidden = !(t && !scopesOf(t).includes(FLEET_SCOPE));
+  const noFleetApp = noApp().includes(FLEET_SCOPE), askFleet = t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp;
+  $('#btnLogin').textContent = !cs.length ? 'Log in with EVE' : askFleet ? 'Give the fleet permission' : 'Add a character';
+  $('#perm').hidden = !askFleet;
 }
 
 /* ---------- 3D ---------- */
@@ -751,7 +767,7 @@ function wire(){
   $('#dYes').onclick = () => destAccept(); $('#dNo').onclick = () => destRefuse();
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
   $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
-  $('#btnLogin').onclick = () => { const t = tokOf(cfg.who); login(t && !scopesOf(t).includes(FLEET_SCOPE) ? t : null); };
+  $('#btnLogin').onclick = () => { const t = tokOf(cfg.who), noFleetApp = noApp().includes(FLEET_SCOPE); login(t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp ? t : null); };
   $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
   $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
   $('#bGal').onclick = () => { galaxyView = true; cam.zoom = 1; cam.px = cam.py = 0; fit(false, KFIT); };
