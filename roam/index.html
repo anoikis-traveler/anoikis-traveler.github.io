@@ -32,6 +32,9 @@ button:hover{border-color:#3a4d75}
 button.primary{background:var(--accent);color:#1a1004;border-color:var(--accent)}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chk{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-top:6px}
+#dIn{width:100%;background:#0a0f1c;border:1px solid var(--line);color:var(--text);border-radius:5px;padding:5px 7px;font:13.5px var(--body)}
+#dCur{font-size:13.5px}
+.dw{margin-top:8px;padding:8px;border:1px solid #6d4a9a;border-radius:6px;background:#1c1430} .dw b{color:#e6d2ff}
 .shr{display:flex;gap:6px;align-items:flex-start;color:var(--text);margin-top:8px} .shr input{margin-top:3px}
 .chk label{display:flex;gap:6px;align-items:center;margin:0;color:var(--text)}
 .dim{color:var(--dim)} .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
@@ -74,6 +77,7 @@ details p{margin:6px 0}
 #legend .kl{background:rgba(239,70,70,.5)}
 #legend .me{background:#5ad6ff;width:8px;height:8px;box-shadow:0 0 0 2px rgba(90,214,255,.45)}
 #legend .bs{background:#ffd84a;width:8px;height:8px}
+#legend .ds{color:#c88cff;margin-right:5px}
 #legend .lx{color:#ff4646;margin-right:5px}
 #legend .tr{width:16px;height:3px;border-radius:2px;background:var(--accent)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16213a;border:1px solid var(--line);border-radius:6px;padding:8px 14px;z-index:30}
@@ -82,7 +86,7 @@ details p{margin:6px 0}
 @media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #list{max-height:none} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=48"></script>
+<body><script src="/site-nav.js?v=49"></script>
 <div id="app">
   <aside id="side">
     <section class="card">
@@ -103,6 +107,7 @@ details p{margin:6px 0}
         <p>Not the boss? If your fleet boss has this page open, you see the whole fleet too (sent by the site's server, only to the characters in that fleet, only on this page: it gives no access to the map). Otherwise the page shows the characters you logged in on this site. In “Centre on”, choose “Me” to centre the map on yourself when you are away from the fleet. If you leave the fleet, the fleet view closes by itself.</p>
         <p>EVE refreshes the fleet every 5 seconds. Kills and jumps of the last hour come from EVE too (refreshed every hour).</p>
         <p>Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.</p>
+        <p>Fleet destination: the fleet commander chooses a system; the page of each member sets it in that member's game (autopilot destination), if the member has this page open and has given the permission. Each member chooses: automatically (with 10 seconds to refuse), only if accepted, or never.</p>
         <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
         <p>The whole of New Eden is drawn, faded; the systems within the chosen number of jumps stand out. 2D: flat top view, drag to move. New Eden: zoom out to the whole galaxy.</p>
       </details>
@@ -120,6 +125,23 @@ details p{margin:6px 0}
       </div>
       <div class="row"><button id="bClear" type="button">Clear the trails</button></div>
     </section>
+    <section class="card" id="dCard" hidden>
+      <h2>Fleet destination</h2>
+      <div id="dCur"></div>
+      <div id="dBoss">
+        <label for="dIn">Fleet commander: system (or click it on the map)</label>
+        <input id="dIn" list="dList" autocomplete="off" placeholder="e.g. Tama">
+        <datalist id="dList"></datalist>
+        <div class="row"><button id="dSet" class="primary" type="button">Set destination for the fleet</button><button id="dClr" type="button">Clear</button></div>
+      </div>
+      <div id="dFol">
+        <label for="dMode">In my game, the fleet destination is set</label>
+        <select id="dMode"><option value="auto">Automatically (10 s to refuse it)</option><option value="ask">Only if I accept it</option><option value="never">Never</option></select>
+        <div id="dWait" class="dw" hidden><b id="dWaitT"></b><div class="row"><button id="dYes" class="primary" type="button">Set it in my game</button><button id="dNo" type="button">Refuse</button></div></div>
+      </div>
+      <p id="dPerm" class="warn" style="font-size:13px" hidden><span>This character has not given the permission to set destinations yet.</span> <button id="dPermBtn" type="button">Give the permission</button></p>
+      <div id="dMsg" class="st"></div>
+    </section>
     <section class="card" id="kCard">
       <h2>Live kills <span id="kCnt"></span></h2>
       <div class="chk"><label><input type="checkbox" id="cLive"> Show kills under</label><label class="mn"><input type="number" id="liveMin" min="1" max="120" step="1"> min</label>
@@ -136,12 +158,12 @@ details p{margin:6px 0}
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
     <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
-    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
+    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
   </main>
 </div>
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=7"></script>
+<script src="roam.js?v=8"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

@@ -12,13 +12,13 @@
 const G = window.ANOIKIS_GALAXY;
 const ESI = 'https://esi.evetech.net/latest', SSO = 'https://login.eveonline.com/v2/oauth';
 const MAP_SCOPES = ['esi-location.read_location.v1', 'esi-location.read_online.v1', 'esi-location.read_ship_type.v1'];
-const FLEET_SCOPE = 'esi-fleets.read_fleet.v1';
+const FLEET_SCOPE = 'esi-fleets.read_fleet.v1', WP_SCOPE = 'esi-ui.write_waypoint.v1';
 const SAMPLE = new URLSearchParams(location.search).has('sample');
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d' }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto' }, store.get('roam.cfg', {}));
 const saveCfg = () => store.set('roam.cfg', cfg);
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
@@ -65,7 +65,7 @@ async function login(t){
   const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = 'rm' + b64(crypto.getRandomValues(new Uint8Array(12)));          // "rm" : la racine du site renvoie la réponse ici
   sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state }));
-  const scope = [...new Set([...(t ? scopesOf(t) : []), ...MAP_SCOPES, FLEET_SCOPE])].join(' ');
+  const scope = [...new Set([...(t ? scopesOf(t) : []), ...MAP_SCOPES, FLEET_SCOPE, WP_SCOPE])].join(' ');
   const url = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:location.origin + '/', client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
   // dans le cadre plein écran de la carte v3 : la page de connexion d'EVE refuse les cadres, tout l'onglet part et revient sur la carte, fenêtre ouverte
   let top = null; try{ if (window.top !== window.self && window.top.location.origin === location.origin) top = window.top; }catch(e){}
@@ -211,6 +211,87 @@ async function sharePublish(me){
   try{ const r = await lv(me, 'roamPublish', { token:me.access_token }); shareOk = true; shareMsg = ''; void r; }
   catch(e){ shareOk = false; shareMsg = /Unknown operation/.test(e.message) ? 'The map server does not offer fleet sharing yet.' : 'Fleet not shared: ' + e.message; }
 }
+/* ---------- Destination de la fleet ----------
+   Le FC la choisit (roamDest) ; la page de chaque membre l'envoie dans SON jeu, avec SON jeton (permission esi-ui.write_waypoint.v1),
+   une seule fois par destination (roam.destDone). Chaque membre choisit (cfg.destMode) : 'auto' = envoyée après DEST_WAIT
+   sauf s'il la refuse, 'ask' = boutons Mettre dans mon jeu / Refuser, 'never' = jamais. */
+let DEST = null, destMsg = '', destBad = false, destAsked = false, destPend = null;   // destPend : { d, at, tok }
+const DEST_WAIT = 10000;
+const BYNAME = new Map(); for (let i = 0; i < N; i++) BYNAME.set(NAMES[i].toLowerCase(), i);
+const destDone = store.get('roam.destDone', {});
+async function wpSend(tok, sysId){
+  const nmS = IDX.has(sysId) ? NAMES[IDX.get(sysId)] : String(sysId);
+  if (!tok || !scopesOf(tok).includes(WP_SCOPE)){ destMsg = 'This character has not given the permission to set destinations yet.'; destBad = true; return false; }
+  const r = await esi(`/ui/autopilot/waypoint/?add_to_beginning=false&clear_other_waypoints=true&destination_id=${sysId}`, tok, { method:'POST' });
+  const ok = r.status === 204 || r.status === 200;
+  destMsg = ok ? 'Destination set in game: ' + nmS : 'EVE refused the destination (is the character online?)'; destBad = !ok;
+  try{ if (window.atVoice) window.atVoice(ok ? 'sent' : 'fail', nmS); }catch(e){}
+  return ok;
+}
+function setDestLocal(d){ DEST = d && IDX.has(d.sys) ? { sys:IDX.get(d.sys), sysId:d.sys, t:d.t } : null; needList = true; }
+/* membre : nouvelle destination reçue → dans son jeu (une fois) */
+async function destFollow(me, d){
+  if (!d){ if (DEST) setDestLocal(null); return; }
+  if (!DEST || DEST.t !== d.t) setDestLocal(d);
+  if (destDone[me.charId] === d.t || cfg.destMode === 'never') return;
+  if (!destPend || destPend.d.t !== d.t){ destPend = { d, at:Date.now() + DEST_WAIT, charId:me.charId }; needList = true; }
+}
+/* le membre accepte (ou le délai passe en mode auto) / refuse la destination en attente */
+async function destAccept(){
+  const p = destPend; if (!p) return; destPend = null;
+  destDone[p.charId] = p.d.t; store.set('roam.destDone', destDone);
+  await wpSend(await fresh(tokOf(p.charId)), p.d.sys); needList = true;
+}
+function destRefuse(){
+  const p = destPend; if (!p) return; destPend = null;
+  destDone[p.charId] = p.d.t; store.set('roam.destDone', destDone);
+  destMsg = 'Destination refused: your game was not changed.'; destBad = false; needList = true;
+}
+function destTick(){
+  if (destPend && (!DEST || DEST.t !== destPend.d.t || String(destPend.charId) !== cfg.who)){ destPend = null; needList = true; }
+  if (destPend && cfg.destMode === 'auto' && Date.now() >= destPend.at) destAccept();
+  const w = $('#dWait'); if (!w) return;
+  w.hidden = !destPend;
+  if (destPend){ const left = Math.max(0, Math.ceil((destPend.at - Date.now()) / 1000)); $('#dWaitT').textContent = cfg.destMode === 'auto' ? `Set in your game in ${left} s` : 'Set it in your game?'; }
+}
+/* FC : choisit la destination de la fleet */
+async function destSet(sysIdx){
+  const me = await fresh(tokOf(cfg.who)); if (!me) return;
+  if (sysIdx == null){
+    try{ await lv(me, 'roamDest', { sys:null }); }catch(e){}
+    setDestLocal(null); destMsg = 'Fleet destination cleared.'; destBad = false; return;
+  }
+  const sysId = IDS[sysIdx]; let shared = false;
+  try{ const r = await lv(me, 'roamDest', { sys:sysId }); shared = true; setDestLocal(r.dest); }catch(e){ setDestLocal({ sys:sysId, t:Date.now() }); }
+  destDone[me.charId] = DEST && DEST.t; store.set('roam.destDone', destDone);
+  const ok = await wpSend(me, sysId);
+  if (!shared){ destMsg = (ok ? 'Destination set in your game only: ' : 'Destination not sent: ') + 'fleet sharing is off or the map server does not offer it.'; destBad = true; }
+  else if (ok) destMsg = 'Sent to the fleet: ' + NAMES[sysIdx];
+  needList = true;
+}
+/* trajet par les portes (le plus court) d'un système à un autre, pour le dessin et le nombre de sauts */
+let pathKey = '', pathCache = null;
+function gatePath(a, z){
+  if (a == null || z == null) return null;
+  const key = a + '>' + z; if (key === pathKey) return pathCache;
+  const par = new Int32Array(N).fill(-1); par[a] = a; const q = [a];
+  for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of ADJ[u]) if (par[v] < 0){ par[v] = u; q.push(v); } }
+  let out = null; if (par[z] >= 0){ out = [z]; let c = z; while (c !== a){ c = par[c]; out.push(c); } out.reverse(); }
+  pathKey = key; pathCache = out; return out;
+}
+function destFrom(){ const m = mode === 'shared' ? (M.get(Number(cfg.who)) || M.get(bossId)) : M.get(bossId) || M.get(Number(cfg.who)); return m ? m.sys : null; }
+function destUI(){
+  const card = $('#dCard'); if (!card) return;
+  const show = mode === 'fleet' || mode === 'shared' || mode === 'sample'; card.hidden = !show; if (!show) return;
+  $('#dBoss').hidden = !(mode === 'fleet' || mode === 'sample');
+  $('#dFol').hidden = mode !== 'shared';
+  if ($('#dMode').value !== cfg.destMode) $('#dMode').value = cfg.destMode;
+  const p = DEST ? gatePath(destFrom(), DEST.sys) : null;
+  $('#dCur').innerHTML = DEST ? `<span>Fleet destination:</span> <b data-noi18n>${esc(NAMES[DEST.sys])}</b> <span class="sec ${secClass(DEST.sys)}">${secTxt(DEST.sys)}</span>` + (p ? ` <span class="jd">${p.length - 1} j</span>` : '') : '<span class="dim">No fleet destination.</span>';
+  const t = tokOf(cfg.who), noWp = mode !== 'sample' && t && !scopesOf(t).includes(WP_SCOPE);
+  $('#dPerm').hidden = !noWp;
+  $('#dMsg').innerHTML = destMsg ? `<span class="${destBad ? 'warn' : 'ok'}">${esc(destMsg)}</span>` : '';
+}
 async function shareRead(me){
   try{ const r = await lv(me, 'roamGet'); return r.data || null; }catch(e){ return null; }
 }
@@ -272,7 +353,7 @@ async function pollEve(){
         await names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]);
         mode = 'fleet'; why = '';
         applyMembers(r.data.map(x => ({ id:x.character_id, sysId:x.solar_system_id, ship:x.ship_type_id, station:x.station_id || x.structure_id || null, role:x.role })));
-        sharePublish(me);
+        sharePublish(me).then(() => { if (!destAsked && shareOk){ destAsked = true; shareRead(me).then(d => { if (d && d.dest) setDestLocal(d.dest); }); } });
         return 5000;
       }
       if (r.status === 404 || r.status === 403){ fleetAt = 0; }
@@ -288,6 +369,7 @@ async function pollEve(){
     await names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]);
     applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
     lastOk = sh.t || lastOk;
+    destFollow(me, sh.dest || null);
     return 5000;
   }
   // 3. sinon : les persos connectés sur ce navigateur
@@ -372,7 +454,7 @@ function status(){
   $('#tick').innerHTML = lastOk ? `<span>Updated ${ago} s ago</span> · <span>next in ${nx} s</span>` : '';
 }
 function list(){
-  needList = false; killList();
+  needList = false; killList(); destUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -509,6 +591,15 @@ function frame(now){
   ctx.strokeStyle = 'rgba(140,170,220,.12)';
   for (const a of vis) if (VIS.get(a) === cfg.jumps) for (const b of ADJ[a]) if (!VIS.has(b)){ const pa = pp(a), pb = pp(b); ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pa.x + (pb.x - pa.x) * 0.25, pa.y + (pb.y - pa.y) * 0.25); ctx.stroke(); }
   // traces
+  // destination de la fleet : trajet par les portes (tirets violets) et repère sur le système
+  if (DEST){
+    const path = gatePath(destFrom(), DEST.sys);
+    if (path && path.length > 1){ ctx.strokeStyle = 'rgba(200,140,255,.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]); ctx.lineDashOffset = -now / 60; ctx.beginPath(); path.forEach((i, n) => { const p = pp(i); n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
+    const p = pp(DEST.sys), y0 = p.y - 6;
+    ctx.strokeStyle = '#c88cff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, y0 - 22); ctx.stroke();
+    ctx.fillStyle = '#c88cff'; ctx.beginPath(); ctx.moveTo(p.x, y0 - 22); ctx.lineTo(p.x + 15, y0 - 16); ctx.lineTo(p.x, y0 - 10); ctx.closePath(); ctx.fill();
+    ctx.font = '700 12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#e6d2ff'; ctx.fillText(NAMES[DEST.sys], p.x + 18, y0 - 12); ctx.textAlign = 'center';
+  }
   if (cfg.trails) for (const m of M.values()){
     const tr = (TRAILS[m.id] || []).map(p => IDX.get(p[0])).filter(i => i != null); if (tr.length < 2) continue;
     ctx.strokeStyle = m.boss ? 'rgba(242,167,75,.85)' : 'rgba(242,167,75,.28)'; ctx.lineWidth = m.boss ? 2.5 : 1.5; ctx.setLineDash(m.boss ? [] : [4, 4]);
@@ -568,7 +659,7 @@ function frame(now){
   }
   if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
   if (needList || Date.now() - lkListAt > 30000) list();
-  if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); }
+  if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); }
 }
 
 /* ---------- souris / doigts ---------- */
@@ -615,7 +706,7 @@ cv.addEventListener('pointermove', e => {
 });
 const up = e => {
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0;
-  if (drag && !drag.moved && ptrs.size === 0){ const i = pick(e.offsetX, e.offsetY); selSys = i === selSys ? null : i; needList = true; if (selSys != null){ const g = document.querySelector(`.grp[data-sys="${selSys}"]`); if (g) setTimeout(() => document.querySelector(`.grp[data-sys="${selSys}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }), 30); } }
+  if (drag && !drag.moved && ptrs.size === 0){ const i = pick(e.offsetX, e.offsetY); selSys = i === selSys ? null : i; needList = true; if (selSys != null && !$('#dBoss').hidden) $('#dIn').value = NAMES[selSys]; if (selSys != null){ const g = document.querySelector(`.grp[data-sys="${selSys}"]`); if (g) setTimeout(() => document.querySelector(`.grp[data-sys="${selSys}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }), 30); } }
   if (ptrs.size === 0) drag = null;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -636,6 +727,14 @@ function wire(){
   for (const c of ['#cLive', '#cNpc']) $(c).addEventListener('change', () => { needList = true; });
   $('#kills').addEventListener('mouseover', e => { const a = e.target.closest('.lk'); hover = a ? Number(a.dataset.sys) : null; });
   $('#kills').addEventListener('mouseleave', () => { hover = null; });
+  const dl = $('#dList'); dl.innerHTML = KSPACE.map(i => NAMES[i]).sort().map(n => `<option value="${esc(n)}">`).join('');
+  const pickDest = () => { const i = BYNAME.get($('#dIn').value.trim().toLowerCase()); if (i == null){ destMsg = 'Unknown system.'; destBad = true; destUI(); return null; } return i; };
+  $('#dSet').onclick = () => { const i = pickDest(); if (i == null) return; if (mode === 'sample'){ setDestLocal({ sys:IDS[i], t:Date.now() }); destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; } destSet(i).then(destUI); };
+  $('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dSet').click(); });
+  $('#dClr').onclick = () => { if (mode === 'sample'){ setDestLocal(null); destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
+  $('#dPermBtn').onclick = () => login(tokOf(cfg.who));
+  $('#dMode').onchange = e => { cfg.destMode = e.target.value; saveCfg(); if (cfg.destMode === 'never') destRefuse(); else if (destPend && cfg.destMode === 'auto') destPend.at = Date.now() + DEST_WAIT; destTick(); };
+  $('#dYes').onclick = () => destAccept(); $('#dNo').onclick = () => destRefuse();
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
   $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
   $('#btnLogin').onclick = () => { const t = tokOf(cfg.who); login(t && !scopesOf(t).includes(FLEET_SCOPE) ? t : null); };
