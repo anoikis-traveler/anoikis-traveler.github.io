@@ -301,7 +301,41 @@ function gatePath(a, z){
   let out = null; if (par[z] >= 0){ out = [z]; let c = z; while (c !== a){ c = par[c]; out.push(c); } out.reverse(); }
   pathKey = key; pathCache = out; return out;
 }
-function destFrom(){ const m = mode === 'shared' ? (M.get(Number(cfg.who)) || M.get(bossId)) : M.get(bossId) || M.get(Number(cfg.who)); return m ? m.sys : null; }
+function destWho(){ return mode === 'shared' ? (M.get(Number(cfg.who)) || M.get(bossId)) : M.get(bossId) || M.get(Number(cfg.who)); }
+function destFrom(){ const m = destWho(); return m ? m.sys : null; }
+/* widget de route en bas de la carte : affiché dès qu'une destination est fixée ; la route de départ est gardée, la progression suit le pilote suivi
+   (FC, ou soi-même pour un membre) ; hors de la route : nouvelle route depuis sa position. Repliable (roam.rtMin). */
+let RT = { t:null, path:null, rer:false }, rtMin = store.get('roam.rtMin', false), rtKey = '';
+function routeUI(){
+  const box = $('#route'); if (!box) return;
+  if (!DEST){ if (!box.hidden){ box.hidden = true; rtKey = ''; placeLegend(); } return; }
+  const who = destWho(), cur = who && who.sys != null ? who.sys : null;
+  if (RT.t !== DEST.t || RT.dest !== DEST.sys){ const p = cur != null ? gatePath(cur, DEST.sys) : null; RT = { t:DEST.t, dest:DEST.sys, path:p ? p.slice() : null, rer:false }; }
+  if (cur != null && (!RT.path || !RT.path.includes(cur))){ const p = gatePath(cur, DEST.sys); if (p){ RT.rer = !!RT.path; RT.path = p.slice(); } }
+  const path = RT.path, idx = path && cur != null ? path.indexOf(cur) : -1;
+  const tag = who && Number(who.charId) === Number(cfg.who) ? 'You' : 'Fleet';
+  const key = [DEST.t, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
+  box.hidden = false; box.classList.toggle('min', rtMin);
+  if (key === rtKey) return; rtKey = key;
+  const nm = i => `<b data-noi18n>${esc(NAMES[i])}</b>`;
+  let sum;
+  if (!path) sum = `<span>${nm(DEST.sys)}</span> <span class="dim">${cur == null ? 'Position of the fleet unknown' : 'No gate route from here'}</span>`;
+  else {
+    const left = idx < 0 ? path.length - 1 : path.length - 1 - idx;
+    const low = path.slice(Math.max(0, idx) + 1).filter(i => !isWh(i) && SEC[i] < 0.45).length;
+    sum = `${nm(path[0])} → ${nm(DEST.sys)} · <span>${path.length - 1 === 1 ? '1 jump' : (path.length - 1) + ' jumps'}</span>` +
+      (left === 0 ? ` · <span class="ok">Arrived</span>` : ` · <span class="hl">${left} left</span>`) +
+      (low && left ? ` · <span class="ls">${low} low/null-sec</span>` : '') + (RT.rer ? ` · <span class="dim">New route from the current position</span>` : '');
+  }
+  $('#rtSum').innerHTML = sum;
+  $('#rtMin').textContent = rtMin ? '▴' : '▾'; $('#rtMin').title = rtMin ? 'Unfold' : 'Fold';
+  $('#rtList').innerHTML = !path ? '' : path.map((i, k) => (k ? '<span class="ar">›</span>' : '') +
+    `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === DEST.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
+    (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === DEST.sys ? ' <b class="fl">⚑</b>' : ''}</button>`).join('');
+  const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
+  placeLegend();
+}
+function placeLegend(){ const box = $('#route'), lg = $('#legend'); if (lg) lg.style.bottom = box && !box.hidden ? (box.offsetHeight + 18) + 'px' : ''; }
 function destUI(){
   const card = $('#dCard'); if (!card) return;
   const show = mode !== 'none'; card.hidden = !show; if (!show) return;
@@ -456,6 +490,7 @@ function render(){
   VIS = ball(ANCHOR, cfg.jumps);
   const ref = (M.get(bossId) || M.get(Number(cfg.who)) || am[0] || {}).sys;
   FROM_BOSS = ref != null ? ball([ref], 60) : new Map();
+  routeUI();
   const key = [...VIS.keys()].sort((a, b) => a - b).join(',');
   if (key !== lastKey){ lastKey = key; if (cfg.follow && !galaxyView) fit(false); }
   needList = true;
@@ -480,7 +515,7 @@ function status(){
   $('#tick').innerHTML = lastOk ? `<span>Updated ${ago} s ago</span> · <span>next in ${nx} s</span>` : '';
 }
 function list(){
-  needList = false; killList(); destUI();
+  needList = false; killList(); destUI(); routeUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -761,6 +796,9 @@ function wire(){
     if (i == null){ destMsg = 'Unknown system.'; destBad = true; destUI(); return null; } return i; };
   $('#dSet').onclick = () => { const i = pickDest(); if (i == null) return; if (mode === 'sample'){ setDestLocal({ sys:IDS[i], t:Date.now() }); destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; } destSet(i).then(destUI); };
   $('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dSet').click(); });
+  $('#rtMin').onclick = () => { rtMin = !rtMin; store.set('roam.rtMin', rtMin); rtKey = ''; routeUI(); };
+  $('#rtList').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; const i = Number(b.dataset.sys);
+    selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
   $('#dClr').onclick = () => { if (mode === 'sample'){ setDestLocal(null); destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
   $('#dPermBtn').onclick = () => login(tokOf(cfg.who));
   $('#dMode').onchange = e => { cfg.destMode = e.target.value; saveCfg(); if (cfg.destMode === 'never') destRefuse(); else if (destPend && cfg.destMode === 'auto') destPend.at = Date.now() + DEST_WAIT; destTick(); };
@@ -781,7 +819,7 @@ function wire(){
     const m = e.target.closest('.mem'); if (m){ cfg.around = 'm:' + m.dataset.id; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); return; }
     const g = e.target.closest('.gh'); if (g){ const k = Number(g.parentNode.dataset.sys); selSys = k >= 0 && k !== selSys ? k : null; needList = true; }
   });
-  window.addEventListener('resize', () => { size(); galaxyScale(); galaxyView ? fit(true, KFIT) : fit(true); });
+  window.addEventListener('resize', () => { placeLegend(); size(); galaxyScale(); galaxyView ? fit(true, KFIT) : fit(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() > nextAt + 2000) poll(); });
 }
 

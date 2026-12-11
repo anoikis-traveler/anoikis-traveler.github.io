@@ -876,6 +876,14 @@ const RX = [
   X('Logging in without the fleet permission: the site\'s EVE application does not offer it yet.', 'Connexion sans la permission fleet : l\'application EVE du site ne la propose pas encore.', 'Anmeldung ohne Flotten-Berechtigung: die EVE-Anwendung der Seite bietet sie noch nicht an.', 'Conexión sin el permiso de flota: la aplicación EVE del sitio aún no lo ofrece.');
   X('Logging in without the optional permissions: the site\'s EVE application does not offer them yet.', 'Connexion sans les permissions en option : l\'application EVE du site ne les propose pas encore.', 'Anmeldung ohne die optionalen Berechtigungen: die EVE-Anwendung der Seite bietet sie noch nicht an.', 'Conexión sin los permisos opcionales: la aplicación EVE del sitio aún no los ofrece.');
   X('The site\'s EVE application does not offer the fleet permission yet: only your own characters are shown.', 'L\'application EVE du site ne propose pas encore la permission fleet : seuls tes propres persos sont affichés.', 'Die EVE-Anwendung der Seite bietet die Flotten-Berechtigung noch nicht an: nur deine eigenen Charaktere werden gezeigt.', 'La aplicación EVE del sitio aún no ofrece el permiso de flota: solo se muestran tus propios personajes.');
+  // Anoikis Roamer: route widget
+  X('Route', 'Route', 'Route', 'Ruta'); X('Route to the destination', 'Route vers la destination', 'Route zum Ziel', 'Ruta al destino');
+  X('1 jump', '1 saut', '1 Sprung', '1 salto'); X('Arrived', 'Arrivé', 'Angekommen', 'Llegado'); X('Fold', 'Replier', 'Einklappen', 'Plegar'); X('Unfold', 'Déplier', 'Ausklappen', 'Desplegar');
+  X('No gate route from here', 'Pas de route par les portes depuis ici', 'Keine Route über Gates von hier', 'No hay ruta por portales desde aquí');
+  X('Position of the fleet unknown', 'Position de la fleet inconnue', 'Position der Flotte unbekannt', 'Posición de la flota desconocida');
+  X('New route from the current position', 'Nouvelle route depuis la position actuelle', 'Neue Route ab der aktuellen Position', 'Nueva ruta desde la posición actual');
+  R(/^(\d+) jumps$/, '$1 sauts', '$1 Sprünge', '$1 saltos'); R(/^(\d+) left$/, 'encore $1', 'noch $1', 'quedan $1');
+  R(/^(\d+) low\/null-sec$/, '$1 en low/null-sec', '$1 in Low-/Nullsec', '$1 en low/null-sec');
   R(/^Updated (\d+) s ago$/, 'Mis à jour il y a $1 s', 'Vor $1 s aktualisiert', 'Actualizado hace $1 s'); R(/^next in (\d+) s$/, 'suivant dans $1 s', 'nächstes in $1 s', 'siguiente en $1 s');
   R(/^Logged in: (.+)$/, 'Connecté : $1', 'Angemeldet: $1', 'Conectado: $1'); R(/^EVE refused the login: (.+)$/, 'EVE a refusé la connexion : $1', 'EVE hat die Anmeldung abgelehnt: $1', 'EVE rechazó la conexión: $1');
 }
