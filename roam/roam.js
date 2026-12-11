@@ -51,10 +51,11 @@ let visMax = 1;
 const sysR = (i, p) => VIS.has(i) ? Math.max(3.5, 6 * p.f) : Math.max(2, 3.6 * p.f);
 const secClass = i => isWh(i) ? 'wh' : SEC[i] >= 0.45 ? 'hs' : SEC[i] > 0 ? 'ls' : 'ns';
 /* systèmes à n sauts au plus des départs (Map index → sauts) */
+const nbrs = a => { const w = WHA.get(a); return w ? ADJ[a].concat(w) : ADJ[a]; };   // portes + passages par wormhole de la fleet
 function ball(starts, n){
   const dist = new Map(); let fr = [];
   for (const s of starts) if (s != null && !dist.has(s)){ dist.set(s, 0); fr.push(s); }
-  for (let d = 1; d <= n && fr.length; d++){ const nx = []; for (const a of fr) for (const b of ADJ[a]) if (!dist.has(b)){ dist.set(b, d); nx.push(b); } fr = nx; }
+  for (let d = 1; d <= n && fr.length; d++){ const nx = []; for (const a of fr) for (const b of nbrs(a)) if (!dist.has(b)){ dist.set(b, d); nx.push(b); } fr = nx; }
   return dist;
 }
 
@@ -130,7 +131,8 @@ async function esi(path, tok, opt){
   if (Date.now() < esiWait) return { status:420 };
   const h = {}; if (tok) h.Authorization = 'Bearer ' + tok.access_token; if (opt.body) h['Content-Type'] = 'application/json';
   try{
-    const r = await fetch(ESI + path, { method:opt.method || 'GET', headers:h, body:opt.body ? JSON.stringify(opt.body) : undefined, signal:tmo(15000) });
+    const r = await fetch(ESI + path, { method:opt.method || 'GET', headers:h, body:opt.body ? JSON.stringify(opt.body) : undefined, signal:tmo(15000),
+      cache:tok ? 'no-store' : 'default' });   // comme la carte v3 : jamais une ancienne copie du navigateur pour une position ou la fleet
     const rem = Number(r.headers.get('x-esi-error-limit-remain'));
     if (r.status === 420 || (r.headers.has('x-esi-error-limit-remain') && rem < 15)) esiWait = Date.now() + 1000 * (Number(r.headers.get('x-esi-error-limit-reset')) || 60);
     const ex = Date.parse(r.headers.get('expires') || '');
@@ -483,6 +485,27 @@ function saveTrails(){
   store.set('roam.trail', TRAILS);
 }
 /* liste reçue : [{ id, sysId, ship, station, role }] ; garde les déplacements pour l'animation et les traces */
+/* passages par wormhole : un saut d'un système à un autre sans porte entre eux (ni jump bridge probable : deux null-sec à 5 al au plus),
+   gardés tant que la fleet ne change pas, 48 h au plus (durée de vie d'un trou). Un filament ou un saut de capital y ressemble. */
+const WH_LIFE = 48 * 3600e3, CAPS = new Set([670, 33328]);
+const WHX = Object.assign({ fleet:null, list:[] }, store.get('roam.wh', {}));
+let WHA = new Map();
+function whIndex(){
+  const now = Date.now(); WHX.list = (WHX.list || []).filter(w => now - w.t < WH_LIFE && IDX.has(w.a) && IDX.has(w.b)); WHA = new Map();
+  for (const w of WHX.list){ const a = IDX.get(w.a), b = IDX.get(w.b); (WHA.get(a) || WHA.set(a, []).get(a)).push(b); (WHA.get(b) || WHA.set(b, []).get(b)).push(a); }
+}
+const saveWh = () => store.set('roam.wh', WHX);
+whIndex();
+function whFleet(key){ if (key == null || String(key) === String(WHX.fleet)) return; WHX.fleet = String(key); WHX.list = []; whIndex(); saveWh(); }   // nouvelle fleet : on repart de zéro
+const lyDist = (a, b) => Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b], G.h[a] - G.h[b]) / 100;   // positions des données : 1/100 d'année-lumière
+function whNote(a, b, x){
+  if (a == null || b == null || a === b || ADJ[a].includes(b)) return;                         // une porte : pas un trou
+  if (!isWh(a) && !isWh(b) && SEC[a] <= 0 && SEC[b] <= 0 && lyDist(a, b) <= 5) return;          // deux null-sec proches : jump bridge probable
+  if (CAPS.has(x.ship) && x.station) return;                                                    // capsule en station : mort ou jump clone
+  const A = IDS[a], B = IDS[b], w = WHX.list.find(o => (o.a === A && o.b === B) || (o.a === B && o.b === A));
+  if (w){ w.t = Date.now(); w.n = (w.n || 1) + 1; } else WHX.list.push({ a:A, b:B, t:Date.now(), n:1 });
+  whIndex(); saveWh();
+}
 function applyMembers(list){
   const seen = new Set(), now = Date.now();
   for (const x of list){
@@ -490,7 +513,8 @@ function applyMembers(list){
     const sys = IDX.has(x.sysId) ? IDX.get(x.sysId) : null;
     let m = M.get(x.id);
     if (!m){ m = { id:x.id, sys, from:null, moveT:0 }; M.set(x.id, m); }
-    else if (m.sys !== sys && sys != null){ m.from = m.sys; m.moveT = performance.now(); }
+    else if (m.sys !== sys && sys != null){ m.from = m.sys; m.moveT = performance.now(); if (mode !== 'sample' && now - (m.at || 0) < 90000) whNote(m.sys, sys, x); }
+    m.at = now;
     Object.assign(m, { sys, sysId:x.sysId, ship:x.ship, station:x.station, role:x.role || '', boss:x.id === bossId });
     if (sys != null){ const tr = TRAILS[x.id] || (TRAILS[x.id] = []); if (!tr.length || tr[tr.length - 1][0] !== x.sysId) tr.push([x.sysId, now]); }
   }
@@ -527,10 +551,12 @@ function startTicker(){
 const LOC = new Map();
 async function readLoc(t){
   const c = LOC.get(t.charId); if (c && Date.now() < c.exp) return c;
-  const [loc, ship] = await Promise.all([esi(`/characters/${t.charId}/location/`, t), esi(`/characters/${t.charId}/ship/`, t)]);
+  const needShip = !c || Date.now() - c.shipAt > 30000;                  // le vaisseau : toutes les 30 s (et après un saut), pour rester sous les limites d'EVE
+  const [loc, ship] = await Promise.all([esi(`/characters/${t.charId}/location/`, t), needShip ? esi(`/characters/${t.charId}/ship/`, t) : null]);
   if (!loc.data) return c || null;
-  const v = { sys:loc.data.solar_system_id, station:loc.data.station_id || loc.data.structure_id || null, ship:ship.data ? ship.data.ship_type_id : (c ? c.ship : null),
-    exp:Math.max(Date.now() + 1000, Math.min(Date.now() + 6000, loc.exp || 0)) };
+  const now = Date.now(), sys = loc.data.solar_system_id, moved = c && c.sys !== sys;
+  const v = { sys, station:loc.data.station_id || loc.data.structure_id || null, ship:ship && ship.data ? ship.data.ship_type_id : (c ? c.ship : null), shipAt:ship && ship.data ? now : (moved ? 0 : (c ? c.shipAt : 0)),
+    exp:loc.exp > now ? Math.min(now + 6000, loc.exp) : now + 4500 };   // EVE ne donne plus toujours sa durée de cache : relue toutes les 4,5 s, comme la carte v3 (5 s)
   LOC.set(t.charId, v); return v;
 }
 async function pollEve(){
@@ -542,7 +568,7 @@ async function pollEve(){
   if (scopesOf(me).includes(FLEET_SCOPE)){
     if (Date.now() - fleetAt > 55000 || !fleetId){
       const f = await esi(`/characters/${me.charId}/fleet/`, me); fleetAt = Date.now();
-      if (f.status === 200 && f.data){ fleetId = f.data.fleet_id; bossId = f.data.fleet_boss_id; }
+      if (f.status === 200 && f.data){ fleetId = f.data.fleet_id; bossId = f.data.fleet_boss_id; whFleet(fleetId); }
       else if (f.status === 404){ fleetId = null; bossId = null; }
     }
     if (fleetId && bossId === me.charId){
@@ -577,7 +603,7 @@ async function pollEve(){
     names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]).then(() => { needList = true; });   // les positions d'abord
     const mine = new Map((await locP).map(o => [o.t.charId, o.v]));      // mes persos : leur position directe, plus fraîche que celle relayée par le boss
     applyMembers(sh.members.map(x => { const v = mine.get(x.id); return v ? { id:x.id, sysId:v.sys, ship:v.ship || x.ship, station:v.station, role:x.role } : { id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role }; }));
-    lastOk = sh.t || lastOk;
+    lastOk = sh.t || lastOk; whFleet(sh.fleet);
     destFollow(me, sh.dest || null);
     return 1000;                                                          // lecture en mémoire sur le serveur : positions et destination arrivent vite
   }
@@ -820,9 +846,23 @@ function frame(now){
     ctx.strokeStyle = m.boss ? 'rgba(242,167,75,.85)' : 'rgba(242,167,75,.28)'; ctx.lineWidth = m.boss ? 2.5 : 1.5; ctx.setLineDash(m.boss ? [] : [4, 4]);
     ctx.beginPath(); tr.forEach((i, n) => { const p = pp(i); n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.stroke(); ctx.setLineDash([]);
   }
+  // passages par wormhole de la fleet : courbe violette lumineuse, « WH » au milieu, anneau sur chaque système
+  if (WHX.list.length){
+    const ends = new Set();
+    for (const w of WHX.list){ const a = IDX.get(w.a), b = IDX.get(w.b), pa = pp(a), pb = pp(b); ends.add(a); ends.add(b);
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, L = Math.hypot(dx, dy) || 1, k = Math.min(80, L * 0.22), cx = (pa.x + pb.x) / 2 - dy / L * k, cy = (pa.y + pb.y) / 2 + dx / L * k;
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.quadraticCurveTo(cx, cy, pb.x, pb.y);
+      ctx.strokeStyle = 'rgba(160,110,255,.22)'; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = 'rgba(200,160,255,.95)'; ctx.lineWidth = 2.2; ctx.stroke();
+      const mx = 0.25 * pa.x + 0.5 * cx + 0.25 * pb.x, my = 0.25 * pa.y + 0.5 * cy + 0.25 * pb.y;
+      ctx.fillStyle = 'rgba(40,20,80,.92)'; ctx.beginPath(); ctx.arc(mx, my, 10, 0, 7); ctx.fill(); ctx.strokeStyle = '#c8a0ff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.font = '700 9px "IBM Plex Mono",monospace'; ctx.fillStyle = '#e6d2ff'; ctx.textAlign = 'center'; ctx.fillText('WH', mx, my + 3); }
+    ctx.setLineDash([3, 3]); ctx.lineDashOffset = -now / 80; ctx.strokeStyle = 'rgba(200,160,255,.9)'; ctx.lineWidth = 1.5;
+    for (const i of ends){ const p = pp(i), r = sysR(i, p); ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 7); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  }
   // systèmes, du plus loin au plus près
   const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
-  const ids = [...new Set([...vis, ...occ.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
+  const ids = [...new Set([...vis, ...occ.keys(), ...WHA.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
   const t = now / 1000;
   if (cfg.color === 'act'){ let m = 1; for (const i of ids) m = Math.max(m, statOf(i)); visMax = m; }
   ctx.textAlign = 'center';
@@ -1046,7 +1086,7 @@ function wire(){
     REG_C = null; galaxyScale(); cam.px = cam.py = 0; galaxyView ? fit(false, KFIT) : fit(false); };
   $('#b2d').onclick = () => setView('2d'); $('#b3d').onclick = () => setView('3d');
   setView(cfg.view === '2d' ? '2d' : '3d');
-  $('#bClear').onclick = () => { for (const k of Object.keys(TRAILS)) delete TRAILS[k]; for (const m of M.values()) if (m.sysId) TRAILS[m.id] = [[m.sysId, Date.now()]]; saveTrails(); };
+  $('#bClear').onclick = () => { WHX.list = []; whIndex(); saveWh(); for (const k of Object.keys(TRAILS)) delete TRAILS[k]; for (const m of M.values()) if (m.sysId) TRAILS[m.id] = [[m.sysId, Date.now()]]; saveTrails(); };
   $('#list').addEventListener('click', e => {
     const t = e.target.closest('.gt'); if (t){ const g = Number(t.dataset.gid); GRP_MIN.has(g) ? GRP_MIN.delete(g) : GRP_MIN.add(g); store.set('roam.grpMin', [...GRP_MIN]); needList = true; return; }
     const m = e.target.closest('.mem'); if (m){ cfg.around = 'm:' + m.dataset.id; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); return; }

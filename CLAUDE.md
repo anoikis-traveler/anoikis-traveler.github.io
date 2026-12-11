@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=57`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=58`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -193,6 +193,12 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   un membre relit le serveur toutes les secondes, glissement de 0,8 s. Le serveur relit la fleet au plus toutes les 4,5 s (`ROAM_EVERY`).
   3.0.52 : la position de MES persos est lue directement chez EVE (`readLoc()`, cache `LOC` jusqu'à la fin du cache d'EVE), en même temps que la question au serveur ;
   en mode `shared` elle remplace celle relayée par le boss ; `roamGet` n'est pas attendu plus de 3 s avant d'afficher mes persos.
+  3.0.53 : **ESI n'envoie plus de durée de cache** (ni `Expires` ni `Cache-Control`, seulement `Date` et `Etag`) : sans `cache:'no-store'` (comme la carte v3), le navigateur
+  pouvait resservir une ancienne position pendant des minutes. `esi()` lit donc les routes avec jeton en `no-store`. Positions relues toutes les 4,5 s, vaisseau toutes les 30 s.
+- Passages par wormhole (3.0.53, `whNote()`, `roam.wh` = `{fleet, list:[{a, b, t, n}]}`) : un perso de la fleet passe d'un système à un autre sans porte entre eux (`ADJ`),
+  sauf deux null-sec à 5 al au plus (jump bridge probable, `lyDist()` : positions des données en 1/100 al) et une capsule en station (mort, jump clone) ; vu il y a moins de 90 s.
+  Gardés tant que la fleet ne change pas (`whFleet()` : id de la fleet ESI ou `roamGet` `fleet`), 48 h au plus ; « Effacer traces et WH » les retire.
+  Dessin : courbe violette lumineuse, pastille « WH » au milieu, anneau en tirets sur chaque système ; la zone en surbrillance passe aussi par eux (`nbrs()` dans `ball()`).
   Blocages (3.0.50) : délai de 15 s pour ESI et le jeton (`tmo()`), 8 s pour ouvrir le WebSocket ; une relecture bloquée plus de 30 s est abandonnée (`pollAt`, `pollGen`).
   Un raté de `roamGet` (serveur injoignable = `undefined`, ou fleet absente) ne ferme la vue partagée qu'après `SH_GRACE` (20 s) sans réponse valable (`shOkAt`).
   Le serveur garde les fleets partagées **en mémoire** d'un Durable Object avec hibernation : vidée, la fleet revient à la publication suivante du boss (≤ 5 s), mais la destination est perdue.
@@ -256,7 +262,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.52 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.53 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
