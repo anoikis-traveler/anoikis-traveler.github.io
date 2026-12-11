@@ -133,9 +133,12 @@ async function esi(path, tok, opt){
     const r = await fetch(ESI + path, { method:opt.method || 'GET', headers:h, body:opt.body ? JSON.stringify(opt.body) : undefined, signal:tmo(15000) });
     const rem = Number(r.headers.get('x-esi-error-limit-remain'));
     if (r.status === 420 || (r.headers.has('x-esi-error-limit-remain') && rem < 15)) esiWait = Date.now() + 1000 * (Number(r.headers.get('x-esi-error-limit-reset')) || 60);
-    return { status:r.status, data:r.ok ? await r.json() : null };
+    const ex = Date.parse(r.headers.get('expires') || '');
+    return { status:r.status, data:r.ok ? await r.json() : null, exp:isFinite(ex) ? ex : 0 };
   }catch(e){ return { status:0 }; }
 }
+/* prochaine relecture : juste après la fin du cache d'EVE (5 s pour la fleet et la position), entre 1 et 6 s */
+const nextRead = (exp, dflt) => exp ? Math.max(1000, Math.min(6000, exp - Date.now() + 400)) : dflt;
 const NAMEC = store.get('roam.names', {});
 async function names(ids){
   const need = [...new Set(ids.filter(id => id && !NAMEC[id]))];
@@ -493,11 +496,11 @@ async function pollEve(){
     if (fleetId && bossId === me.charId){
       const r = await esi(`/fleets/${fleetId}/members/`, me);
       if (r.status === 200 && r.data){
-        await names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]);
         mode = 'fleet'; why = '';
+        names([...r.data.map(x => x.character_id), ...r.data.map(x => x.ship_type_id)]).then(() => { needList = true; });   // les positions d'abord, les noms ensuite
         applyMembers(r.data.map(x => ({ id:x.character_id, sysId:x.solar_system_id, ship:x.ship_type_id, station:x.station_id || x.structure_id || null, role:x.role })));
         sharePublish(me).then(() => { if (!destAsked && shareOk){ destAsked = true; shareRead(me).then(d => { if (d && d.dest) setDestLocal(d.dest); }); } });
-        return 5000;
+        return nextRead(r.exp, 5000);
       }
       if (r.status === 404 || r.status === 403){ fleetAt = 0; }
     }
@@ -514,26 +517,26 @@ async function pollEve(){
   if (inIt){
     shOkAt = Date.now();
     bossId = sh.boss; mode = 'shared'; why = '';
-    await names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]);
+    names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]).then(() => { needList = true; });   // les positions d'abord
     applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
     lastOk = sh.t || lastOk;
     destFollow(me, sh.dest || null);
-    return 1500;                                                          // lecture en mémoire sur le serveur : la destination arrive vite
+    return 1000;                                                          // lecture en mémoire sur le serveur : positions et destination arrivent vite
   }
   // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
-  const list = [];
-  for (const t0 of all.slice(0, 12)){
-    const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) continue;
+  let exp = 0;                                                               // tous les persos en même temps (avant : l'un après l'autre)
+  const list = (await Promise.all(all.slice(0, 12).map(async t0 => {
+    const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) return null;
     const [loc, ship] = await Promise.all([esi(`/characters/${t.charId}/location/`, t), esi(`/characters/${t.charId}/ship/`, t)]);
-    if (!loc.data) continue;
-    NAMEC[t.charId] = t.charName;
-    list.push({ id:t.charId, sysId:loc.data.solar_system_id, ship:ship.data ? ship.data.ship_type_id : null, station:loc.data.station_id || loc.data.structure_id || null, role:'' });
-  }
+    if (!loc.data) return null;
+    NAMEC[t.charId] = t.charName; if (loc.exp && (!exp || loc.exp < exp)) exp = loc.exp;
+    return { id:t.charId, sysId:loc.data.solar_system_id, ship:ship.data ? ship.data.ship_type_id : null, station:loc.data.station_id || loc.data.structure_id || null, role:'' };
+  }))).filter(Boolean);
   bossId = null;
-  await names(list.map(x => x.ship));
   applyMembers(list);
-  return 6000;
+  names(list.map(x => x.ship)).then(() => { needList = true; });
+  return nextRead(exp, 6000);
 }
 
 /* ---------- fleet d'exemple (?sample) ---------- */
@@ -812,7 +815,7 @@ function frame(now){
     here.forEach((m, n) => {
       const p = pp(i), a = (n / here.length) * Math.PI * 2 + t * 0.35, rad = sysR(i, p) + 7;
       let x = p.x + Math.cos(a) * rad, y = p.y + Math.sin(a) * rad;
-      if (m.from != null && now - m.moveT < 1600){ const q = pp(m.from), e = ease((now - m.moveT) / 1600); x = q.x + (x - q.x) * e; y = q.y + (y - q.y) * e; }
+      if (m.from != null && now - m.moveT < 800){ const q = pp(m.from), e = ease((now - m.moveT) / 800); x = q.x + (x - q.x) * e; y = q.y + (y - q.y) * e; }
       const self = (mode === 'shared' || mode === 'fleet') && m.id === Number(cfg.who);
       ctx.fillStyle = m.boss ? '#ffd84a' : self ? '#5ad6ff' : '#fff'; ctx.beginPath(); ctx.arc(x, y, m.boss || self ? 3.6 : 2.6, 0, 7); ctx.fill();
       if (self){ ctx.strokeStyle = '#5ad6ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.stroke(); }
