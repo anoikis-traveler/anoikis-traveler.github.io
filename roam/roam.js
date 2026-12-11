@@ -523,6 +523,16 @@ function startTicker(){
   try{ const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type:'text/javascript' }))); w.onmessage = tick; }
   catch(e){ setInterval(tick, 1000); }
 }
+/* position d'un perso chez EVE (cache d'EVE : 5 s) ; gardée jusqu'à la fin de ce cache pour ne pas redemander pour rien */
+const LOC = new Map();
+async function readLoc(t){
+  const c = LOC.get(t.charId); if (c && Date.now() < c.exp) return c;
+  const [loc, ship] = await Promise.all([esi(`/characters/${t.charId}/location/`, t), esi(`/characters/${t.charId}/ship/`, t)]);
+  if (!loc.data) return c || null;
+  const v = { sys:loc.data.solar_system_id, station:loc.data.station_id || loc.data.structure_id || null, ship:ship.data ? ship.data.ship_type_id : (c ? c.ship : null),
+    exp:Math.max(Date.now() + 1000, Math.min(Date.now() + 6000, loc.exp || 0)) };
+  LOC.set(t.charId, v); return v;
+}
 async function pollEve(){
   const all = chars();
   const me = await fresh(tokOf(cfg.who) || all[0] || null);
@@ -549,7 +559,12 @@ async function pollEve(){
     why = fleetId ? 'notboss' : 'nofleet';
   } else why = 'noscope';
   // 2. la fleet partagée par son boss sur le serveur de la carte (on en est membre)
-  const sh = await shareRead(me);
+  // en même temps : la position de mes persos lue directement chez EVE (sans attendre le serveur ni la page du boss)
+  const locP = Promise.all(all.slice(0, 12).map(async t0 => {
+    const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) return null;
+    const v = await readLoc(t).catch(() => null); return v ? { t, v } : null;
+  })).then(l => l.filter(Boolean));
+  const sh = await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
   const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
   if (mode === 'shared' && !inIt){
     // un raté (serveur injoignable, relecture du boss en retard) ne ferme pas la vue : elle reste 20 s sur la dernière position connue
@@ -560,21 +575,17 @@ async function pollEve(){
     shOkAt = Date.now();
     bossId = sh.boss; mode = 'shared'; why = '';
     names([...sh.members.map(x => x.id), ...sh.members.map(x => x.ship)]).then(() => { needList = true; });   // les positions d'abord
-    applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
+    const mine = new Map((await locP).map(o => [o.t.charId, o.v]));      // mes persos : leur position directe, plus fraîche que celle relayée par le boss
+    applyMembers(sh.members.map(x => { const v = mine.get(x.id); return v ? { id:x.id, sysId:v.sys, ship:v.ship || x.ship, station:v.station, role:x.role } : { id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role }; }));
     lastOk = sh.t || lastOk;
     destFollow(me, sh.dest || null);
     return 1000;                                                          // lecture en mémoire sur le serveur : positions et destination arrivent vite
   }
   // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
-  let exp = 0;                                                               // tous les persos en même temps (avant : l'un après l'autre)
-  const list = (await Promise.all(all.slice(0, 12).map(async t0 => {
-    const t = await fresh(t0); if (!t || !scopesOf(t).includes(MAP_SCOPES[0])) return null;
-    const [loc, ship] = await Promise.all([esi(`/characters/${t.charId}/location/`, t), esi(`/characters/${t.charId}/ship/`, t)]);
-    if (!loc.data) return null;
-    NAMEC[t.charId] = t.charName; if (loc.exp && (!exp || loc.exp < exp)) exp = loc.exp;
-    return { id:t.charId, sysId:loc.data.solar_system_id, ship:ship.data ? ship.data.ship_type_id : null, station:loc.data.station_id || loc.data.structure_id || null, role:'' };
-  }))).filter(Boolean);
+  let exp = 0;                                                               // tous les persos en même temps, lus pendant la question au serveur
+  const list = (await locP).map(({ t, v }) => { NAMEC[t.charId] = t.charName; if (!exp || v.exp < exp) exp = v.exp;
+    return { id:t.charId, sysId:v.sys, ship:v.ship, station:v.station, role:'' }; });
   bossId = null;
   applyMembers(list);
   names(list.map(x => x.ship)).then(() => { needList = true; });
