@@ -4,8 +4,8 @@
 <script src="/esi-en.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fleet roam tracker · Anoikis Traveler</title>
-<meta name="description" content="Live 3D map of your EVE Online fleet on a roam: every member's system, refreshed every 5 seconds, with the systems a chosen number of jumps around.">
+<title>Anoikis Roamer · live 3D fleet map for EVE Online</title>
+<meta name="description" content="Anoikis Roamer: live 3D map of your EVE Online fleet on a roam: every member's system, refreshed every 5 seconds, with the systems a chosen number of jumps around.">
 <link rel="canonical" href="https://anoikistraveler.com/roam/">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -15,6 +15,17 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--body);display:flex;flex-direction:column}
 a{color:#8fc3ff}
+#top{display:flex;align-items:center;gap:14px;padding:8px 16px;background:linear-gradient(90deg,#120c22,#0b1120 60%);border-bottom:1px solid #3a2a5c;flex:none}
+#top .brand{display:flex;align-items:center;gap:9px;font:700 24px/1 var(--display);letter-spacing:.1em;text-transform:uppercase}
+#top .brand b{color:#c88cff;font-weight:inherit}
+#top .logo{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#c88cff 0%,#5b3a99 70%);color:#fff;font-size:16px;box-shadow:0 0 14px rgba(200,140,255,.5)}
+#top .tag{color:var(--dim);font:500 13px var(--body)}
+#top .grow{flex:1}
+.langs{display:flex;gap:2px;border:1px solid var(--line);border-radius:4px;padding:2px;background:#070a12}
+.langs button{font:600 12px var(--mono);background:none;border:0;color:var(--dim);padding:4px 7px;border-radius:3px}
+.langs button:hover{color:var(--text)} .langs button[aria-pressed="true"]{background:#c88cff;color:#170b28}
+html.embed #top{display:none}
+@media (max-width:600px){ #top .tag{display:none} }
 #app{flex:1;display:grid;grid-template-columns:330px 1fr;grid-template-rows:minmax(0,1fr);min-height:0}
 #side{display:flex;flex-direction:column;gap:10px;padding:10px;background:var(--panel2);border-right:1px solid var(--line);min-height:0;overflow-y:auto;overflow-x:hidden}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px 12px}
@@ -86,11 +97,17 @@ details p{margin:6px 0}
 @media (max-width:860px){ #app{grid-template-columns:1fr;grid-template-rows:60vh auto} #view{grid-row:1} #side{grid-row:2;border-right:0;border-top:1px solid var(--line);overflow:visible} .card.grow{min-height:0} #list{max-height:none} }
 </style>
 </head>
-<body><script src="/site-nav.js?v=49"></script>
+<body>
+<script>try{ if (window.top !== window.self) document.documentElement.classList.add('embed'); }catch(e){ document.documentElement.classList.add('embed'); }</script>
+<header id="top">
+  <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span></div>
+  <span class="tag">Live 3D fleet map · EVE Online</span>
+  <span class="grow"></span>
+  <span class="langs" data-langs aria-label="Language"></span>
+</header>
 <div id="app">
   <aside id="side">
     <section class="card">
-      <h1>Fleet <b>roam</b></h1>
       <p class="dim">Live 3D map of your fleet: where every member is, refreshed every 5 seconds by EVE.</p>
       <div id="login">
         <label for="who">Character</label>
@@ -162,8 +179,9 @@ details p{margin:6px 0}
   </main>
 </div>
 <div id="toast" hidden></div>
+<script src="/v3/i18n.js?v=42"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=8"></script>
+<script src="roam.js?v=9"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=41`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=42`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -79,7 +79,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Page d'accueil (`index.html`, refaite le 09/12/2026)
 - Présente **uniquement la v3**. Pas de `site-nav.js`. Sections : accroche (capture galaxie + boutons Ouvrir la carte / Voir la démo / Demander une carte),
-  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 14 outils (dont Market margins, lien `/v3/?open=margins`, et Fleet roam, lien `/roam/`),
+  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 14 outils (dont Market margins, lien `/v3/?open=margins`, et Anoikis Roamer, lien `/roam/`),
   publicité `[data-ad="home"]`, encadré « Gratuit. Vraiment. » (visage animé `img/home/face.mp4`), FAQ courte, pied de page.
 - Données structurées JSON-LD `WebApplication` avec `price: 0` et `isAccessibleForFree` : à garder (le site est gratuit, c'est ce que lisent Google et les IA).
 - Langues : anglais dans le HTML, `T` (en/fr/de/es) en bas de page, appliqué en `innerHTML` sur `data-i18n`, `data-i18n-alt`, `data-i18n-aria` ; `title` et `description` traduits aussi.
@@ -163,7 +163,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Tableau resserré pour tenir en largeur (`.brTW`/`.brT` : gains abrégés, sauts sur une 3e ligne) ; s'il est encore trop large, il défile dans `.brTW`.
 - La fenêtre « Several good buys in one place » (`showSpots()`) n'est plus affichée par Buy to reprocess (`run.spots = []`).
 
-## Fleet roam (`roam/`, page à part, 11/12/2026)
+## Anoikis Roamer (`roam/`, page autonome, 11/12/2026)
+- **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roam/index.html` + `roam/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -180,9 +182,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Chaque membre choisit (`cfg.destMode`) : `auto` (envoyée après 10 s sauf « Refuser »), `ask` (« La mettre dans mon jeu » / « Refuser »), `never`. Drapeau violet et trajet en tirets violets sur la carte.
 - Kills en direct : flux zKillboard R2Z2 (comme la galaxie), gardés 2 h dans `roam.kills` ; carte et liste « Live kills » = kills de moins de `cfg.liveMin` minutes (1 à 120, 15 par défaut) dans les systèmes affichés (croix rouge, onde à l'arrivée), PNJ en option. Au chargement, seuls les ~80 derniers kills publiés sont relus.
 - Sauts affichés autour de la fleet réglables (1 à 20), centrage sur toute la fleet, le boss ou un membre ; noms sans chevauchement (fleet d'abord).
-- Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Fleet roam », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roam/?v=`).
+- Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Anoikis Roamer », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roam/?v=`).
   Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
-- Textes traduits dans `v3/i18n.js` (bloc « Fleet roam tracker »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
+- Textes traduits dans `v3/i18n.js` (bloc « Anoikis Roamer »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
 - Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).
@@ -217,8 +219,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Chaque `map-*.js` est chargé avec `?v=N` dans `v3/index.html` : incrémenter celui du fichier modifié.
 
 ## Carte v3 : repères techniques
-- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Fleet roam (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.34 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.35 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -310,6 +312,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 11/12/2026 : `test` fusionnée dans `main` (vert / orange / rouge réservés à la sécurité des liaisons et des sorties WH, Thera / Turnur compris, EOL qui clignote) (3.0.29). Rien en attente.
 
-- 11/12/2026 : sur `test` : page Fleet roam (`/roam/`, carte 3D en direct de la fleet), liens depuis l'accueil, le guide et le dock de la v3 (3.0.30), pas encore dans `main`.
+- 11/12/2026 : sur `test` : page Anoikis Roamer (`/roam/`, carte 3D en direct de la fleet, page autonome sans le menu du site), liens depuis l'accueil, le guide et le dock de la v3 (3.0.30), pas encore dans `main`.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

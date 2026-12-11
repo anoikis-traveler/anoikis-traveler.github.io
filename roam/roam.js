@@ -1,4 +1,4 @@
-/* Anoikis Traveler · Fleet roam tracker (/roam/)
+/* Anoikis Roamer (/roam/) · carte 3D en direct d'une fleet, page autonome (sans le menu d'Anoikis Traveler)
    Carte 3D en direct d'une fleet en roaming :
    - le chef de fleet (fleet boss) lit ESI /fleets/{id}/members/ (actualisé par EVE toutes les 5 s) : système, vaisseau, rôle de chaque membre ;
      ESI ne donne la liste des membres qu'au chef de fleet ; sinon, la page montre les persos connectés sur le site (/characters/{id}/location/) ;

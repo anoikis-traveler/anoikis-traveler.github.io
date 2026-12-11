@@ -12,7 +12,7 @@
   else if (/^ad/.test(st)) location.replace('admin/' + location.search);             // the site owner's map list
   else if (/^ml/.test(st)) location.replace('mail/' + location.search);              // EVE mail
   else if (/^p3/.test(st)) location.replace('v3/pi-planner/' + location.search);     // PI planner
-  else if (/^rm/.test(st)) location.replace('roam/' + location.search);              // Fleet roam tracker
+  else if (/^rm/.test(st)) location.replace('roam/' + location.search);              // Anoikis Roamer
   else if (/^(m3|rv|rg)/.test(st)) location.replace('v3/' + location.search);        // the map
   else if (q.has('demo') && [...q.keys()].length === 1) location.replace('v3/?demo'); // the map's demo
   else if ((location.search && !(q.has('lang') && [...q.keys()].length === 1)) || /^#(config|a)=/.test(location.hash)) location.replace('v3/' + location.search + location.hash);
@@ -306,7 +306,7 @@ footer a{color:var(--accent)}
       <a class="tool" href="/v3/jump-planner/"><span class="ti" aria-hidden="true">⤳</span><span><b data-i18n="t_jp">Jump planner</b><small data-i18n="t_jp_p">Capital routes, fuel and fatigue</small></span></a>
       <a class="tool" href="/v3/pi-planner/"><span class="ti" aria-hidden="true">🪐</span><span><b data-i18n="t_pi">PI planner</b><small data-i18n="t_pi_p">Production chains and colonies</small></span></a>
       <a class="tool" href="/v3/wh-residents/"><span class="ti" aria-hidden="true">⚑</span><span><b data-i18n="t_res">WH residents</b><small data-i18n="t_res_p">Who lives in which wormhole</small></span></a>
-      <a class="tool" href="/roam/"><span class="ti" aria-hidden="true">✦</span><span><b data-i18n="t_roam">Fleet roam</b><small data-i18n="t_roam_p">Your fleet live on a 3D map</small></span></a>
+      <a class="tool" href="/roam/"><span class="ti" aria-hidden="true">✦</span><span><b data-i18n="t_roam">Anoikis Roamer</b><small data-i18n="t_roam_p">Your fleet live on a 3D map</small></span></a>
       <a class="tool" href="/fitting/"><span class="ti" aria-hidden="true">🛠</span><span><b data-i18n="t_fit">Fitting</b><small data-i18n="t_fit_p">Build and check ship fits</small></span></a>
       <a class="tool" href="/mail/"><span class="ti" aria-hidden="true">✉</span><span><b data-i18n="t_mail">EVE mail</b><small data-i18n="t_mail_p">Read and send mail outside the game</small></span></a>
     </div>
@@ -431,7 +431,7 @@ const T = {
 "t_fit_p": "Créez et vérifiez vos fits",
 "t_mail": "Courrier EVE",
 "t_mail_p": "Lisez et envoyez vos mails hors du jeu",
-"t_roam": "Fleet roam",
+"t_roam": "Anoikis Roamer",
 "t_roam_p": "Votre fleet en direct sur une carte 3D",
 "ad_label": "Publicité",
 "free_h": "Gratuit. <b>Vraiment.<\/b>",
@@ -535,7 +535,7 @@ const T = {
 "t_fit_p": "Fits bauen und prüfen",
 "t_mail": "EVE-Mail",
 "t_mail_p": "Mails außerhalb des Spiels lesen und senden",
-"t_roam": "Flotten-Roam",
+"t_roam": "Anoikis Roamer",
 "t_roam_p": "Deine Flotte live auf einer 3D-Karte",
 "ad_label": "Werbung",
 "free_h": "Kostenlos. <b>Wirklich.<\/b>",
@@ -639,7 +639,7 @@ const T = {
 "t_fit_p": "Crea y revisa fits de naves",
 "t_mail": "Correo de EVE",
 "t_mail_p": "Lee y envía correo fuera del juego",
-"t_roam": "Roam de flota",
+"t_roam": "Anoikis Roamer",
 "t_roam_p": "Tu flota en directo en un mapa 3D",
 "ad_label": "Publicidad",
 "free_h": "Gratis. <b>De verdad.<\/b>",
@@ -743,7 +743,7 @@ const T = {
 "t_fit_p": "Build and check ship fits",
 "t_mail": "EVE mail",
 "t_mail_p": "Read and send mail outside the game",
-"t_roam": "Fleet roam",
+"t_roam": "Anoikis Roamer",
 "t_roam_p": "Your fleet live on a 3D map",
 "ad_label": "Advertisement",
 "free_h": "Free. <b>For real.<\/b>",

@@ -782,7 +782,7 @@ const RX = [
   X('or a station: type its system (e.g. Sobaseki)', 'ou une station : tape son système (ex. Sobaseki)', 'oder eine Station: gib ihr System ein (z. B. Sobaseki)', 'o una estación: escribe su sistema (p. ej. Sobaseki)');
   X('Use', 'Utiliser', 'Verwenden', 'Usar'); X('or a whole region, even far from you', 'ou toute une région, même loin de toi', 'oder eine ganze Region, auch weit weg', 'o una región entera, aunque esté lejos');
 }
-// Fleet roam tracker (/roam/, 11/12/2026)
+// Anoikis Roamer (/roam/, 11/12/2026)
 { const X = (en, fr, de, es) => { D[en] = [fr, de, es]; }, R = (re, fr, de, es) => { RX.push([re, fr, de, es]); };
   X('Live 3D map of your fleet: where every member is, refreshed every 5 seconds by EVE.', 'Carte 3D en direct de ta fleet : où est chaque membre, actualisé toutes les 5 secondes par EVE.', 'Live-3D-Karte deiner Flotte: wo jedes Mitglied ist, alle 5 Sekunden von EVE aktualisiert.', 'Mapa 3D en directo de tu flota: dónde está cada miembro, actualizado cada 5 segundos por EVE.');
   X('See a sample fleet', 'Voir une fleet d\'exemple', 'Beispielflotte ansehen', 'Ver una flota de ejemplo');
@@ -844,6 +844,7 @@ const RX = [
   X('zKillboard is limiting requests, retrying later…', 'zKillboard limite les demandes, nouvel essai plus tard…', 'zKillboard begrenzt die Anfragen, neuer Versuch später…', 'zKillboard limita las peticiones, se reintentará más tarde…');
   X('zKillboard unreachable, retrying…', 'zKillboard injoignable, nouvel essai…', 'zKillboard nicht erreichbar, neuer Versuch…', 'zKillboard no responde, reintentando…');
   X('Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.', 'Les kills en direct viennent de zKillboard dès leur publication : une croix rouge sur le système, plus vive quand le kill est récent, pendant les minutes choisies. Kills d\'avant l\'ouverture de la page : seulement les dernières minutes.', 'Live-Kills kommen von zKillboard, sobald sie gemeldet sind: ein rotes Kreuz am System, heller, je frischer der Kill ist, für die gewählten Minuten. Kills von vor dem Öffnen der Seite: nur die letzten Minuten.', 'Las muertes en directo vienen de zKillboard en cuanto se publican: una cruz roja en el sistema, más viva cuanto más reciente, durante los minutos elegidos. Muertes de antes de abrir la página: solo los últimos minutos.');
+  X('Live 3D fleet map · EVE Online', 'Carte 3D de fleet en direct · EVE Online', 'Live-3D-Flottenkarte · EVE Online', 'Mapa 3D de flota en directo · EVE Online'); X('Language', 'Langue', 'Sprache', 'Idioma');
   X('Fleet destination', 'Destination de la fleet', 'Flottenziel', 'Destino de la flota'); X('Fleet destination:', 'Destination de la fleet :', 'Flottenziel:', 'Destino de la flota:');
   X('No fleet destination.', 'Pas de destination de fleet.', 'Kein Flottenziel.', 'Sin destino de flota.');
   X('Fleet commander: system (or click it on the map)', 'Commandant de fleet : système (ou clic dessus sur la carte)', 'Flottenkommandant: System (oder auf der Karte anklicken)', 'Comandante de flota: sistema (o haz clic en él en el mapa)');
