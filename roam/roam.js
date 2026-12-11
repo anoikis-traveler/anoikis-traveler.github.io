@@ -388,6 +388,17 @@ function routeUI(){
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
   placeLegend();
 }
+/* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW'] }, { side:'right', ids:['fleetW', 'dCard'] }];
+function stackW(){
+  const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
+  for (const s of STACKS){ let y = top;
+    for (const id of s.ids){ const w = $('#' + id); if (!w || w.hidden || w.classList.contains('moved')) continue;
+      const wb = w.querySelector('.wb'), room = bottom - y - (w.querySelector('.wh').offsetHeight || 24);
+      // la fenêtre se raccourcit (son contenu défile) pour tenir au-dessus de la légende
+      const mh = Math.max(30, room) + 'px'; if (wb.style.maxHeight !== mh){ wb.style.maxHeight = mh; wb.style.overflowY = 'auto'; }
+      w.style.top = y + 'px'; w.style[s.side] = '10px'; y += w.offsetHeight + 8; } }
+}
 /* la légende remonte au-dessus du widget de route, tant qu'aucun des deux n'a été déplacé */
 let LEG_PLACE = null, RT_PLACE = null;
 function placeLegend(){ const box = $('#route'), lg = $('#legend'); if (!lg || (LEG_PLACE && LEG_PLACE.moved())) return;
@@ -900,7 +911,9 @@ function colWidget(){
 /* ---------- réglages ---------- */
 function wire(){
   colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW');
-  LEG_PLACE = floatW($('#legend'), 'roam.legW'); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
+  floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
+  stackW(); if (window.ResizeObserver){ const ro = new ResizeObserver(() => stackW()); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); }
+  LEG_PLACE = floatW($('#legend'), 'roam.legW'); if (window.ResizeObserver) new ResizeObserver(() => stackW()).observe($('#legend')); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
   for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc'], ['#cShare', 'share']]){
@@ -959,7 +972,7 @@ function wire(){
     const m = e.target.closest('.mem'); if (m){ cfg.around = 'm:' + m.dataset.id; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); return; }
     const g = e.target.closest('.gh'); if (g){ const k = Number(g.parentNode.dataset.sys); selSys = k >= 0 && k !== selSys ? k : null; needList = true; }
   });
-  window.addEventListener('resize', () => { placeLegend(); size(); galaxyScale(); galaxyView ? fit(true, KFIT) : fit(true); });
+  window.addEventListener('resize', () => { stackW(); placeLegend(); size(); galaxyScale(); galaxyView ? fit(true, KFIT) : fit(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() > nextAt + 2000) poll(); });
 }
 

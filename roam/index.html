@@ -121,10 +121,23 @@ details p{margin:6px 0}
 .fw .wm{padding:0 6px;border:0;background:none;color:var(--dim)}
 .fw .wb{padding:2px 7px 7px;display:flex;flex-direction:column;gap:5px}
 .fw.min .wb{display:none}
-#colW{top:10px;left:10px}
-#fleetW{top:50px;right:10px;width:250px}
+#colW{left:10px}
+#fleetW{right:10px;width:250px}
 #fleetW #cnt{color:var(--accent)}
-#killW{top:120px;left:10px;width:270px}
+#killW{left:10px;width:270px}
+#pilotW{left:10px;width:290px} #viewW{left:10px;width:270px} #dCard{right:10px;width:280px}
+.fw[hidden]{display:none!important}
+.fw button.primary{background:var(--accent);color:#1a1004;border-color:var(--accent)}
+.fw .wb label{font-size:12px;margin:3px 0 1px}
+.fw .wb .chk{margin-top:2px}
+.fw .wb select{padding:3px 6px;font-size:12.5px}
+.fw .wb .row{margin-top:4px}
+.fw .wb p{margin:3px 0}
+#pilotW .wb,#viewW .wb,#dCard .wb{display:block;max-height:60vh;overflow:auto}
+#pilotW details p{font-size:12px}
+/* le panneau de gauche ne garde que la publicité : caché quand elle n'est pas affichée */
+#app:not(:has(#side > aside:not([hidden]))){grid-template-columns:1fr}
+#side:not(:has(> aside:not([hidden]))){display:none}
 #killW #kCnt{color:#ff8c8c}
 #killW .kr{display:flex;align-items:center;gap:5px;white-space:nowrap;user-select:none}
 #killW .kr label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text)}
@@ -172,7 +185,15 @@ details p{margin:6px 0}
 </header>
 <div id="app">
   <aside id="side">
-    <section class="card">
+    <aside data-ad="tool" aria-label="Advertisement" hidden style="flex:none;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:4px">Advertisement</span><div class="ad-in"></div></aside>
+  </aside>
+  <main id="view">
+    <canvas id="cv" aria-label="3D map of the fleet"></canvas>
+    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
+    <div id="tip" hidden></div>
+    <div id="pilotW" class="fw" aria-label="Character">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Character</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wb">
       <p class="dim">Live 3D map of your fleet: where every member is, refreshed every 5 seconds by EVE.</p>
       <div id="login">
         <label for="who">Character</label>
@@ -193,8 +214,11 @@ details p{margin:6px 0}
         <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
         <p>The whole of New Eden is drawn, faded; the systems within the chosen number of jumps stand out. 2D: flat top view, drag to move. New Eden: zoom out to the whole galaxy.</p>
       </details>
-    </section>
-    <section class="card">
+        </div>
+    </div>
+    <div id="viewW" class="fw" aria-label="View">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>View</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wb">
       <label for="jumps">Jumps shown around the fleet: <output id="jOut"></output></label>
       <input type="range" id="jumps" min="1" max="20" step="1">
       <label for="around">Centre on</label>
@@ -206,9 +230,11 @@ details p{margin:6px 0}
         <label><input type="checkbox" id="cFollow"> Follow the fleet</label>
       </div>
       <div class="row"><button id="bClear" type="button">Clear the trails</button></div>
-    </section>
-    <section class="card" id="dCard" hidden>
-      <h2 id="dHead">Fleet destination</h2>
+        </div>
+    </div>
+    <div id="dCard" class="fw" hidden aria-label="Fleet destination">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b id="dHead">Fleet destination</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wb">
       <div id="dCur"></div>
       <div id="dBoss">
         <label for="dIn" id="dLab">Fleet commander: system (or click it on the map)</label>
@@ -224,13 +250,8 @@ details p{margin:6px 0}
       </div>
       <p id="dPerm" class="warn" style="font-size:13px" hidden><span>This character has not given the permission to set destinations yet.</span> <button id="dPermBtn" type="button">Give the permission</button></p>
       <div id="dMsg" class="st"></div>
-    </section>
-    <aside data-ad="tool" aria-label="Advertisement" hidden style="flex:none;text-align:center"><span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:4px">Advertisement</span><div class="ad-in"></div></aside>
-  </aside>
-  <main id="view">
-    <canvas id="cv" aria-label="3D map of the fleet"></canvas>
-    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
-    <div id="tip" hidden></div>
+        </div>
+    </div>
     <div id="fleetW" class="fw" aria-label="Fleet">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Fleet</b> <span id="cnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
       <div class="wb"><div id="list"></div></div>
@@ -258,9 +279,9 @@ details p{margin:6px 0}
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=53"></script>
+<script src="/v3/i18n.js?v=54"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=22"></script>
+<script src="roam.js?v=27"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>
