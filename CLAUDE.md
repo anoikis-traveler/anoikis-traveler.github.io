@@ -281,7 +281,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Carte v3 : repères techniques
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.56 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.57 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -301,7 +301,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   les autres modes restent sans JB (« No jump bridge. »). Le plan renvoie `jb` et `bridges` (à prendre, affichés dans l'aperçu et le message) ; tracés en vert sur la galaxie et dans le widget de route.
   Set destination sur Thera (widget Thera & Turnur, fiche du système, galaxie) : modes avec trous de ver seulement ; le point de passage envoyé au jeu est l'entrée k-space du trou de ver (même depuis votre chaîne).
   Clic droit sur un système de la carte de chaîne (2D et 3D) : menu `nodeMenu()` avec les 4 modes et leur aperçu (sauts, WH, LS/NS), « Add waypoint » et « Delete system » ;
-  clic droit sur une connexion : `linkMenu()` (Details, Delete connection). Suppressions : `deleteNode()` / `deleteLink()`.
+  clic droit sur une connexion : `linkMenu()` (Details, Delete connection). Details et le clic gauche sur une connexion appellent `showLinkDetails()` : sélection + ouverture de la fenêtre « Selected system » du dock
+  (fermée par défaut, la fiche y est dessinée) ; en vue globale, Details ouvre d'abord la carte de la connexion (`openMapThen(..., false)` : pas besoin du droit de modifier). Suppressions : `deleteNode()` / `deleteLink()`.
 - Fin de vie des connexions (`linkDeadline()`, d'après ce qui est renseigné : EOL coché avec `eolAt` = 4 h, code du trou = `created` + durée du type ;
   durée lue dans Show info `life` (`decay` < 1 day, `eol` < 4 h, `dying` < 1 h, `SIG_LIFE_H`) avec `lifeT` = `lifeT` + durée, choisie dans la fiche de la connexion (« Life left », `linkLifePatch()`)
   ou reportée depuis la signature du trou (`sigLifeToLink()`, `sigLink()` : signature déjà liée `l.sig` = `<système>/<sig>`, sinon le système écrit dans « Leads to », sinon le code du trou,
