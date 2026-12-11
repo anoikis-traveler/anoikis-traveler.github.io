@@ -388,7 +388,10 @@ function routeUI(){
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
   placeLegend();
 }
-function placeLegend(){ const box = $('#route'), lg = $('#legend'); if (lg) lg.style.bottom = box && !box.hidden ? (box.offsetHeight + 18) + 'px' : ''; }
+/* la légende remonte au-dessus du widget de route, tant qu'aucun des deux n'a été déplacé */
+let LEG_PLACE = null, RT_PLACE = null;
+function placeLegend(){ const box = $('#route'), lg = $('#legend'); if (!lg || (LEG_PLACE && LEG_PLACE.moved())) return;
+  lg.style.bottom = box && !box.hidden && !(RT_PLACE && RT_PLACE.moved()) ? (box.offsetHeight + 18) + 'px' : ''; }
 function destUI(){
   const card = $('#dCard'); if (!card) return;
   const show = mode !== 'none'; card.hidden = !show; if (!show) return;
@@ -858,14 +861,14 @@ function legCol(){
 }
 /* widget « System colours » : flottant sur la carte, déplaçable par son en-tête, repliable ; position gardée dans roam.colW */
 /* fenêtre flottante de la carte (.fw) : déplaçable par son en-tête (.wh), repliable (bouton .wm) ; position et repli gardés dans localStorage[key] */
-function floatW(w, key, onFold){
+function floatW(w, key, onFold, head){
   const view = $('#view'), pos = store.get(key, {}), fb = w.querySelector('.wm');
   const place = () => { if (pos.x == null) return; const mx = Math.max(0, view.clientWidth - w.offsetWidth), my = Math.max(0, view.clientHeight - w.offsetHeight);
-    w.style.right = 'auto'; w.style.left = Math.min(mx, Math.max(0, pos.x)) + 'px'; w.style.top = Math.min(my, Math.max(0, pos.y)) + 'px'; };
-  const fold = () => { w.classList.toggle('min', !!pos.min); fb.textContent = pos.min ? '▸' : '▾'; fb.title = pos.min ? 'Unfold' : 'Fold'; place(); if (onFold) onFold(); };
-  fb.addEventListener('click', () => { pos.min = !pos.min; store.set(key, pos); fold(); });
+    w.classList.add('moved'); w.style.right = w.style.bottom = 'auto'; w.style.left = Math.min(mx, Math.max(0, pos.x)) + 'px'; w.style.top = Math.min(my, Math.max(0, pos.y)) + 'px'; };
+  const fold = () => { if (fb){ w.classList.toggle('min', !!pos.min); fb.textContent = pos.min ? '▸' : '▾'; fb.title = pos.min ? 'Unfold' : 'Fold'; } place(); if (onFold) onFold(); };
+  if (fb) fb.addEventListener('click', () => { pos.min = !pos.min; store.set(key, pos); fold(); });
   let drag = null;
-  w.querySelector('.wh').addEventListener('pointerdown', e => {
+  w.querySelector(head || '.wh').addEventListener('pointerdown', e => {
     if (e.target.closest('button')) return;
     drag = { dx:e.clientX - w.offsetLeft, dy:e.clientY - w.offsetTop }; w.setPointerCapture(e.pointerId); e.preventDefault();
   });
@@ -873,6 +876,7 @@ function floatW(w, key, onFold){
   w.addEventListener('pointerup', () => { if (!drag) return; drag = null; pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set(key, pos); });
   window.addEventListener('resize', place);
   fold();
+  place.moved = () => pos.x != null;
   return place;
 }
 function colWidget(){
@@ -893,6 +897,7 @@ function colWidget(){
 /* ---------- réglages ---------- */
 function wire(){
   colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW');
+  LEG_PLACE = floatW($('#legend'), 'roam.legW'); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
   for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc'], ['#cShare', 'share']]){
