@@ -33,7 +33,17 @@
   // couleurs des liaisons (variables CSS de la carte, modifiables dans Legend ⚙) ; vert / orange / rouge = liaison k-space selon la sécurité
   const LKC = {}, lkVar = (k, d) => (k in LKC) ? LKC[k] : (LKC[k] = getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim() || d);
   const LK_SEC = { HS:0, LS:1, NS:2, POCH:2 }, LK_DEF = { hs:'#4fc36b', ls:'#e0a43a', ns:'#e05a4f' };
-  const secLk = (ca, cb) => { const x = LK_SEC[ca], y = LK_SEC[cb]; if (x == null || y == null) return null; const k = ['hs', 'ls', 'ns'][Math.max(x, y)]; return lkVar('lk-' + k, LK_DEF[k]); };
+  // k-space ↔ k-space : la plus basse des deux ; W-space (Thera compris) ↔ k-space : la sortie ; Turnur ↔ k-space : la sortie (comme Thera)
+  const secLk = (ca, cb, ia, ib) => {
+    let x = LK_SEC[ca], y = LK_SEC[cb];
+    if (String(ia) === '30002086' && y != null) x = null;
+    if (String(ib) === '30002086' && x != null) y = null;
+    if (x == null && y == null) return null;
+    const k = ['hs', 'ls', 'ns'][Math.max(x ?? -1, y ?? -1)]; return lkVar('lk-' + k, LK_DEF[k]);
+  };
+  // liaison / sortie en fin de vie (EOL) : clignote (fixe à mi-éclat si l'animation est réduite)
+  const eolBlink = () => reduced ? 0.55 : 0.15 + 0.85 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI));
+  const exitLk = cls => secLk(cls, cls) || '#ffcf8a';   // couleur d'une sortie k-space
   const WH_COL = { C1:'#52b6e8', C2:'#4f8de8', C3:'#7c74e8', C4:'#b06ce0', C5:'#e06cb8', C6:'#e85a6c', Thera:'#e8d25a', C13:'#9aa6b8', Drifter:'#5ad6c6' };
   // Couleurs de sécurité façon EVE (1.0 bleu → 0.0 rouge)
   const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
@@ -447,7 +457,7 @@
     if (anim) anim(now);
     draw(now);
     // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
-    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || overlay.kwh.length || ALERTS.size || lkFresh() || focusChain() || (overlay.entrances.size || shownChains().some(c => c.exits.length))) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || overlay.kwh.length || ALERTS.size || lkFresh() || focusChain() || (overlay.entrances.size || shownChains().some(c => c.exits.length || c.links.some(l => l && l.eol)))) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
   }
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
@@ -688,8 +698,9 @@
         const dx = bx - ax;
         const rise = Math.max(25, Math.min(115, Math.hypot(dx, by - ay) * 0.24));
         const crest = Math.min(ay, by) - rise;
-        // Turnur (low-sec) ↔ k-space : couleur de sécurité de la liaison ; Thera (W-space) ↔ k-space : violet (trou de ver), jamais vert / orange / rouge
-        const col = secLk((overlay.nodes[c.hubId] || {}).cls, overlay.nodes[id].cls) || '#b48cff';
+        // sortie de Thera / Turnur : vert HS, orange LS, rouge 0.0 ; fin de vie : clignote
+        const col = secLk((overlay.nodes[c.hubId] || {}).cls, overlay.nodes[id].cls, c.hubId, id) || '#b48cff';
+        ctx.globalAlpha = link.eol ? eolBlink() : 1;
         ctx.beginPath(); ctx.moveTo(ax, ay);
         ctx.bezierCurveTo(ax + dx * 0.18, crest, bx - dx * 0.22, crest, bx, by);
         ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke();
@@ -711,7 +722,7 @@
   function linkStyle(l, na, nb){
     const b = B();
     if (b && b.linkExpired && b.linkExpired(l)) return { col:lkVar('lk-expired', '#e8ecf5'), dash:[7, 6] };   // durée de vie dépassée : supprimée 30 min plus tard
-    const sc = secLk(na && na.cls, nb && nb.cls);
+    const sc = secLk(na && na.cls, nb && nb.cls, l.a, l.b);
     return { col: sc || (l.eol ? lkVar('eol', '#c07cff') : l.mass === 'critical' ? lkVar('lk-critical', '#ff5fd7') : l.mass === 'reduced' ? lkVar('lk-reduced', '#38c8ff') : lkVar('lk-fresh', '#8fb0d8')),
              dash: l.type === 'gate' ? [2, 4] : l.mass === 'reduced' ? [9, 5] : l.mass === 'critical' ? [4, 4] : [] };
   }
@@ -849,10 +860,11 @@
     ctx.save();
     for (const { ia, ib, l } of list){
       if (!SF[ia] || !SF[ib]) continue;
+      ctx.globalAlpha = l.eol ? eolBlink() : 1;   // fin de vie : clignote
       const ax = SX[ia], ay = SY[ia], bx = SX[ib], by = SY[ib], mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
       const cx = mx - dy * 0.22, cy = my + dx * 0.22;
       ctx.setLineDash([]); ctx.lineCap = 'round';
-      { const sk = ia => ISWH[ia] ? null : isPoch(ia) ? 'POCH' : secRound(SEC[ia]) >= 0.5 ? 'HS' : secRound(SEC[ia]) > 0 ? 'LS' : 'NS', sc = secLk(sk(ia), sk(ib)) || '#b48cff';
+      { const sk = ia => ISWH[ia] ? null : isPoch(ia) ? 'POCH' : secRound(SEC[ia]) >= 0.5 ? 'HS' : secRound(SEC[ia]) > 0 ? 'LS' : 'NS', sc = secLk(sk(ia), sk(ib), IDS[ia], IDS[ib]) || '#b48cff';
         ctx.shadowColor = sc; ctx.shadowBlur = 16; ctx.lineWidth = 6; ctx.strokeStyle = sc; }
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by); ctx.stroke();
       ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#efe6ff'; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -ph * 36;
@@ -978,9 +990,9 @@
         todo.push({ l, jid, kid, ki }); perJ[jid] = (perJ[jid] || 0) + 1;
       }
       const seenJ = {};
-      for (const { l, jid, ki } of todo){
+      for (const { l, jid, kid, ki } of todo){
         num++;
-        const col = LINK_PAL[(num - 1) % LINK_PAL.length];
+        const col = (nodes[kid] && secLk(nodes[kid].cls, nodes[kid].cls)) || LINK_PAL[(num - 1) % LINK_PAL.length];   // sortie : vert HS, orange LS, rouge 0.0
         const jn = nodes[jid], hi = hover >= 0 && chainIndex(jn, jid) === hover, strong = hi || FC === c;
         const ins = nodeIn(L, jid), kk = seenJ[jid] = (seenJ[jid] || 0) + 1, off = (kk - 1 - (perJ[jid] - 1) / 2) * 11 * L.z;
         const yRaw = pos[jid][1];
@@ -989,7 +1001,7 @@
         if (!L.visible && !ins) continue;
         const x2 = SX[ki], y2 = SY[ki], ex = px - 2, c1x = ex - 90, c2x = x2 + (ex - x2) * 0.35;
         const path = () => { ctx.beginPath(); ctx.moveTo(ex, y1); ctx.bezierCurveTo(c1x, y1, c2x, y2, x2, y2); };
-        ctx.globalAlpha = fade;
+        ctx.globalAlpha = fade * (l.eol ? eolBlink() : 1);   // fin de vie : la courbe clignote
         // gaine sombre : le trait ressort sur les étoiles
         path(); ctx.setLineDash([]); ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = strong ? 8 : 6.5; ctx.stroke();
         // trait couleur
@@ -1132,7 +1144,8 @@
         if (c.kind === 'hub' && (a === c.hubId || b === c.hubId)) continue;   // Thera / Turnur : les groupes suffisent, pas de traits en étoile
         const st = linkStyle(l, overlay.nodes[a], overlay.nodes[b]);
         ctx.beginPath(); ctx.moveTo(pos[a][0], pos[a][1]); ctx.lineTo(pos[b][0], pos[b][1]);
-        ctx.strokeStyle = st.col; ctx.setLineDash(st.dash); ctx.lineWidth = 1.8; ctx.stroke();
+        const ga0 = ctx.globalAlpha; if (l.eol) ctx.globalAlpha = ga0 * eolBlink();   // fin de vie : clignote
+        ctx.strokeStyle = st.col; ctx.setLineDash(st.dash); ctx.lineWidth = 1.8; ctx.stroke(); ctx.globalAlpha = ga0;
         if (l.id) linkHits.push({ x1:pos[a][0], y1:pos[a][1], x2:pos[b][0], y2:pos[b][1], id:l.id, clip:inner.slice() });
       }
       ctx.setLineDash([]);
@@ -1149,7 +1162,7 @@
         }
         // carte
         ctx.fillStyle = hov || sel ? 'rgba(22,34,56,.98)' : 'rgba(12,20,36,.97)'; ctx.fillRect(rx, ry, cw, chh);
-        ctx.lineWidth = me || sel || hub ? 1.6 : 1; ctx.strokeStyle = me ? '#38c8ff' : sel ? '#ffcf8a' : hub ? '#ffcf8a' : c.exits.includes(q.id) ? 'rgba(242,167,75,.85)' : 'rgba(44,68,104,1)';
+        ctx.lineWidth = me || sel || hub ? 1.6 : 1; ctx.strokeStyle = me ? '#38c8ff' : sel ? '#ffcf8a' : hub ? '#ffcf8a' : c.exits.includes(q.id) ? exitLk(n.cls) : 'rgba(44,68,104,1)';
         ctx.strokeRect(rx + 0.5, ry + 0.5, cw - 1, chh - 1);
         ctx.fillStyle = col; ctx.fillRect(rx, ry, 4 * zf, chh);   // barre de classe
         // ligne 1 : nom + classe
@@ -1224,25 +1237,28 @@
         ctx.beginPath(); ctx.arc(SX[i], SY[i], rad(i) + 4, 0, 6.2832); ctx.strokeStyle = 'rgba(242,167,75,.7)'; ctx.lineWidth = 1.2; ctx.stroke();
       }
       ctx.globalAlpha = FC && FC.kind === 'hub' ? 1 : fade;   // Thera / Turnur sélectionné : les sorties (WH d'entrée) des autres chaînes restent affichées
+      const eolEnds = new Set(c.links.filter(l => l.eol).flatMap(l => [String(l.a), String(l.b)]));   // sorties dont le trou est en fin de vie : clignotent
       for (const id of c.exits){
         if (id === c.hubId) continue;
+        const bk = eolEnds.has(String(id)) ? eolBlink() : 1;
         const i = overlay.idx[id]; if (i == null || i < 0 || !SF[i] || !VIS[i]) continue;
         const sx = SX[i], sy = SY[i], ri = rad(i), n = nodes[id], col = CLS_COL[n.cls] || '#ffcf8a';
         if (isF){
           // chaîne sélectionnée : sorties en surbrillance
           const ph2 = reduced ? 0.4 : (now % 1600) / 1600;
-          ctx.beginPath(); ctx.arc(sx, sy, ri + 7 + ph2 * 16, 0, 6.2832); ctx.strokeStyle = `rgba(255,207,138,${0.8 * (1 - ph2)})`; ctx.lineWidth = 2; ctx.stroke();
-          ctx.beginPath(); ctx.arc(sx, sy, ri + 3, 0, 6.2832); ctx.fillStyle = col; ctx.shadowColor = '#ffcf8a'; ctx.shadowBlur = 18; ctx.fill(); ctx.shadowBlur = 0;
-          ctx.beginPath(); ctx.arc(sx, sy, ri + 7, 0, 6.2832); ctx.strokeStyle = '#ffcf8a'; ctx.lineWidth = 2; ctx.stroke();
+          const ec = exitLk(n.cls);   // sortie : vert HS, orange LS, rouge 0.0
+          ctx.beginPath(); ctx.arc(sx, sy, ri + 7 + ph2 * 16, 0, 6.2832); ctx.strokeStyle = ec; ctx.globalAlpha = fade * 0.8 * (1 - ph2); ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = FC && FC.kind === 'hub' ? 1 : fade;
+          ctx.beginPath(); ctx.arc(sx, sy, ri + 3, 0, 6.2832); ctx.fillStyle = col; ctx.shadowColor = ec; ctx.shadowBlur = 18; ctx.fill(); ctx.shadowBlur = 0;
+          { const ga0 = ctx.globalAlpha; ctx.globalAlpha = ga0 * bk; ctx.beginPath(); ctx.arc(sx, sy, ri + 7, 0, 6.2832); ctx.strokeStyle = ec; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = ga0; }
           const txt = '▲ ' + n.name + '  ' + (CLS_LBL[n.cls] || n.cls || '');
           ctx.font = font(700, 14); setLS(ctx, '.1em'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           const tw = ctx.measureText(txt).width;
           ctx.fillStyle = 'rgba(4,8,16,.88)'; ctx.fillRect(sx + ri + 10, sy - 10, tw + 12, 20);
-          ctx.strokeStyle = 'rgba(255,207,138,.7)'; ctx.lineWidth = 1; ctx.strokeRect(sx + ri + 10.5, sy - 9.5, tw + 11, 19);
+          ctx.strokeStyle = ec; ctx.lineWidth = 1; ctx.strokeRect(sx + ri + 10.5, sy - 9.5, tw + 11, 19);
           ctx.fillStyle = '#ffcf8a'; ctx.fillText(txt, sx + ri + 16, sy + 1); setLS(ctx, '0px');
           continue;
         }
-        ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = '#f2a74b'; ctx.lineWidth = 1.8; ctx.stroke();
+        { const ga0 = ctx.globalAlpha; ctx.globalAlpha = ga0 * bk; ctx.beginPath(); ctx.arc(sx, sy, ri + 5, 0, 6.2832); ctx.strokeStyle = exitLk(n.cls); ctx.lineWidth = 1.8; ctx.stroke(); ctx.globalAlpha = ga0; }
         if (FC && FC.kind !== 'hub') continue;
         const txt = '▲ ' + n.name;
         ctx.font = font(700, 12); setLS(ctx, '.08em'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';

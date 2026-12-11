@@ -3,10 +3,16 @@
    Part of the v3 map script, split by theme: these files share one global scope and are loaded in order by v3/index.html,
    then map-main.js runs the start-up code (state, event wiring, init) in its original order. */
 'use strict';
-/* liaison entre deux systèmes k-space : vert HS↔HS, orange LS↔HS/LS, rouge 0.0 (ou Pochven) ↔ tout ; ces trois couleurs ne servent qu'à ça */
-const LINK_SEC = { HS:0, LS:1, NS:2, POCH:2 };
-const linkSec = l => { const x = LINK_SEC[map.nodes[l.a]?.cls], y = LINK_SEC[map.nodes[l.b]?.cls];
-  return x == null || y == null ? '' : ' s-' + ['hs', 'ls', 'ns'][Math.max(x, y)]; };
+/* Couleur de sécurité d'une liaison (vert / orange / rouge ne servent qu'à ça) :
+   k-space ↔ k-space : la plus basse des deux (HS↔HS vert, LS↔HS/LS orange, 0.0 ou Pochven ↔ tout rouge) ;
+   sortie W-space ↔ k-space (Thera compris) : sécurité de la sortie ; Turnur ↔ k-space : sécurité de la sortie aussi (comme Thera). */
+const LINK_SEC = { HS:0, LS:1, NS:2, POCH:2 }, TURNUR_ID = '30002086';
+const linkSec = l => {
+  let x = LINK_SEC[map.nodes[l.a]?.cls], y = LINK_SEC[map.nodes[l.b]?.cls];
+  if (String(l.a) === TURNUR_ID && y != null) x = null;
+  if (String(l.b) === TURNUR_ID && x != null) y = null;
+  return x == null && y == null ? '' : ' s-' + ['hs', 'ls', 'ns'][Math.max(x ?? -1, y ?? -1)];
+};
 
 
 /* =========================================================
@@ -187,7 +193,8 @@ function render(){
   }
   const pilotsBySys = {};
   for (const p of activePilots()){ if (p.live) (pilotsBySys[p.sys] = pilotsBySys[p.sys] || []).push({ name:p.name, live:true }); }
-  const whEnds = new Set(); for (const l of linksArr()) if (l.type !== 'gate' && l.src !== 'eve-scout'){ whEnds.add(String(l.a)); whEnds.add(String(l.b)); }
+  const whEnds = new Set(), eolEnds = new Set();
+  for (const l of linksArr()) if (l.type !== 'gate' && l.src !== 'eve-scout'){ whEnds.add(String(l.a)); whEnds.add(String(l.b)); if (l.eol && !linkExpired(l)){ eolEnds.add(String(l.a)); eolEnds.add(String(l.b)); } }
   for (const id in map.nodes){
     const n = map.nodes[id]; if (!n || hidden.has(String(id))) continue;
     const c = CLASS[n.cls] || CLASS['?'];
@@ -205,7 +212,7 @@ function render(){
         el('rect', { width:w, height:17, rx:8 }, ag); const at = el('text', { x:w / 2, y:12.5, 'text-anchor':'middle' }, ag); at.textContent = lbl; } }
     // système k-space relié par un trou de ver : boule « WH » sur le coin gauche du système
     if (!isJ(n.cls) && !HUB_IDS.includes(Number(n.id)) && whEnds.has(String(n.id))){
-      const wb = el('g', { class:'whmark whball', transform:'translate(-2 -2)' }, g); const tw0 = el('title', {}, wb); tw0.textContent = 'Wormhole in this system';
+      const wb = el('g', { class:'whmark whball' + (eolEnds.has(String(n.id)) ? ' eol' : ''), transform:'translate(-2 -2)' }, g); const tw0 = el('title', {}, wb); tw0.textContent = 'Wormhole in this system';
       el('circle', { r:20, class:'whm-glow' }, wb); el('circle', { r:15, class:'whm-ring' }, wb); el('circle', { r:9, class:'whm-core' }, wb);
       const bt = el('text', { y:4, 'text-anchor':'middle', class:'whm-t' }, wb); bt.textContent = 'WH';
     }

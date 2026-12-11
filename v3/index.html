@@ -214,6 +214,10 @@ svg#vol.panning{cursor:grabbing}
 .link.expired{stroke:var(--lk-expired);stroke-width:3;stroke-dasharray:7 6;animation:lkExp 1.2s linear infinite}
 @keyframes lkExp{to{stroke-dashoffset:-26}}
 @media (prefers-reduced-motion:reduce){.link.expired{animation:none}}
+/* liaison ou sortie en fin de vie (EOL) : clignote (stroke-opacity, pour ne pas toucher à l'estompage du focus et des routes) */
+@keyframes eolBlink{50%{stroke-opacity:.12}}
+.link.eol:not(.expired),.whmark.eol .whm-ring{animation:eolBlink 1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.link.eol:not(.expired),.whmark.eol .whm-ring{animation:none;stroke-opacity:.55}}
 .link.sel{filter:drop-shadow(0 0 4px var(--accent))}
 /* liaison entre deux systèmes k-space : couleur selon la sécurité des deux côtés (porte, jump bridge ou trou de ver direct) */
 #map .link.s-hs:not(.expired),#vol .link.s-hs:not(.expired){stroke:var(--lk-hs)}
@@ -1325,11 +1329,11 @@ body::after{bottom:var(--ads-clearance,0px)}
             <span><i style="border-color:var(--lk-fresh)"></i>Stable wormhole</span>
             <span><i style="border-color:var(--lk-reduced);border-top-style:dashed"></i>Mass reduced</span>
             <span><i style="border-color:var(--lk-critical);border-top-style:dotted"></i>Mass critical</span>
-            <span><i style="border-color:var(--eol)"></i>End of life (EOL)</span>
+            <span><i style="border-color:var(--eol)"></i>End of life (EOL): blinks</span>
             <span><i style="border-color:var(--lk-gate);border-top-style:dotted;border-top-width:2px"></i>Stargate</span>
-            <span><i style="border-color:var(--lk-hs)"></i>High-sec ↔ high-sec</span>
-            <span><i style="border-color:var(--lk-ls)"></i>Low-sec ↔ high-sec or low-sec</span>
-            <span><i style="border-color:var(--lk-ns)"></i>Null-sec ↔ any k-space</span>
+            <span><i style="border-color:var(--lk-hs)"></i>High-sec exit · HS ↔ HS</span>
+            <span><i style="border-color:var(--lk-ls)"></i>Low-sec exit · LS ↔ HS or LS</span>
+            <span><i style="border-color:var(--lk-ns)"></i>Null-sec exit · 0.0 ↔ any k-space</span>
             <span><b class="ka" style="opacity:.6"></b>Recent kill (under 15 min)</span>
             <span><b class="ka" style="box-shadow:0 0 8px var(--bad)"></b>Alarm: 3+ kills in 10 min</span>
           </div>
@@ -1639,7 +1643,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=18"></script>
+<script src="map-util.js?v=19"></script>
 <script src="map-sync.js?v=2"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
@@ -1648,7 +1652,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="map-dest.js?v=2"></script>
 <script src="map-tracking.js?v=4"></script>
 <script src="map-demo.js?v=1"></script>
-<script src="map-render.js?v=4"></script>
+<script src="map-render.js?v=5"></script>
 <script src="map-postits.js?v=1"></script>
 <script src="map-panels.js?v=1"></script>
 <script src="map-sigs.js?v=2"></script>
@@ -2005,7 +2009,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 })();
 </script>
 <script src="galaxy-data.js?v=2"></script>
-<script src="galaxy.js?v=56"></script>
+<script src="galaxy.js?v=57"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
@@ -2032,7 +2036,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 /* ===== Couleurs de la carte : réglage par utilisateur (dans ce navigateur) ===== */
 (function(){
   const KEY = 'anoikis.colors.v1', root = document.documentElement;
-  const LINKS = [['lk-fresh','Stable wormhole',''],['lk-reduced','Mass reduced','dashed'],['lk-critical','Mass critical','dotted'],['eol','End of life (EOL)',''],['lk-gate','Stargate','dotted'],['lk-hs','High-sec ↔ high-sec',''],['lk-ls','Low-sec ↔ high/low-sec',''],['lk-ns','Null-sec ↔ any k-space','']];
+  const LINKS = [['lk-fresh','Stable wormhole',''],['lk-reduced','Mass reduced','dashed'],['lk-critical','Mass critical','dotted'],['eol','End of life (EOL)',''],['lk-gate','Stargate','dotted'],['lk-hs','High-sec exit, HS ↔ HS',''],['lk-ls','Low-sec exit, LS ↔ HS/LS',''],['lk-ns','Null-sec exit, 0.0 ↔ any k-space','']];
   const SYS = [['hs','High-sec'],['ls','Low-sec'],['ns','Null-sec'],['c1','C1'],['c2','C2'],['c3','C3'],['c4','C4'],['c5','C5'],['c6','C6'],['thera','Thera'],['c13','C13 (shattered)'],['drift','Drifter'],['poch','Pochven']];
   const GX = { hs:'HS', ls:'LS', ns:'NS', c1:'C1', c2:'C2', c3:'C3', c4:'C4', c5:'C5', c6:'C6', thera:'THERA', c13:'C13', drift:'DRIFT', poch:'POCH' };
   let user = {}; try{ user = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}
