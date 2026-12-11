@@ -857,6 +857,7 @@ const RX = [
   R(/^Set in your game in (\d+) s$/, 'Mise dans ton jeu dans $1 s', 'Wird in $1 s in dein Spiel gesetzt', 'Se pondrá en tu juego en $1 s');
   X('This character has not given the permission to set destinations yet.', 'Ce perso n\'a pas encore donné la permission de régler les destinations.', 'Dieser Charakter hat die Berechtigung für Ziele noch nicht erteilt.', 'Este personaje aún no ha dado el permiso para fijar destinos.');
   X('Give the permission', 'Donner la permission', 'Berechtigung erteilen', 'Dar el permiso');
+  R(/^Destination set in game: (.+) · (\d+) waypoints for the safer route$/, 'Destination mise dans le jeu : $1 · $2 points de passage pour la route sûre', 'Ziel im Spiel gesetzt: $1 · $2 Wegpunkte für die sichere Route', 'Destino fijado en el juego: $1 · $2 puntos de paso para la ruta segura');
   R(/^Destination set in game: (.+)$/, 'Destination mise dans le jeu : $1', 'Ziel im Spiel gesetzt: $1', 'Destino fijado en el juego: $1'); R(/^Sent to the fleet: (.+)$/, 'Envoyée à la fleet : $1', 'An die Flotte gesendet: $1', 'Enviado a la flota: $1');
   X('EVE refused the destination (is the character online?)', 'EVE a refusé la destination (le perso est-il connecté ?)', 'EVE hat das Ziel abgelehnt (ist der Charakter online?)', 'EVE rechazó el destino (¿está conectado el personaje?)');
   X('Fleet destination cleared.', 'Destination de la fleet effacée.', 'Flottenziel gelöscht.', 'Destino de la flota borrado.');
@@ -877,6 +878,8 @@ const RX = [
   X('Logging in without the optional permissions: the site\'s EVE application does not offer them yet.', 'Connexion sans les permissions en option : l\'application EVE du site ne les propose pas encore.', 'Anmeldung ohne die optionalen Berechtigungen: die EVE-Anwendung der Seite bietet sie noch nicht an.', 'Conexión sin los permisos opcionales: la aplicación EVE del sitio aún no los ofrece.');
   X('The site\'s EVE application does not offer the fleet permission yet: only your own characters are shown.', 'L\'application EVE du site ne propose pas encore la permission fleet : seuls tes propres persos sont affichés.', 'Die EVE-Anwendung der Seite bietet die Flotten-Berechtigung noch nicht an: nur deine eigenen Charaktere werden gezeigt.', 'La aplicación EVE del sitio aún no ofrece el permiso de flota: solo se muestran tus propios personajes.');
   // Anoikis Roamer: route widget
+  X('Shorter', 'Plus court', 'Kürzer', 'Más corto'); X('Safer', 'Plus sûr', 'Sicherer', 'Más seguro'); X('Fewest jumps', 'Le moins de sauts', 'Die wenigsten Sprünge', 'Los menos saltos');
+  X('Stays in high-sec as much as possible, like EVE\'s Safer route', 'Reste en high-sec autant que possible, comme la route « Safer » d\'EVE', 'Bleibt so weit wie möglich im Highsec, wie EVEs „Safer“-Route', 'Se queda en high-sec lo más posible, como la ruta «Safer» de EVE');
   X('Route', 'Route', 'Route', 'Ruta'); X('Route to the destination', 'Route vers la destination', 'Route zum Ziel', 'Ruta al destino');
   X('1 jump', '1 saut', '1 Sprung', '1 salto'); X('Arrived', 'Arrivé', 'Angekommen', 'Llegado'); X('Fold', 'Replier', 'Einklappen', 'Plegar'); X('Unfold', 'Déplier', 'Ausklappen', 'Desplegar');
   X('No gate route from here', 'Pas de route par les portes depuis ici', 'Keine Route über Gates von hier', 'No hay ruta por portales desde aquí');

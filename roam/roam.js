@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto' }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter' }, store.get('roam.cfg', {}));
 const saveCfg = () => store.set('roam.cfg', cfg);
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
@@ -234,12 +234,36 @@ let DEST = null, destMsg = '', destBad = false, destAsked = false, destPend = nu
 const DEST_WAIT = 10000;
 const BYNAME = new Map(); for (let i = 0; i < N; i++) BYNAME.set(NAMES[i].toLowerCase(), i);
 const destDone = store.get('roam.destDone', {});
-async function wpSend(tok, sysId){
+/* points de passage à envoyer au jeu (comme compactWaypoints() de la galaxie v3) : on saute un système de la route seulement si
+   tous les plus courts chemins jusqu'au suivant restent sur la route ou en high-sec (safer). Shorter : la destination seule suffit. */
+function compactWaypoints(path, rmode){
+  if (rmode !== 'safer' || path.length < 3) return [path[path.length - 1]];
+  const onRoute = new Set(path), ok = v => onRoute.has(v) || isSafe(v);
+  const out = []; let a = 0;
+  while (a < path.length - 1){
+    const s0 = path[a], dist = new Int32Array(N).fill(-1), all = new Float64Array(N), good = new Float64Array(N), q = [s0];
+    dist[s0] = 0; all[s0] = 1; good[s0] = 1;
+    for (let h = 0; h < q.length; h++){ const u = q[h];
+      for (const v of ADJ[u]){ if (dist[v] === -1){ dist[v] = dist[u] + 1; q.push(v); } if (dist[v] === dist[u] + 1){ all[v] += all[u]; if (ok(v)) good[v] += good[u]; } } }
+    let j = a + 1;
+    while (j + 1 < path.length && dist[path[j + 1]] === j + 1 - a && good[path[j + 1]] === all[path[j + 1]]) j++;
+    out.push(path[j]); a = j;
+  }
+  return out;
+}
+/* met la destination dans le jeu ; fromIdx = système du perso (pour la route safer), rmode = 'shorter' | 'safer' */
+async function wpSend(tok, sysId, rmode, fromIdx){
   const nmS = IDX.has(sysId) ? NAMES[IDX.get(sysId)] : String(sysId);
   if (!tok || !scopesOf(tok).includes(WP_SCOPE)){ destMsg = 'This character has not given the permission to set destinations yet.'; destBad = true; return false; }
-  const r = await esi(`/ui/autopilot/waypoint/?add_to_beginning=false&clear_other_waypoints=true&destination_id=${sysId}`, tok, { method:'POST' });
+  const path = fromIdx != null && IDX.has(sysId) && rmode === 'safer' ? gatePath(fromIdx, IDX.get(sysId), 'safer') : null;
+  const wps = path ? compactWaypoints(path, 'safer').map(i => IDS[i]) : [sysId];
+  let r = null;
+  for (let k = 0; k < wps.length; k++){
+    r = await esi(`/ui/autopilot/waypoint/?add_to_beginning=false&clear_other_waypoints=${k === 0}&destination_id=${wps[k]}`, tok, { method:'POST' });
+    if (!(r.status === 204 || r.status === 200)) break;
+  }
   const ok = r.status === 204 || r.status === 200;
-  destMsg = ok ? 'Destination set in game: ' + nmS
+  destMsg = ok ? 'Destination set in game: ' + nmS + (wps.length > 1 ? ` · ${wps.length - 1} waypoints for the safer route` : '')
     : r.status === 401 || r.status === 403 ? 'EVE refused the destination: log in again with EVE and accept the permission to set destinations.'
     : r.status === 0 ? 'EVE could not be reached: check your connection.'
     : r.status === 420 ? 'Too many errors with EVE: wait a minute.'
@@ -248,7 +272,8 @@ async function wpSend(tok, sysId){
   try{ if (window.atVoice) window.atVoice(ok ? 'sent' : 'fail', nmS); }catch(e){}
   return ok;
 }
-function setDestLocal(d){ DEST = d && IDX.has(d.sys) ? { sys:IDX.get(d.sys), sysId:d.sys, t:d.t } : null; needList = true; }
+function setDestLocal(d){ DEST = d && IDX.has(d.sys) ? { sys:IDX.get(d.sys), sysId:d.sys, t:d.t, mode:d.mode === 'safer' ? 'safer' : 'shorter' } : null; needList = true; }
+const sysOf = charId => { const m = M.get(Number(charId)); return m && m.sys != null ? m.sys : null; };
 /* membre : nouvelle destination reçue → dans son jeu (une fois) */
 async function destFollow(me, d){
   if (!d){ if (DEST) setDestLocal(null); return; }
@@ -260,7 +285,7 @@ async function destFollow(me, d){
 async function destAccept(){
   const p = destPend; if (!p) return; destPend = null;
   destDone[p.charId] = p.d.t; store.set('roam.destDone', destDone);
-  await wpSend(await fresh(tokOf(p.charId)), p.d.sys); needList = true;
+  await wpSend(await fresh(tokOf(p.charId)), p.d.sys, p.d.mode, sysOf(p.charId)); needList = true;
 }
 function destRefuse(){
   const p = destPend; if (!p) return; destPend = null;
@@ -275,7 +300,7 @@ function destTick(){
   if (destPend){ const left = Math.max(0, Math.ceil((destPend.at - Date.now()) / 1000)); $('#dWaitT').textContent = cfg.destMode === 'auto' ? `Set in your game in ${left} s` : 'Set it in your game?'; }
 }
 /* FC : choisit la destination de la fleet */
-async function destSet(sysIdx){
+async function destSet(sysIdx, rmode){
   const me = await fresh(tokOf(cfg.who)); if (!me) return;
   if (sysIdx == null){
     try{ await lv(me, 'roamDest', { sys:null }); }catch(e){}
@@ -283,23 +308,33 @@ async function destSet(sysIdx){
   }
   const sysId = IDS[sysIdx]; let shared = false;
   // sans fleet partagée (pas boss, partage coupé, serveur sans ce service) : seulement dans le jeu du perso choisi
-  if (mode === 'fleet' && cfg.share){ try{ const r = await lv(me, 'roamDest', { sys:sysId }); shared = true; setDestLocal(r.dest); }catch(e){} }
-  if (!shared) setDestLocal({ sys:sysId, t:Date.now() });
+  if (mode === 'fleet' && cfg.share){ try{ const r = await lv(me, 'roamDest', { sys:sysId, mode:rmode }); shared = true; setDestLocal(Object.assign({ mode:rmode }, r.dest)); }catch(e){} }
+  if (!shared) setDestLocal({ sys:sysId, t:Date.now(), mode:rmode });
   destDone[me.charId] = DEST && DEST.t; store.set('roam.destDone', destDone);
-  const ok = await wpSend(me, sysId);
+  const ok = await wpSend(me, sysId, rmode, sysOf(me.charId) ?? destFrom());
   if (ok && shared) destMsg = 'Sent to the fleet: ' + NAMES[sysIdx];
   else if (ok && mode === 'fleet'){ destMsg = 'Destination set in your game only: fleet sharing is off or the map server does not offer it yet.'; destBad = true; }
   needList = true;
 }
 /* trajet par les portes (le plus court) d'un système à un autre, pour le dessin et le nombre de sauts */
-let pathKey = '', pathCache = null;
-function gatePath(a, z){
+const PATHS = new Map();
+const isSafe = i => !isWh(i) && regName(i) !== 'Pochven' && secRound(SEC[i]) >= 0.5;
+function gatePath(a, z, rmode){
   if (a == null || z == null) return null;
-  const key = a + '>' + z; if (key === pathKey) return pathCache;
-  const par = new Int32Array(N).fill(-1); par[a] = a; const q = [a];
-  for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of ADJ[u]) if (par[v] < 0){ par[v] = u; q.push(v); } }
+  const safer = rmode === 'safer', key = a + '>' + z + (safer ? 's' : ''); if (PATHS.has(key)) return PATHS.get(key);
+  const par = new Int32Array(N).fill(-1); par[a] = a;
+  if (!safer){ const q = [a]; for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of ADJ[u]) if (par[v] < 0){ par[v] = u; q.push(v); } } }
+  else {
+    // safer (comme EVE) : un système low-sec, null-sec, Pochven ou W-space compte comme 1000 sauts (Dijkstra, tas binaire)
+    const dist = new Float64Array(N).fill(Infinity); dist[a] = 0; const heap = [[0, a]];
+    const push = e => { heap.push(e); let i = heap.length - 1; while (i){ const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length){ heap[0] = last; let i = 0; for (;;){ const l = 2 * i + 1, r = l + 1; let m = i;
+      if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    while (heap.length){ const [d, u] = pop(); if (d > dist[u]) continue; if (u === z) break;
+      for (const v of ADJ[u]){ const nd = d + (isSafe(v) ? 1 : 1000); if (nd < dist[v]){ dist[v] = nd; par[v] = u; push([nd, v]); } } }
+  }
   let out = null; if (par[z] >= 0){ out = [z]; let c = z; while (c !== a){ c = par[c]; out.push(c); } out.reverse(); }
-  pathKey = key; pathCache = out; return out;
+  if (PATHS.size > 200) PATHS.clear(); PATHS.set(key, out); return out;
 }
 function destWho(){ return mode === 'shared' ? (M.get(Number(cfg.who)) || M.get(bossId)) : M.get(bossId) || M.get(Number(cfg.who)); }
 function destFrom(){ const m = destWho(); return m ? m.sys : null; }
@@ -310,11 +345,11 @@ function routeUI(){
   const box = $('#route'); if (!box) return;
   if (!DEST){ if (!box.hidden){ box.hidden = true; rtKey = ''; placeLegend(); } return; }
   const who = destWho(), cur = who && who.sys != null ? who.sys : null;
-  if (RT.t !== DEST.t || RT.dest !== DEST.sys){ const p = cur != null ? gatePath(cur, DEST.sys) : null; RT = { t:DEST.t, dest:DEST.sys, path:p ? p.slice() : null, rer:false }; }
-  if (cur != null && (!RT.path || !RT.path.includes(cur))){ const p = gatePath(cur, DEST.sys); if (p){ RT.rer = !!RT.path; RT.path = p.slice(); } }
+  if (RT.t !== DEST.t || RT.dest !== DEST.sys || RT.mode !== DEST.mode){ const p = cur != null ? gatePath(cur, DEST.sys, DEST.mode) : null; RT = { t:DEST.t, dest:DEST.sys, mode:DEST.mode, path:p ? p.slice() : null, rer:false }; }
+  if (cur != null && (!RT.path || !RT.path.includes(cur))){ const p = gatePath(cur, DEST.sys, DEST.mode); if (p){ RT.rer = !!RT.path; RT.path = p.slice(); } }
   const path = RT.path, idx = path && cur != null ? path.indexOf(cur) : -1;
   const tag = who && Number(who.charId) === Number(cfg.who) ? 'You' : 'Fleet';
-  const key = [DEST.t, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
+  const key = [DEST.t, DEST.mode, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
   box.hidden = false; box.classList.toggle('min', rtMin);
   if (key === rtKey) return; rtKey = key;
   const nm = i => `<b data-noi18n>${esc(NAMES[i])}</b>`;
@@ -323,7 +358,7 @@ function routeUI(){
   else {
     const left = idx < 0 ? path.length - 1 : path.length - 1 - idx;
     const low = path.slice(Math.max(0, idx) + 1).filter(i => !isWh(i) && SEC[i] < 0.45).length;
-    sum = `${nm(path[0])} → ${nm(DEST.sys)} · <span>${path.length - 1 === 1 ? '1 jump' : (path.length - 1) + ' jumps'}</span>` +
+    sum = `<span class="rmd">${DEST.mode === 'safer' ? 'Safer' : 'Shorter'}</span> ${nm(path[0])} → ${nm(DEST.sys)} · <span>${path.length - 1 === 1 ? '1 jump' : (path.length - 1) + ' jumps'}</span>` +
       (left === 0 ? ` · <span class="ok">Arrived</span>` : ` · <span class="hl">${left} left</span>`) +
       (low && left ? ` · <span class="ls">${low} low/null-sec</span>` : '') + (RT.rer ? ` · <span class="dim">New route from the current position</span>` : '');
   }
@@ -346,8 +381,8 @@ function destUI(){
   $('#dSet').textContent = own ? 'Set destination in my game' : 'Set destination for the fleet';
   $('#dFol').hidden = mode !== 'shared';
   if ($('#dMode').value !== cfg.destMode) $('#dMode').value = cfg.destMode;
-  const p = DEST ? gatePath(destFrom(), DEST.sys) : null;
-  $('#dCur').innerHTML = DEST ? `<span>${own ? 'Destination:' : 'Fleet destination:'}</span> <b data-noi18n>${esc(NAMES[DEST.sys])}</b> <span class="sec ${secClass(DEST.sys)}">${secTxt(DEST.sys)}</span>` + (p ? ` <span class="jd">${p.length - 1} j</span>` : '') : (own ? '' : '<span class="dim">No fleet destination.</span>');
+  const p = DEST ? gatePath(destFrom(), DEST.sys, DEST.mode) : null;
+  $('#dCur').innerHTML = DEST ? `<span>${own ? 'Destination:' : 'Fleet destination:'}</span> <b data-noi18n>${esc(NAMES[DEST.sys])}</b> <span class="sec ${secClass(DEST.sys)}">${secTxt(DEST.sys)}</span>` + ` <span class="rmd">${DEST.mode === 'safer' ? 'Safer' : 'Shorter'}</span>` + (p ? ` <span class="jd">${p.length - 1} j</span>` : '') : (own ? '' : '<span class="dim">No fleet destination.</span>');
   const t = tokOf(cfg.who), noWp = mode !== 'sample' && t && !scopesOf(t).includes(WP_SCOPE);
   $('#dPerm').hidden = !noWp;
   $('#dMsg').innerHTML = destMsg ? `<span class="${destBad ? 'warn' : 'ok'}">${esc(destMsg)}</span>` : '';
@@ -655,7 +690,7 @@ function frame(now){
   // traces
   // destination de la fleet : trajet par les portes (tirets violets) et repère sur le système
   if (DEST){
-    const path = gatePath(destFrom(), DEST.sys);
+    const path = gatePath(destFrom(), DEST.sys, DEST.mode);
     if (path && path.length > 1){ ctx.strokeStyle = 'rgba(200,140,255,.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]); ctx.lineDashOffset = -now / 60; ctx.beginPath(); path.forEach((i, n) => { const p = pp(i); n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
     const p = pp(DEST.sys), y0 = p.y - 6;
     ctx.strokeStyle = '#c88cff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, y0 - 22); ctx.stroke();
@@ -768,7 +803,7 @@ cv.addEventListener('pointermove', e => {
 });
 const up = e => {
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0;
-  if (drag && !drag.moved && ptrs.size === 0){ const i = pick(e.offsetX, e.offsetY); selSys = i === selSys ? null : i; needList = true; if (selSys != null && !$('#dBoss').hidden) $('#dIn').value = NAMES[selSys]; if (selSys != null){ const g = document.querySelector(`.grp[data-sys="${selSys}"]`); if (g) setTimeout(() => document.querySelector(`.grp[data-sys="${selSys}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }), 30); } }
+  if (drag && !drag.moved && ptrs.size === 0){ const i = pick(e.offsetX, e.offsetY); selSys = i === selSys ? null : i; needList = true; if (selSys != null && !$('#dBoss').hidden) { $('#dIn').value = NAMES[selSys]; $('#dIn').dispatchEvent(new Event('input')); } if (selSys != null){ const g = document.querySelector(`.grp[data-sys="${selSys}"]`); if (g) setTimeout(() => document.querySelector(`.grp[data-sys="${selSys}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }), 30); } }
   if (ptrs.size === 0) drag = null;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -794,7 +829,22 @@ function wire(){
   const pickDest = () => { const q = $('#dIn').value.trim().toLowerCase(); let i = BYNAME.get(q);
     if (i == null && q){ i = SORTED.find(k => NAMES[k].toLowerCase().startsWith(q)); if (i == null) i = SORTED.find(k => NAMES[k].toLowerCase().includes(q)); if (i != null) $('#dIn').value = NAMES[i]; }
     if (i == null){ destMsg = 'Unknown system.'; destBad = true; destUI(); return null; } return i; };
-  $('#dSet').onclick = () => { const i = pickDest(); if (i == null) return; if (mode === 'sample'){ setDestLocal({ sys:IDS[i], t:Date.now() }); destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; } destSet(i).then(destUI); };
+  // Shorter / Safer : choix du FC (ou du perso sans fleet partagée), avec l'aperçu de chaque route depuis la position suivie
+  const findSys = q => { q = q.trim().toLowerCase(); if (!q) return null; let i = BYNAME.get(q);
+    if (i == null) i = SORTED.find(k => NAMES[k].toLowerCase().startsWith(q)); if (i == null) i = SORTED.find(k => NAMES[k].toLowerCase().includes(q)); return i == null ? null : i; };
+  const rmPrev = () => {
+    const z = findSys($('#dIn').value), a = destFrom();
+    for (const b of document.querySelectorAll('#dRm button')){
+      b.setAttribute('aria-pressed', String(b.dataset.rm === cfg.routeMode));
+      const p = z != null && a != null ? gatePath(a, z, b.dataset.rm) : null, sm = b.querySelector('small');
+      if (!p){ sm.textContent = ''; continue; }
+      const low = p.slice(1).filter(i => !isSafe(i)).length;
+      sm.textContent = `${p.length - 1} j` + (low ? ` · ${low} LS/NS` : ' · HS');
+    }
+  };
+  for (const b of document.querySelectorAll('#dRm button')) b.onclick = () => { cfg.routeMode = b.dataset.rm; saveCfg(); rmPrev(); };
+  $('#dIn').addEventListener('input', rmPrev); setInterval(rmPrev, 5000); rmPrev();
+  $('#dSet').onclick = () => { const i = pickDest(); if (i == null) return; rmPrev(); if (mode === 'sample'){ setDestLocal({ sys:IDS[i], t:Date.now(), mode:cfg.routeMode }); destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; } destSet(i, cfg.routeMode).then(destUI); };
   $('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dSet').click(); });
   $('#rtMin').onclick = () => { rtMin = !rtMin; store.set('roam.rtMin', rtMin); rtKey = ''; routeUI(); };
   $('#rtList').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; const i = Number(b.dataset.sys);
