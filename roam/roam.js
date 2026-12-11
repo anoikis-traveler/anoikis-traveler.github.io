@@ -398,9 +398,40 @@ function routeUI(){
   placeLegend();
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
+/* ancrage en haut : les fenêtres posées dans la bande du haut s'alignent en rangée (ordre gardé dans roam.dock) */
+const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
+let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockHead = 0;
+const saveDock = () => store.set('roam.dock', DOCK);
+function layoutDock(){
+  const view = $('#view'), tools = $('#tools'), ad = adRect(), lg = $('#legend');
+  const lgTop = lg && !lg.classList.contains('moved') ? lg.offsetTop : view.clientHeight;
+  let x = 10, y = 6, rowH = 0, maxX = tools.offsetLeft - 8; dockHead = 0;
+  for (const id of DOCK){ const w = $('#' + id); if (!w || w.hidden) continue;
+    if (x > 10 && x + w.offsetWidth > maxX){ x = 10; y += rowH + 6; rowH = 0; maxX = view.clientWidth - 10; }   // plus de place : rangée suivante
+    w.classList.add('moved', 'docked'); w.style.right = w.style.bottom = 'auto'; w.style.left = x + 'px'; w.style.top = y + 'px';
+    const wb = w.querySelector('.wb'), hh = w.querySelector('.wh').offsetHeight || 24, end = (ad && x < ad.r ? Math.min(ad.t, lgTop) : lgTop) - 8;
+    const mh = Math.max(60, end - y - hh) + 'px'; if (wb && wb.style.maxHeight !== mh){ wb.style.maxHeight = mh; wb.style.overflowY = 'auto'; }   // le contenu défile au-dessus de la légende
+    x += w.offsetWidth + 6; rowH = Math.max(rowH, w.offsetHeight); dockHead = Math.max(dockHead, y + hh); }
+  const b = $('#bDock'); if (b) b.setAttribute('aria-pressed', String(DOCKABLE.every(id => DOCK.includes(id))));
+}
+function undock(id){ DOCK = DOCK.filter(d => d !== id); saveDock(); const w = $('#' + id); if (w) w.classList.remove('docked'); layoutDock(); }
+function dockAt(id, cx){
+  DOCK = DOCK.filter(d => d !== id);
+  let i = DOCK.findIndex(d => { const e = $('#' + d); return e && !e.hidden && e.offsetTop < 40 && e.offsetLeft + e.offsetWidth / 2 > cx; });
+  if (i < 0) i = DOCK.length; DOCK.splice(i, 0, id); saveDock(); layoutDock();
+}
+function dockAll(){
+  if (DOCKABLE.every(id => DOCK.includes(id))){                      // tout est ancré : on libère tout (les fenêtres retournent dans leurs colonnes)
+    for (const id of DOCK){ const w = $('#' + id), f = FW[id]; if (!w) continue; w.classList.remove('docked', 'moved'); w.style.left = w.style.top = w.style.right = '';
+      if (f){ delete f.pos.x; delete f.pos.y; store.set(f.key, f.pos); } }
+    DOCK = []; saveDock(); layoutDock(); stackW(); return;
+  }
+  for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
+  saveDock(); layoutDock(); stackW();
+}
 const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW'] }, { side:'right', ids:['dCard', 'fleetW'] }];
 function stackW(){
-  const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
+  const view = $('#view'), top = Math.max(($('#tools').offsetHeight || 30) + 18, dockHead + 8), lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
   for (const s of STACKS){ let y = top, x = 10, wide = 0; const end = s.side === 'left' && ad ? ad.t - 8 : bottom;   // à gauche : au-dessus de la publicité
     for (const id of s.ids){ const w = $('#' + id); if (!w || w.hidden || w.classList.contains('moved')) continue;
@@ -794,14 +825,16 @@ function frame(now){
     }
     ctx.globalAlpha = 1;
   }
-  // kills de moins de X minutes : croix rouge, d'autant plus vive que le kill est récent ; un kill qui vient d'arriver lance une onde
+  // kills de moins de X minutes : halo rouge qui pulse autour du système, d'autant plus vif que le kill est récent et plus large qu'il y a de kills ; un kill qui vient d'arriver lance une onde
   const LKS = liveKills(), win = liveMs();
   for (const [i, ks] of LKS){
-    const p = pp(i), r = sysR(i, p), young = Math.min(...ks.map(killAge)), a = 0.35 + 0.65 * (1 - young / win), sz = 5 + Math.min(5, ks.length);
-    ctx.strokeStyle = `rgba(255,70,70,${a})`; ctx.lineWidth = 2.5;
-    const cx = p.x - r - 9, cy = p.y + r + 7;
-    ctx.beginPath(); ctx.moveTo(cx - sz, cy - sz); ctx.lineTo(cx + sz, cy + sz); ctx.moveTo(cx + sz, cy - sz); ctx.lineTo(cx - sz, cy + sz); ctx.stroke();
-    if (ks.length > 1){ ctx.font = '700 10px "IBM Plex Mono",monospace'; ctx.fillStyle = `rgba(255,140,140,${a})`; ctx.fillText(String(ks.length), cx, cy + sz + 11); }
+    const p = pp(i), r = sysR(i, p), young = Math.min(...ks.map(killAge)), a = 0.35 + 0.65 * (1 - young / win);
+    const beat = 0.5 + 0.5 * Math.sin(now / 260 + i), R = r + 7 + Math.min(10, ks.length * 2) + beat * 6;
+    const g = ctx.createRadialGradient(p.x, p.y, r * 0.6, p.x, p.y, R);
+    g.addColorStop(0, `rgba(255,40,40,${a * (0.45 + 0.35 * beat)})`); g.addColorStop(0.6, `rgba(255,40,40,${a * 0.25 * (0.6 + 0.4 * beat)})`); g.addColorStop(1, 'rgba(255,40,40,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.fill();
+    ctx.strokeStyle = `rgba(255,70,70,${a * (0.35 + 0.5 * beat)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, R - 2, 0, 7); ctx.stroke();
+    if (ks.length > 1){ ctx.font = '700 10px "IBM Plex Mono",monospace'; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(255,150,150,${a})`; ctx.fillText(String(ks.length), p.x, p.y + R + 10); }
     for (const k of ks){ const el = now - (k.seen || 0); if (k.seen && el < 2500){ const q = el / 2500; ctx.strokeStyle = `rgba(255,80,80,${1 - q})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6 + q * 40, 0, 7); ctx.stroke(); } }
   }
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
@@ -902,8 +935,8 @@ function legCol(){
 const adRect = () => { const a = $('#adBox'); return a && !a.hidden && a.offsetWidth ? { t:a.offsetTop, r:a.offsetLeft + a.offsetWidth } : null; };
 const PLACES = [];                                                         // repositionnement des fenêtres déplacées (taille changée, publicité affichée)
 function floatW(w, key, onFold, head){
-  const view = $('#view'), pos = store.get(key, {}), fb = w.querySelector('.wm');
-  const place = () => { if (pos.x == null) return; const mx = Math.max(0, view.clientWidth - w.offsetWidth), my = Math.max(0, view.clientHeight - w.offsetHeight);
+  const view = $('#view'), pos = store.get(key, {}), fb = w.querySelector('.wm'); FW[w.id] = { pos, key };
+  const place = () => { if (DOCK.includes(w.id) || pos.x == null) return; const mx = Math.max(0, view.clientWidth - w.offsetWidth), my = Math.max(0, view.clientHeight - w.offsetHeight);
     let x = Math.min(mx, Math.max(0, pos.x)), y = Math.min(my, Math.max(0, pos.y)); const ad = adRect();
     if (ad && x < ad.r && y + w.offsetHeight > ad.t){ if (ad.t - w.offsetHeight - 8 >= 0) y = ad.t - w.offsetHeight - 8; else x = Math.min(mx, ad.r + 8); }   // jamais sur la publicité
     w.classList.add('moved'); w.style.right = w.style.bottom = 'auto'; w.style.left = x + 'px'; w.style.top = y + 'px'; };
@@ -913,12 +946,17 @@ function floatW(w, key, onFold, head){
   w.querySelector(head || '.wh').addEventListener('pointerdown', e => {
     if (e.target.closest('button')) return;
     drag = { dx:e.clientX - w.offsetLeft, dy:e.clientY - w.offsetTop }; w.setPointerCapture(e.pointerId); e.preventDefault();
+    if (DOCK.includes(w.id)){ pos.x = w.offsetLeft; pos.y = w.offsetTop; undock(w.id); }   // on le décroche, les autres se resserrent
+    if (DOCKABLE.includes(w.id)) view.classList.add('dragging');
   });
-  w.addEventListener('pointermove', e => { if (!drag) return; pos.x = e.clientX - drag.dx; pos.y = e.clientY - drag.dy; place(); });
-  w.addEventListener('pointerup', () => { if (!drag) return; drag = null; pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set(key, pos); });
+  w.addEventListener('pointermove', e => { if (!drag) return; pos.x = e.clientX - drag.dx; pos.y = e.clientY - drag.dy; place();
+    $('#dockZone').classList.toggle('hot', DOCKABLE.includes(w.id) && pos.y < DOCK_SNAP); });
+  w.addEventListener('pointerup', () => { if (!drag) return; drag = null; view.classList.remove('dragging'); $('#dockZone').classList.remove('hot');
+    pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set(key, pos);
+    if (DOCKABLE.includes(w.id) && pos.y < DOCK_SNAP) dockAt(w.id, pos.x + w.offsetWidth / 2); else { const wb = w.querySelector('.wb'); if (wb && w.classList.contains('moved')) wb.style.maxHeight = ''; } });
   window.addEventListener('resize', place);
   fold();
-  place.moved = () => pos.x != null; PLACES.push(place);
+  place.moved = () => pos.x != null || DOCK.includes(w.id); PLACES.push(place);
   return place;
 }
 function colWidget(){
@@ -940,7 +978,8 @@ function colWidget(){
 function wire(){
   colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW');
   floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
-  stackW(); if (window.ResizeObserver){ const ro = new ResizeObserver(() => { stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
+  layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
+  if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
   LEG_PLACE = floatW($('#legend'), 'roam.legW'); if (window.ResizeObserver) new ResizeObserver(() => stackW()).observe($('#legend')); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };

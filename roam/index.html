@@ -111,7 +111,8 @@ details p{margin:6px 0}
 #legend .me{background:#5ad6ff;width:8px;height:8px;box-shadow:0 0 0 2px rgba(90,214,255,.45)}
 #legend .bs{background:#ffd84a;width:8px;height:8px}
 #legend .ds{color:#c88cff;margin-right:5px}
-#legend .lx{color:#ff4646;margin-right:5px}
+#legend .lk{width:9px;height:9px;background:rgba(255,50,50,.85);animation:lkPulse 1.6s ease-in-out infinite}
+@keyframes lkPulse{0%,100%{box-shadow:0 0 0 1px rgba(255,60,60,.5),0 0 4px 2px rgba(255,40,40,.35)}50%{box-shadow:0 0 0 3px rgba(255,60,60,.25),0 0 10px 6px rgba(255,40,40,.45)}}
 /* fenêtres flottantes de la carte */
 .fw{position:absolute;z-index:2;background:rgba(14,20,36,.93);border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--dim);box-shadow:0 4px 18px rgba(0,0,0,.45);user-select:none;touch-action:none}
 .fw .wh{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 7px;cursor:move;color:var(--text);font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
@@ -138,6 +139,10 @@ details p{margin:6px 0}
 /* publicité : toujours en bas à gauche de la carte, au-dessus de tout (aucune fenêtre ne s'y pose) */
 #adBox{position:absolute;left:10px;bottom:10px;z-index:60;width:300px;box-sizing:content-box;padding:3px 4px 4px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;text-align:center}
 #adBox[hidden]{display:none}
+/* bande d'ancrage en haut, visible pendant qu'on déplace une fenêtre */
+#dockZone{display:none;position:absolute;left:0;right:0;top:0;height:30px;z-index:1;pointer-events:none;border-bottom:2px dashed rgba(240,160,60,.4);background:rgba(240,160,60,.05);font-size:11px;color:var(--dim);text-align:center;line-height:28px}
+#view.dragging #dockZone{display:block}
+#dockZone.hot{background:rgba(240,160,60,.2);border-bottom-color:var(--accent);color:var(--text)}
 #adBox .adl{display:block;font:500 9px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:2px}
 #adBox .ad-in{width:300px;height:100px;overflow:hidden}
 #adBox .ad-ph{height:100px;display:grid;place-items:center;color:var(--dim);border:1px dashed var(--line)}
@@ -191,8 +196,9 @@ html.embed #adBox{display:none}
 <div id="app">
   <main id="view">
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
+    <div id="dockZone" aria-hidden="true"><span>Drop here to dock the window at the top</span></div>
     <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl">Advertisement</span><div class="ad-in"></div></aside>
-    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
+    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a row at the top, or free them again">⊤ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
     <div id="pilotW" class="fw" aria-label="Character">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Character</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
@@ -212,7 +218,7 @@ html.embed #adBox{display:none}
         <p>EVE only tells the fleet boss where each member is. Open this page with the character who holds the boss role (in game: right-click your name in the fleet window, Make fleet boss).</p>
         <p>Not the boss? If your fleet boss has this page open, you see the whole fleet too (sent by the site's server, only to the characters in that fleet, only on this page: it gives no access to the map). Otherwise the page shows the characters you logged in on this site. In “Centre on”, choose “Me” to centre the map on yourself when you are away from the fleet. If you leave the fleet, the fleet view closes by itself.</p>
         <p>EVE refreshes the fleet every 5 seconds. Kills and jumps of the last hour come from EVE too (refreshed every hour).</p>
-        <p>Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.</p>
+        <p>Live kills come from zKillboard as soon as they are posted: a pulsing red halo around the system, brighter when the kill is recent and wider with more kills, for the minutes you choose. Kills from before the page was opened: only the last few minutes.</p>
         <p>Fleet destination: the fleet commander chooses a system; the page of each member sets it in that member's game (autopilot destination), if the member has this page open and has given the permission. Each member chooses: automatically (as soon as it is set), only if accepted, or never.</p>
         <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
         <p>The whole of New Eden is drawn, faded; the systems within the chosen number of jumps stand out. 2D: flat top view, drag to move. New Eden: zoom out to the whole galaxy.</p>
@@ -277,14 +283,14 @@ html.embed #adBox{display:none}
     <div id="route" hidden aria-label="Route to the destination"><div class="rh" title="Drag to move"><span class="grip">⠿</span><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
     <div id="legend" class="fw" aria-label="Legend">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Legend</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
-      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
+      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
     </div>
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=55"></script>
+<script src="/v3/i18n.js?v=56"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=34"></script>
+<script src="roam.js?v=36"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

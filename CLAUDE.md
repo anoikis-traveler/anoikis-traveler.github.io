@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=55`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=56`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -197,6 +197,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Un membre (mode `shared`) garde le champ et les modes : « Mettre la destination dans mon jeu » ne va que dans SON jeu (la destination de la fleet ne change pas, pas de Effacer).
   Chaque membre choisit (`cfg.destMode`) : `auto` (envoyée tout de suite, `DEST_WAIT` = 0), `ask` (« La mettre dans mon jeu » / « Refuser »), `never`. Drapeau violet et trajet en tirets violets sur la carte.
 - Fenêtres flottantes de la carte (`.fw`, `floatW(el, clé)`) : déplaçables par l'en-tête, repliables, position gardée.
+  Ancrage en haut (`DOCKABLE`, ordre dans `roam.dock`, `layoutDock()`) : une fenêtre lâchée à moins de `DOCK_SNAP` (30 px) du haut (bande `#dockZone` allumée pendant le déplacement)
+  s'aligne en rangée à gauche de la barre d'outils (rangée suivante si plus de place), la tirer plus bas la décroche ; bouton « ⊤ Dock » `#bDock` = tout ancrer / tout libérer.
   **Tout est en fenêtres sur la carte** (3.0.49) : Character `#pilotW` (connexion, partage, état), View `#viewW` (sauts, centrage, cases), destination `#dCard` (`roam.pilotW/viewW/destW`).
   Plus de panneau de gauche : publicité `#adBox` (`data-ad="v3"`, 300×100) **fixe en bas à gauche de la carte, au-dessus de tout** (z-index 60, cachée dans le cadre de la v3) ;
   aucune fenêtre ne s'y pose (`adRect()` : `stackW()` s'arrête au-dessus, `floatW` repousse une fenêtre déplacée dessus, `PLACES` relancé par le `ResizeObserver`), légende et route commencent à sa droite. Fenêtres pas encore déplacées : empilées par `stackW()` (`STACKS` : à gauche Character, View, couleurs, kills ;
@@ -209,7 +211,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Couleur des systèmes (`cfg.color`, widget flottant `#colW` sur la carte : déplaçable par son en-tête, repliable, position dans `roam.colW`, `colWidget()` ; boutons Sec / Grey / Activity puis NPC / Ships / Pods / PvP / Jumps) : `sec` (statut de sécurité, défaut), `grey`, `act` = activité de la dernière heure (`cfg.stat` : NPC tués, vaisseaux,
   capsules, vaisseaux + capsules, sauts ; ESI `system_kills` / `system_jumps`), du bleu au rouge en échelle log, maximum = celui des systèmes affichés (tout New Eden pour le fond),
   valeur à côté du nom ; échelle `#lgCol` dans le widget (`legCol()`). Les systèmes de la zone en surbrillance sont plus gros (`sysR()`).
-- Kills en direct : flux zKillboard R2Z2 (comme la galaxie), gardés 2 h dans `roam.kills` ; carte et liste « Live kills » = kills de moins de `cfg.liveMin` minutes (1 à 120, 15 par défaut) dans les systèmes affichés (croix rouge, onde à l'arrivée), PNJ en option. Au chargement, seuls les ~80 derniers kills publiés sont relus.
+- Kills en direct : flux zKillboard R2Z2 (comme la galaxie), gardés 2 h dans `roam.kills` ; carte et liste « Live kills » = kills de moins de `cfg.liveMin` minutes (1 à 120, 15 par défaut) dans les systèmes affichés (halo rouge pulsant, plus large avec le nombre de kills, onde à l'arrivée), PNJ en option. Au chargement, seuls les ~80 derniers kills publiés sont relus.
 - Sauts affichés autour de la fleet réglables (1 à 20), centrage sur soi (`self`, défaut, `cfg.selfV` l'a imposé une fois aux anciens réglages), toute la fleet, le boss ou un membre ;
   un seul système de départ = la vue est centrée sur lui (`fit()`). Bouton « ◎ Recenter » (`#bMe`) : revient sur soi et réactive le suivi. Noms sans chevauchement (fleet d'abord).
 - Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Anoikis Roamer », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roam/?v=`).
