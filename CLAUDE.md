@@ -294,6 +294,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   que si elle a été vue il y a moins de `LOC_STALE` (5 min) ; sinon (page fermée, autre perso suivi, suivi arrêté) le nouveau système part dans une nouvelle chaîne, sans connexion.
   Filaments (3.0.43) : un saut k-space → k-space (Pochven compris) sans porte ni jump bridge (filament, jump drive, mort, jump clone) n'est **pas** un trou de ver :
   le nouveau système part dans son propre groupe, sans connexion, avec un message (un vrai trou k → k se relie à la main, Ctrl + clic). L'Abyss (ids 32xxxxxx, isAbyss()) est ignoré : le pilote reste noté dans son système de départ.
+  Depuis 3.0.50 la décision ne dépend plus d'ESI : k-space = ids 30xxxxxx (kSpaceId()), porte lue dans galaxy-data.js (localGate(), ESI seulement si le fichier manque) ; une lecture ESI ratée faisait encore passer un filament (DSHR-01H Highsec Ice Storm) pour un trou.
 - Trous de ver bien visibles (3.0.25) : en 2D chaque connexion WH a un trait épais lumineux et un tourbillon « WH » au milieu (`.whmark`) ;
   un système k-space relié par un trou porte une boule « WH » (`.whball`). Un trou direct k-space → k-space (ex. HS → HS) est une courbe violette (`.link.kk`)
   en 2D et, sur la galaxie, `drawKspaceWh()` (liste `overlay.kwh`) trace une courbe avec une boule sur chaque système (aucune chaîne W-space ne les montrait).

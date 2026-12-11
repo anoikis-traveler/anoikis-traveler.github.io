@@ -278,14 +278,15 @@ async function moveChar(prev, id, info, who){
   if (!canEdit()) return;
   // k-space → k-space (Pochven compris) sans porte ni jump bridge : filament, jump drive, mort ou jump clone, pas un trou de ver.
   // Le nouveau système part dans son propre groupe, sans connexion ; un vrai trou k-space → k-space se relie à la main (Ctrl + clic sur les deux systèmes).
-  if (prev != null && prev != id && !info && !demoMode){
-    try{
-      const d = await systemInfo(id), p = map.nodes[prev] || await systemInfo(prev);
-      if (isK(d.cls) && isK(p.cls) && !(await gateFrom(p.stargates, id) || await jbJump(prev, id))){
-        toast(`${who ? who + ': ' : ''}${p.name} → ${d.name} without a stargate (filament, jump drive, clone…): not taken as a wormhole, not linked. If it was a wormhole, Ctrl + click both systems to link them.`, false, 9000);
-        prev = null;
-      }
-    }catch(e){}
+  // Décidé d'après les numéros des systèmes (k-space = 30xxxxxx) et les portes du fichier local de la galaxie : une lecture ESI ratée
+  // ne peut plus faire passer un filament (ex. DSHR-01H Highsec Ice Storm) pour un trou de ver.
+  if (prev != null && prev != id && !info && !demoMode && kSpaceId(prev) && kSpaceId(id)){
+    let gate = localGate(prev, id);
+    if (gate == null){ try{ const p = map.nodes[prev] || await systemInfo(prev); gate = await gateFrom(p.stargates, id); }catch(e){ gate = false; } }
+    if (!gate && !(await jbJump(prev, id))){
+      toast(`${who ? who + ': ' : ''}${jumpSysName(prev)} → ${jumpSysName(id)} without a stargate (filament, jump drive, clone…): not taken as a wormhole, not linked. If it was a wormhole, Ctrl + click both systems to link them.`, false, 9000);
+      prev = null;
+    }
   }
   // saut par un trou de ver depuis un système qui n'est pas sur la carte (W-space, ou k-space vers k-space sans porte entre les deux, ex. HS → HS) :
   // on ajoute aussi ce système, pour que le trou soit relié des deux côtés. Un saut par porte depuis un système absent ne l'ajoute pas.
@@ -305,6 +306,20 @@ async function moveChar(prev, id, info, who){
   const from = prev != null && map.nodes[prev] ? map.nodes[prev].name : '–';
   put(`log/${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`, { t:Date.now(), who, from, to:map.nodes[id].name });
   trimLog();
+}
+/* k-space (high, low, null, Pochven) = ids 30xxxxxx ; W-space 31xxxxxx ; Abyss 32xxxxxx */
+const kSpaceId = x => Number(x) >= 30000000 && Number(x) < 31000000;
+/* porte entre a et b d'après galaxy-data.js (null si le fichier n'est pas chargé) */
+let localGates = null;
+function localGate(a, b){
+  const G = window.ANOIKIS_GALAXY; if (!G || !G.g || !G.id) return null;
+  if (!localGates){ localGates = new Set(); for (let i = 0; i + 1 < G.g.length; i += 2){ const x = G.id[G.g[i]], y = G.id[G.g[i + 1]]; localGates.add(x + '-' + y); localGates.add(y + '-' + x); } }
+  return localGates.has(Number(a) + '-' + Number(b));
+}
+function jumpSysName(x){
+  if (map.nodes[x] && map.nodes[x].name) return map.nodes[x].name;
+  const G = window.ANOIKIS_GALAXY, i = G && G.id ? G.id.indexOf(Number(x)) : -1;
+  return i >= 0 ? String(G.n).split('|')[i] : String(x);
 }
 /* true si une des portes (ids ESI) mène au système b */
 async function gateFrom(stargates, b){
