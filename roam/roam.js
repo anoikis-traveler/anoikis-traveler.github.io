@@ -420,15 +420,25 @@ function applyMembers(list){
 const ROLE = { fleet_commander:['★', 'Fleet commander'], wing_commander:['◆', 'Wing commander'], squad_commander:['▲', 'Squad commander'], squad_member:['', 'Squad member'] };
 const ROLE_ORDER = ['fleet_commander', 'wing_commander', 'squad_commander', 'squad_member', ''];
 
+let polling = false;
 async function poll(){
-  clearTimeout(timer);
+  clearTimeout(timer); polling = true;
   let delay = 5000;
   try{
     if (mode === 'sample'){ sampleStep(); delay = 5000; }
     else delay = await pollEve();
   }catch(e){ delay = 10000; }
+  polling = false;
   render(); loadActivity().then(() => { needList = true; });
   nextAt = Date.now() + delay; timer = setTimeout(poll, delay);
+}
+/* Horloge dans un Worker : quand l'onglet est caché (le joueur est dans EVE), le navigateur arrête l'animation et ralentit
+   les minuteurs de la page (jusqu'à une fois par minute) ; ceux d'un Worker continuent. Elle relance la lecture de la fleet
+   à l'heure et fait partir la destination de la fleet dans le jeu sans attendre que la page soit regardée. */
+function startTicker(){
+  const tick = () => { destTick(); if (!polling && Date.now() > nextAt + 300) poll(); };
+  try{ const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type:'text/javascript' }))); w.onmessage = tick; }
+  catch(e){ setInterval(tick, 1000); }
 }
 async function pollEve(){
   const all = chars();
@@ -465,7 +475,7 @@ async function pollEve(){
     applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
     lastOk = sh.t || lastOk;
     destFollow(me, sh.dest || null);
-    return 5000;
+    return 2500;                                                          // lecture en mémoire sur le serveur : la destination arrive vite
   }
   // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
@@ -878,7 +888,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  galaxyScale(); await poll(); fit(true); lkStep();
+  galaxyScale(); await poll(); fit(true); lkStep(); startTicker();
   requestAnimationFrame(frame);
 })();
 })();
