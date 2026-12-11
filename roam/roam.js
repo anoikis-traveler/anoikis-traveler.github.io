@@ -67,7 +67,10 @@ async function login(t){
   sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state }));
   const scope = [...new Set([...(t ? scopesOf(t) : []), ...MAP_SCOPES, FLEET_SCOPE])].join(' ');
   const url = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:location.origin + '/', client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
-  location.href = url;
+  // dans le cadre plein écran de la carte v3 : la page de connexion d'EVE refuse les cadres, tout l'onglet part et revient sur la carte, fenêtre ouverte
+  let top = null; try{ if (window.top !== window.self && window.top.location.origin === location.origin) top = window.top; }catch(e){}
+  if (top){ sessionStorage.setItem('roam.back', top.location.pathname + '?open=roam'); top.location.href = url; }
+  else { sessionStorage.removeItem('roam.back'); location.href = url; }
 }
 async function callback(){
   const q = new URLSearchParams(location.search); if (!q.has('code') && !q.has('error')) return;
@@ -83,6 +86,8 @@ async function callback(){
     const old = tokOf(id) || {};
     store.set('whmap.tok.' + id, { ...old, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000, charId:id, charName:c.name || old.charName || '' });
     cfg.who = String(id); saveCfg(); toast('Logged in: ' + (c.name || id));
+    const back = sessionStorage.getItem('roam.back'); sessionStorage.removeItem('roam.back');
+    if (back && /^\/[\w\/.-]*\?open=roam$/.test(back)){ location.replace(back); return 'gone'; }
   }catch(e){ toast('EVE refused the login', true); }
 }
 
@@ -455,7 +460,7 @@ function wire(){
 
 (async function start(){
   size(); wire();
-  if (!SAMPLE) await callback();
+  if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
   await poll(); fit(true);

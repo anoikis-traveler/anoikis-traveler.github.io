@@ -1199,6 +1199,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" data-window="intel" aria-expanded="false">Intel alarm</button>
 <button type="button" data-window="pilots" aria-expanded="false">Pilots</button>
 <button type="button" data-window="fleet" aria-expanded="false">Fleet</button>
+<button type="button" class="fsbtn" id="btnRoam" data-fs="fsRoam" aria-pressed="false" title="Fleet roam: your fleet live on a 3D map, with the systems a chosen number of jumps around (full screen)">Fleet roam</button>
 <button type="button" data-window="probers" aria-expanded="false">Top probers</button>
 <button type="button" data-window="residents" aria-expanded="false">WH residents</button>
 <button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Residents register</button>
@@ -1449,6 +1450,11 @@ body::after{bottom:var(--ads-clearance,0px)}
   <span class="fs-load">Loading…</span>
   <iframe title="Mail" data-src="../mail/?v=3"></iframe>
 </section>
+<section class="widget fsw" id="fsRoam" hidden aria-label="Fleet roam">
+  <div class="w-head"><span class="w-idx">21</span><h2>Fleet roam</h2><button type="button" class="w-fold fs-x" aria-label="Close Fleet roam" title="Close (Esc)">✕</button></div>
+  <span class="fs-load">Loading…</span>
+  <iframe title="Fleet roam" data-src="../roam/?v=3"></iframe>
+</section>
 <section class="widget fsw" id="fsResidents" hidden aria-label="WH residents">
   <div class="w-head"><span class="w-idx">15</span><h2>WH residents</h2><button type="button" class="w-fold fs-x" aria-label="Close WH residents" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
@@ -1643,7 +1649,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=19"></script>
+<script src="map-util.js?v=20"></script>
 <script src="map-sync.js?v=2"></script>
 <script src="map-systems.js?v=1"></script>
 <script src="map-auth.js?v=1"></script>
@@ -2115,7 +2121,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   document.querySelectorAll('.fsw .fs-x').forEach(x => x.addEventListener('click', () => show(null)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && btns.some(b => b.getAttribute('aria-pressed') === 'true') && !document.querySelector('.modal.open')) show(null); });
   const q = new URLSearchParams(location.search), o = q.get('open');
-  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal', reprocess:'fsBuyRep', maxbuy:'fsMaxBuy' };
+  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal', reprocess:'fsBuyRep', maxbuy:'fsMaxBuy', roam:'fsRoam' };
   // Jump planner dans le dock droit : chargé quand le widget est ouvert (pas replié)
   { const card = document.getElementById('jpCard'), f = card && card.querySelector('iframe');
     if (f){

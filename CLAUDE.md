@@ -79,7 +79,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Page d'accueil (`index.html`, refaite le 09/12/2026)
 - Présente **uniquement la v3**. Pas de `site-nav.js`. Sections : accroche (capture galaxie + boutons Ouvrir la carte / Voir la démo / Demander une carte),
-  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 13 outils (dont Market margins, lien `/v3/?open=margins`),
+  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 14 outils (dont Market margins, lien `/v3/?open=margins`, et Fleet roam, lien `/roam/`),
   publicité `[data-ad="home"]`, encadré « Gratuit. Vraiment. » (visage animé `img/home/face.mp4`), FAQ courte, pied de page.
 - Données structurées JSON-LD `WebApplication` avec `price: 0` et `isAccessibleForFree` : à garder (le site est gratuit, c'est ce que lisent Google et les IA).
 - Langues : anglais dans le HTML, `T` (en/fr/de/es) en bas de page, appliqué en `innerHTML` sur `data-i18n`, `data-i18n-alt`, `data-i18n-aria` ; `title` et `description` traduits aussi.
@@ -170,6 +170,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Permission `esi-fleets.read_fleet.v1` : doit être cochée dans l'appli EVE du site (et dans celle du test), sinon EVE refuse la connexion (message « does not offer the fleet permission »).
 - Jetons partagés avec la carte (`whmap.tok.<id>`), connexion `state` `rm`. Réglages `roam.cfg`, traces (3 h) `roam.trail`, noms `roam.names`. `?sample` = fleet d'exemple qui bouge, sans connexion.
 - Sauts affichés autour de la fleet réglables (1 à 20), centrage sur toute la fleet, le boss ou un membre ; noms sans chevauchement (fleet d'abord).
+- Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Fleet roam », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roam/?v=`).
+  Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
 - Textes traduits dans `v3/i18n.js` (bloc « Fleet roam tracker »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
@@ -205,8 +207,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Chaque `map-*.js` est chargé avec `?v=N` dans `v3/index.html` : incrémenter celui du fichier modifié.
 
 ## Carte v3 : repères techniques
-- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.29 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Fleet roam (plein écran).
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.30 du 11/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,
@@ -298,6 +300,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 11/12/2026 : `test` fusionnée dans `main` (vert / orange / rouge réservés à la sécurité des liaisons et des sorties WH, Thera / Turnur compris, EOL qui clignote) (3.0.29). Rien en attente.
 
-- 11/12/2026 : sur `test` : page Fleet roam (`/roam/`, carte 3D en direct de la fleet), pas encore dans `main`.
+- 11/12/2026 : sur `test` : page Fleet roam (`/roam/`, carte 3D en direct de la fleet), liens depuis l'accueil, le guide et le dock de la v3 (3.0.30), pas encore dans `main`.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
