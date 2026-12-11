@@ -110,6 +110,21 @@ details p{margin:6px 0}
 #legend .bs{background:#ffd84a;width:8px;height:8px}
 #legend .ds{color:#c88cff;margin-right:5px}
 #legend .lx{color:#ff4646;margin-right:5px}
+#colW{position:absolute;top:10px;left:10px;z-index:2;background:rgba(14,20,36,.93);border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--dim);box-shadow:0 4px 18px rgba(0,0,0,.45);user-select:none;touch-action:none}
+#colW .wh{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 7px;cursor:move;color:var(--text);font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+#colW .grip{color:var(--dim)} #colW .grow{flex:1}
+#colW button{font:600 11.5px var(--body);padding:2px 7px;background:#141c30}
+#colW #cwMin{padding:0 6px;border:0;background:none;color:var(--dim)}
+#colW .wb{padding:2px 7px 7px;display:flex;flex-direction:column;gap:5px}
+#colW.min .wb{display:none}
+#colW .seg{display:flex} #colW .seg button{border-radius:0;margin-left:-1px} #colW .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0} #colW .seg button:last-child{border-radius:0 4px 4px 0}
+#colW .seg button[aria-pressed="true"]{background:var(--accent);color:#1a1004;border-color:var(--accent)}
+#colW #cwStat[hidden]{display:none}
+#lgCol{display:flex;align-items:center;gap:3px;font:11px var(--mono);white-space:nowrap} #lgCol:empty{display:none}
+#lgCol i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px}
+#lgCol .grad{display:inline-block;width:80px;height:8px;border-radius:4px;margin:0 3px}
+#lgCol .gs{background:linear-gradient(90deg,#2c75e1,#4ecef8,#60dba3,#71e554,#f3fd82,#dc6d07,#ce440f,#bb1116,#722020)}
+#lgCol .ga{background:linear-gradient(90deg,#3a4254 0 8%,rgb(45,80,170) 8%,rgb(40,170,215),rgb(100,210,120),rgb(245,215,70),rgb(245,135,40),rgb(235,50,50))}
 #legend .grad{display:inline-block;width:70px;height:8px;border-radius:4px;vertical-align:0;margin:0 3px}
 #legend .gs{background:linear-gradient(90deg,#2c75e1,#4ecef8,#60dba3,#71e554,#f3fd82,#dc6d07,#ce440f,#bb1116,#722020)}
 #legend .ga{background:linear-gradient(90deg,#3a4254 0 8%,rgb(45,80,170) 8%,rgb(40,170,215),rgb(100,210,120),rgb(245,215,70),rgb(245,135,40),rgb(235,50,50))}
@@ -158,9 +173,6 @@ details p{margin:6px 0}
       <input type="range" id="jumps" min="1" max="20" step="1">
       <label for="around">Centre on</label>
       <select id="around"></select>
-      <label for="colMode">System colours</label>
-      <select id="colMode"><option value="sec">Security status</option><option value="grey">Grey</option><option value="act">Activity (last hour)</option></select>
-      <select id="actStat" aria-label="Statistic" hidden><option value="npc">NPC kills</option><option value="ship">Ships killed</option><option value="pod">Pods killed</option><option value="kills">Ships and pods killed</option><option value="jumps">Jumps</option></select>
       <div class="chk">
         <label><input type="checkbox" id="cNames"> System names</label>
         <label><input type="checkbox" id="cKills"> Kills (last hour)</label>
@@ -203,14 +215,22 @@ details p{margin:6px 0}
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
     <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
+    <div id="colW" aria-label="System colours">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>System colours</b><span class="grow"></span><button type="button" id="cwMin" title="Fold">▾</button></div>
+      <div class="wb">
+        <span class="seg" id="cwCol"><button type="button" data-c="sec" title="Security status">Sec</button><button type="button" data-c="grey" title="Grey">Grey</button><button type="button" data-c="act" title="Activity (last hour)">Activity</button></span>
+        <span class="seg" id="cwStat"><button type="button" data-s="npc" title="NPC kills">NPC</button><button type="button" data-s="ship" title="Ships killed">Ships</button><button type="button" data-s="pod" title="Pods killed">Pods</button><button type="button" data-s="kills" title="Ships and pods killed">PvP</button><button type="button" data-s="jumps" title="Jumps">Jumps</button></span>
+        <div id="lgCol"></div>
+      </div>
+    </div>
     <div id="route" hidden aria-label="Route to the destination"><div class="rh"><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
-    <div id="legend"><span id="lgCol"></span><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
+    <div id="legend"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><b class="lx">✖</b>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span></div>
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=48"></script>
+<script src="/v3/i18n.js?v=49"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=16"></script>
+<script src="roam.js?v=17"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

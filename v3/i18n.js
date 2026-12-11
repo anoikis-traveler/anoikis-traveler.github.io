@@ -883,6 +883,8 @@ const RX = [
   X('NPC kills', 'NPC tués', 'Getötete NPCs', 'NPC destruidos'); X('Ships killed', 'Vaisseaux détruits', 'Zerstörte Schiffe', 'Naves destruidas'); X('Pods killed', 'Capsules détruites', 'Zerstörte Kapseln', 'Cápsulas destruidas');
   X('Ships and pods killed', 'Vaisseaux et capsules détruits', 'Zerstörte Schiffe und Kapseln', 'Naves y cápsulas destruidas'); X('Jumps', 'Sauts', 'Sprünge', 'Saltos');
   X('(last hour):', '(dernière heure) :', '(letzte Stunde):', '(última hora):'); X('Security status:', 'Statut de sécurité :', 'Sicherheitsstatus:', 'Estado de seguridad:'); X('W-space', 'W-space', 'W-Space', 'W-space'); X('Pochven', 'Pochven', 'Pochven', 'Pochven');
+  X('Sec', 'Sécu', 'Sich.', 'Seg.'); X('Activity', 'Activité', 'Aktivität', 'Actividad'); X('Ships', 'Vaisseaux', 'Schiffe', 'Naves'); X('Pods', 'Capsules', 'Kapseln', 'Cápsulas');
+  X('PvP', 'PvP', 'PvP', 'PvP'); X('Drag to move', 'Glisser pour déplacer', 'Zum Verschieben ziehen', 'Arrastrar para mover'); X('WH', 'WH', 'WH', 'WH');
   // Anoikis Roamer: route widget
   X('Shorter', 'Plus court', 'Kürzer', 'Más corto'); X('Safer', 'Plus sûr', 'Sicherer', 'Más seguro'); X('Fewest jumps', 'Le moins de sauts', 'Die wenigsten Sprünge', 'Los menos saltos');
   X('Stays in high-sec as much as possible, like EVE\'s Safer route', 'Reste en high-sec autant que possible, comme la route « Safer » d\'EVE', 'Bleibt so weit wie möglich im Highsec, wie EVEs „Safer“-Route', 'Se queda en high-sec lo más posible, como la ruta «Safer» de EVE');

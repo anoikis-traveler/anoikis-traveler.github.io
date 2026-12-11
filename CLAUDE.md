@@ -190,9 +190,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Page cachée (le joueur est dans EVE) : le navigateur arrête l'animation et ralentit les minuteurs ; une horloge dans un Worker (`startTicker()`, 1 s) relance la lecture
   de la fleet et fait partir la destination à l'heure. Un membre relit la fleet partagée toutes les 1,5 s.
   Chaque membre choisit (`cfg.destMode`) : `auto` (envoyée tout de suite, `DEST_WAIT` = 0), `ask` (« La mettre dans mon jeu » / « Refuser »), `never`. Drapeau violet et trajet en tirets violets sur la carte.
-- Couleur des systèmes (`cfg.color`, liste « System colours ») : `sec` (statut de sécurité, défaut), `grey`, `act` = activité de la dernière heure (`cfg.stat` : NPC tués, vaisseaux,
+- Couleur des systèmes (`cfg.color`, widget flottant `#colW` sur la carte : déplaçable par son en-tête, repliable, position dans `roam.colW`, `colWidget()` ; boutons Sec / Grey / Activity puis NPC / Ships / Pods / PvP / Jumps) : `sec` (statut de sécurité, défaut), `grey`, `act` = activité de la dernière heure (`cfg.stat` : NPC tués, vaisseaux,
   capsules, vaisseaux + capsules, sauts ; ESI `system_kills` / `system_jumps`), du bleu au rouge en échelle log, maximum = celui des systèmes affichés (tout New Eden pour le fond),
-  valeur à côté du nom ; légende `#lgCol` (`legCol()`). Les systèmes de la zone en surbrillance sont plus gros (`sysR()`).
+  valeur à côté du nom ; échelle `#lgCol` dans le widget (`legCol()`). Les systèmes de la zone en surbrillance sont plus gros (`sysR()`).
 - Kills en direct : flux zKillboard R2Z2 (comme la galaxie), gardés 2 h dans `roam.kills` ; carte et liste « Live kills » = kills de moins de `cfg.liveMin` minutes (1 à 120, 15 par défaut) dans les systèmes affichés (croix rouge, onde à l'arrivée), PNJ en option. Au chargement, seuls les ~80 derniers kills publiés sont relus.
 - Sauts affichés autour de la fleet réglables (1 à 20), centrage sur toute la fleet, le boss ou un membre ; noms sans chevauchement (fleet d'abord).
 - Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Anoikis Roamer », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roam/?v=`).

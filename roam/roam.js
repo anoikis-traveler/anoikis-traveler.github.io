@@ -846,16 +846,40 @@ let legKey = '';
 function legCol(){
   const el = $('#lgCol'); if (!el) return;
   const key = cfg.color + cfg.stat + visMax; if (key === legKey) return; legKey = key;
-  el.hidden = cfg.color === 'grey';
-  el.innerHTML = cfg.color === 'act'
-    ? `<span>${STAT_NAME[cfg.stat] || ''}</span> <span>(last hour):</span> 0 <b class="grad ga"></b> ${visMax}`
-    : `<span>Security status:</span> 1.0 <b class="grad gs"></b> 0.0 <i style="background:#7c74e8"></i><span>W-space</span> <i style="background:#d65a9a"></i><span>Pochven</span>`;
+  el.innerHTML = cfg.color === 'act' ? `0 <b class="grad ga"></b> ${visMax}`
+    : cfg.color === 'sec' ? `1.0 <b class="grad gs"></b> 0.0 <i style="background:#7c74e8"></i><span>WH</span> <i style="background:#d65a9a"></i><span>Pochven</span>` : '';
+}
+/* widget « System colours » : flottant sur la carte, déplaçable par son en-tête, repliable ; position gardée dans roam.colW */
+function colWidget(){
+  const w = $('#colW'), view = $('#view'), pos = store.get('roam.colW', {});
+  const place = () => { if (pos.x == null) return; const mx = Math.max(0, view.clientWidth - w.offsetWidth), my = Math.max(0, view.clientHeight - w.offsetHeight);
+    w.style.left = Math.min(mx, Math.max(0, pos.x)) + 'px'; w.style.top = Math.min(my, Math.max(0, pos.y)) + 'px'; };
+  const show = () => {
+    w.classList.toggle('min', !!pos.min); $('#cwMin').textContent = pos.min ? '▸' : '▾'; $('#cwMin').title = pos.min ? 'Unfold' : 'Fold';
+    for (const b of w.querySelectorAll('[data-c]')) b.setAttribute('aria-pressed', String(b.dataset.c === cfg.color));
+    for (const b of w.querySelectorAll('[data-s]')) b.setAttribute('aria-pressed', String(b.dataset.s === cfg.stat));
+    $('#cwStat').hidden = cfg.color !== 'act'; legKey = ''; legCol(); place();
+  };
+  w.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'cwMin'){ pos.min = !pos.min; store.set('roam.colW', pos); }
+    else if (b.dataset.c){ cfg.color = b.dataset.c; saveCfg(); }
+    else if (b.dataset.s){ cfg.stat = b.dataset.s; saveCfg(); }
+    show();
+  });
+  let drag = null;
+  $('#colW .wh').addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    drag = { dx:e.clientX - w.offsetLeft, dy:e.clientY - w.offsetTop }; w.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  w.addEventListener('pointermove', e => { if (!drag) return; pos.x = e.clientX - drag.dx; pos.y = e.clientY - drag.dy; place(); });
+  w.addEventListener('pointerup', () => { if (!drag) return; drag = null; pos.x = w.offsetLeft; pos.y = w.offsetTop; store.set('roam.colW', pos); });
+  window.addEventListener('resize', place);
+  show();
 }
 /* ---------- réglages ---------- */
 function wire(){
-  const cm = $('#colMode'), st = $('#actStat'); cm.value = cfg.color; st.value = cfg.stat; st.hidden = cfg.color !== 'act';
-  cm.onchange = () => { cfg.color = cm.value; st.hidden = cfg.color !== 'act'; saveCfg(); legKey = ''; legCol(); };
-  st.onchange = () => { cfg.stat = st.value; saveCfg(); legKey = ''; legCol(); };
+  colWidget();
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;
   j.oninput = () => { cfg.jumps = Number(j.value); $('#jOut').textContent = cfg.jumps; saveCfg(); render(); };
   for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc'], ['#cShare', 'share']]){
