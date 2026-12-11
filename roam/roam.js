@@ -580,6 +580,8 @@ function status(){
   const ago = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null, nx = Math.max(0, Math.ceil((nextAt - Date.now()) / 1000));
   $('#tick').innerHTML = lastOk ? `<span>Updated ${ago} s ago</span> · <span>next in ${nx} s</span>` : '';
 }
+/* systèmes repliés dans la liste de la fleet (id EVE du système, -1 = inconnu), gardés dans roam.grpMin */
+const GRP_MIN = new Set(store.get('roam.grpMin', []));
 function list(){
   needList = false; killList(); destUI(); routeUI();
   const groups = new Map();
@@ -590,12 +592,13 @@ function list(){
   $('#list').innerHTML = M.size ? order.map(k => {
     const ms = groups.get(k).sort((a, b) => (b.boss - a.boss) || ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || nm(a.id).localeCompare(nm(b.id)));
     const a = k >= 0 ? ACT.get(IDS[k]) : null, d = FROM_BOSS.get(k);
-    const head = k < 0 ? '<span class="dim">Unknown system</span>' :
+    const gid = k < 0 ? -1 : IDS[k], folded = GRP_MIN.has(gid);
+    const head = `<button type="button" class="gt" data-gid="${gid}" title="${folded ? 'Unfold' : 'Fold'}">${folded ? '▸' : '▾'}</button>` + (k < 0 ? '<span class="dim">Unknown system</span>' :
       `<b class="sn" data-noi18n title="${esc(regName(k))}">${esc(NAMES[k])}</b> <span class="sec ${secClass(k)}">${secTxt(k)}</span>` +
       (d ? ` <span class="jd">${d} j</span>` : '') + (VIS.has(k) ? '' : ' <span class="dim">· out of range</span>') +
-      (a && (a.ship || a.pod) ? ` <span class="kill" title="Ship and pod kills in the last hour">✖ ${a.ship + a.pod}</span>` : '');
-    return `<div class="grp${k === selSys ? ' on' : ''}" data-sys="${k}"><div class="gh">${head}<span class="gc">${ms.length}</span></div>` +
-      ms.map(m => `<div class="mem" data-id="${m.id}" title="Centre the map on this pilot"><span class="ro" title="${esc(roleOf(m)[1])}">${m.boss ? '<i class="boss">★</i>' : roleOf(m)[0]}</span><span class="pn" data-noi18n>${esc(nm(m.id))}</span><span class="sh" data-noi18n>${esc(m.ship ? nm(m.ship) : '')}</span>${m.station ? '<span class="dk" title="Docked">⌂</span>' : ''}</div>`).join('') + '</div>';
+      (a && (a.ship || a.pod) ? ` <span class="kill" title="Ship and pod kills in the last hour">✖ ${a.ship + a.pod}</span>` : ''));
+    return `<div class="grp${k === selSys ? ' on' : ''}${folded ? ' fold' : ''}" data-sys="${k}"><div class="gh">${head}<span class="gc" title="Characters of the fleet in this system">${ms.length}</span></div>` +
+      (folded ? '' : ms.map(m => `<div class="mem" data-id="${m.id}" title="Centre the map on this pilot"><span class="ro" title="${esc(roleOf(m)[1])}">${m.boss ? '<i class="boss">★</i>' : roleOf(m)[0]}</span><span class="pn" data-noi18n>${esc(nm(m.id))}</span><span class="sh" data-noi18n>${esc(m.ship ? nm(m.ship) : '')}</span>${m.station ? '<span class="dk" title="Docked">⌂</span>' : ''}</div>`).join('')) + '</div>';
   }).join('') : '<p class="dim">No pilot yet.</p>';
   // « Centrer sur »
   const sel = $('#around'), cur = cfg.around;
@@ -952,6 +955,7 @@ function wire(){
   setView(cfg.view === '2d' ? '2d' : '3d');
   $('#bClear').onclick = () => { for (const k of Object.keys(TRAILS)) delete TRAILS[k]; for (const m of M.values()) if (m.sysId) TRAILS[m.id] = [[m.sysId, Date.now()]]; saveTrails(); };
   $('#list').addEventListener('click', e => {
+    const t = e.target.closest('.gt'); if (t){ const g = Number(t.dataset.gid); GRP_MIN.has(g) ? GRP_MIN.delete(g) : GRP_MIN.add(g); store.set('roam.grpMin', [...GRP_MIN]); needList = true; return; }
     const m = e.target.closest('.mem'); if (m){ cfg.around = 'm:' + m.dataset.id; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); return; }
     const g = e.target.closest('.gh'); if (g){ const k = Number(g.parentNode.dataset.sys); selSys = k >= 0 && k !== selSys ? k : null; needList = true; }
   });
