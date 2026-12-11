@@ -25,6 +25,15 @@ a{color:#8fc3ff}
 .langs button{font:600 12px var(--mono);background:none;border:0;color:var(--dim);padding:4px 7px;border-radius:3px}
 .langs button:hover{color:var(--text)} .langs button[aria-pressed="true"]{background:#c88cff;color:#170b28}
 html.embed #top{display:none}
+#top .ver{font:600 11px var(--mono);letter-spacing:0;color:#170b28;background:#c88cff;border-radius:3px;padding:2px 5px;margin-left:2px;text-transform:none}
+#top .hb{font:600 12px var(--body);color:var(--text);background:#141c30;border:1px solid #3a2a5c;border-radius:4px;padding:5px 10px;text-decoration:none;cursor:pointer;white-space:nowrap}
+#top .hb:hover{border-color:#c88cff}
+#top .don{position:relative}
+#top .donp{position:absolute;right:0;top:calc(100% + 8px);z-index:200;width:290px;display:flex;flex-direction:column;gap:8px;background:#100b1e;border:1px solid #5b3a99;border-radius:8px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.6);font:13px/1.45 var(--body);color:var(--dim)}
+#top .donp[hidden]{display:none}
+#top .donp>b{color:#fff;font-size:14px} #top .donp b{color:#fff}
+#top .donp .hb{align-self:flex-start}
+@media (max-width:760px){ #top .tag{display:none} }
 @media (max-width:600px){ #top .tag{display:none} }
 #app{flex:1;display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);min-height:0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:10px 12px}
@@ -190,9 +199,12 @@ html.embed #adBox{display:none}
 <body>
 <script>try{ if (window.top !== window.self) document.documentElement.classList.add('embed'); }catch(e){ document.documentElement.classList.add('embed'); }</script>
 <header id="top">
-  <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span></div>
+  <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span><span class="ver">v1.0</span></div>
   <span class="tag">Live 3D fleet map · EVE Online</span>
   <span class="grow"></span>
+  <a class="hb" href="/roam/tutorial/">📖 Tutorial</a>
+  <span class="don"><button type="button" class="hb" id="bDon" aria-expanded="false">☕ Donate ISK</button>
+    <span class="donp" id="donP" hidden><b>Help keep it free</b><span>If you like Anoikis Roamer, send ISK in game to <b data-noi18n>Sava Yesh</b>. It is optional and gives no extra access: everyone gets the same page.</span><button type="button" class="hb" id="bDonCopy">Copy name</button></span></span>
   <span class="langs" data-langs aria-label="Language"></span>
 </header>
 <div id="app">
@@ -291,9 +303,9 @@ html.embed #adBox{display:none}
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=59"></script>
+<script src="/v3/i18n.js?v=60"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=43"></script>
+<script src="roam.js?v=44"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

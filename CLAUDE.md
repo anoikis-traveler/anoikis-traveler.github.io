@@ -58,7 +58,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=59`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=60`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -164,6 +164,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - La fenêtre « Several good buys in one place » (`showSpots()`) n'est plus affichée par Buy to reprocess (`run.spots = []`).
 
 ## Anoikis Roamer (`roam/`, page autonome, 11/12/2026)
+- **Version 1.0** (11/12/2026, pastille `v1.0` à côté du nom dans l'en-tête de la page et du tutoriel). En-tête : lien « 📖 Tutorial » et bouton « ☕ Donate ISK »
+  (encadré `#donP` : don facultatif en ISK à Sava Yesh, aucun accès en plus, « Copy name »).
+- **Tutoriel** `roam/tutorial/index.html` (4 langues, page généré : anglais dans le HTML, `T.fr/de/es` en bas, mêmes clés que `data-i18n`, `at.lang`) :
+  principe, commandant de fleet (boss, connexion, partage, lien, destination), membres (connexion, état, page ouverte, mode de destination, plusieurs persos),
+  fonctions, problèmes, encadré de don. Lié depuis l'en-tête de Roamer, le guide (`f3_p2`, `m_tuto`) et `sitemap.xml`. Un libellé de Roamer changé = le changer aussi dans le tutoriel.
+- **Comptage des connexions** (appli Dons, onglet Visites, carte `#roamStats`, `refreshRoam()`) : `anoikis-live` note chaque perso vu sur la page par jour (heure de Paris)
+  dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
+  le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
   charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roam/index.html` + `roam/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).

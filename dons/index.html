@@ -202,6 +202,7 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
     <section data-panel="visits" hidden>
       <div class="card" id="visites" hidden></div>
       <div class="card" id="visitsMore" hidden></div>
+      <div class="card" id="roamStats"><h3>✦ Anoikis Roamer</h3><p class="note">Chargement…</p></div>
     </section>
   </div>
   <p class="note bad" id="err"></p>
@@ -434,7 +435,7 @@ function render(){
   const ago = data.lastCheck ? Math.round((Date.now() - data.lastCheck) / 60000) : null;
   $('#status').innerHTML = `${ago == null ? 'Pas encore vérifié' : ago < 1 ? 'Vérifié à l\'instant' : `Vérifié il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`} · <span class="pill${Notification.permission === 'granted' ? '' : ' off'}">${Notification.permission === 'granted' ? 'notifications actives' : 'notifications coupées'}</span>${data.lastError ? `<br><span class="bad">${esc(data.lastError)}</span>` : ''}`;
   renderRequests();
-  renderOverview(D, M, V); renderDons(D); renderMaps(M, D); renderVisits(V);
+  renderOverview(D, M, V); renderDons(D); renderMaps(M, D); renderVisits(V); refreshRoam();
   showTab(TAB);
 }
 function renderOverview(D, M, V){
@@ -518,6 +519,32 @@ function renderVisits(V){
     ${V.s30 ? `<h3 style="margin-top:12px">👤 Visiteurs</h3><div class="split"><i style="width:${V.fresh / V.s30 * 100}%;background:var(--ok)"></i><i style="width:${100 - V.fresh / V.s30 * 100}%;background:var(--wh)"></i></div>
       <div class="legend"><span style="--c:var(--ok)">Nouveaux ${Math.round(V.fresh / V.s30 * 100)} %</span><span style="--c:var(--wh)">Déjà venus ${100 - Math.round(V.fresh / V.s30 * 100)} %</span></div>` : ''}`;
   more.hidden = false;
+}
+
+/* ---------- Connexions à Anoikis Roamer (serveur de la carte, action roam-stats) ---------- */
+let roamS = null, roamErr = '', roamAt = 0;
+async function refreshRoam(force){
+  if (!dev || (!force && Date.now() - roamAt < 60000)) return renderRoam();
+  roamAt = Date.now();
+  try{ roamS = await requestApi({ action:'roam-stats' }); roamErr = ''; }catch(e){ roamErr = e.message; }
+  renderRoam();
+}
+function renderRoam(){
+  const box = $('#roamStats'); if (!box) return;
+  if (!roamS){ box.innerHTML = `<h3>✦ Anoikis Roamer</h3><p class="note${roamErr ? ' bad' : ''}">${roamErr ? esc(roamErr) : 'Chargement…'}</p>`; return; }
+  const S = roamS, byDay = Object.fromEntries((S.days || []).map(d => [d.day, d]));
+  const days = []; for (let i = 29; i >= 0; i--) days.push(new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Paris' }).format(new Date(Date.now() - i * 864e5)));
+  const g = (k, f) => (byDay[k] || {})[f] || 0, lab = k => `${k.slice(8)}/${k.slice(5, 7)}`, today = days[days.length - 1];
+  const L = S.live || {};
+  box.innerHTML = `<h3>✦ Anoikis Roamer <span class="r">connexions</span></h3>
+    <div class="kpis k4">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres dans ces fleets')}${kpi(num(g(today, 'chars')), 'persos aujourd\'hui')}</div>
+    <div class="kpis k4" style="margin-top:8px">${kpi(num(S.u7 || 0), 'persos 7 jours')}${kpi(num(S.u30 || 0), 'persos 30 jours')}${kpi(num(S.total || 0), 'persos au total')}${kpi(num(days.reduce((n, k) => n + g(k, 'bosses'), 0)), 'partages de fleet 30 j')}</div>
+    <h3 style="margin-top:12px">📊 Persos connectés par jour <span class="r">30 jours</span></h3>
+    ${barsHtml(days.map(k => g(k, 'chars')), v => v + ' perso(s)', days.map(lab))}
+    <div class="axis"><span>${lab(days[0])}</span><span>auj. : <b class="gold">${g(today, 'chars')}</b> dont ${g(today, 'members')} en fleet partagée, ${g(today, 'bosses')} chef(s) de fleet</span></div>
+    <p class="note" style="margin:8px 0 0">Un perso compte une fois par jour (heure de Paris), connecté sur la page Roamer : seul, membre d'une fleet partagée ou chef de fleet qui partage. « Pages ouvertes » = persos vus ces 2 dernières minutes.${S.since ? ' Compté depuis le ' + lab(S.since) + '.' : ''}</p>
+    <button type="button" id="roamRefresh" style="margin-top:8px">Actualiser</button>`;
+  $('#roamRefresh').onclick = () => refreshRoam(true);
 }
 
 /* ---------- Demandes envoyées depuis le site ---------- */

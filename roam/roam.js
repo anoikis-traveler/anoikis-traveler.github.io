@@ -21,6 +21,17 @@ const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == n
 const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc' }, store.get('roam.cfg', {}));
 if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
+// Don en ISK à Sava Yesh (facultatif, ne donne aucun accès en plus) : petit encadré sous le bouton de l'en-tête
+(() => {
+  const b = document.getElementById('bDon'), p = document.getElementById('donP'); if (!b || !p) return;
+  b.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); };
+  p.onclick = e => e.stopPropagation();
+  document.addEventListener('click', () => { p.hidden = true; b.setAttribute('aria-expanded', 'false'); });
+  document.getElementById('bDonCopy').onclick = () => {
+    const done = () => toast('Name copied: Sava Yesh');
+    (navigator.clipboard ? navigator.clipboard.writeText('Sava Yesh') : Promise.reject()).then(done, () => { const t = document.createElement('textarea'); t.value = 'Sava Yesh'; document.body.append(t); t.select(); try{ document.execCommand('copy'); done(); }catch(e){} t.remove(); });
+  };
+})();
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
 
