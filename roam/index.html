@@ -144,7 +144,7 @@ details p{margin:6px 0}
         <p>Not the boss? If your fleet boss has this page open, you see the whole fleet too (sent by the site's server, only to the characters in that fleet, only on this page: it gives no access to the map). Otherwise the page shows the characters you logged in on this site. In “Centre on”, choose “Me” to centre the map on yourself when you are away from the fleet. If you leave the fleet, the fleet view closes by itself.</p>
         <p>EVE refreshes the fleet every 5 seconds. Kills and jumps of the last hour come from EVE too (refreshed every hour).</p>
         <p>Live kills come from zKillboard as soon as they are posted: a red cross on the system, brighter when the kill is recent, for the minutes you choose. Kills from before the page was opened: only the last few minutes.</p>
-        <p>Fleet destination: the fleet commander chooses a system; the page of each member sets it in that member's game (autopilot destination), if the member has this page open and has given the permission. Each member chooses: automatically (with 10 seconds to refuse), only if accepted, or never.</p>
+        <p>Fleet destination: the fleet commander chooses a system; the page of each member sets it in that member's game (autopilot destination), if the member has this page open and has given the permission. Each member chooses: automatically (as soon as it is set), only if accepted, or never.</p>
         <p>Mouse: drag to turn, right-drag or Shift + drag to move, wheel to zoom, double-click to fit. Click a pilot in the list to centre the map on that pilot.</p>
         <p>The whole of New Eden is drawn, faded; the systems within the chosen number of jumps stand out. 2D: flat top view, drag to move. New Eden: zoom out to the whole galaxy.</p>
       </details>
@@ -174,7 +174,7 @@ details p{margin:6px 0}
       </div>
       <div id="dFol">
         <label for="dMode">In my game, the fleet destination is set</label>
-        <select id="dMode"><option value="auto">Automatically (10 s to refuse it)</option><option value="ask">Only if I accept it</option><option value="never">Never</option></select>
+        <select id="dMode"><option value="auto">Automatically, at once</option><option value="ask">Only if I accept it</option><option value="never">Never</option></select>
         <div id="dWait" class="dw" hidden><b id="dWaitT"></b><div class="row"><button id="dYes" class="primary" type="button">Set it in my game</button><button id="dNo" type="button">Refuse</button></div></div>
       </div>
       <p id="dPerm" class="warn" style="font-size:13px" hidden><span>This character has not given the permission to set destinations yet.</span> <button id="dPermBtn" type="button">Give the permission</button></p>
@@ -201,9 +201,9 @@ details p{margin:6px 0}
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=46"></script>
+<script src="/v3/i18n.js?v=47"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=14"></script>
+<script src="roam.js?v=15"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

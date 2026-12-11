@@ -228,10 +228,10 @@ async function sharePublish(me){
 }
 /* ---------- Destination de la fleet ----------
    Le FC la choisit (roamDest) ; la page de chaque membre l'envoie dans SON jeu, avec SON jeton (permission esi-ui.write_waypoint.v1),
-   une seule fois par destination (roam.destDone). Chaque membre choisit (cfg.destMode) : 'auto' = envoyée après DEST_WAIT
-   sauf s'il la refuse, 'ask' = boutons Mettre dans mon jeu / Refuser, 'never' = jamais. */
+   une seule fois par destination (roam.destDone). Chaque membre choisit (cfg.destMode) : 'auto' = envoyée tout de suite
+   (DEST_WAIT = 0), 'ask' = boutons Mettre dans mon jeu / Refuser, 'never' = jamais. */
 let DEST = null, destMsg = '', destBad = false, destAsked = false, destPend = null;   // destPend : { d, at, tok }
-const DEST_WAIT = 10000;
+const DEST_WAIT = 0;                     // mode auto : la destination part dans le jeu dès qu'elle arrive
 const BYNAME = new Map(); for (let i = 0; i < N; i++) BYNAME.set(NAMES[i].toLowerCase(), i);
 const destDone = store.get('roam.destDone', {});
 /* points de passage à envoyer au jeu (comme compactWaypoints() de la galaxie v3) : on saute un système de la route seulement si
@@ -280,6 +280,7 @@ async function destFollow(me, d){
   if (!DEST || DEST.t !== d.t) setDestLocal(d);
   if (destDone[me.charId] === d.t || cfg.destMode === 'never') return;
   if (!destPend || destPend.d.t !== d.t){ destPend = { d, at:Date.now() + DEST_WAIT, charId:me.charId }; needList = true; }
+  if (cfg.destMode === 'auto') destTick();
 }
 /* le membre accepte (ou le délai passe en mode auto) / refuse la destination en attente */
 async function destAccept(){
@@ -475,7 +476,7 @@ async function pollEve(){
     applyMembers(sh.members.map(x => ({ id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role })));
     lastOk = sh.t || lastOk;
     destFollow(me, sh.dest || null);
-    return 2500;                                                          // lecture en mémoire sur le serveur : la destination arrive vite
+    return 1500;                                                          // lecture en mémoire sur le serveur : la destination arrive vite
   }
   // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
