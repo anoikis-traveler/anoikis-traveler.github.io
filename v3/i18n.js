@@ -885,6 +885,7 @@ const RX = [
   X('(last hour):', '(dernière heure) :', '(letzte Stunde):', '(última hora):'); X('Security status:', 'Statut de sécurité :', 'Sicherheitsstatus:', 'Estado de seguridad:'); X('W-space', 'W-space', 'W-Space', 'W-space'); X('Pochven', 'Pochven', 'Pochven', 'Pochven');
   X('Sec', 'Sécu', 'Sich.', 'Seg.'); X('Activity', 'Activité', 'Aktivität', 'Actividad'); X('Ships', 'Vaisseaux', 'Schiffe', 'Naves'); X('Pods', 'Capsules', 'Kapseln', 'Cápsulas');
   X('PvP', 'PvP', 'PvP', 'PvP'); X('Drag to move', 'Glisser pour déplacer', 'Zum Verschieben ziehen', 'Arrastrar para mover'); X('WH', 'WH', 'WH', 'WH');
+  X('◎ Recenter', '◎ Recentrer', '◎ Zentrieren', '◎ Recentrar'); X('Centre the map on you again and follow you', 'Recentrer la carte sur toi et te suivre de nouveau', 'Die Karte wieder auf dich zentrieren und dir folgen', 'Volver a centrar el mapa en ti y seguirte');
   // Anoikis Roamer: route widget
   X('Shorter', 'Plus court', 'Kürzer', 'Más corto'); X('Safer', 'Plus sûr', 'Sicherer', 'Más seguro'); X('Fewest jumps', 'Le moins de sauts', 'Die wenigsten Sprünge', 'Los menos saltos');
   X('Stays in high-sec as much as possible, like EVE\'s Safer route', 'Reste en high-sec autant que possible, comme la route « Safer » d\'EVE', 'Bleibt so weit wie möglich im Highsec, wie EVEs „Safer“-Route', 'Se queda en high-sec lo más posible, como la ruta «Safer» de EVE');

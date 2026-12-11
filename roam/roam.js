@@ -18,7 +18,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'fleet', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc' }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc' }, store.get('roam.cfg', {}));
+if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
 let toastT = 0;
 function toast(msg, bad){ const t = $('#toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
@@ -595,11 +596,11 @@ function list(){
   }).join('') : '<p class="dim">No pilot yet.</p>';
   // « Centrer sur »
   const sel = $('#around'), cur = cfg.around;
-  const opts = [['fleet', 'Whole fleet'], ['me', mode === 'chars' ? 'The character chosen above' : 'Fleet boss']].concat(mode === 'shared' || mode === 'fleet' ? [['self', 'Me (the character chosen above)']] : [])
+  const opts = [['self', 'Me (the character chosen above)'], ['fleet', 'Whole fleet']].concat(mode === 'chars' ? [] : [['me', 'Fleet boss']])
     .concat([...M.values()].sort((a, b) => nm(a.id).localeCompare(nm(b.id))).map(m => ['m:' + m.id, nm(m.id)]));
   const html = opts.map(([v, t], k) => `<option value="${esc(v)}"${/^m:/.test(v) ? ' data-noi18n' : ''}>${esc(t)}</option>`).join('');
   if (sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
-  sel.value = opts.some(o => o[0] === cur) ? cur : 'fleet';
+  sel.value = opts.some(o => o[0] === cur) ? cur : 'self';
 }
 let lkListAt = 0;
 function killList(){
@@ -644,8 +645,14 @@ function fit(instant, list){
   for (const i of pts){ const dx = G.x[i] - x, up = hOf(i) - y, dz = G.y[i] - z, z1 = dx * sy + dz * cy;
     ex = Math.max(ex, Math.abs(dx * cy - dz * sy)); ey = Math.max(ey, Math.abs(z1 * sp - up * cp)); }
   const ts = Math.min((W / 2 - 50) / Math.max(ex, 12), (H / 2 - 60) / Math.max(ey, 12));
-  Object.assign(cam, { tcx:x, tcy:y, tcz:z, ts:Math.max(0.0005, ts * 0.92) });
-  if (instant){ Object.assign(cam, { cx:x, cy:y, cz:z, s:cam.ts }); }
+  // centré sur le perso suivi (un seul système de départ) plutôt que sur le milieu de la zone ; l'échelle est élargie d'autant
+  let c = [x, y, z], k = 0.92;
+  if (!list && ANCHOR.length === 1){ const a = ANCHOR[0], ax = G.x[a], ay = hOf(a), az = G.y[a];
+    let fx = 0, fy = 0; for (const i of pts){ const dx = G.x[i] - ax, up = hOf(i) - ay, dz = G.y[i] - az, z1 = dx * sy + dz * cy;
+      fx = Math.max(fx, Math.abs(dx * cy - dz * sy)); fy = Math.max(fy, Math.abs(z1 * sp - up * cp)); }
+    c = [ax, ay, az]; k = 0.92 * Math.min((W / 2 - 50) / Math.max(fx, 12), (H / 2 - 60) / Math.max(fy, 12)) / ts; }
+  Object.assign(cam, { tcx:c[0], tcy:c[1], tcz:c[2], ts:Math.max(0.0005, ts * k) });
+  if (instant){ Object.assign(cam, { cx:c[0], cy:c[1], cz:c[2], s:cam.ts }); }
 }
 /* monde : x à droite, y (données) vers le bas de la vue de dessus, h vers le haut ; pitch = π/2 : vue de dessus comme la galaxie */
 function proj(i){
@@ -922,6 +929,8 @@ function wire(){
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
   $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
   $('#btnLogin').onclick = () => { const t = tokOf(cfg.who), noFleetApp = noApp().includes(FLEET_SCOPE); login(t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp ? t : null); };
+  // Recentrer : revient sur l'utilisateur et le suit de nouveau (après un déplacement, un zoom, la vue New Eden ou un autre centrage)
+  $('#bMe').onclick = () => { cfg.around = 'self'; cfg.follow = true; saveCfg(); $('#cFollow').checked = true; galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; lastKey = ''; render(); fit(false); };
   $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
   $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
   $('#bGal').onclick = () => { galaxyView = true; cam.zoom = 1; cam.px = cam.py = 0; fit(false, KFIT); };
