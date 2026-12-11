@@ -278,6 +278,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 11/12/2026 : `test` fusionnée dans `main` (trous de ver bien visibles en 2D et sur la galaxie, WH direct k-space → k-space en courbe avec une boule sur chaque système, saut par WH depuis un système absent : les deux côtés sont reliés) (3.0.25). Rien en attente.
 - 11/12/2026 : `test` fusionnée dans `main` (chaînes de la galaxie : séparées sauf système k-space commun, panneau W-space sur une seule page par défaut ou une case par chaîne, guide mis à jour) (3.0.26). Rien en attente.
 
-- 11/12/2026 : sur `test` : un saut par jump bridge n'est plus enregistré comme un trou de ver (3.0.27).
+- 11/12/2026 : `test` fusionnée dans `main` (un saut par jump bridge n'est plus enregistré comme un trou de ver) (3.0.27). Rien en attente.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
