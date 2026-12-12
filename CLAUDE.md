@@ -185,7 +185,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 65 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 68 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roam/index.html` + `roam/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -419,5 +419,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 11/12/2026 : `test` fusionnée dans `main` (page Anoikis Roamer `/roam/` : carte 3D en direct de la fleet, page autonome, kills en direct, destination de la fleet Shorter / Safer, widget de route ; liens depuis l'accueil, le guide et le dock de la v3) (3.0.39).
   Serveur : `roam-share` fusionnée dans `main` d'`anoikis-live` le même jour. Reste à cocher les permissions fleet / waypoint dans les applis EVE.
+
+- 12/12/2026 : Roamer (skyhooks pillables avec estimation basse du butin, scouts avec une destination par scout) reporté de `test` sur `main` (cherry-pick, sans Corp Finder qui reste sur `test`).
+  Serveur `anoikis-live` cf20bb3 (scouts) poussé sur `main` le même jour, déploiement non vérifié.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
