@@ -422,7 +422,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Démo de la carte : bloquer les `setTimeout` scriptés, couper « Follow me » et ralentir le temps de la page pendant la capture.
 - Vidéo Anoikis Roamer (12/12/2026) : page `roamer/video/` (écran de départ, bouton ▶) et **une seule vidéo, en anglais** `roamer-promo-en.mp4` (~12 Mo, x264 CRF 25),
   liée par « ▶ Video » dans l'en-tête de Roamer et du tutoriel. Les versions fr / de / es ont été retirées à la demande du propriétaire (pas assez bonnes) : ne pas les remettre.
-  Filmée sur `/roamer/?sample`, capture CDP `Page.startScreencast` (Playwright), sous-titres et cartes injectés dans la page, voix Kokoro-onnx (`bm_george`),
+  Refaite le 12/12/2026 avec les nouveautés (scouts et destination par scout, menaces, skyhooks, ancrage des fenêtres ; ~2 min, ~18 Mo, `src="roamer-promo-en.mp4?v=2"` : incrémenter à chaque nouvelle vidéo). Filmée sur `/roamer/?sample` (le site en ligne, après ~55 s d'attente pour que des kills en direct arrivent), capture CDP `Page.startScreencast` (Playwright), sous-titres et cartes injectés dans la page, voix Kokoro-onnx (`bm_george`),
   musique synthétisée en numpy, montage ffmpeg. Changer de langue dans Roamer recharge la page : ne pas cliquer sur les langues pendant une capture.
 
 ## En cours
