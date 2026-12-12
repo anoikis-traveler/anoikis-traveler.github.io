@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, destTo:'fleet' }, store.get('roam.cfg', {}));
 if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
 // Don en ISK à Sava Yesh (facultatif, ne donne aucun accès en plus) : petit encadré sous le bouton de l'en-tête
@@ -339,7 +339,7 @@ const SH_ASK = 10000;
 let SHP = { data:null, at:0, getAt:0 }, lastFleetRows = null;
 function onPush(m){
   if (m.push === 'roam' && m.data){ SHP.data = m.data; SHP.at = Date.now(); if (mode === 'shared') applyShared(m.data, true); }
-  else if (m.push === 'roamSelf' && Array.isArray(m.self)){ SELF = { list:m.self, at:Date.now() }; if (mode === 'fleet' && lastFleetRows) applyFleet(lastFleetRows.rows, lastFleetRows.mine); }
+  else if (m.push === 'roamSelf' && Array.isArray(m.self)){ SELF = { list:m.self, at:Date.now() }; bossState(m); if (mode === 'fleet' && lastFleetRows) applyFleet(lastFleetRows.rows, lastFleetRows.mine); }
 }
 const ownLoc = () => { const o = new Map(); for (const t of chars()){ const v = LOC.get(t.charId); if (v && Date.now() - v.exp < 30000) o.set(t.charId, v); } return o; };
 function applyFleet(rows, mine){
@@ -357,9 +357,39 @@ function applyShared(sh, pushed){
 const selfOf = id => Date.now() - SELF.at < 12000 ? SELF.list.find(x => x.id === id) : null;
 async function sharePublish(me){
   if (!cfg.share){ if (shareOk){ shareOk = false; lv(me, 'roamStop').catch(() => {}); } shareMsg = ''; return; }
-  try{ const r = await lv(me, 'roamPublish', { token:me.access_token }); shareOk = true; shareMsg = ''; if (Array.isArray(r.self)) SELF = { list:r.self, at:Date.now() }; }
+  try{ const r = await lv(me, 'roamPublish', { token:me.access_token }); shareOk = true; shareMsg = ''; if (Array.isArray(r.self)) SELF = { list:r.self, at:Date.now() }; bossState(r); }
   catch(e){ shareOk = false; shareMsg = /Unknown operation/.test(e.message) ? 'The map server does not offer fleet sharing yet.' : 'Fleet not shared: ' + e.message; }
 }
+/* ---------- Scouts (12/12/2026) ----------
+   Le FC (boss qui partage la fleet) désigne ses scouts dans la liste de la fleet (bouton 🔭, op serveur roamScouts) ; tout le monde voit qui ils sont.
+   Chaque scout peut avoir sa propre destination (roamDest to:<id du scout>, ou to:'scouts' = la même pour tous) : seule la page de ce scout la reçoit
+   (SDEST) et la met dans son jeu ; la page du FC les a toutes (SDESTS : id du scout → destination). */
+let SCOUTS = new Set(), SDEST = null, SDESTS = new Map(), scoutsSrv = false;   // scoutsSrv : le serveur gère les scouts (sinon roamDest enverrait « scouts seulement » à toute la fleet)
+const isScout = id => SCOUTS.has(Number(id));
+const canScout = () => (mode === 'fleet' && cfg.share && shareOk && scoutsSrv) || mode === 'sample';
+function setScouts(ids){ const n = new Set((ids || []).map(Number)); if ([...n].join() !== [...SCOUTS].join()){ SCOUTS = n; needList = true; } }
+const destObj = d => d && IDX.has(d.sys) ? { sys:IDX.get(d.sys), sysId:d.sys, t:d.t, mode:d.mode === 'safer' ? 'safer' : 'shorter' } : null;
+function setSDestLocal(d){ SDEST = destObj(d); needList = true; }
+function setSDests(o){ const n = new Map(); for (const [id, d] of Object.entries(o || {})){ const v = destObj(d); if (v) n.set(Number(id), v); }
+  const key = m => [...m].map(([k, v]) => k + ':' + v.t).join(); if (key(n) !== key(SDESTS)){ SDESTS = n; needList = true; } }
+/* scouts visés par le choix du FC (cfg.destTo : 'fleet', 'scouts' ou 's:<id>') */
+const destTargets = () => cfg.destTo === 'scouts' ? [...SCOUTS] : /^s:/.test(cfg.destTo || '') && SCOUTS.has(Number(cfg.destTo.slice(2))) ? [Number(cfg.destTo.slice(2))] : null;
+/* page du boss : ce que garde le serveur (après un rechargement, ou une autre page du boss) */
+function bossState(r){
+  if (!r || mode !== 'fleet') return;
+  if (Array.isArray(r.scouts)){ scoutsSrv = true; setScouts(r.scouts); }
+  if (r.sdests) setSDests(r.sdests);
+}
+async function toggleScout(id){
+  const n = new Set(SCOUTS); n.has(id) ? n.delete(id) : n.add(id);
+  if (mode === 'sample'){ SCOUTS = n; for (const k of SDESTS.keys()) if (!n.has(k)) SDESTS.delete(k); needList = true; return; }
+  const me = await fresh(tokOf(cfg.who)); if (!me) return;
+  try{ const r = await lv(me, 'roamScouts', { ids:[...n] }); setScouts(r.scouts); }
+  catch(e){ if (/Unknown operation/.test(e.message)){ scoutsSrv = false; destMsg = 'The map server does not offer scouts yet.'; } else destMsg = 'Scouts not saved: ' + e.message; destBad = true; needList = true; }
+}
+/* destinations des scouts à montrer : toutes pour le FC, la mienne pour un scout ([id du scout, destination]) */
+const scoutDests = () => mode === 'shared' ? (SDEST ? [[Number(cfg.who), SDEST]] : []) : [...SDESTS].filter(([id]) => SCOUTS.has(id));
+
 /* ---------- Destination de la fleet ----------
    Le FC la choisit (roamDest) ; la page de chaque membre l'envoie dans SON jeu, avec SON jeton (permission esi-ui.write_waypoint.v1),
    une seule fois par destination (roam.destDone). Chaque membre choisit (cfg.destMode) : 'auto' = envoyée tout de suite
@@ -409,34 +439,45 @@ async function wpSend(tok, sysId, rmode, fromIdx){
 function setDestLocal(d){ DEST = d && IDX.has(d.sys) ? { sys:IDX.get(d.sys), sysId:d.sys, t:d.t, mode:d.mode === 'safer' ? 'safer' : 'shorter' } : null; needList = true; }
 const sysOf = charId => { const m = M.get(Number(charId)); return m && m.sys != null ? m.sys : null; };
 /* membre : nouvelle destination reçue → dans son jeu (une fois) */
-async function destFollow(me, d){
-  if (!d){ if (DEST) setDestLocal(null); return; }
-  if (!DEST || DEST.t !== d.t) setDestLocal(d);
-  if (destDone[me.charId] === d.t || cfg.destMode === 'never') return;
-  if (!destPend || destPend.d.t !== d.t){ destPend = { d, at:Date.now() + DEST_WAIT, charId:me.charId }; needList = true; }
+const curDest = k => k === 's' ? SDEST : DEST, doneKey = (charId, k) => k === 's' ? charId + ':s' : charId;
+async function destFollow(me, d, kind){
+  kind = kind || 'f';
+  if (!d){ if (curDest(kind)) (kind === 's' ? setSDestLocal : setDestLocal)(null); return; }
+  if (!curDest(kind) || curDest(kind).t !== d.t) (kind === 's' ? setSDestLocal : setDestLocal)(d);
+  if (destDone[doneKey(me.charId, kind)] === d.t || cfg.destMode === 'never') return;
+  if (!destPend || destPend.d.t !== d.t){ destPend = { d, kind, at:Date.now() + DEST_WAIT, charId:me.charId }; needList = true; }
   if (cfg.destMode === 'auto') destTick();
 }
 /* le membre accepte (ou le délai passe en mode auto) / refuse la destination en attente */
 async function destAccept(){
   const p = destPend; if (!p) return; destPend = null;
-  destDone[p.charId] = p.d.t; store.set('roam.destDone', destDone);
+  destDone[doneKey(p.charId, p.kind)] = p.d.t; store.set('roam.destDone', destDone);
   await wpSend(await fresh(tokOf(p.charId)), p.d.sys, p.d.mode, sysOf(p.charId)); needList = true;
 }
 function destRefuse(){
   const p = destPend; if (!p) return; destPend = null;
-  destDone[p.charId] = p.d.t; store.set('roam.destDone', destDone);
+  destDone[doneKey(p.charId, p.kind)] = p.d.t; store.set('roam.destDone', destDone);
   destMsg = 'Destination refused: your game was not changed.'; destBad = false; needList = true;
 }
 function destTick(){
-  if (destPend && (!DEST || DEST.t !== destPend.d.t || String(destPend.charId) !== cfg.who)){ destPend = null; needList = true; }
+  if (destPend && (!curDest(destPend.kind) || curDest(destPend.kind).t !== destPend.d.t || String(destPend.charId) !== cfg.who)){ destPend = null; needList = true; }
   if (destPend && cfg.destMode === 'auto' && Date.now() >= destPend.at) destAccept();
   const w = $('#dWait'); if (!w) return;
   w.hidden = !destPend;
-  if (destPend){ const left = Math.max(0, Math.ceil((destPend.at - Date.now()) / 1000)); $('#dWaitT').textContent = cfg.destMode === 'auto' ? `Set in your game in ${left} s` : 'Set it in your game?'; }
+  if (destPend){ const left = Math.max(0, Math.ceil((destPend.at - Date.now()) / 1000)); $('#dWaitT').textContent = destPend.kind === 's' ? 'Your scout destination: set it in your game?' : cfg.destMode === 'auto' ? `Set in your game in ${left} s` : 'Set it in your game?'; }
 }
 /* FC : choisit la destination de la fleet */
 async function destSet(sysIdx, rmode){
   const me = await fresh(tokOf(cfg.who)); if (!me) return;
+  const tg = destTargets();
+  if (mode === 'fleet' && cfg.destTo !== 'fleet' && canScout()){                 // FC : destination d'un scout ou de tous les scouts (pas dans son propre jeu)
+    if (!tg || !tg.length){ destMsg = 'Choose your scouts first: 🔭 in the Fleet list.'; destBad = true; return; }
+    try{ const r = await lv(me, 'roamDest', { sys:sysIdx == null ? null : IDS[sysIdx], mode:rmode, to:tg.length === 1 && cfg.destTo !== 'scouts' ? tg[0] : 'scouts' });
+      setSDests(r.sdests); const who = tg.length === 1 && cfg.destTo !== 'scouts' ? nm(tg[0]) : null;
+      destMsg = sysIdx == null ? (who ? 'Destination cleared for ' + who : 'Scouts destinations cleared.') : (who ? 'Sent to ' + who + ' only: ' : 'Sent to the scouts only: ') + NAMES[sysIdx]; destBad = false; }
+    catch(e){ destMsg = /Unknown operation|Too large/.test(e.message) ? 'The map server does not offer scouts yet.' : 'Not sent to the scouts: ' + e.message; destBad = true; }
+    needList = true; return;
+  }
   if (sysIdx == null){
     try{ await lv(me, 'roamDest', { sys:null }); }catch(e){}
     setDestLocal(null); destMsg = 'Fleet destination cleared.'; destBad = false; return;
@@ -481,30 +522,31 @@ function destFrom(){ const m = destWho(); return m ? m.sys : null; }
 let RT = { t:null, path:null, rer:false }, rtMin = store.get('roam.rtMin', false), rtKey = '';
 function routeUI(){
   const box = $('#route'); if (!box) return;
-  if (!DEST){ if (!box.hidden){ box.hidden = true; rtKey = ''; placeLegend(); } return; }
+  const RD = mode === 'shared' && SDEST ? SDEST : DEST;                  // un scout suit sa propre destination
+  if (!RD){ if (!box.hidden){ box.hidden = true; rtKey = ''; placeLegend(); } return; }
   const who = destWho(), cur = who && who.sys != null ? who.sys : null;
-  if (RT.t !== DEST.t || RT.dest !== DEST.sys || RT.mode !== DEST.mode){ const p = cur != null ? gatePath(cur, DEST.sys, DEST.mode) : null; RT = { t:DEST.t, dest:DEST.sys, mode:DEST.mode, path:p ? p.slice() : null, rer:false }; }
-  if (cur != null && (!RT.path || !RT.path.includes(cur))){ const p = gatePath(cur, DEST.sys, DEST.mode); if (p){ RT.rer = !!RT.path; RT.path = p.slice(); } }
+  if (RT.t !== RD.t || RT.dest !== RD.sys || RT.mode !== RD.mode){ const p = cur != null ? gatePath(cur, RD.sys, RD.mode) : null; RT = { t:RD.t, dest:RD.sys, mode:RD.mode, path:p ? p.slice() : null, rer:false }; }
+  if (cur != null && (!RT.path || !RT.path.includes(cur))){ const p = gatePath(cur, RD.sys, RD.mode); if (p){ RT.rer = !!RT.path; RT.path = p.slice(); } }
   const path = RT.path, idx = path && cur != null ? path.indexOf(cur) : -1;
   const tag = who && Number(who.charId) === Number(cfg.who) ? 'You' : 'Fleet';
-  const key = [DEST.t, DEST.mode, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
+  const key = [RD.t, RD.mode, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
   box.hidden = false; box.classList.toggle('min', rtMin);
   if (key === rtKey) return; rtKey = key;
   const nm = i => `<b data-noi18n>${esc(NAMES[i])}</b>`;
   let sum;
-  if (!path) sum = `<span>${nm(DEST.sys)}</span> <span class="dim">${cur == null ? 'Position of the fleet unknown' : 'No gate route from here'}</span>`;
+  if (!path) sum = `<span>${nm(RD.sys)}</span> <span class="dim">${cur == null ? 'Position of the fleet unknown' : 'No gate route from here'}</span>`;
   else {
     const left = idx < 0 ? path.length - 1 : path.length - 1 - idx;
     const low = path.slice(Math.max(0, idx) + 1).filter(i => !isWh(i) && SEC[i] < 0.45).length;
-    sum = `<span class="rmd">${DEST.mode === 'safer' ? 'Safer' : 'Shorter'}</span> ${nm(path[0])} → ${nm(DEST.sys)} · <span>${path.length - 1 === 1 ? '1 jump' : (path.length - 1) + ' jumps'}</span>` +
+    sum = `<span class="rmd">${RD.mode === 'safer' ? 'Safer' : 'Shorter'}</span> ${nm(path[0])} → ${nm(RD.sys)} · <span>${path.length - 1 === 1 ? '1 jump' : (path.length - 1) + ' jumps'}</span>` +
       (left === 0 ? ` · <span class="ok">Arrived</span>` : ` · <span class="hl">${left} left</span>`) +
       (low && left ? ` · <span class="ls">${low} low/null-sec</span>` : '') + (RT.rer ? ` · <span class="dim">New route from the current position</span>` : '');
   }
   $('#rtSum').innerHTML = sum;
   $('#rtMin').textContent = rtMin ? '▴' : '▾'; $('#rtMin').title = rtMin ? 'Unfold' : 'Fold';
   $('#rtList').innerHTML = !path ? '' : path.map((i, k) => (k ? '<span class="ar">›</span>' : '') +
-    `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === DEST.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
-    (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === DEST.sys ? ' <b class="fl">⚑</b>' : ''}</button>`).join('');
+    `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === RD.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
+    (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}</button>`).join('');
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
   placeLegend();
 }
@@ -571,9 +613,21 @@ function destUI(){
   $('#dLab').textContent = mode === 'shared' ? 'Only in my game: system (or click it on the map)' : own ? 'System (or click it on the map)' : 'Fleet commander: system (or click it on the map)';
   $('#dSet').textContent = mine ? 'Set destination in my game' : 'Set destination for the fleet';
   $('#dFol').hidden = mode !== 'shared';
+  const sc = canScout();                                                         // FC : toute la fleet, tous les scouts, ou un scout
+  if (sc && cfg.destTo !== 'fleet' && !destTargets()){ cfg.destTo = 'fleet'; saveCfg(); }   // ce scout ne l'est plus
+  const toS = sc && cfg.destTo !== 'fleet';
+  $('#dToW').hidden = !sc;
+  const opts = [['fleet', 'Whole fleet']].concat(SCOUTS.size ? [['scouts', 'All scouts (' + SCOUTS.size + ')']] : [])
+    .concat([...SCOUTS].sort((a, b) => nm(a).localeCompare(nm(b))).map(id => ['s:' + id, '🔭 ' + nm(id)]));
+  const sel = $('#dTo'), html = opts.map(([v, t]) => `<option value="${esc(v)}"${/^s:/.test(v) ? ' data-noi18n' : ''}>${esc(t)}</option>`).join('');
+  if (sel.dataset.h !== html){ sel.innerHTML = html; sel.dataset.h = html; }
+  sel.value = toS ? cfg.destTo : 'fleet';
+  if (toS) $('#dSet').textContent = cfg.destTo === 'scouts' ? 'Set destination for every scout' : 'Set destination for this scout';
   if ($('#dMode').value !== cfg.destMode) $('#dMode').value = cfg.destMode;
   const p = DEST ? gatePath(destFrom(), DEST.sys, DEST.mode) : null;
   $('#dCur').innerHTML = DEST ? `<span>${own ? 'Destination:' : 'Fleet destination:'}</span> <b data-noi18n>${esc(NAMES[DEST.sys])}</b> <span class="sec ${secClass(DEST.sys)}">${secTxt(DEST.sys)}</span>` + ` <span class="rmd">${DEST.mode === 'safer' ? 'Safer' : 'Shorter'}</span>` + (p ? ` <span class="jd">${p.length - 1} j</span>` : '') : (own ? '' : '<span class="dim">No fleet destination.</span>');
+  for (const [id, d] of scoutDests()){ const q = gatePath(sysOf(id), d.sys, d.mode);
+    $('#dCur').innerHTML += `<div class="sdc">🔭 <span data-noi18n>${esc(mode === 'shared' ? '' : nm(id) + ' →')}</span>${mode === 'shared' ? '<span>My scout destination:</span>' : ''} <b data-noi18n>${esc(NAMES[d.sys])}</b> <span class="sec ${secClass(d.sys)}">${secTxt(d.sys)}</span> <span class="rmd">${d.mode === 'safer' ? 'Safer' : 'Shorter'}</span>` + (q ? ` <span class="jd">${q.length - 1} j</span>` : '') + '</div>'; }
   const t = tokOf(cfg.who), noWp = mode !== 'sample' && t && !scopesOf(t).includes(WP_SCOPE);
   $('#dPerm').hidden = !noWp;
   $('#dMsg').innerHTML = destMsg ? `<span class="${destBad ? 'warn' : 'ok'}">${esc(destMsg)}</span>` : '';
@@ -723,11 +777,14 @@ async function pollEve(){
     applyShared(sh, false);
     sendSelf(me, mine.get(me.charId));                                      // ma position pour la page du boss et les autres membres (le serveur l'envoie aux autres)
     whFleet(sh.fleet);
-    destFollow(me, sh.dest || null);
+    setScouts(sh.scouts || []);
+    destFollow(me, sh.dest || null, 'f');
+    if (isScout(me.charId) || SDEST) destFollow(me, sh.sdest || null, 's');   // la destination des scouts n'arrive que chez les scouts
     return 1000;                                                          // ma position (lue chez EVE toutes les 4,5 s) ; la fleet arrive par les envois du serveur
   }
   // 3. sinon : les persos connectés sur ce navigateur
   mode = 'chars';
+  if (SCOUTS.size || SDEST || SDESTS.size){ SCOUTS = new Set(); SDEST = null; SDESTS = new Map(); needList = true; }
   let exp = 0;                                                               // tous les persos en même temps, lus pendant la question au serveur
   const l = await locP; for (const { v } of l) if (!exp || v.exp < exp) exp = v.exp;
   const list = charRows(l);
@@ -813,12 +870,15 @@ function status(){
 }
 /* systèmes repliés dans la liste de la fleet (id EVE du système, -1 = inconnu), gardés dans roam.grpMin */
 const GRP_MIN = new Set(store.get('roam.grpMin', []));
+/* case scout de la liste : bouton pour le FC (marquer / retirer), sinon 🔭 seulement sur les scouts */
+const scoutCell = m => canScout() && !m.boss ? `<button type="button" class="sc${isScout(m.id) ? ' on' : ''}" data-sc="${m.id}" title="${isScout(m.id) ? 'Scout: click to remove' : 'Make this pilot a scout'}" aria-pressed="${isScout(m.id)}">🔭</button>`
+  : `<span class="sc${isScout(m.id) ? ' on' : ''}"${isScout(m.id) ? ' title="Scout"' : ''}>${isScout(m.id) ? '🔭' : ''}</span>`;
 function list(){
   needList = false; killList(); hookList(); destUI(); routeUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
-  $('#cnt').textContent = M.size ? `(${M.size})` : '';
+  $('#cnt').textContent = M.size ? `(${M.size}${SCOUTS.size ? ' · 🔭 ' + SCOUTS.size : ''})` : '';
   const roleOf = m => ROLE[m.role] || ['', ''];
   $('#list').innerHTML = M.size ? order.map(k => {
     const ms = groups.get(k).sort((a, b) => (b.boss - a.boss) || ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || nm(a.id).localeCompare(nm(b.id)));
@@ -829,7 +889,7 @@ function list(){
       (d ? ` <span class="jd">${d} j</span>` : '') + (VIS.has(k) ? '' : ' <span class="dim">· out of range</span>') +
       (a && (a.ship || a.pod) ? ` <span class="kill" title="Ship and pod kills in the last hour">✖ ${a.ship + a.pod}</span>` : ''));
     return `<div class="grp${k === selSys ? ' on' : ''}${folded ? ' fold' : ''}" data-sys="${k}"><div class="gh">${head}<span class="gc" title="Characters of the fleet in this system">${ms.length}</span></div>` +
-      (folded ? '' : ms.map(m => `<div class="mem" data-id="${m.id}" title="Centre the map on this pilot"><span class="ro" title="${esc(roleOf(m)[1])}">${m.boss ? '<i class="boss">★</i>' : roleOf(m)[0]}</span><span class="pn" data-noi18n>${esc(nm(m.id))}</span><span class="sh" data-noi18n>${esc(m.ship ? nm(m.ship) : '')}</span>${m.station ? '<span class="dk" title="Docked">⌂</span>' : ''}</div>`).join('')) + '</div>';
+      (folded ? '' : ms.map(m => `<div class="mem" data-id="${m.id}" title="Centre the map on this pilot"><span class="ro" title="${esc(roleOf(m)[1])}">${m.boss ? '<i class="boss">★</i>' : roleOf(m)[0]}</span>${scoutCell(m)}<span class="pn" data-noi18n>${esc(nm(m.id))}</span><span class="sh" data-noi18n>${esc(m.ship ? nm(m.ship) : '')}</span>${m.station ? '<span class="dk" title="Docked">⌂</span>' : ''}</div>`).join('')) + '</div>';
   }).join('') : '<p class="dim">No pilot yet.</p>';
   // « Centrer sur »
   const sel = $('#around'), cur = cfg.around;
@@ -984,6 +1044,15 @@ function frame(now){
     ctx.fillStyle = '#c88cff'; ctx.beginPath(); ctx.moveTo(p.x, y0 - 22); ctx.lineTo(p.x + 15, y0 - 16); ctx.lineTo(p.x, y0 - 10); ctx.closePath(); ctx.fill();
     ctx.font = '700 12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#e6d2ff'; ctx.fillText(NAMES[DEST.sys], p.x + 18, y0 - 12); ctx.textAlign = 'center';
   }
+  // destination des scouts (FC et scouts seulement) : drapeau et trajet en tirets turquoise, depuis le premier scout (ou moi si je suis scout)
+  for (const [sid, SD] of scoutDests()){
+    const path = gatePath(sysOf(sid), SD.sys, SD.mode);
+    if (path && path.length > 1){ ctx.strokeStyle = 'rgba(60,220,200,.85)'; ctx.lineWidth = 2.2; ctx.setLineDash([3, 5]); ctx.lineDashOffset = -now / 60; ctx.beginPath(); path.forEach((i, n) => { const q = pp(i); n ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
+    const p = pp(SD.sys), y0 = p.y - 6;
+    ctx.strokeStyle = '#3cdcc8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, y0 - 22); ctx.stroke();
+    ctx.fillStyle = '#3cdcc8'; ctx.beginPath(); ctx.moveTo(p.x, y0 - 22); ctx.lineTo(p.x - 15, y0 - 16); ctx.lineTo(p.x, y0 - 10); ctx.closePath(); ctx.fill();
+    ctx.font = '700 12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#b8fff4'; ctx.fillText('🔭 ' + (mode === 'shared' ? '' : nm(sid) + ' → ') + NAMES[SD.sys], p.x - 18, y0 - 12); ctx.textAlign = 'center';
+  }
   if (cfg.trails) for (const m of M.values()){
     const tr = (TRAILS[m.id] || []).map(p => IDX.get(p[0])).filter(i => i != null); if (tr.length < 2) continue;
     ctx.strokeStyle = m.boss ? 'rgba(242,167,75,.85)' : 'rgba(242,167,75,.28)'; ctx.lineWidth = m.boss ? 2.5 : 1.5; ctx.setLineDash(m.boss ? [] : [4, 4]);
@@ -1077,6 +1146,7 @@ function frame(now){
       const self = (mode === 'shared' || mode === 'fleet') && m.id === Number(cfg.who);
       ctx.fillStyle = m.boss ? '#ffd84a' : self ? '#5ad6ff' : '#fff'; ctx.beginPath(); ctx.arc(x, y, m.boss || self ? 3.6 : 2.6, 0, 7); ctx.fill();
       if (self){ ctx.strokeStyle = '#5ad6ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.stroke(); }
+      if (isScout(m.id)){ ctx.strokeStyle = '#3cdcc8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, self ? 8.5 : 5.5, 0, 7); ctx.stroke(); }
     });
   }
   if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
@@ -1238,12 +1308,14 @@ function wire(){
   };
   for (const b of document.querySelectorAll('#dRm button')) b.onclick = () => { cfg.routeMode = b.dataset.rm; saveCfg(); rmPrev(); };
   $('#dIn').addEventListener('input', rmPrev); setInterval(rmPrev, 5000); rmPrev();
-  $('#dSet').onclick = () => { const i = pickDest(); if (i == null) return; rmPrev(); if (mode === 'sample'){ setDestLocal({ sys:IDS[i], t:Date.now(), mode:cfg.routeMode }); destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; } destSet(i, cfg.routeMode).then(destUI); };
+  $('#dTo').onchange = e => { cfg.destTo = e.target.value; saveCfg(); destMsg = ''; destUI(); };
+  $('#dSet').onclick = () => { const i = pickDest(); if (i == null) return; rmPrev(); if (mode === 'sample' && cfg.destTo !== 'fleet'){ const tg = destTargets(); if (!tg || !tg.length){ destMsg = 'Choose your scouts first: 🔭 in the Fleet list.'; destBad = true; destUI(); return; } for (const id of tg) SDESTS.set(id, destObj({ sys:IDS[i], t:Date.now(), mode:cfg.routeMode })); needList = true; destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; }
+    if (mode === 'sample'){ setDestLocal({ sys:IDS[i], t:Date.now(), mode:cfg.routeMode }); destMsg = 'Sample fleet: nothing is sent to the game.'; destBad = false; destUI(); return; } destSet(i, cfg.routeMode).then(destUI); };
   $('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dSet').click(); });
   $('#rtMin').onclick = () => { rtMin = !rtMin; store.set('roam.rtMin', rtMin); rtKey = ''; routeUI(); };
   $('#rtList').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; const i = Number(b.dataset.sys);
     selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
-  $('#dClr').onclick = () => { if (mode === 'sample'){ setDestLocal(null); destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
+  $('#dClr').onclick = () => { if (mode === 'sample'){ const tg = cfg.destTo !== 'fleet' ? destTargets() : null; if (tg) tg.forEach(id => SDESTS.delete(id)); else setDestLocal(null); needList = true; destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
   $('#dPermBtn').onclick = () => login(tokOf(cfg.who));
   $('#dMode').onchange = e => { cfg.destMode = e.target.value; saveCfg(); if (cfg.destMode === 'never') destRefuse(); else if (destPend && cfg.destMode === 'auto') destPend.at = Date.now() + DEST_WAIT; destTick(); };
   $('#dYes').onclick = () => destAccept(); $('#dNo').onclick = () => destRefuse();
@@ -1262,6 +1334,7 @@ function wire(){
   setView(cfg.view === '2d' ? '2d' : '3d');
   $('#bClear').onclick = () => { WHX.list = []; whIndex(); saveWh(); for (const k of Object.keys(TRAILS)) delete TRAILS[k]; for (const m of M.values()) if (m.sysId) TRAILS[m.id] = [[m.sysId, Date.now()]]; saveTrails(); };
   $('#list').addEventListener('click', e => {
+    const sc = e.target.closest('button.sc[data-sc]'); if (sc){ toggleScout(Number(sc.dataset.sc)); return; }
     const t = e.target.closest('.gt'); if (t){ const g = Number(t.dataset.gid); GRP_MIN.has(g) ? GRP_MIN.delete(g) : GRP_MIN.add(g); store.set('roam.grpMin', [...GRP_MIN]); needList = true; return; }
     const m = e.target.closest('.mem'); if (m){ cfg.around = 'm:' + m.dataset.id; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); return; }
     const g = e.target.closest('.gh'); if (g){ const k = Number(g.parentNode.dataset.sys); selSys = k >= 0 && k !== selSys ? k : null; needList = true; }
