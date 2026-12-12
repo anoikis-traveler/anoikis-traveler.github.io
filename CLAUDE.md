@@ -222,6 +222,12 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   3.0.55 : op serveur `roamSelf` (`anoikis-live` 35dd64a) : la page de chaque membre (et du boss) envoie la position de SON perso choisi (`sendSelf()`, quand elle change et toutes les 10 s) ;
   le serveur la met à la place des données d'EVE 30 s (`ROAM_SELF_TTL`) dans `roamGet` et dans la réponse de `roamPublish` (`self`, lue par la page du boss : `SELF`, `selfOf()`).
   Une seule connexion au serveur par page (`LV`) : les alts du même navigateur n'envoient pas leur position aux autres (ils l'ont direct sur cette page).
+- **Scouts** (12/12/2026, serveur `anoikis-live` ops `roamScouts` et `roamDest` `to`) : le FC (boss qui partage) marque ses scouts avec 🔭 dans la liste Fleet (`scoutCell()`, `toggleScout()`, `SCOUTS`) ;
+  tout le monde les voit (anneau turquoise, 🔭 dans la liste, nombre dans l'en-tête Fleet). Fenêtre Destination, liste « Send to » `#dTo` (`cfg.destTo` : `fleet`, `scouts` = tous, `s:<id>` = un scout) :
+  **chaque scout a sa propre destination** (`roamDest` `to:<id>` ou `to:'scouts'`, gardées par le serveur dans `sdests`, à part de la destination de la fleet) ; la page d'un scout ne reçoit
+  que la sienne (`sdest` → `SDEST`, `destFollow(me, d, 's')`, `destDone` clé `<id>:s`, son widget de route la suit), les autres membres jamais ; la page du FC les reçoit toutes
+  (`sdests` dans la réponse de `roamPublish` et l'envoi `roamSelf` → `SDESTS`, `bossState()`), drapeau turquoise et route depuis chaque scout. Le FC ne la met pas dans son propre jeu.
+  Un perso qui n'est plus scout perd sa destination. En `?sample`, tout reste dans la page.
 - Passages par wormhole (3.0.53, `whNote()`, `roam.wh` = `{fleet, list:[{a, b, t, n}]}`) : un perso de la fleet passe d'un système à un autre sans porte entre eux (`ADJ`),
   sauf deux null-sec à 5 al au plus (jump bridge probable, `lyDist()` : positions des données en 1/100 al) et une capsule en station (mort, jump clone) ; vu il y a moins de 90 s.
   Gardés tant que la fleet ne change pas (`whFleet()` : id de la fleet ESI ou `roamGet` `fleet`), 48 h au plus ; « Effacer traces et WH » les retire.

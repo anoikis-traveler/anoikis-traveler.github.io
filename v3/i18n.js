@@ -1000,6 +1000,22 @@ const RX = [
   X('Reading EVE…', 'Lecture chez EVE…', 'Lese von EVE…', 'Leyendo EVE…'); X('EVE did not answer, retrying in 5 min.', 'EVE n\'a pas répondu, nouvel essai dans 5 min.', 'EVE hat nicht geantwortet, neuer Versuch in 5 Min.', 'EVE no respondió, nuevo intento en 5 min.');
   X('Following paused: ◎ Recenter follows the fleet again.', 'Suivi en pause : ◎ Recentrer suit de nouveau la fleet.', 'Folgen pausiert: ◎ Zentrieren folgt der Flotte wieder.', 'Seguimiento en pausa: ◎ Recentrar vuelve a seguir la flota.');
   R(/^Planet #(\d+)$/, 'Planète n° $1', 'Planet Nr. $1', 'Planeta n.º $1');
+  // Anoikis Roamer: scouts, each with its own destination (12/12/2026)
+  X('Send to', 'Envoyer à', 'Senden an', 'Enviar a'); X('Scout', 'Scout', 'Scout', 'Explorador'); X('Scout destination', 'Destination de scout', 'Scout-Ziel', 'Destino de explorador');
+  X('Make this pilot a scout', 'Faire de ce pilote un scout', 'Diesen Piloten zum Scout machen', 'Hacer explorador a este piloto'); X('Scout: click to remove', 'Scout : cliquer pour retirer', 'Scout: zum Entfernen klicken', 'Explorador: clic para quitar');
+  X('Set destination for every scout', 'Destination pour tous les scouts', 'Ziel für alle Scouts setzen', 'Fijar destino para todos los exploradores');
+  X('Set destination for this scout', 'Destination pour ce scout', 'Ziel für diesen Scout setzen', 'Fijar destino para este explorador');
+  X('My scout destination:', 'Ma destination de scout :', 'Mein Scout-Ziel:', 'Mi destino de explorador:');
+  X('Your scout destination: set it in your game?', 'Ta destination de scout : la mettre dans ton jeu ?', 'Dein Scout-Ziel: in dein Spiel setzen?', 'Tu destino de explorador: ¿ponerlo en tu juego?');
+  X('Choose your scouts first: 🔭 in the Fleet list.', 'Choisis d\'abord tes scouts : 🔭 dans la liste Fleet.', 'Wähle zuerst deine Scouts: 🔭 in der Flottenliste.', 'Elige primero a tus exploradores: 🔭 en la lista de la flota.');
+  X('Scouts destinations cleared.', 'Destinations des scouts effacées.', 'Scout-Ziele gelöscht.', 'Destinos de los exploradores borrados.');
+  X('The map server does not offer scouts yet.', 'Le serveur de la carte ne propose pas encore les scouts.', 'Der Kartenserver bietet noch keine Scouts an.', 'El servidor del mapa aún no ofrece exploradores.');
+  R(/^All scouts \((\d+)\)$/, 'Tous les scouts ($1)', 'Alle Scouts ($1)', 'Todos los exploradores ($1)');
+  R(/^Sent to the scouts only: (.+)$/, 'Envoyée aux scouts seulement : $1', 'Nur an die Scouts gesendet: $1', 'Enviado solo a los exploradores: $1');
+  R(/^Sent to (.+) only: (.+)$/, 'Envoyée à $1 seulement : $2', 'Nur an $1 gesendet: $2', 'Enviado solo a $1: $2');
+  R(/^Destination cleared for (.+)$/, 'Destination effacée pour $1', 'Ziel gelöscht für $1', 'Destino borrado para $1');
+  R(/^Not sent to the scouts: (.+)$/, 'Pas envoyée aux scouts : $1', 'Nicht an die Scouts gesendet: $1', 'No enviado a los exploradores: $1');
+  R(/^Scouts not saved: (.+)$/, 'Scouts non enregistrés : $1', 'Scouts nicht gespeichert: $1', 'Exploradores no guardados: $1');
   // Anoikis Roamer: route widget
   X('Shorter', 'Plus court', 'Kürzer', 'Más corto'); X('Safer', 'Plus sûr', 'Sicherer', 'Más seguro'); X('Fewest jumps', 'Le moins de sauts', 'Die wenigsten Sprünge', 'Los menos saltos');
   X('Stays in high-sec as much as possible, like EVE\'s Safer route', 'Reste en high-sec autant que possible, comme la route « Safer » d\'EVE', 'Bleibt so weit wie möglich im Highsec, wie EVEs „Safer“-Route', 'Se queda en high-sec lo más posible, como la ruta «Safer» de EVE');
