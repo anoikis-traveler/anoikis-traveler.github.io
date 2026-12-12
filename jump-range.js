@@ -2,8 +2,9 @@
    - Portée de base lue chez EVE (ESI public /universe/types/{id}/, attribut 867 jumpDriveRange, 861 canJump), gardée dans localStorage `at.jumpBase`.
      Vaisseaux concernés : tout ce qui a un jump drive (carriers, dreads, lancers, FAX, supers, titans, jump freighters, Rorqual, black ops…).
    - Portée = base × (1 + 20 % × niveau de Jump Drive Calibration) ; niveau choisi dans la page, gardé dans `at.jdc` (0-5, 'off' = sphère cachée), V par défaut.
-   - Unités des données de la carte (galaxy-data.js) : 1 unité = 1e14 m, donc 1 al = 94,607 unités. La hauteur est accentuée (×VEX) sur les cartes :
-     la sphère l'est autant (ellipsoïde) pour que les systèmes dedans soient exactement ceux à portée. */
+   - Unités des données de la carte (galaxy-data.js) : 1 unité = 1e14 m, donc 1 al = 94,607 unités. La hauteur des systèmes est accentuée (×VEX) sur les cartes,
+     mais la sphère reste une vraie sphère (seul son centre suit le relief) : un système peut donc paraître dedans ou dehors en hauteur ;
+     les anneaux (inRange(), distance réelle) disent ce qui est vraiment à portée. */
 (function(){
   'use strict';
   const LY = 9.4607e15 / 1e14;                       // unités de la carte par année-lumière
