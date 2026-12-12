@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, tt:true, destTo:'fleet', camps:true, drops:true, thrSound:true, thrNotif:false }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, tt:true, spots:true, destTo:'fleet', camps:true, drops:true, thrSound:true, thrNotif:false }, store.get('roam.cfg', {}));
 if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
 // Don en ISK à Sava Yesh (facultatif, ne donne aucun accès en plus) : petit encadré sous le bouton de l'en-tête
@@ -354,6 +354,14 @@ function thrList(){
       `<br><span class="dim" data-noi18n>${c.grp ? esc(nm(c.grp)) + ' · ' : ''}${typesTxt(c.types)}</span></span><span class="hw">${ageTxt(now - c.last)}</span></button>`).join('')
       : '<p class="dim">No gate camp seen near the fleet.</p>');
   }
+  if (cfg.spots){
+    const ss = shownSpots().sort((a, b) => (b.route - a.route) || (spotNow(b) - spotNow(a)) || (b.k7 * 3 + b.k) - (a.k7 * 3 + a.k)), D = TT_D;
+    h += '<div class="th">Known camp spots <span class="dim">(30 days)</span></div>' + (ss.length ? ss.slice(0, 40).map(c => `<button type="button" class="tr sp${c.hot ? ' hot' : ''}${c.route ? ' rt' : ''}" data-sys="${c.i}" title="Centre the map on this system"><b class="ti">◬</b><span class="kn">` +
+      sysB(c.i) + (c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : '') + (D.get(c.i) != null ? ` <span class="jd">${D.get(c.i)} j</span>` : '') +
+      (c.route ? ' <span class="tg">On the route</span>' : '') + (spotNow(c) ? ' <span class="tg n">Usually active now</span>' : '') + `<br>${spotTxt(c)}` + (c.pods ? ` · <span>${c.pods} pods</span>` : '') +
+      `<br><span class="dim"><span>Usual hours:</span> <span data-noi18n>${spotHours(c) || '—'}</span>${c.grp.length ? ' · <span data-noi18n>' + c.grp.slice(0, 2).map(g => esc(nm(g))).join(', ') + '</span>' : ''}</span></span><span class="hw">${c.last === 0 ? '<span>today</span>' : `<span>${c.last} d</span>`}</span></button>`).join('')
+      : `<p class="dim">${SPOTS.length ? 'No known camp spot in the systems shown.' : 'Reading the camp spots…'}</p>`);
+  }
   if (cfg.drops){
     const fl = [...M.values()].some(m => cynoOk(m.sys));
     h += '<div class="th">Possible droppers</div>' + (!fl && M.size ? '<p class="dim">The fleet is in high-sec, W-space or Pochven: no cyno can be lit there.</p>' : '') + (DROPS.length ? DROPS.map(d => `<button type="button" class="tr dr ${d.kind}${d.inR ? ' in' : ''}" data-sys="${d.i}" title="Centre the map on this system"><b class="ti">☢</b><span class="kn">` +
@@ -370,6 +378,51 @@ function thrTip(i){
   const c = CAMP_SYS.get(i), d = DROP_SYS.get(i); if (!c && !d) return '';
   return `<div class="tht">` + (c ? `<div><b>⚠</b> <span>${c.lvl === 'camp' ? 'Gate camp' : 'Possible camp'}</span>${c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : ''} · ${ageTxt(Date.now() - c.last)}${c.bub ? ' · <span>Bubbles likely</span>' : ''}</div>` : '') +
     (d ? `<div><b>☢</b> <span data-noi18n>${esc(d.g ? nm(d.g) : nm(d.types[0]))}</span> · <span>${{ both:'Black ops + capitals', blops:'Black ops', caps:'Capitals', cyno:'Cyno ship' }[d.kind]}</span> · ${ageTxt(Date.now() - d.last)}</div>` : '') + '</div>';
+}
+
+/* ---------- Gates à risque : camps connus (12/12/2026) ----------
+   roamer/gatecamps.json, recalculé chaque jour par le bot (tools/gatecamps/update.py) : chaque kill d'un vaisseau de joueur par des joueurs
+   à moins de 300 km d'une gate, sur 30 jours (archives EVE Ref + positions des gates du SDE). Une gate y figure avec 3 kills sur 2 jours au moins.
+   Ligne : [gate, système, système d'arrivée, kills 30 j, kills 7 j, jours, capsules, attaquants moyens ×10, 24 chiffres par heure UTC, jours depuis le dernier, [groupes]].
+   Montrées : celles de la zone affichée et celles de la route (gate de départ ou d'arrivée d'un saut de la route). */
+let SPOTS = [], SPOT_SYS = new Map(), spotAt = 0, spotT = '';
+async function loadSpots(){
+  if (Date.now() - spotAt < 6 * 3600e3) return; spotAt = Date.now();
+  try{ const r = await fetch('gatecamps.json', { cache:'no-cache', signal:tmo(20000) }); if (!r.ok) throw r; const j = await r.json();
+    for (const [id, n] of Object.entries(j.n || {})) if (!NAMEC[id]) NAMEC[id] = n;
+    SPOTS = (j.g || []).map(g => ({ gate:g[0], i:IDX.get(g[1]), to:IDX.get(g[2]), k:g[3], k7:g[4], d:g[5], pods:g[6], att:g[7] / 10, h:g[8], last:g[9], grp:g[10] || [] }))
+      .filter(s => s.i != null).map(s => Object.assign(s, { hot:s.k7 >= 10 || s.k >= 40 }));
+    SPOT_SYS = new Map(); for (const s of SPOTS) (SPOT_SYS.get(s.i) || SPOT_SYS.set(s.i, []).get(s.i)).push(s);
+    spotT = j.t || ''; needList = true;
+  }catch(e){ spotAt = Date.now() - 6 * 3600e3 + 600e3; }   // nouvel essai dans 10 min
+}
+const spotNow = s => Number(s.h[new Date().getUTCHours()]) >= 5;   // heure où cette gate tue d'habitude
+/* heures habituelles, en heure locale : plages où le chiffre de l'heure vaut 5 ou plus */
+function spotHours(s){
+  const off = -new Date().getTimezoneOffset() / 60, on = h => Number(s.h[((h - off) % 24 + 24) % 24]) >= 5, out = [];
+  let st = null; for (let h = 0; h <= 24; h++){ const v = h < 24 && on(h); if (v && st == null) st = h; if (!v && st != null){ out.push([st, h]); st = null; } }
+  if (out.length > 1 && out[0][0] === 0 && out[out.length - 1][1] === 24){ const a = out.shift(); out[out.length - 1][1] = 24 + a[1]; }
+  const f = h => String(Math.round(h) % 24).padStart(2, '0') + ':00';
+  return out.slice(0, 3).map(([a, b]) => f(a) + '–' + f(b)).join(', ');
+}
+/* gates de la route : pour chaque saut a → b, la gate de a vers b (départ) et celle de b vers a (arrivée) */
+function routeSpots(){
+  const out = new Map(), p = RT.path; if (!cfg.spots || !p) return out;
+  for (let k = 0; k + 1 < p.length; k++){ const a = p[k], b = p[k + 1];
+    for (const s of SPOT_SYS.get(a) || []) if (s.to === b) out.set(s.gate, s);
+    for (const s of SPOT_SYS.get(b) || []) if (s.to === a) out.set(s.gate, s); }
+  return out;
+}
+function shownSpots(){
+  if (!cfg.spots) return [];
+  const rs = routeSpots(), out = [...rs.values()].map(s => Object.assign(s, { route:true }));
+  for (const [i, ss] of SPOT_SYS) if (VIS.has(i)) for (const s of ss) if (!rs.has(s.gate)){ s.route = false; out.push(s); }
+  return out;
+}
+const spotTxt = s => `<span>${s.k} kills in 30 days</span> · <span>${s.k7} this week</span> · <span>${s.d} days</span>`;
+function spotTip(i){
+  const ss = cfg.spots ? SPOT_SYS.get(i) : null; if (!ss) return '';
+  return `<div class="spt">${ss.slice().sort((a, b) => b.k - a.k).slice(0, 4).map(s => `<div><b class="${s.hot ? 'hot' : ''}">◬</b> <span>Known camp spot</span> <span class="dim">→</span> <span data-noi18n>${s.to != null ? esc(NAMES[s.to]) : '?'}</span> · ${spotTxt(s)}${spotNow(s) ? ' · <b class="now">Usually active now</b>' : ''}</div>`).join('')}</div>`;
 }
 
 /* ---------- Skyhooks pillables (ESI public /skyhooks/raidable, mai 2026) ----------
@@ -756,7 +809,8 @@ function routeUI(){
   if (cur != null && (!RT.path || !RT.path.includes(cur))){ const p = gatePath(cur, RD.sys, RD.mode); if (p){ RT.rer = !!RT.path; RT.path = p.slice(); } }
   const path = RT.path, idx = path && cur != null ? path.indexOf(cur) : -1;
   const tag = who && Number(who.charId) === Number(cfg.who) ? 'You' : 'Fleet';
-  const key = [[...CAMP_SYS.keys()].join(','), RD.t, RD.mode, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
+  const RSP = routeSpots(), RSPN = new Map(); for (const s of RSP.values()) RSPN.set(s.i, (RSPN.get(s.i) || 0) + 1);
+  const key = [[...CAMP_SYS.keys()].join(','), [...RSP.keys()].join(','), RD.t, RD.mode, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
   box.hidden = false; box.classList.toggle('min', rtMin);
   if (key === rtKey) return; rtKey = key;
   const nm = i => `<b data-noi18n>${esc(NAMES[i])}</b>`;
@@ -774,7 +828,7 @@ function routeUI(){
   // systèmes déjà passés : retirés de la liste (elle commence au système du pilote suivi)
   $('#rtList').innerHTML = !path ? '' : path.map((i, k) => k < idx ? '' : (k > Math.max(0, idx) ? '<span class="ar">›</span>' : '') +
     `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === RD.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
-    (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}${CAMP_SYS.has(i) && k >= idx ? ' <b class="cp" title="Gate camp">⚠</b>' : ''}</button>`).join('');
+    (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}${CAMP_SYS.has(i) && k >= idx ? ' <b class="cp" title="Gate camp">⚠</b>' : ''}${RSPN.has(i) && k >= idx ? ' <b class="spr" title="Known camp spot">◬</b>' : ''}</button>`).join('');
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
   placeLegend();
 }
@@ -1425,6 +1479,18 @@ function frame(now){
       ctx.beginPath(); ctx.moveTo(px - 4, by + 16); ctx.lineTo(px + 4, by + 16); ctx.lineTo(px, by + 21); ctx.closePath(); ctx.fillStyle = k.col; ctx.fill();
       ctx.fillStyle = k.col; ctx.textAlign = 'center'; ctx.fillText(txt, px, by + 12);
     } }
+  // gates à risque (camps connus sur 30 jours) : trait ambre en tirets vers la gate, triangle au bout ; plus vif si la gate tue beaucoup, qui pulse à ses heures habituelles
+  { const beat = 0.5 + 0.5 * Math.sin(now / 350);
+    for (const s of shownSpots()){
+      let x, y; if (P.has(s.i)){ const p = P.get(s.i); x = p.x; y = p.y; } else if (BOK[s.i]){ x = BX[s.i]; y = BY[s.i]; } else continue;
+      const t = s.to == null ? null : P.has(s.to) ? P.get(s.to) : BOK[s.to] ? { x:BX[s.to], y:BY[s.to] } : null; if (!t) continue;
+      const len = Math.hypot(t.x - x, t.y - y) || 1, f = Math.min(len * 0.3, s.hot ? 30 : 22) / len, ex = x + (t.x - x) * f, ey = y + (t.y - y) * f, col = s.hot ? '#ffa62b' : '#d8b25a';
+      ctx.globalAlpha = (s.hot ? 0.85 : 0.55) * (spotNow(s) ? 0.6 + 0.4 * beat : 1); ctx.strokeStyle = col; ctx.lineWidth = s.hot ? 2.6 : 1.8;
+      ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+      const a = Math.atan2(ey - y, ex - x), R = s.hot ? 5 : 4; ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let k = 0; k < 3; k++){ const q = a + k * 2.094; k ? ctx.lineTo(ex + R * Math.cos(q), ey + R * Math.sin(q)) : ctx.moveTo(ex + R * Math.cos(q), ey + R * Math.sin(q)); }
+      ctx.closePath(); ctx.fillStyle = 'rgba(10,14,26,.85)'; ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+    } }
   // camps de gate : trait rouge épais sur la liaison vers le système d'arrivée de la porte, ⚠ qui pulse ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
   { const q = (now % 1600) / 1600;
     for (const c of CAMPS){
@@ -1519,7 +1585,7 @@ function tip(i, x, y){
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
-    thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
+    thrTip(i) + spotTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
@@ -1689,7 +1755,7 @@ function wire(){
   $('#thr').onclick = e => { const b = e.target.closest('.tr'); if (b) focusSys(Number(b.dataset.sys)); };
   $('#thr').addEventListener('mouseover', e => { const a = e.target.closest('.tr'); hover = a ? Number(a.dataset.sys) : null; });
   $('#thr').addEventListener('mouseleave', () => { hover = null; });
-  for (const [id, k] of [['#cCamp', 'camps'], ['#cDrop', 'drops'], ['#cSnd', 'thrSound']]){ const el = $(id); el.checked = !!cfg[k]; el.onchange = () => { cfg[k] = el.checked; saveCfg(); if (k === 'thrSound' && el.checked) beep(); needList = true; }; }
+  for (const [id, k] of [['#cCamp', 'camps'], ['#cSpot', 'spots'], ['#cDrop', 'drops'], ['#cSnd', 'thrSound']]){ const el = $(id); el.checked = !!cfg[k]; el.onchange = () => { cfg[k] = el.checked; saveCfg(); if (k === 'thrSound' && el.checked) beep(); needList = true; }; }
   { const el = $('#cNotif'); el.checked = !!cfg.thrNotif && 'Notification' in window && Notification.permission === 'granted';
     el.onchange = async () => { if (el.checked && 'Notification' in window && Notification.permission !== 'granted'){ const p = await Notification.requestPermission(); if (p !== 'granted'){ el.checked = false; toast('The browser refused notifications for this page.', true); } }
       cfg.thrNotif = el.checked; saveCfg(); }; }
@@ -1755,7 +1821,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); loadTT(); setInterval(() => { if (!document.hidden){ loadHooks(); loadTT(); } }, 60000);
+  galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); loadTT(); loadSpots(); setInterval(() => { if (!document.hidden){ loadHooks(); loadTT(); loadSpots(); } }, 60000);
   requestAnimationFrame(frame);
 })();
 })();
