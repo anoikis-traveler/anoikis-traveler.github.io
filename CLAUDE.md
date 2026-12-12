@@ -378,6 +378,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Promotion
 - Vidéo Reddit (30/11/2026) : pages filmées avec Playwright, voix off Kokoro, musique synthétisée en Python, montage ffmpeg.
   Démo de la carte : bloquer les `setTimeout` scriptés, couper « Follow me » et ralentir le temps de la page pendant la capture.
+- Vidéo Anoikis Roamer (12/12/2026) : page `roam/video/` (choix de la langue au lancement, `at.lang` ou langue du navigateur en premier, sélecteur pendant la lecture)
+  et 4 vidéos `roamer-promo-{en,fr,de,es}.mp4` (~12 Mo chacune, x264 CRF 25). Filmées sur `/roam/?sample` avec `at.lang` dans chaque langue (interface traduite),
+  capture CDP `Page.startScreencast` (Playwright), sous-titres et cartes injectés dans la page, voix Kokoro-onnx (en `bm_george`, fr `ff_siwis`, es `em_alex`) et Piper (de `thorsten-high`),
+  musique synthétisée en numpy, montage ffmpeg. Changer de langue dans Roamer recharge la page : ne pas cliquer sur les langues pendant une capture.
 
 ## En cours
 - 09/12/2026 : `test` fusionnée dans `main` (site gratuit, v3 seule, nouveau guide et nouvel accueil, mode discret, widget de route, modes de route). Rien en attente.
