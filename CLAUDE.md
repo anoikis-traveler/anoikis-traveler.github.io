@@ -493,6 +493,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 12/12/2026 : Roamer : entrées de Thera / Turnur (points qui pulsent, fenêtre avec l'entrée la plus proche) sur `test` et `main`.
 - 12/12/2026 : Roamer : ordres du FC par clic droit sur la carte, sur `test` et `main` ; serveur `anoikis-live` 2a0ffe3 (`roamMarks`) poussé sur `main` avec l'accord du propriétaire.
 - 12/12/2026 : Roamer : gates à risque (camps connus sur 30 jours, bot quotidien `gatecamps`) ajoutées puis retirées à la demande du propriétaire.
-- 12/12/2026 : Roamer : D-scans des scouts et Thera / Turnur comme dans Traveler, sur `test` et `main` ; serveur `anoikis-live` 1710f82 (`roamDscan`) commité dans un clone temporaire, à pousser avec l'accord du propriétaire.
+- 12/12/2026 : Roamer : D-scans des scouts et Thera / Turnur comme dans Traveler, sur `test` et `main` ; serveur `anoikis-live` 1710f82 (`roamDscan`) poussé sur `main` avec l'accord du propriétaire.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
