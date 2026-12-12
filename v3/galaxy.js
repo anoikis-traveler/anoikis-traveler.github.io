@@ -695,7 +695,7 @@
     ctx.save(); ctx.strokeStyle = 'rgba(120,170,255,.8)'; ctx.lineWidth = 1.2; ctx.beginPath();
     for (const i of near){ if (!VIS[i] || !SF[i]) continue; const r = rad(i) + 3; ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, 6.2832); }
     ctx.stroke(); ctx.restore();
-    J.draw(ctx, { P:(x, y, h) => { const p = proj(x, y, h * VEX); return [p[0], p[1], p[2] > 0]; }, x:X[c], y:Y[c], h:G.h ? G.h[c] : 0, ly, flat:t3() < 0.05,
+    J.draw(ctx, { P:(x, y, h) => { const hc = G.h ? G.h[c] : 0, p = proj(x, y, hc * VEX + (h - hc)); return [p[0], p[1], p[2] > 0]; }, x:X[c], y:Y[c], h:G.h ? G.h[c] : 0, ly, flat:t3() < 0.05,
       pulse:reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 700), lines:['JUMP RANGE ' + ly.toFixed(1) + ' ly', [sh.name, 'JDC ' + J.roman(J.jdc()), near.length + ' cyno systems'].filter(Boolean).join(' · ')] });
   }
   if (window.AtJump) window.AtJump.onChange(() => kick());

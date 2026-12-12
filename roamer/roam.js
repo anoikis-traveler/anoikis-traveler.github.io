@@ -1342,7 +1342,8 @@ function jumpSphere(now){
   for (const i of near){ const p = proj(i); if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue; const r = sysR(i, p) + 3; ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 7); }
   ctx.stroke(); ctx.restore();
   const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  const P = (x, y, h) => { const dx = x - cam.cx, up = (is3d() ? h * VEX : 0) - cam.cy, dz = y - cam.cz, x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp;
+  const hc = G.h[c];   // vraie sphère : seul son centre suit le relief accentué (×VEX) de la carte
+  const P = (x, y, h) => { const dx = x - cam.cx, up = (is3d() ? hc * VEX + (h - hc) : 0) - cam.cy, dz = y - cam.cz, x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp;
     const f = D / Math.max(D * 0.25, D - d * s); return [W / 2 + cam.px + x1 * s * f, H / 2 + cam.py + (z1 * sp - up * cp) * s * f, D - d * s > D * 0.25]; };
   J.draw(ctx, { P, x:G.x[c], y:G.y[c], h:G.h[c], ly, flat:!is3d(), pulse:0.5 + 0.5 * Math.sin(now / 700),
     lines:[tr('Jump range') + ' ' + ly.toFixed(1) + ' ly', [NAMEC[ty], 'JDC ' + J.roman(J.jdc()), near.length + ' ' + tr('cyno systems')].filter(Boolean).join(' · ')] });
