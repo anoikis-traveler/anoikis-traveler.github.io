@@ -61,7 +61,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=76`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=77`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -191,7 +191,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 76 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 77 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -282,14 +282,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Carte : logo « 📡 N » (vaisseaux) à droite du système, `DS_HIT` pour le clic, qui ouvre la fenêtre `#dsW` (`dsShow()`, `dsRender()`) : **seulement les noms des vaisseaux, « × N » s'il y en a plusieurs** (choix du propriétaire) ;
   `roamer/dscan-types.json` (tiré de `appraisal/data/types.json` : `t` type → groupe, `g` groupe → [nom, catégorie], `s` nom de vaisseau en minuscules → type).
 - **Thera / Turnur comme dans Traveler** (12/12/2026, `drawHubs()`) : Thera au point fixe `THERA_AT` (même calcul que `theraAnchor` de `v3/galaxy.js`), Turnur à sa place, losange et nom ; arcs vers chaque entrée k-space, couleur de la sortie (vert / orange / rouge), clignote à moins de 4 h.
-- **Gates à risque** (camps connus, 12/12/2026) : bot `tools/gatecamps/update.py` + `.github/workflows/gatecamps.yml` (chaque jour à 05:17 UTC, commits « Gate camps: data update ») :
-  archives de killmails d'EVE Ref (position de la victime), gate la plus proche à moins de 300 km (`NEAR`) d'après `tools/gatecamps/stargates.json` (positions des gates en km, tirées une fois du SDE JSONL de CCP `mapStargates.jsonl` ;
-  le supprimer pour le refaire), vaisseau d'un joueur tué par 1 à 25 joueurs. Un fichier par jour `tools/gatecamps/days/` (chaque kill : seconde du jour, attaquants, capsule, groupes ; 35 jours gardés, dans git), sortie `roamer/gatecamps.json`.
-  **Un camp = une rafale** (règle du propriétaire, 12/12/2026) : au moins `BURST_N` (10) kills sur la même gate en `BURST_WIN` (20 min), rafales qui se chevauchent = un seul camp (`bursts()`) ; pas un nombre de kills étalés sur des jours.
-  Gates publiées = au moins un camp en 30 jours : kills pendant les camps 30 j / 7 j, nombre de camps 30 j (`d`) et 7 j (`c7`), plus gros camp (`big`), capsules, attaquants moyens, 24 chiffres par heure UTC, groupes et leurs noms ; aucun pilote.
-  On ne modifie pas ces données à la main. Le workflow est retiré du dépôt de test (commit « Test site »).
-  Roamer (`loadSpots()`, `SPOTS`, `SPOT_SYS`, case `cfg.spots` « Known camp spots » dans Threats) : gates de la zone affichée et de la route (`routeSpots()` : gate de départ et d'arrivée de chaque saut) ;
-  trait ambre en tirets vers la gate + triangle (plus vif si `hot` = un camp cette semaine ou 5 en 30 j, pulse à ses heures `spotNow()`), section de la fenêtre Threats, ◬ dans le widget de route, bulle `spotTip()`, heures en heure locale (`spotHours()`).
+- **Gates à risque sur 30 jours retirées** (12/12/2026, choix du propriétaire) : le bot `tools/gatecamps`, son workflow et `roamer/gatecamps.json` ont été supprimés (code dans l'historique, commits 7113172 et 7d1ce88). Ne pas les remettre : seuls les camps en direct (`thrCompute()`) restent.
 - **Ordres du FC sur la carte** (12/12/2026, serveur `anoikis-live` op `roamMarks`) : clic droit sur un système (un clic droit glissé reste un déplacement, `rMoved`) = menu `#cMenu` (`openMenu()`, `menuAct()`) :
   Regroup here, Hold on the gate to (sous-menu des systèmes voisins, `to`), Hold here, Hostiles reported, Avoid, Fight here, Note (60 caractères), Remove / Clear all, destination, centrer.
   FC qui partage : toute la liste envoyée par `roamMarks` (`saveMarks()`), le serveur la garde en mémoire (30 au plus, 3 h) et la renvoie dans `roamGet`, `roamPush` (`marks`) et la réponse de `roamPublish` ;
@@ -484,7 +477,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 12/12/2026 : sphère de portée de saut (galaxie v3 et Roamer, `/jump-range.js`) (3.0.63) sur `test` et `main`.
 - 12/12/2026 : Roamer : entrées de Thera / Turnur (points qui pulsent, fenêtre avec l'entrée la plus proche) sur `test` et `main`.
 - 12/12/2026 : Roamer : ordres du FC par clic droit sur la carte, sur `test` et `main` ; serveur `anoikis-live` 2a0ffe3 (`roamMarks`) poussé sur `main` avec l'accord du propriétaire.
-- 12/12/2026 : Roamer : gates à risque (camps connus sur 30 jours, bot quotidien `gatecamps`) sur `test` et `main`.
+- 12/12/2026 : Roamer : gates à risque (camps connus sur 30 jours, bot quotidien `gatecamps`) ajoutées puis retirées à la demande du propriétaire.
 - 12/12/2026 : Roamer : D-scans des scouts et Thera / Turnur comme dans Traveler, sur `test` et `main` ; serveur `anoikis-live` 1710f82 (`roamDscan`) commité dans un clone temporaire, à pousser avec l'accord du propriétaire.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

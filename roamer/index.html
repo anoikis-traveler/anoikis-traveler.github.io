@@ -237,9 +237,7 @@ html.embed #adBox{display:none}
 #thrW #thr>p{margin:2px 7px 0;font-size:12px}
 #thrW .tr{display:grid;grid-template-columns:14px 1fr auto;gap:5px;align-items:start;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(255,255,255,.05);border-radius:0;padding:3px 7px;font:12px/1.3 var(--body);color:var(--text);cursor:pointer}
 #thrW .tr:hover{background:rgba(255,255,255,.05)} #thrW .tr .ti{color:#ff3b3b} #thrW .tr.maybe .ti{color:#ff9a3b} #thrW .tr.rt{background:rgba(255,59,59,.1)}
-#thrW .tr.sp .ti{color:#d8b25a} #thrW .tr.sp.hot .ti{color:#ffa62b} #thrW .tr.sp.rt{background:rgba(255,166,43,.09)} #thrW .tg.n{color:#ffa62b}
-#tip .spt{margin-top:4px;border-top:1px solid #4a3a20;padding-top:3px;color:#f0d9a8} #tip .spt b{color:#d8b25a} #tip .spt b.hot{color:#ffa62b} #tip .spt .now{color:#ffa62b}
-#route .spr{color:#ffa62b} #legend .spl{color:#ffa62b;margin-right:5px}
+
 #thrW .tr.dr .ti{color:#ff4dd2} #thrW .tr.dr.cyno .ti{color:#d59bff} #thrW .tr.dr.in{background:rgba(255,77,210,.09)}
 #thrW .tg{font:700 10px var(--mono);letter-spacing:.04em;color:#ff6b6b;border:1px solid currentColor;border-radius:3px;padding:0 3px} #thrW .tg.b{color:#7fe0ff} #thrW .dr .tg{color:#d59bff} #thrW .dr .tg.r{color:#ff4dd2}
 #thrW .hw{font:11px var(--mono);color:var(--dim);text-align:right;white-space:nowrap}
@@ -384,10 +382,10 @@ html.embed #adBox{display:none}
     <div id="thrW" class="fw" aria-label="Threats: gate camps and possible droppers">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Threats</b> <span id="tCnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
       <div class="wb">
-        <div class="kr"><label><input type="checkbox" id="cCamp"> <span>Gate camps</span></label><label title="Gates camped in the last 30 days: 10 kills or more within 20 minutes"><input type="checkbox" id="cSpot"> <span>Known camp spots</span></label><label><input type="checkbox" id="cDrop"> <span>Droppers</span></label></div>
+        <div class="kr"><label><input type="checkbox" id="cCamp"> <span>Gate camps</span></label><label><input type="checkbox" id="cDrop"> <span>Droppers</span></label></div>
         <div class="kr"><label title="A short beep when a camp is on the route or a dropper is in jump range"><input type="checkbox" id="cSnd"> <span>🔔 Sound</span></label><label title="A notification from the browser, also when you are in EVE"><input type="checkbox" id="cNotif"> <span>Desktop alert</span></label></div>
         <div id="thr"></div>
-        <details class="note dim"><summary>How it is detected</summary><p>From the zKillboard live kills. Gate camp: 2 kills or more on the same gate within 20 min (1 recent kill by 3 attackers or more: possible camp). Possible dropper: in the last hour, a black ops (8 ly) or a capital (6 to 7 ly) on a kill outside high-sec, within jump range of a fleet system where a cyno can be lit. A camp or a dropper that kills nobody is not seen. Known camp spots: gates where a real camp happened in the last 30 days, at least 10 kills on the same gate within 20 minutes (all the killmails of New Eden, recomputed every day); the dashed amber line points to the gate, brighter for the busiest ones, pulsing at their usual hours.</p></details>
+        <details class="note dim"><summary>How it is detected</summary><p>From the zKillboard live kills. Gate camp: 2 kills or more on the same gate within 20 min (1 recent kill by 3 attackers or more: possible camp). Possible dropper: in the last hour, a black ops (8 ly) or a capital (6 to 7 ly) on a kill outside high-sec, within jump range of a fleet system where a cyno can be lit. A camp or a dropper that kills nobody is not seen.</p></details>
       </div>
     </div>
     <div id="dsW" class="fw" hidden aria-label="D-scan">
@@ -413,15 +411,15 @@ html.embed #adBox{display:none}
     <div id="route" hidden aria-label="Route to the destination"><div class="rh" title="Drag to move"><span class="grip">⠿</span><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
     <div id="legend" class="fw" aria-label="Legend">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Legend</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
-      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><b class="mkl">◎</b>FC order (right-click a system)</span><span><b class="dsl">📡</b>Scout D-scan (click it)</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="spl">◬</b>Known camp spot (30 days)</span><span><b class="drd">☢</b>Possible dropper</span></div>
+      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><b class="mkl">◎</b>FC order (right-click a system)</span><span><b class="dsl">📡</b>Scout D-scan (click it)</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="drd">☢</b>Possible dropper</span></div>
     </div>
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=76"></script>
+<script src="/v3/i18n.js?v=77"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=3"></script>
-<script src="roam.js?v=61"></script>
+<script src="roam.js?v=62"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=3" data-app="roamer"></script>
 </body>
