@@ -139,6 +139,20 @@ details p{margin:6px 0}
 .fw.min .wb{display:none!important}
 #colW{left:10px}
 #fleetW{right:10px;width:250px}
+#cMenu{position:absolute;z-index:70;min-width:200px;max-width:260px;max-height:80%;overflow:auto;background:rgba(14,20,36,.97);border:1px solid #3a4d75;border-radius:8px;padding:4px 0;box-shadow:0 6px 22px rgba(0,0,0,.55);font-size:12.5px}
+#cMenu .mh{padding:3px 10px 4px;border-bottom:1px solid var(--line);color:var(--text)} #cMenu .mc{padding:3px 10px;font-size:12px}
+#cMenu .ml{padding:4px 10px 1px;font:700 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#cMenu button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:4px 10px;font:12.5px var(--body);color:var(--text);cursor:pointer}
+#cMenu button:hover{background:rgba(255,255,255,.07)} #cMenu button>b{width:16px;text-align:center}
+#cMenu .sep{border-top:1px solid var(--line);margin:3px 0}
+#cMenu .mn{display:flex;gap:4px;padding:3px 10px} #cMenu .mn input{flex:1;min-width:0;padding:3px 6px;font-size:12.5px} #cMenu .mn button{width:auto;padding:3px 10px;border-radius:4px}
+#fleetW #marks:empty{display:none} #fleetW #marks{border-bottom:1px solid var(--line);max-height:24vh;overflow:auto}
+#fleetW .mt{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:4px 7px 1px}
+#fleetW .mk{display:grid;grid-template-columns:16px 1fr auto auto;gap:5px;align-items:center;padding:3px 7px;border-left:3px solid var(--mc);cursor:pointer;font-size:12px;color:var(--text)}
+#fleetW .mk:hover{background:rgba(255,255,255,.05)} #fleetW .mk.new{background:color-mix(in srgb,var(--mc) 12%,transparent)}
+#fleetW .mk .mi{color:var(--mc);text-align:center} #fleetW .mk .kn>span:first-child{color:var(--mc);font-weight:600}
+#fleetW .ma{font:11px var(--mono);color:var(--dim);white-space:nowrap} #fleetW .mx{border:0;background:none;color:var(--dim);padding:0 3px;cursor:pointer} #fleetW .mx:hover{color:#ff8a8a}
+#legend .mkl{color:#45e38a;margin-right:5px}
 #fleetW #cnt{color:var(--accent)}
 #killW{left:10px;width:270px}
 #pilotW{left:10px;width:290px} #viewW{left:10px;width:270px} #dCard{right:10px;width:280px}
@@ -271,6 +285,7 @@ html.embed #adBox{display:none}
     <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl">Advertisement</span><div class="ad-in"></div></aside>
     <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a column on the left, or free them again">⊣ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
+    <div id="cMenu" hidden role="menu" aria-label="Orders on this system"></div>
     <div id="pilotW" class="fw" aria-label="Character">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Pilot</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
       <div class="wb">
@@ -338,7 +353,7 @@ html.embed #adBox{display:none}
     </div>
     <div id="fleetW" class="fw" aria-label="Fleet">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Fleet</b> <span id="cnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
-      <div class="wb"><div id="list"></div></div>
+      <div class="wb"><div id="marks"></div><div id="list"></div></div>
     </div>
     <div id="killW" class="fw" aria-label="Live kills">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Kills</b> <span id="kCnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
@@ -383,15 +398,15 @@ html.embed #adBox{display:none}
     <div id="route" hidden aria-label="Route to the destination"><div class="rh" title="Drag to move"><span class="grip">⠿</span><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
     <div id="legend" class="fw" aria-label="Legend">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Legend</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
-      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="drd">☢</b>Possible dropper</span></div>
+      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><b class="mkl">◎</b>FC order (right-click a system)</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="drd">☢</b>Possible dropper</span></div>
     </div>
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=71"></script>
+<script src="/v3/i18n.js?v=72"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=3"></script>
-<script src="roam.js?v=56"></script>
+<script src="roam.js?v=57"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=3" data-app="roamer"></script>
 </body>

@@ -61,7 +61,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=71`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=72`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -191,7 +191,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 71 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 72 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -277,6 +277,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   capacité de chaque soute = production × 1460 h, à refaire si CCP change les skyhooks). Règle du jeu : moitié soute protégée, moitié soute volable, un pillage prend toute la soute volable.
   **Seule l'estimation basse est affichée** (« Low estimate », choix du propriétaire) = moitié de la production × 72 h (vidée à la fenêtre précédente) ; `hookLoot()` calcule aussi le haut (soute pleine), non affiché ; prix = meilleur ordre d'achat de Jita (Fuzzwork, `roam.hookPx`, 1 h), sinon prix moyen ESI. Magmatic gas 0,01 m³, Superionic ice 1,5 m³.
   Clic sur une ligne : centre la carte et met « Suivre la fleet » en pause. Routes avec connexion (`/corporations/{id}/structures/skyhooks`, rôle Station_Manager : réactifs, état, timers) pas utilisées.
+- **Ordres du FC sur la carte** (12/12/2026, serveur `anoikis-live` op `roamMarks`) : clic droit sur un système (un clic droit glissé reste un déplacement, `rMoved`) = menu `#cMenu` (`openMenu()`, `menuAct()`) :
+  Regroup here, Hold on the gate to (sous-menu des systèmes voisins, `to`), Hold here, Hostiles reported, Avoid, Fight here, Note (60 caractères), Remove / Clear all, destination, centrer.
+  FC qui partage : toute la liste envoyée par `roamMarks` (`saveMarks()`), le serveur la garde en mémoire (30 au plus, 3 h) et la renvoie dans `roamGet`, `roamPush` (`marks`) et la réponse de `roamPublish` ;
+  membre (mode `shared`) : lecture seule, nouvel ordre = toast + bip (🔔 Son) + notification du bureau si cochée et page cachée (`setMarks()`). Sans fleet partagée (perso seul, `?sample`) : repères personnels dans `roam.marks`.
+  Dessin : étiquette au-dessus du système (`MARK_K` : icône, couleur, texte traduit par `I18N.t`), anneau qui pulse 2 min, flèche en tirets vers la gate ; liste « FC orders » `#marks` en haut de la fenêtre Fleet ; bulle.
 - **Entrées de Thera et Turnur** (12/12/2026) : EVE-Scout public (`api.eve-scout.com/v2/public/signatures`, `loadTT()`, relu toutes les 5 min, `TT`), trous de ver dont `out_system_id` = Thera (31000005) ou Turnur (30002086).
   Carte : point qui pulse sur chaque système d'entrée, **jaune `#ffe14d` = Thera, bleu `#4d94ff` = Turnur** (`TT_HUBS`), pastille TH / TU en bas à gauche du système dans la zone, point cerclé de blanc sur le fond ; bulle `ttTip()` ; légende.
   Fenêtre `#ttW` « Thera / Turnur » (pile de droite après Threats, ancrable, `roam.ttW`, case `cfg.tt`) : pour chacun, gros chiffre = sauts par les portes depuis MON perso jusqu'à l'entrée la plus proche
@@ -465,5 +470,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Serveur `anoikis-live` cf20bb3 (scouts) poussé sur `main` le même jour, déploiement non vérifié.
 - 12/12/2026 : sphère de portée de saut (galaxie v3 et Roamer, `/jump-range.js`) (3.0.63) sur `test` et `main`.
 - 12/12/2026 : Roamer : entrées de Thera / Turnur (points qui pulsent, fenêtre avec l'entrée la plus proche) sur `test` et `main`.
+- 12/12/2026 : Roamer : ordres du FC par clic droit sur la carte, sur `test` et `main` ; serveur `anoikis-live` 2a0ffe3 (`roamMarks`) commité dans un clone temporaire, à pousser avec l'accord du propriétaire.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
