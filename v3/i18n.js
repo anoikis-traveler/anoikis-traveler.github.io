@@ -931,6 +931,34 @@ const RX = [
   R(/^Destination cleared for (.+)$/, 'Destination effacée pour $1', 'Ziel gelöscht für $1', 'Destino borrado para $1');
   R(/^Not sent to the scouts: (.+)$/, 'Pas envoyée aux scouts : $1', 'Nicht an die Scouts gesendet: $1', 'No enviado a los exploradores: $1');
   R(/^Scouts not saved: (.+)$/, 'Scouts non enregistrés : $1', 'Scouts nicht gespeichert: $1', 'Exploradores no guardados: $1');
+  // Anoikis Roamer: threats, gate camps and possible droppers (12/12/2026)
+  X('Threats', 'Menaces', 'Bedrohungen', 'Amenazas'); X('Gate camps', 'Camps de gate', 'Gate-Camps', 'Campeos de puerta'); X('Droppers', 'Droppers', 'Dropper', 'Droppers');
+  X('🔔 Sound', '🔔 Son', '🔔 Ton', '🔔 Sonido'); X('Desktop alert', 'Alerte bureau', 'Desktop-Hinweis', 'Aviso de escritorio');
+  X('A short beep when a camp is on the route or a dropper is in jump range', 'Un bip court quand un camp est sur la route ou qu\'un dropper est à portée de saut', 'Ein kurzer Piepton, wenn ein Camp auf der Route liegt oder ein Dropper in Sprungreichweite ist', 'Un pitido corto cuando hay un campeo en la ruta o un dropper a distancia de salto');
+  X('A notification from the browser, also when you are in EVE', 'Une notification du navigateur, même quand tu es dans EVE', 'Eine Browser-Benachrichtigung, auch wenn du in EVE bist', 'Una notificación del navegador, también cuando estás en EVE');
+  X('How it is detected', 'Comment c\'est détecté', 'Wie es erkannt wird', 'Cómo se detecta');
+  X('From the zKillboard live kills. Gate camp: 2 kills or more on the same gate within 20 min (1 recent kill by 3 attackers or more: possible camp). Possible dropper: in the last hour, a black ops (8 ly) or a capital (6 to 7 ly) on a kill outside high-sec, within jump range of a fleet system where a cyno can be lit. A camp or a dropper that kills nobody is not seen.',
+    'D\'après les kills en direct de zKillboard. Camp de gate : au moins 2 kills sur la même porte en 20 min (1 kill récent par 3 attaquants ou plus : camp possible). Dropper possible : dans l\'heure, un black ops (8 al) ou un capital (6 à 7 al) sur un kill hors high-sec, à portée de saut d\'un système de la fleet où un cyno peut s\'ouvrir. Un camp ou un dropper qui ne tue personne n\'est pas vu.',
+    'Aus den Live-Kills von zKillboard. Gate-Camp: 2 Kills oder mehr am selben Gate innerhalb von 20 Min. (1 neuer Kill durch 3 oder mehr Angreifer: mögliches Camp). Möglicher Dropper: in der letzten Stunde ein Black Ops (8 Lj) oder ein Capital (6 bis 7 Lj) auf einem Kill außerhalb von Highsec, in Sprungreichweite eines Flottensystems, in dem ein Cyno gezündet werden kann. Ein Camp oder Dropper, der niemanden tötet, wird nicht gesehen.',
+    'Según los kills en directo de zKillboard. Campeo de puerta: 2 kills o más en la misma puerta en 20 min (1 kill reciente con 3 atacantes o más: posible campeo). Posible dropper: en la última hora, un black ops (8 al) o un capital (6 a 7 al) en un kill fuera de high-sec, a distancia de salto de un sistema de la flota donde se puede abrir un cyno. Un campeo o un dropper que no mata a nadie no se ve.');
+  X('Possible droppers', 'Droppers possibles', 'Mögliche Dropper', 'Posibles droppers'); X('Possible dropper', 'Dropper possible', 'Möglicher Dropper', 'Posible dropper');
+  X('On the route', 'Sur la route', 'Auf der Route', 'En la ruta'); X('Gate camp', 'Camp de gate', 'Gate-Camp', 'Campeo de puerta'); X('Possible camp', 'Camp possible', 'Mögliches Camp', 'Posible campeo');
+  X('1 ship', '1 vaisseau', '1 Schiff', '1 nave'); X('1 pod', '1 capsule', '1 Kapsel', '1 cápsula');
+  R(/^(\d+) ships$/, '$1 vaisseaux', '$1 Schiffe', '$1 naves'); R(/^(\d+) pods$/, '$1 capsules', '$1 Kapseln', '$1 cápsulas');
+  R(/^(\d+) attackers$/, '$1 attaquants', '$1 Angreifer', '$1 atacantes'); R(/^(\d+) kills$/, '$1 kills', '$1 Kills', '$1 kills');
+  X('Bubbles likely', 'Bulles probables', 'Bubbles wahrscheinlich', 'Burbujas probables');
+  X('No gate camp seen near the fleet.', 'Aucun camp de gate vu près de la fleet.', 'Kein Gate-Camp in Flottennähe gesehen.', 'Ningún campeo de puerta visto cerca de la flota.');
+  X('The fleet is in high-sec, W-space or Pochven: no cyno can be lit there.', 'La fleet est en high-sec, en W-space ou à Pochven : aucun cyno ne peut s\'y ouvrir.', 'Die Flotte ist in Highsec, W-Space oder Pochven: dort kann kein Cyno gezündet werden.', 'La flota está en high-sec, W-space o Pochven: allí no se puede abrir ningún cyno.');
+  X('Black ops + capitals', 'Black ops + capitaux', 'Black Ops + Capitals', 'Black ops + capitales'); X('Black ops', 'Black ops', 'Black Ops', 'Black ops'); X('Capitals', 'Capitaux', 'Capitals', 'Capitales'); X('Cyno ship', 'Vaisseau à cyno', 'Cyno-Schiff', 'Nave de cyno');
+  X('Last kill:', 'Dernier kill :', 'Letzter Kill:', 'Último kill:'); X('In jump range of the fleet', 'À portée de saut de la fleet', 'In Sprungreichweite der Flotte', 'A distancia de salto de la flota');
+  X('Out of jump range', 'Hors de portée de saut', 'Außer Sprungreichweite', 'Fuera de distancia de salto'); X('range', 'portée', 'Reichweite', 'alcance');
+  X('No black ops or capital seen on a kill within jump range.', 'Aucun black ops ni capital vu sur un kill à portée de saut.', 'Kein Black Ops und kein Capital auf einem Kill in Sprungreichweite gesehen.', 'Ningún black ops ni capital visto en un kill a distancia de salto.');
+  R(/^([\d.]+) ly$/, '$1 al', '$1 Lj', '$1 al');
+  X('Tick a watch above.', 'Coche une surveillance au-dessus.', 'Wähle oben eine Überwachung.', 'Marca una vigilancia arriba.');
+  X('The browser refused notifications for this page.', 'Le navigateur a refusé les notifications pour cette page.', 'Der Browser hat Benachrichtigungen für diese Seite abgelehnt.', 'El navegador rechazó las notificaciones de esta página.');
+  R(/^⚠ Gate camp on the route: (.+)$/, '⚠ Camp de gate sur la route : $1', '⚠ Gate-Camp auf der Route: $1', '⚠ Campeo de puerta en la ruta: $1');
+  R(/^⚠ Gate camp nearby: (.+)$/, '⚠ Camp de gate tout près : $1', '⚠ Gate-Camp in der Nähe: $1', '⚠ Campeo de puerta cerca: $1');
+  R(/^⚠ Possible hot drop: (.+), ([\d.]+) ly from the fleet$/, '⚠ Hot drop possible : $1, à $2 al de la fleet', '⚠ Möglicher Hot Drop: $1, $2 Lj von der Flotte', '⚠ Posible hot drop: $1, a $2 al de la flota');
   // Anoikis Roamer: route widget
   X('Shorter', 'Plus court', 'Kürzer', 'Más corto'); X('Safer', 'Plus sûr', 'Sicherer', 'Más seguro'); X('Fewest jumps', 'Le moins de sauts', 'Die wenigsten Sprünge', 'Los menos saltos');
   X('Stays in high-sec as much as possible, like EVE\'s Safer route', 'Reste en high-sec autant que possible, comme la route « Safer » d\'EVE', 'Bleibt so weit wie möglich im Highsec, wie EVEs „Safer“-Route', 'Se queda en high-sec lo más posible, como la ruta «Safer» de EVE');

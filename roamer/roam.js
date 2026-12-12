@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, destTo:'fleet' }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, destTo:'fleet', camps:true, drops:true, thrSound:true, thrNotif:false }, store.get('roam.cfg', {}));
 if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
 // Don en ISK à Sava Yesh (facultatif, ne donne aucun accès en plus) : petit encadré sous le bouton de l'en-tête
@@ -191,21 +191,30 @@ function lkAdd(j){
   const e = j && j.esi; if (!e || !j.killmail_id || lkSeen.has(j.killmail_id)) return;
   lkSeen.add(j.killmail_id); if (lkSeen.size > 20000) lkSeen.clear();
   const t = Date.parse(e.killmail_time); if (!(Date.now() - t < LK_KEEP)) return;
-  const v = e.victim || {};
-  LK.push({ id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:(j.zkb && j.zkb.totalValue) || 0, npc:!!(j.zkb && j.zkb.npc), seen:performance.now() });
+  const v = e.victim || {}, z = j.zkb || {};
+  // attaquants (pour les camps de gate et les droppers) : paires uniques [vaisseau, alliance ou corporation], 12 au plus
+  const a = [], ak = new Set();
+  for (const x of e.attackers || []){ if (!x.ship_type_id) continue; const g = x.alliance_id || x.corporation_id || 0, key = x.ship_type_id + ':' + g; if (!ak.has(key) && a.length < 12){ ak.add(key); a.push([x.ship_type_id, g]); } }
+  LK.push({ id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:z.totalValue || 0, npc:!!z.npc, loc:z.locationID || 0,
+    n:(e.attackers || []).length, a, pod:v.ship_type_id === 670 || v.ship_type_id === 33328, seen:performance.now() });
   if (LK.length > 6000) LK = LK.filter(k => Date.now() - k.t < LK_KEEP).slice(-6000);
   lkDirty = true; needList = true;
   clearTimeout(lkSaveT); lkSaveT = setTimeout(() => store.set('roam.kills', LK.filter(k => Date.now() - k.t < LK_KEEP).map(k => ({ ...k, seen:0 }))), 3000);
 }
 async function lkSeqNow(){ const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' }); if (!r.ok) throw r; return (await r.json()).sequence | 0; }
+/* page cachée (le joueur est dans EVE) : le navigateur ralentit les minuteurs ; l'horloge du Worker (startTicker) relance alors la lecture,
+   plusieurs kills à la fois, pour que les alertes (camps, droppers) restent à jour */
+let lkBusy = false, lkNext = 0;
+function lkPump(){ if (!lkBusy && Date.now() >= lkNext) lkStep(); }
 async function lkStep(){
+  if (lkBusy) return; lkBusy = true;
   let wait = 30000;
-  if (document.hidden && lkSeq){ setTimeout(lkStep, 5000); return; }
   try{
     if (!lkSeq){ lkLatest = await lkSeqNow(); lkChecked = Date.now(); lkSeq = Math.max(1, lkLatest - 80); wait = 400; }
     else {
-      const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
-      if (r.ok){ lkAdd(await r.json()); lkSeq++; wait = 400; }
+      let r, k = 0;
+      do { r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' }); if (r.ok){ lkAdd(await r.json()); lkSeq++; } } while (r.ok && document.hidden && ++k < 10);
+      if (r.ok) wait = 400;
       else if (r.status === 404){
         if (Date.now() - lkChecked > 120000){ lkLatest = await lkSeqNow(); lkChecked = Date.now(); }
         if (lkLatest - lkSeq > 1500) lkSeq = lkLatest - 80; else if (lkLatest > lkSeq) lkSeq++;
@@ -214,7 +223,8 @@ async function lkStep(){
     }
     lkErr = '';
   }catch(err){ const lim = err && (err.status === 429 || err.status === 403); wait = lim ? 120000 : 30000; lkErr = lim ? 'zKillboard is limiting requests, retrying later…' : 'zKillboard unreachable, retrying…'; }
-  setTimeout(lkStep, wait);
+  lkBusy = false; lkNext = Date.now() + wait;
+  setTimeout(lkPump, wait);
 }
 /* kills récents (moins de cfg.liveMin minutes) dans les systèmes affichés, par système */
 function liveKills(){
@@ -225,6 +235,142 @@ function liveKills(){
 }
 async function killNames(list){ await names([...list.map(k => k.ty), ...list.map(k => k.ch)].filter(Boolean)); }
 const iskTxt = v => v >= 1e9 ? (v / 1e9).toFixed(1) + ' B' : v >= 1e6 ? Math.round(v / 1e6) + ' M' : v >= 1e3 ? Math.round(v / 1e3) + ' k' : String(Math.round(v));
+
+/* ---------- Menaces : camps de gate et droppers potentiels (12/12/2026) ----------
+   D'après les kills zKillboard en direct (LK), lieu exact du kill (zkb.locationID : 50 000 000 à 59 999 999 = une porte) et vaisseaux des attaquants.
+   Camp de gate : au moins 2 kills de joueurs sur la même porte en CAMP_WIN (20 min) = « Gate camp » ; 1 kill de moins de 10 min par 3 attaquants
+   ou plus = « Possible camp ». Interdictor ou HIC parmi les attaquants en null-sec = bulles probables. Porte → système d'arrivée lu chez EVE (/universe/stargates/, roam.sg).
+   Dropper : en DROP_WIN (60 min), un kill hors high-sec, W-space et Pochven où un attaquant vole un black ops (portée 8 al) ou un capital
+   (carrier, dread, FAX 7 al ; super, titan 6 al), groupé par alliance (ou corporation) ; « à portée » si un système de la fleet où l'on peut ouvrir
+   un cyno (ni high-sec, ni W-space, ni Pochven) est à moins de cette portée. Force recon / frégate d'expédition seule (vaisseaux à cyno) : signalée
+   si le kill est dans la zone affichée. Classes des vaisseaux : ship-classes.json (copié de appraisal/data/types.json). */
+const CAMP_WIN = 20 * 60e3, DROP_WIN = 60 * 60e3, DROP_ALERT = 30 * 60e3, THR_REALERT = 30 * 60e3;
+const SC = new Map();                                                     // id du vaisseau → classe (T titan, S super, C carrier, D dread, F FAX, B black ops, R force recon, E expédition, I interdictor, H HIC)
+fetch('ship-classes.json?v=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.c) for (const [c, ids] of Object.entries(j.c)) for (const id of ids) SC.set(id, c); needList = true; }).catch(() => {});
+const DROP_RANGE = { B:8, C:7, D:7, F:7, S:6, T:6 };
+const SG = store.get('roam.sg', {});                                      // porte → système d'arrivée
+let sgAsk = new Set(), thrNames = new Set();
+const isGate = loc => loc >= 50000000 && loc < 60000000;
+const cynoOk = i => i != null && !isWh(i) && regName(i) !== 'Pochven' && secRound(SEC[i]) < 0.5;   // un cyno peut s'y ouvrir
+async function sgLoad(ids){
+  const need = ids.filter(id => !(id in SG) && !sgAsk.has(id)).slice(0, 12); if (!need.length) return;
+  need.forEach(id => sgAsk.add(id));
+  await Promise.all(need.map(async id => { const r = await esi(`/universe/stargates/${id}/`); if (r.data && r.data.destination) SG[id] = r.data.destination.system_id; }));
+  const k = Object.keys(SG); if (k.length > 3000) k.slice(0, 1000).forEach(x => delete SG[x]);
+  store.set('roam.sg', SG); needList = true;
+}
+let CAMPS = [], DROPS = [], CAMP_SYS = new Map(), DROP_SYS = new Map();
+/* systèmes des routes en cours : la destination de la fleet et celles des scouts */
+function routeSys(){
+  const out = new Set(); if (RT.path) RT.path.forEach(i => out.add(i));
+  for (const [sid, d] of scoutDests()){ const p = gatePath(sysOf(sid), d.sys, d.mode); if (p) p.forEach(i => out.add(i)); }
+  return out;
+}
+const topBy = (arr, n) => { const c = new Map(); arr.forEach(x => c.set(x, (c.get(x) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]); };
+function thrCompute(){
+  const now = Date.now(), want = [];
+  // camps de gate
+  const by = new Map();
+  if (cfg.camps) for (const k of LK){ if (k.npc || !isGate(k.loc) || now - k.t >= CAMP_WIN) continue; const i = IDX.get(k.sys); if (i == null) continue; (by.get(k.loc) || by.set(k.loc, []).get(k.loc)).push(k); }
+  const RS = routeSys(), camps = [];
+  for (const [loc, ks] of by){
+    const i = IDX.get(ks[0].sys), last = Math.max(...ks.map(k => k.t)), att = ks.flatMap(k => k.a || []);
+    const lvl = ks.length >= 2 ? 'camp' : (ks[0].n >= 3 && now - ks[0].t < 10 * 60e3 ? 'maybe' : ''); if (!lvl) continue;
+    const to = SG[loc] != null ? IDX.get(SG[loc]) : null, d = HOOK_D.get(i);
+    const c = { loc, i, to, lvl, n:ks.filter(k => !k.pod).length, pods:ks.filter(k => k.pod).length, last, att:Math.max(...ks.map(k => k.n || 0)),
+      grp:topBy(att.map(x => x[1]).filter(Boolean), 1)[0] || 0, types:topBy(att.map(x => x[0]), 4),
+      bub:secRound(SEC[i]) <= 0 && att.some(x => /[IH]/.test(SC.get(x[0]) || '')), route:RS.has(i), d };
+    if (!(c.route || VIS.has(i) || (d != null && d <= 10))) continue;
+    camps.push(c); if (!(loc in SG)) want.push(loc);
+  }
+  camps.sort((a, b) => (b.route - a.route) || ((a.d ?? 99) - (b.d ?? 99)) || (b.last - a.last));
+  CAMPS = camps; CAMP_SYS = new Map(); for (const c of camps) if (!CAMP_SYS.has(c.i)) CAMP_SYS.set(c.i, c);
+  sgLoad(want);
+  // droppers
+  const targets = [...new Set([...M.values()].map(m => m.sys))].filter(cynoOk);
+  const grp = new Map();
+  if (cfg.drops) for (const k of LK){
+    if (k.npc || now - k.t >= DROP_WIN || !k.a) continue; const i = IDX.get(k.sys); if (!cynoOk(i)) continue;
+    for (const [t, g] of k.a){ const c = SC.get(t); if (!c || /[IH]/.test(c)) continue;
+      const key = g || 't' + t, o = grp.get(key) || grp.set(key, { g, kills:new Map(), types:new Set(), cls:new Set() }).get(key);
+      o.kills.set(k.id, k); o.types.add(t); o.cls.add(c); }
+  }
+  const drops = [];
+  for (const o of grp.values()){
+    const ks = [...o.kills.values()], cls = [...o.cls], drop = cls.some(c => DROP_RANGE[c]);
+    const kind = cls.includes('B') && cls.some(c => /[CDFST]/.test(c)) ? 'both' : cls.includes('B') ? 'blops' : drop ? 'caps' : 'cyno';
+    const range = Math.max(0, ...cls.map(c => DROP_RANGE[c] || 0)), last = ks.reduce((a, b) => b.t > a.t ? b : a);
+    let dist = Infinity, near = null;
+    for (const k of ks){ const i = IDX.get(k.sys); for (const tg of targets){ const ly = lyDist(i, tg); if (ly < dist){ dist = ly; near = i; } } }
+    const li = IDX.get(last.sys), inR = drop && dist <= range;
+    if (!drop && !VIS.has(li)) continue;                                   // vaisseau à cyno seul : seulement près de la fleet
+    if (drop && !(dist <= range + 5)) continue;                            // capitaux ou black ops trop loin
+    drops.push({ key:o.g || 't' + [...o.types][0], g:o.g, kind, range, dist, inR, i:li, near, last:last.t, n:ks.length, types:[...o.types].slice(0, 5), sys:[...new Set(ks.map(k => IDX.get(k.sys)))] });
+  }
+  drops.sort((a, b) => (b.inR - a.inR) || ((b.kind !== 'cyno') - (a.kind !== 'cyno')) || (a.dist - b.dist) || (b.last - a.last));
+  DROPS = drops.slice(0, 15); DROP_SYS = new Map(); for (const d of DROPS) for (const i of d.sys) if (!DROP_SYS.has(i)) DROP_SYS.set(i, d);
+  // noms (vaisseaux, alliances / corporations)
+  const ids = [...CAMPS.flatMap(c => [c.grp, ...c.types]), ...DROPS.flatMap(d => [d.g, ...d.types])].filter(x => x && !NAMEC[x] && !thrNames.has(x));
+  if (ids.length){ ids.forEach(x => thrNames.add(x)); names(ids).then(() => { needList = true; }); }
+  thrAlerts();
+}
+/* alertes : un camp sur la route (ou à 3 sauts de moi au plus), un dropper à portée (kill de moins de 30 min) ; une fois par menace et par 30 min */
+const THR_AL = store.get('roam.thrAl', {});
+let audioCtx = null;
+addEventListener('pointerdown', () => { try{ if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); }catch(e){} }, { once:false, passive:true });
+function beep(){
+  if (!audioCtx || !cfg.thrSound) return;
+  try{ const t = audioCtx.currentTime; [880, 660, 880].forEach((f, k) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + k * 0.16); g.gain.exponentialRampToValueAtTime(0.12, t + k * 0.16 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + k * 0.16 + 0.14);
+    o.connect(g).connect(audioCtx.destination); o.start(t + k * 0.16); o.stop(t + k * 0.16 + 0.15); }); }catch(e){}
+}
+function thrAlerts(){
+  const now = Date.now(), out = [];
+  for (const c of CAMPS) if (c.lvl === 'camp' && (c.route || (c.d != null && c.d <= 3))) out.push(['c' + c.loc, (c.route ? 'Gate camp on the route: ' : 'Gate camp nearby: ') + NAMES[c.i] + (c.to != null ? ' → ' + NAMES[c.to] : '')]);
+  for (const d of DROPS) if (d.inR && now - d.last < DROP_ALERT) out.push(['d' + d.key, 'Possible hot drop: ' + (d.g ? nm(d.g) : nm(d.types[0])) + ', ' + d.dist.toFixed(1) + ' ly from the fleet']);
+  let fired = 0;
+  for (const [k, msg] of out){
+    if (now - (THR_AL[k] || 0) < THR_REALERT) continue;
+    THR_AL[k] = now; fired++;
+    if (fired === 1){ toast('⚠ ' + msg, true); beep(); }
+    // notification du bureau : le texte de l'alerte affichée, une fois traduit par la page (i18n.js) ; les suivantes en anglais
+    if (cfg.thrNotif && 'Notification' in window && Notification.permission === 'granted'){ const first = fired === 1;
+      setTimeout(() => { try{ new Notification('Anoikis Roamer', { body:first ? $('#toast').textContent : '⚠ ' + msg, tag:k }); }catch(e){} }, 200); }
+  }
+  if (fired){ for (const k of Object.keys(THR_AL)) if (now - THR_AL[k] > 2 * THR_REALERT) delete THR_AL[k]; store.set('roam.thrAl', THR_AL); }
+}
+const typesTxt = ts => ts.map(t => esc(nm(t))).join(', ');
+function thrList(){
+  const box = $('#thr'); if (!box) return;
+  const now = Date.now(), nc = CAMPS.length, nd = DROPS.filter(d => d.kind !== 'cyno').length;
+  $('#tCnt').textContent = nc || nd ? `(${nc ? '⚠ ' + nc : ''}${nc && nd ? ' · ' : ''}${nd ? '☢ ' + nd : ''})` : '';
+  const sysB = i => `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>`;
+  let h = '';
+  if (cfg.camps){
+    h += '<div class="th">Gate camps</div>' + (CAMPS.length ? CAMPS.map(c => `<button type="button" class="tr ${c.lvl}${c.route ? ' rt' : ''}" data-sys="${c.i}" title="Centre the map on this system"><b class="ti">⚠</b><span class="kn">` +
+      sysB(c.i) + (c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : '') + (c.d != null ? ` <span class="jd">${c.d} j</span>` : '') +
+      (c.route ? ' <span class="tg">On the route</span>' : '') + `<br><span>${c.lvl === 'camp' ? 'Gate camp' : 'Possible camp'}</span> · <span>${c.n === 1 ? '1 ship' : c.n + ' ships'}</span>${c.pods ? ` + <span>${c.pods === 1 ? '1 pod' : c.pods + ' pods'}</span>` : ''} · <span>${c.att} attackers</span>` +
+      (c.bub ? ' · <span class="tg b">Bubbles likely</span>' : '') +
+      `<br><span class="dim" data-noi18n>${c.grp ? esc(nm(c.grp)) + ' · ' : ''}${typesTxt(c.types)}</span></span><span class="hw">${ageTxt(now - c.last)}</span></button>`).join('')
+      : '<p class="dim">No gate camp seen near the fleet.</p>');
+  }
+  if (cfg.drops){
+    const fl = [...M.values()].some(m => cynoOk(m.sys));
+    h += '<div class="th">Possible droppers</div>' + (!fl && M.size ? '<p class="dim">The fleet is in high-sec, W-space or Pochven: no cyno can be lit there.</p>' : '') + (DROPS.length ? DROPS.map(d => `<button type="button" class="tr dr ${d.kind}${d.inR ? ' in' : ''}" data-sys="${d.i}" title="Centre the map on this system"><b class="ti">☢</b><span class="kn">` +
+      `<b data-noi18n>${esc(d.g ? nm(d.g) : nm(d.types[0]))}</b> <span class="tg${d.inR ? ' r' : ''}">${{ both:'Black ops + capitals', blops:'Black ops', caps:'Capitals', cyno:'Cyno ship' }[d.kind]}</span>` +
+      `<br><span>Last kill:</span> ${sysB(d.i)}${d.n > 1 ? ` · <span>${d.n} kills</span>` : ''}` +
+      (d.kind === 'cyno' ? '' : `<br><span class="${d.inR ? 'warn' : 'dim'}">${d.inR ? 'In jump range of the fleet' : 'Out of jump range'}</span> ${isFinite(d.dist) ? `<span>${d.dist.toFixed(1)} ly</span>` : ''} <span class="dim">(<span>range</span> <span>${d.range} ly</span>)</span>`) +
+      `<br><span class="dim" data-noi18n>${typesTxt(d.types)}</span></span><span class="hw">${ageTxt(now - d.last)}</span></button>`).join('')
+      : '<p class="dim">No black ops or capital seen on a kill within jump range.</p>');
+  }
+  box.innerHTML = h || '<p class="dim">Tick a watch above.</p>';
+  if (lkErr) box.insertAdjacentHTML('afterbegin', `<p class="warn">${lkErr}</p>`);
+}
+function thrTip(i){
+  const c = CAMP_SYS.get(i), d = DROP_SYS.get(i); if (!c && !d) return '';
+  return `<div class="tht">` + (c ? `<div><b>⚠</b> <span>${c.lvl === 'camp' ? 'Gate camp' : 'Possible camp'}</span>${c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : ''} · ${ageTxt(Date.now() - c.last)}${c.bub ? ' · <span>Bubbles likely</span>' : ''}</div>` : '') +
+    (d ? `<div><b>☢</b> <span data-noi18n>${esc(d.g ? nm(d.g) : nm(d.types[0]))}</span> · <span>${{ both:'Black ops + capitals', blops:'Black ops', caps:'Capitals', cyno:'Cyno ship' }[d.kind]}</span> · ${ageTxt(Date.now() - d.last)}</div>` : '') + '</div>';
+}
 
 /* ---------- Skyhooks pillables (ESI public /skyhooks/raidable, mai 2026) ----------
    Liste des skyhooks dont la fenêtre de vol (2 h) est ouverte ou va s'ouvrir (~4 h à l'avance) : planète, système, début et fin.
@@ -534,7 +680,7 @@ function routeUI(){
   if (cur != null && (!RT.path || !RT.path.includes(cur))){ const p = gatePath(cur, RD.sys, RD.mode); if (p){ RT.rer = !!RT.path; RT.path = p.slice(); } }
   const path = RT.path, idx = path && cur != null ? path.indexOf(cur) : -1;
   const tag = who && Number(who.charId) === Number(cfg.who) ? 'You' : 'Fleet';
-  const key = [RD.t, RD.mode, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
+  const key = [[...CAMP_SYS.keys()].join(','), RD.t, RD.mode, path ? path.join(',') : '', idx, tag, rtMin, RT.rer].join('|');
   box.hidden = false; box.classList.toggle('min', rtMin);
   if (key === rtKey) return; rtKey = key;
   const nm = i => `<b data-noi18n>${esc(NAMES[i])}</b>`;
@@ -551,13 +697,13 @@ function routeUI(){
   $('#rtMin').textContent = rtMin ? '▴' : '▾'; $('#rtMin').title = rtMin ? 'Unfold' : 'Fold';
   $('#rtList').innerHTML = !path ? '' : path.map((i, k) => (k ? '<span class="ar">›</span>' : '') +
     `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === RD.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
-    (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}</button>`).join('');
+    (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}${CAMP_SYS.has(i) && k >= idx ? ' <b class="cp" title="Gate camp">⚠</b>' : ''}</button>`).join('');
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
   placeLegend();
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
 /* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
-const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
+const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const saveDock = () => store.set('roam.dock', DOCK);
 function layoutDock(){
@@ -588,7 +734,7 @@ function dockAll(){
   for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
   saveDock(); layoutDock(); stackW();
 }
-const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['dCard', 'fleetW'] }];
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['thrW', 'dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
@@ -710,7 +856,7 @@ async function poll(){
    les minuteurs de la page (jusqu'à une fois par minute) ; ceux d'un Worker continuent. Elle relance la lecture de la fleet
    à l'heure et fait partir la destination de la fleet dans le jeu sans attendre que la page soit regardée. */
 function startTicker(){
-  const tick = () => { destTick(); if (polling && Date.now() - pollAt > 30000) polling = false;   // relecture bloquée : on repart
+  const tick = () => { destTick(); if (document.hidden) lkPump(); if (polling && Date.now() - pollAt > 30000) polling = false;   // relecture bloquée : on repart
     if (!polling && Date.now() > nextAt + 300) poll(); };
   try{ const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type:'text/javascript' }))); w.onmessage = tick; }
   catch(e){ setInterval(tick, 1000); }
@@ -881,7 +1027,7 @@ const GRP_MIN = new Set(store.get('roam.grpMin', []));
 const scoutCell = m => canScout() && !m.boss ? `<button type="button" class="sc${isScout(m.id) ? ' on' : ''}" data-sc="${m.id}" title="${isScout(m.id) ? 'Scout: click to remove' : 'Make this pilot a scout'}" aria-pressed="${isScout(m.id)}">🔭</button>`
   : `<span class="sc${isScout(m.id) ? ' on' : ''}"${isScout(m.id) ? ' title="Scout"' : ''}>${isScout(m.id) ? '🔭' : ''}</span>`;
 function list(){
-  needList = false; killList(); hookList(); destUI(); routeUI();
+  needList = false; thrCompute(); killList(); hookList(); thrList(); destUI(); routeUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -1129,6 +1275,26 @@ function frame(now){
       }
       ctx.globalAlpha = 1;
     } }
+  // camps de gate : trait rouge épais sur la liaison vers le système d'arrivée de la porte, ⚠ qui pulse ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
+  { const q = (now % 1600) / 1600;
+    for (const c of CAMPS){
+      const i = c.i, col = c.lvl === 'camp' ? '#ff3b3b' : '#ff9a3b'; let x, y, r;
+      if (P.has(i)){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
+      if (c.to != null){ const t = P.has(c.to) ? P.get(c.to) : BOK[c.to] ? { x:BX[c.to], y:BY[c.to] } : null;
+        if (t){ ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (t.x - x) * 0.38, y + (t.y - y) * 0.38); ctx.stroke(); ctx.lineCap = 'butt'; } }
+      ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.arc(x, y, r + 4 + q * 14, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.font = '700 12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText('⚠', x - r - 9, y - r - 3);
+    }
+    for (const d of DROPS){
+      if (d.kind === 'cyno' && !P.has(d.i)) continue;
+      const col = d.kind === 'cyno' ? '#d59bff' : '#ff4dd2';
+      for (const i of d.sys){ let x, y, r;
+        if (P.has(i)){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
+        if (d.inR){ ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.arc(x, y, r + 5 + q * 18, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+        ctx.font = '700 12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText('☢', x + r + 9, y - r - 3);
+      }
+    }
+    ctx.textAlign = 'center'; }
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
   const prio = i => occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
   const lab = ids.filter(i => cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
@@ -1184,7 +1350,7 @@ function tip(i, x, y){
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
-    liveTip(i) + hookTip(i) +
+    thrTip(i) + liveTip(i) + hookTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
@@ -1273,7 +1439,7 @@ function colWidget(){
 }
 /* ---------- réglages ---------- */
 function wire(){
-  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW');
+  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW');
   floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
   layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
   if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
@@ -1290,9 +1456,17 @@ function wire(){
   $('#hRg').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; cfg.hookAll = b.dataset.h === 'all'; saveCfg(); needList = true; };
   $('#hooks').addEventListener('mouseover', e => { const a = e.target.closest('.hk'); hover = a ? Number(a.dataset.sys) : null; });
   $('#hooks').addEventListener('mouseleave', () => { hover = null; });
-  $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (!b) return; const i = Number(b.dataset.sys);
+  const focusSys = i => {
     if (cfg.follow){ cfg.follow = false; saveCfg(); $('#cFollow').checked = false; toast('Following paused: ◎ Recenter follows the fleet again.'); }   // sinon la carte revient sur la fleet
     galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
+  $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (b) focusSys(Number(b.dataset.sys)); };
+  $('#thr').onclick = e => { const b = e.target.closest('.tr'); if (b) focusSys(Number(b.dataset.sys)); };
+  $('#thr').addEventListener('mouseover', e => { const a = e.target.closest('.tr'); hover = a ? Number(a.dataset.sys) : null; });
+  $('#thr').addEventListener('mouseleave', () => { hover = null; });
+  for (const [id, k] of [['#cCamp', 'camps'], ['#cDrop', 'drops'], ['#cSnd', 'thrSound']]){ const el = $(id); el.checked = !!cfg[k]; el.onchange = () => { cfg[k] = el.checked; saveCfg(); if (k === 'thrSound' && el.checked) beep(); needList = true; }; }
+  { const el = $('#cNotif'); el.checked = !!cfg.thrNotif && 'Notification' in window && Notification.permission === 'granted';
+    el.onchange = async () => { if (el.checked && 'Notification' in window && Notification.permission !== 'granted'){ const p = await Notification.requestPermission(); if (p !== 'granted'){ el.checked = false; toast('The browser refused notifications for this page.', true); } }
+      cfg.thrNotif = el.checked; saveCfg(); }; }
   $('#kills').addEventListener('mouseover', e => { const a = e.target.closest('.lk'); hover = a ? Number(a.dataset.sys) : null; });
   $('#kills').addEventListener('mouseleave', () => { hover = null; });
   const dl = $('#dList'); dl.innerHTML = KSPACE.map(i => NAMES[i]).sort().map(n => `<option value="${esc(n)}">`).join('');

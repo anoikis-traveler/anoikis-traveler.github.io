@@ -234,6 +234,17 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   que la sienne (`sdest` → `SDEST`, `destFollow(me, d, 's')`, `destDone` clé `<id>:s`, son widget de route la suit), les autres membres jamais ; la page du FC les reçoit toutes
   (`sdests` dans la réponse de `roamPublish` et l'envoi `roamSelf` → `SDESTS`, `bossState()`), drapeau turquoise et route depuis chaque scout. Le FC ne la met pas dans son propre jeu.
   Un perso qui n'est plus scout perd sa destination. En `?sample`, tout reste dans la page.
+- **Menaces** (12/12/2026, fenêtre `#thrW` « Threats », pile de droite avant Destination, `roam.thrW`) : d'après les kills zKillboard en direct (`LK`), qui gardent maintenant
+  le lieu exact (`loc` = `zkb.locationID`, 50 000 000 à 59 999 999 = une porte), le nombre d'attaquants (`n`), leurs paires [vaisseau, alliance ou corporation] (`a`, 12 au plus) et `pod`.
+  `thrCompute()` (appelé par `list()`) : **camp de gate** = 2 kills de joueurs ou plus sur la même porte en `CAMP_WIN` (20 min) ; 1 kill de moins de 10 min par 3 attaquants ou plus = camp possible ;
+  interdictor / HIC en null-sec = bulles probables ; système d'arrivée de la porte lu chez EVE (`/universe/stargates/`, cache `roam.sg`) ; montré si sur la route (`routeSys()` : destination de la fleet
+  et des scouts), dans la zone affichée ou à 10 sauts de moi au plus ; trait rouge sur la carte et ⚠ dans le widget de route.
+  **Dropper possible** = en `DROP_WIN` (60 min), black ops (8 al) ou capital (carrier / dread / FAX 7 al, super / titan 6 al) sur un kill hors high-sec, W-space et Pochven,
+  groupé par alliance (ou corporation), « à portée » si un système de la fleet où un cyno peut s'ouvrir (`cynoOk()`) est à cette distance (`lyDist()`) ; force recon / frégate d'expédition seule
+  = « Cyno ship », seulement dans la zone affichée. Classes des vaisseaux : `roamer/ship-classes.json` (tiré de `appraisal/data/types.json`, groupes 30, 659, 547, 485, 4594, 1538, 898, 833, 1283, 541, 894).
+  Alertes (`thrAlerts()`) : camp sur la route ou à 3 sauts de moi, dropper à portée avec un kill de moins de 30 min ; toast + bip (`cfg.thrSound`, Web Audio débloqué au premier clic)
+  + notification du bureau si cochée (`cfg.thrNotif`, permission du navigateur) ; une fois par menace et par 30 min (`roam.thrAl`).
+  Les kills sont lus **aussi page cachée** (le joueur est dans EVE) : l'horloge du Worker appelle `lkPump()`, jusqu'à 10 kills par tour. Un camp qui n'a encore tué personne n'est pas vu.
 - Passages par wormhole (3.0.53, `whNote()`, `roam.wh` = `{fleet, list:[{a, b, t, n}]}`) : un perso de la fleet passe d'un système à un autre sans porte entre eux (`ADJ`),
   sauf deux null-sec à 5 al au plus (jump bridge probable, `lyDist()` : positions des données en 1/100 al) et une capsule en station (mort, jump clone) ; vu il y a moins de 90 s.
   Gardés tant que la fleet ne change pas (`whFleet()` : id de la fleet ESI ou `roamGet` `fleet`), 48 h au plus ; « Effacer traces et WH » les retire.
