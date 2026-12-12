@@ -1023,6 +1023,16 @@ const RX = [
   R(/^Destination cleared for (.+)$/, 'Destination effacée pour $1', 'Ziel gelöscht für $1', 'Destino borrado para $1');
   R(/^Not sent to the scouts: (.+)$/, 'Pas envoyée aux scouts : $1', 'Nicht an die Scouts gesendet: $1', 'No enviado a los exploradores: $1');
   R(/^Scouts not saved: (.+)$/, 'Scouts non enregistrés : $1', 'Scouts nicht gespeichert: $1', 'Exploradores no guardados: $1');
+  // Anoikis Roamer: Thera and Turnur entrances (EVE-Scout, 12/12/2026)
+  X('Thera / Turnur', 'Thera / Turnur', 'Thera / Turnur', 'Thera / Turnur'); X('Thera and Turnur entrances', 'Entrées de Thera et Turnur', 'Eingänge nach Thera und Turnur', 'Entradas de Thera y Turnur');
+  X('Entrances on the map', 'Entrées sur la carte', 'Eingänge auf der Karte', 'Entradas en el mapa'); X('Where it comes from', 'D\'où ça vient', 'Woher es kommt', 'De dónde viene');
+  X('Wormholes to Thera and Turnur reported by EVE-Scout, refreshed every 5 min. Jumps by stargates from your character. S / M / L / XL: largest ship that can go through, then the time left.', 'Trous de ver vers Thera et Turnur signalés par EVE-Scout, relus toutes les 5 min. Sauts par les portes depuis ton perso. S / M / L / XL : plus gros vaisseau qui peut passer, puis le temps restant.', 'Wurmlöcher nach Thera und Turnur laut EVE-Scout, alle 5 Min. neu gelesen. Sprünge über Stargates von deinem Charakter aus. S / M / L / XL: größtes Schiff, das durchpasst, dann die Restzeit.', 'Agujeros de gusano hacia Thera y Turnur publicados por EVE-Scout, releídos cada 5 min. Saltos por puertas desde tu personaje. S / M / L / XL: la nave más grande que puede pasar, luego el tiempo restante.');
+  X('Reading EVE-Scout…', 'Lecture d\'EVE-Scout…', 'EVE-Scout wird gelesen…', 'Leyendo EVE-Scout…'); X('EVE-Scout did not answer, retrying in 5 min.', 'EVE-Scout n\'a pas répondu, nouvel essai dans 5 min.', 'EVE-Scout hat nicht geantwortet, neuer Versuch in 5 Min.', 'EVE-Scout no ha respondido, nuevo intento en 5 min.');
+  X('jump', 'saut', 'Sprung', 'salto'); X('Nearest entrance', 'Entrée la plus proche', 'Nächster Eingang', 'Entrada más cercana'); X('No entrance right now.', 'Aucune entrée pour l\'instant.', 'Gerade kein Eingang.', 'Ninguna entrada ahora mismo.');
+  X('Turnur itself, by gates:', 'Turnur même, par les portes :', 'Turnur selbst, über Gates:', 'Turnur en sí, por puertas:');
+  X('other entrance', 'autre entrée', 'weiterer Eingang', 'otra entrada'); X('other entrances', 'autres entrées', 'weitere Eingänge', 'otras entradas');
+  X('Log in (or choose a character) to count the jumps.', 'Connecte-toi (ou choisis un perso) pour compter les sauts.', 'Melde dich an (oder wähle einen Charakter), um die Sprünge zu zählen.', 'Conéctate (o elige un personaje) para contar los saltos.');
+  X('Thera entrance', 'Entrée de Thera', 'Eingang nach Thera', 'Entrada a Thera'); X('Turnur entrance', 'Entrée de Turnur', 'Eingang nach Turnur', 'Entrada a Turnur');
   // Anoikis Roamer: threats, gate camps and possible droppers (12/12/2026)
   X('Threats', 'Menaces', 'Bedrohungen', 'Amenazas'); X('Gate camps', 'Camps de gate', 'Gate-Camps', 'Campeos de puerta'); X('Droppers', 'Droppers', 'Dropper', 'Droppers');
   X('🔔 Sound', '🔔 Son', '🔔 Ton', '🔔 Sonido'); X('Desktop alert', 'Alerte bureau', 'Desktop-Hinweis', 'Aviso de escritorio');

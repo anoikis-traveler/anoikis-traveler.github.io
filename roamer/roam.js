@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, destTo:'fleet', camps:true, drops:true, thrSound:true, thrNotif:false }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, tt:true, destTo:'fleet', camps:true, drops:true, thrSound:true, thrNotif:false }, store.get('roam.cfg', {}));
 if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
 // Don en ISK à Sava Yesh (facultatif, ne donne aucun accès en plus) : petit encadré sous le bouton de l'en-tête
@@ -438,6 +438,36 @@ function hookLoot(h){
 const m3Txt = v => v >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en-US');
 const lootTxt = L => !L ? '' : L.px ? `${iskTxt(L.isk[0])} ISK` : `${m3Txt(L.lo)} u`;   // seulement l'estimation basse (choix du propriétaire, 12/12/2026)
 
+/* ---------- Entrées de Thera et Turnur (EVE-Scout, public, 12/12/2026) ----------
+   api.eve-scout.com/v2/public/signatures, relu toutes les 5 min : chaque trou de ver de Thera (31000005) ou de Turnur (30002086) et son système de sortie.
+   Sur la carte : point qui pulse, jaune = Thera, bleu = Turnur (pastille TH / TU à côté du système, petit point sur le fond de New Eden).
+   Fenêtre « Thera / Turnur » : l'entrée la plus proche de chacun, en sauts par les portes depuis MON perso (TT_D, sans limite), puis les autres. */
+const TT_HUBS = [{ id:31000005, key:'th', name:'Thera', tag:'TH', col:'#ffe14d' }, { id:30002086, key:'tu', name:'Turnur', tag:'TU', col:'#4d94ff' }];
+const TT_SIZE = { small:'S', medium:'M', large:'L', xlarge:'XL', capital:'XL' };
+let TT = [], ttAt = 0, ttErr = '', TT_D = new Map(), ttFrom = null;
+async function loadTT(force){
+  if (!force && Date.now() - ttAt < 300000) return; ttAt = Date.now();
+  try{
+    const r = await fetch('https://api.eve-scout.com/v2/public/signatures', { signal:tmo(15000) }); if (!r.ok) throw r;
+    const j = await r.json();
+    TT = (Array.isArray(j) ? j : []).filter(c => c && (c.signature_type || 'wormhole') === 'wormhole' && TT_HUBS.some(h => h.id === Number(c.out_system_id)) && c.in_system_id)
+      .map(c => ({ hub:TT_HUBS.find(h => h.id === Number(c.out_system_id)), sys:Number(c.in_system_id), i:IDX.get(Number(c.in_system_id)), name:c.in_system_name || '?',
+        size:TT_SIZE[String(c.max_ship_size || '').toLowerCase()] || '?', exp:Date.parse(c.expires_at) || null, outSig:c.out_signature || '', inSig:c.in_signature || '' }))
+      .filter(c => c.i != null);
+    ttErr = '';
+  }catch(e){ ttErr = 'EVE-Scout did not answer, retrying in 5 min.'; }
+  needList = true;
+}
+const ttLive = () => { const now = Date.now(); return cfg.tt ? TT.filter(c => !c.exp || c.exp > now) : []; };
+function ttBy(){ const by = new Map(); for (const c of ttLive()) (by.get(c.i) || by.set(c.i, []).get(c.i)).push(c); return by; }
+/* sauts par les portes depuis un système, sans limite (recalculé seulement si le départ change) */
+function ttDist(from){
+  if (from === ttFrom) return; ttFrom = from; TT_D = new Map(); if (from == null) return;
+  TT_D.set(from, 0); let fr = [from];
+  for (let d = 1; fr.length; d++){ const nx = []; for (const a of fr) for (const b of ADJ[a]) if (!TT_D.has(b)){ TT_D.set(b, d); nx.push(b); } fr = nx; }
+}
+const ttLeft = c => c.exp ? hmTxt(c.exp - Date.now()) : '?';
+
 /* ---------- Partage par le serveur de la carte (anoikis-live) ----------
    Le boss envoie son jeton (roamPublish) : le serveur lit lui-même la fleet sur ESI et la garde 60 s.
    Un membre de cette fleet la relit (roamGet), même sans la permission fleet : seulement sur cette page, aucun accès à la carte. */
@@ -704,7 +734,7 @@ function routeUI(){
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
 /* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
-const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
+const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const saveDock = () => store.set('roam.dock', DOCK);
 function layoutDock(){
@@ -735,7 +765,7 @@ function dockAll(){
   for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
   saveDock(); layoutDock(); stackW();
 }
-const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['thrW', 'dCard', 'fleetW'] }];
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['thrW', 'ttW', 'dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
@@ -993,6 +1023,7 @@ function render(){
   // skyhooks : sauts depuis MON perso (sinon comme ci-dessus)
   const mine = (M.get(Number(cfg.who)) || {}).sys ?? ref;
   HOOK_D = mine == null ? new Map() : mine === ref ? FROM_BOSS : ball([mine], 60);
+  ttDist(mine ?? null);
   routeUI();
   const key = [...VIS.keys()].sort((a, b) => a - b).join(',');
   if (key !== lastKey){ lastKey = key; if (cfg.follow && !galaxyView) fit(false); }
@@ -1028,7 +1059,7 @@ const GRP_MIN = new Set(store.get('roam.grpMin', []));
 const scoutCell = m => canScout() && !m.boss ? `<button type="button" class="sc${isScout(m.id) ? ' on' : ''}" data-sc="${m.id}" title="${isScout(m.id) ? 'Scout: click to remove' : 'Make this pilot a scout'}" aria-pressed="${isScout(m.id)}">🔭</button>`
   : `<span class="sc${isScout(m.id) ? ' on' : ''}"${isScout(m.id) ? ' title="Scout"' : ''}>${isScout(m.id) ? '🔭' : ''}</span>`;
 function list(){
-  needList = false; thrCompute(); killList(); hookList(); thrList(); destUI(); routeUI();
+  needList = false; thrCompute(); killList(); hookList(); ttList(); thrList(); destUI(); routeUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -1079,6 +1110,32 @@ function hookList(){
     const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h), L = hookLoot(h);
     return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}"><span>Low estimate:</span> <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
     : `<p class="dim">${HOOKS.length ? (cfg.hookAll ? 'No raidable skyhook right now.' : 'No raidable skyhook in the systems shown.') : 'Reading EVE…'}</p>`);
+}
+/* fenêtre Thera / Turnur : pour chacun, l'entrée la plus proche (gros chiffre = sauts par les portes depuis moi), puis les autres (dépliables, roam.ttOpen) */
+const TT_OPEN = new Set(store.get('roam.ttOpen', []));
+function ttList(){
+  const box = $('#tt'); if (!box) return;
+  const live = ttLive(), jd = c => TT_D.get(c.i);
+  $('#ttCnt').textContent = cfg.tt && TT.length ? `(${live.length})` : '';
+  if (!cfg.tt){ box.innerHTML = ''; return; }
+  const row = (c, best) => `<button type="button" class="te${best ? ' best' : ''}" data-sys="${c.i}" title="Centre the map on this system"><span class="tj">${jd(c) != null ? jd(c) + ' j' : '—'}</span>` +
+    `<span class="kn"><b data-noi18n>${esc(NAMES[c.i])}</b> <span class="sec ${secClass(c.i)}">${secTxt(c.i)}</span> <span class="dim" data-noi18n>${esc(regName(c.i))}</span></span>` +
+    `<span class="tz" data-noi18n title="${esc(c.inSig + ' → ' + c.outSig)}">${c.size} · ${ttLeft(c)}</span></button>`;
+  box.innerHTML = (ttErr ? `<p class="warn">${ttErr}</p>` : '') + (!TT.length && !ttErr ? '<p class="dim">Reading EVE-Scout…</p>' : '') + (!TT.length ? '' : TT_HUBS.map(h => {
+    const es = live.filter(c => c.hub === h).sort((a, b) => (jd(a) ?? 1e9) - (jd(b) ?? 1e9)), best = es[0], d = best ? jd(best) : null, open = TT_OPEN.has(h.key);
+    const gate = h.key === 'tu' ? TT_D.get(IDX.get(h.id)) : null;
+    return `<div class="tb ${h.key}" style="--tc:${h.col}"><div class="tt"><i></i><b data-noi18n>${h.name}</b><span class="grow"></span>` +
+      (d != null ? `<span class="tn">${d}</span> <span class="tu">${d === 1 ? 'jump' : 'jumps'}</span>` : '<span class="tn">—</span>') + '</div>' +
+      (best ? `<div class="tl">Nearest entrance</div>` + row(best, true) : '<p class="dim">No entrance right now.</p>') +
+      (gate != null ? `<div class="tg2"><span>Turnur itself, by gates:</span> <b>${gate} j</b></div>` : '') +
+      (es.length > 1 ? `<button type="button" class="tmore" data-tt="${h.key}">${open ? '▾' : '▸'} <span data-noi18n>${es.length - 1}</span> <span>${es.length === 2 ? 'other entrance' : 'other entrances'}</span></button>` +
+        (open ? es.slice(1).map(c => row(c)).join('') : '') : '') + '</div>';
+  }).join('')) + (TT.length && !TT_D.size ? '<p class="dim">Log in (or choose a character) to count the jumps.</p>' : '');
+}
+/* bulle d'un système : ses trous de ver vers Thera / Turnur */
+function ttTip(i){
+  const cs = ttBy().get(i); if (!cs) return '';
+  return `<div class="ttt">${cs.map(c => `<div><b style="color:${c.hub.col}">●</b> <span>${c.hub.key === 'th' ? 'Thera entrance' : 'Turnur entrance'}</span> · <span data-noi18n>${c.size} · ${ttLeft(c)} · ${esc(c.inSig)} → ${esc(c.outSig)}</span></div>`).join('')}</div>`;
 }
 function whoList(){
   const cs = chars(), sel = $('#who');
@@ -1279,6 +1336,23 @@ function frame(now){
       }
       ctx.globalAlpha = 1;
     } }
+  // entrées de Thera (jaune) et Turnur (bleu) : point qui pulse sur le système + pastille TH / TU en bas à gauche ; hors zone : point qui pulse sur le fond
+  { const beat = 0.5 + 0.5 * Math.sin(now / 300);
+    for (const [i, cs] of ttBy()){
+      const hubs = TT_HUBS.filter(h => cs.some(c => c.hub === h)); let x, y, r, inZ = P.has(i);
+      if (inZ){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
+      hubs.forEach((h, k) => {
+        const R = (inZ ? r + 4 : 4) + k * 4 + beat * (inZ ? 5 : 3);
+        ctx.globalAlpha = 0.25 + 0.3 * beat; ctx.fillStyle = h.col; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+        ctx.globalAlpha = 0.6 + 0.4 * beat; ctx.strokeStyle = h.col; ctx.lineWidth = inZ ? 2 : 1.4; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
+        if (!inZ){ ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke(); }
+      });
+      ctx.globalAlpha = 1;
+      if (inZ){ ctx.font = '700 9px "IBM Plex Mono",monospace'; ctx.textAlign = 'center';
+        hubs.forEach((h, k) => { const w = 18, bx = x - r - 6 - w - k * (w + 3), by = y + r + 2;
+          ctx.fillStyle = h.col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, 12, 3); else ctx.rect(bx, by, w, 12); ctx.fill();
+          ctx.fillStyle = '#0a0e1a'; ctx.fillText(h.tag, bx + w / 2, by + 9); }); }
+    } }
   // camps de gate : trait rouge épais sur la liaison vers le système d'arrivée de la porte, ⚠ qui pulse ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
   { const q = (now % 1600) / 1600;
     for (const c of CAMPS){
@@ -1372,7 +1446,7 @@ function tip(i, x, y){
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
-    thrTip(i) + liveTip(i) + hookTip(i) +
+    thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
@@ -1461,7 +1535,7 @@ function colWidget(){
 }
 /* ---------- réglages ---------- */
 function wire(){
-  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW');
+  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW'); floatW($('#ttW'), 'roam.ttW');
   floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
   layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
   if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
@@ -1483,6 +1557,12 @@ function wire(){
     if (cfg.follow){ cfg.follow = false; saveCfg(); $('#cFollow').checked = false; toast('Following paused: ◎ Recenter follows the fleet again.'); }   // sinon la carte revient sur la fleet
     galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
   $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (b) focusSys(Number(b.dataset.sys)); };
+  { const ct = $('#cTT'); ct.checked = !!cfg.tt; ct.onchange = () => { cfg.tt = ct.checked; saveCfg(); if (cfg.tt) loadTT(); needList = true; }; }
+  $('#tt').onclick = e => {
+    const m = e.target.closest('.tmore'); if (m){ const k = m.dataset.tt; TT_OPEN.has(k) ? TT_OPEN.delete(k) : TT_OPEN.add(k); store.set('roam.ttOpen', [...TT_OPEN]); needList = true; return; }
+    const b = e.target.closest('.te'); if (b) focusSys(Number(b.dataset.sys)); };
+  $('#tt').addEventListener('mouseover', e => { const a = e.target.closest('.te'); hover = a ? Number(a.dataset.sys) : null; });
+  $('#tt').addEventListener('mouseleave', () => { hover = null; });
   $('#thr').onclick = e => { const b = e.target.closest('.tr'); if (b) focusSys(Number(b.dataset.sys)); };
   $('#thr').addEventListener('mouseover', e => { const a = e.target.closest('.tr'); hover = a ? Number(a.dataset.sys) : null; });
   $('#thr').addEventListener('mouseleave', () => { hover = null; });
@@ -1552,7 +1632,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); setInterval(() => { if (!document.hidden) loadHooks(); }, 60000);
+  galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); loadTT(); setInterval(() => { if (!document.hidden){ loadHooks(); loadTT(); } }, 60000);
   requestAnimationFrame(frame);
 })();
 })();
