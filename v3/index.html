@@ -1175,8 +1175,8 @@ body::after{bottom:var(--ads-clearance,0px)}
       <a class="btn ico discord" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener" title="Join the Anoikis Traveler Discord" aria-label="Join the Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg></a>
       <button id="btnHelp" type="button" class="ico" title="Help" aria-label="Help">?</button>
       <button id="btnAccess" type="button" class="ico lbl" title="Access &amp; admin: who can open your map, map owners" aria-label="Access and admin" hidden>👥<span> Access</span></button>
-      <button id="btnSetup" type="button" class="ico lbl" title="Settings (site lock, database rules)" aria-label="Settings">⚙<span> Settings</span></button>
-      <button id="btnClear" type="button" class="danger">Clear map</button>
+      <button id="btnSetup" type="button" class="ico lbl" title="Settings" aria-label="Settings">⚙<span> Settings</span></button>
+      <button id="btnClear" type="button" class="danger" hidden>Clear map</button>
     </div>
   </div>
 
@@ -1237,7 +1237,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       <span id="followWho" class="dim"></span>
     </div>
     <div class="hud-scan" aria-hidden="true"></div>
-    <div id="lockMsg" hidden><div class="lbox"><h3>🔒 Private map</h3><p id="lockText"></p><div class="row" style="justify-content:center"><button type="button" class="primary" id="lockLogin">EVE login</button><a class="btn" href="?demo">Watch the demo</a><a class="btn" href="../guide/">Guide</a></div><div class="getmap" id="getMapLock"></div></div></div>
+    <div id="lockMsg" hidden><div class="lbox"><h3 id="lockHead">Your shared wormhole map</h3><p id="lockText"></p><div class="row" style="justify-content:center"><button type="button" class="primary" id="lockLogin">EVE login</button><a class="btn" href="?demo">Watch the demo</a><a class="btn" href="../guide/">Guide</a></div><div class="getmap" id="getMapLock"></div></div></div>
     <svg id="map" aria-label="Systems map">
       <g id="vp"><g id="links"></g><g id="nodes"></g><g id="labels"></g></g>
     </svg>
@@ -1503,10 +1503,10 @@ body::after{bottom:var(--ads-clearance,0px)}
         <li>Reload the map with Ctrl+F5: Settings will show 🔒.</li>
       </ol>
     </div>
-    <h3>3. Home and hubs</h3>
+    <h3>Home system</h3>
     <label class="f">Your k-space "home" system (optional)<input id="homeName" placeholder="e.g. Hek"></label>
     <div class="row"><button type="button" class="primary" id="saveSetup">Save</button><button type="button" id="closeSetup">Close</button></div>
-    <p class="note">Your EVE login tokens stay in this browser and are only sent to CCP servers. The Firebase database only receives the map and pilot locations.</p>
+    <p class="note">Your EVE login tokens stay in this browser and are only sent to CCP servers. The map server only receives the map and pilot locations.</p>
   </div>
 </div>
 
@@ -1649,12 +1649,12 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=47"></script>
-<script src="map-sync.js?v=2"></script>
+<script src="map-util.js?v=48"></script>
+<script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=2"></script>
 <script src="map-auth.js?v=1"></script>
 <script src="map-assets.js?v=1"></script>
-<script src="map-request.js?v=1"></script>
+<script src="map-request.js?v=2"></script>
 <script src="map-dest.js?v=3"></script>
 <script src="map-tracking.js?v=6"></script>
 <script src="map-demo.js?v=1"></script>
@@ -1973,7 +1973,7 @@ body::after{bottom:var(--ads-clearance,0px)}
     function updateAvailability() {
       button.disabled = panel.hidden;
       if (name === 'globalChainWidget' || name === 'pilots') button.hidden = panel.hidden;
-      if (name === 'selection') button.title = panel.hidden ? 'Sélectionne un système sur la carte' : '';
+      if (name === 'selection') button.title = panel.hidden ? 'Select a system on the map' : '';
       if (panel.hidden && active === panel) closeWindow();
     }
     updateAvailability();

@@ -59,15 +59,17 @@ function fillGetMap(){
   const b = $('#getMapSide'); if (b){ b.innerHTML = h; b.hidden = !DEMO_ONLY; }
 }
 function renderLock(){
-  fillGetMap();
+  fillGetMap(); syncWipeButtons();
   const box = $('#lockMsg'); if (!box) return;
   const show = locked() && lockState !== 'ok';
   box.hidden = !show; if (!show) return;
-  const owner = SITE_LOCK.ownerName || 'the owner';
+  /* écran d'arrivée : un visiteur doit comprendre qu'il peut entrer, pas qu'il est refusé (pas de nom du propriétaire du site) */
+  $('#lockHead').textContent = lockState === 'noaccess' ? 'No map for this character yet'
+    : lockState === 'pending' ? 'Opening your map…' : 'Your shared wormhole map';
   $('#lockText').innerHTML = lockState === 'noaccess'
-    ? `<b>${esc(tok ? tok.charName : '')}</b> has no access to any map on this site.<br>Ask the owner of the map you want to join (your corporation's map owner, or <b>${esc(owner)}</b>) to add this character in <i>Access</i>, then reload the page.`
+    ? `<b>${esc(tok ? tok.charName : '')}</b> is not on any map yet.<br>If your corporation already has a map, ask its owner to add this character in <i>Access</i>, then reload the page. Otherwise, request your own free map below.`
     : lockState === 'pending' ? 'Checking your access…'
-    : `This map belongs to <b>${esc(owner)}</b>'s group.<br>Log in with EVE if you have been given access.`;
+    : `Log in with EVE to open your map, or the one your corporation or alliance shared with you.<br>Free, no subscription, no limit on characters.`;
   $('#lockLogin').hidden = lockState === 'pending';
   $('#lockLogin').textContent = lockState === 'noaccess' ? 'Log in with another character' : 'EVE login';
 }
@@ -81,7 +83,7 @@ async function loadSiteLock(){
   if (changed){ fb = null; vaultChars().forEach(c => { store.del(CK.fb + c.charId); store.del(CK.slot + c.charId); }); }
   saveCfg();
   if (!tok) map = emptyMap();
-  $('#setupTech').hidden = true; $('#setupTech2').hidden = true; $('#lockNote').hidden = false;
+  $('#setupTech').hidden = true; $('#setupTech2').hidden = true;   // réglages techniques (appli EVE, base) : rien à montrer aux joueurs
 }
 function lockedRules(owner){
   const S = `'${owner}'`, isMO = u => `(${u} === ${S} || root.child('owners').child(${u}).exists())`;
