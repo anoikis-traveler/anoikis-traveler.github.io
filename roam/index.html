@@ -180,7 +180,8 @@ html.embed #adBox{display:none}
 #hookW .hk:hover{background:rgba(255,255,255,.05)} #hookW .hk.on{background:rgba(255,140,60,.08)}
 #hookW .hw{font:11px var(--mono);color:var(--dim);text-align:right;white-space:nowrap} #hookW .hk .hw span:last-child{display:block;color:var(--text)}
 #hookW #hooks>p{margin:2px 7px 0;font-size:12px}
-#hookW .note{font-size:11px;margin:0}
+#hookW .note{font-size:11px;margin:0} #hookW .note summary{cursor:pointer} #hookW .note p{margin:3px 0 0}
+#hookW .lt,#tip .lt{font:11px var(--mono);color:#ffcf8a}
 #legend .hkd{width:8px;height:8px;background:#ff8a3d;transform:rotate(45deg);border-radius:1px;box-shadow:0 0 5px 1px rgba(255,138,61,.6)}
 #killW #kills>p{margin:2px 7px 0;font-size:12px}
 #fleetW .wb{padding:0 0 4px}
@@ -308,7 +309,7 @@ html.embed #adBox{display:none}
       <div class="wb">
         <div class="kr"><label><input type="checkbox" id="cHook"> <span>Raidable skyhooks</span></label><span class="seg" id="hRg"><button type="button" data-h="near" title="Only the systems shown around the fleet">Shown</button><button type="button" data-h="all" title="All of New Eden, nearest first">All</button></span></div>
         <div id="hooks"></div>
-        <p class="note dim">From EVE, refreshed every 5 min: theft window open (◆ filled) or opening soon (◆ hollow), 2 h each. Owner: the alliance holding the system.</p>
+        <details class="note dim"><summary>About these numbers</summary><p>From EVE, refreshed every 5 min: theft window open (◆ filled) or opening soon (◆ hollow), 2 h each. Owner: the alliance holding the system. ≈ Estimated loot of the surplus bay, at Jita buy price: low = emptied at the last window (3 days of half the output), high = bay full.</p></details>
       </div>
     </div>
     <div id="colW" class="fw" aria-label="System colours">
@@ -327,9 +328,9 @@ html.embed #adBox{display:none}
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=65"></script>
+<script src="/v3/i18n.js?v=66"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=46"></script>
+<script src="roam.js?v=47"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

@@ -239,6 +239,7 @@ const hookKind = h => HOOK_KIND[(PLANETS[h.planet] || [])[1]] || ['', 'Planet', 
 const hookOpen = (h, now) => now >= h.start && now < h.end;
 async function loadHooks(force){
   if (!cfg.hooks || (!force && Date.now() - hookAt < 300000)) return; hookAt = Date.now();
+  await loadHookData();
   try{
     const r = await fetch(HOOK_URL, { signal:tmo(15000) }); if (!r.ok) throw r;
     const j = await r.json();
@@ -267,6 +268,29 @@ const hmTxt = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m < 6
 const hookWhen = (h, now) => hookOpen(h, now) ? `<b class="op">OPEN</b> <span>ends in</span> <span data-noi18n>${hmTxt(h.end - now)}</span>` : `<span>opens in</span> <span data-noi18n>${hmTxt(h.start - now)}</span>`;
 const hookPlanet = h => (PLANETS[h.planet] || [])[0] || 'Planet #' + h.planet;
 const hookOwner = h => { const a = SOV.get(h.sys); return a ? nm(a) : ''; };
+/* Butin estimé (soute volable, « surplus bay ») : production de la planète (SDE planetResources, copie roam/skyhook-planets.json : [0 lave / 1 glace, unités par heure]),
+   capacité de chaque soute = production × 1460 h. La production est partagée moitié soute protégée, moitié soute volable ; un pillage emporte toute la soute volable.
+   Bas = 72 h (fenêtres tous les 3 à 4 jours, soute vidée à la précédente) de la moitié de la production horaire (on ne sait pas si le chiffre du SDE est le total ou par soute) ;
+   haut = soute pleine. Prix : meilleur ordre d'achat de Jita (Fuzzwork), relu toutes les heures, sinon prix moyen d'ESI. */
+let HP = null; const HOOK_PX = store.get('roam.hookPx', null) || { t:0, p:{} };
+const REAGENT = [{ id:81143, vol:0.01 }, { id:81144, vol:1.5 }];
+async function loadHookData(){
+  if (!HP){ try{ const r = await fetch('skyhook-planets.json?v=1'); if (r.ok) HP = await r.json(); }catch(e){} }
+  if (Date.now() - HOOK_PX.t < 3600e3) return;
+  const p = {};
+  try{ const r = await fetch('https://market.fuzzwork.co.uk/aggregates/?region=10000002&types=81143,81144', { signal:tmo(15000) });
+    if (r.ok){ const j = await r.json(); for (const g of REAGENT){ const v = Number(j[g.id] && j[g.id].buy && j[g.id].buy.max); if (v > 0) p[g.id] = v; } } }catch(e){}
+  if (REAGENT.some(g => !p[g.id])){ const r = await esi('/markets/prices/'); for (const x of r.data || []) if (!p[x.type_id] && REAGENT.some(g => g.id === x.type_id) && x.average_price > 0) p[x.type_id] = x.average_price; }
+  if (Object.keys(p).length){ HOOK_PX.t = Date.now(); HOOK_PX.p = p; store.set('roam.hookPx', HOOK_PX); }
+}
+function hookLoot(h){
+  const d = HP && HP.p[h.planet]; if (!d) return null;
+  const g = REAGENT[d[0]], rate = d[1], px = HOOK_PX.p[g.id] || 0;
+  const lo = Math.round(rate * 0.5 * 72), hi = rate * (HP.cap_h || 1460);
+  return { rate, lo, hi, isk:[lo * px, hi * px], m3:[lo * g.vol, hi * g.vol], px };
+}
+const m3Txt = v => v >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en-US');
+const lootTxt = L => !L ? '' : L.px ? `${iskTxt(L.isk[0])} – ${iskTxt(L.isk[1])} ISK` : `${m3Txt(L.lo)} – ${m3Txt(L.hi)} u`;
 
 /* ---------- Partage par le serveur de la carte (anoikis-live) ----------
    Le boss envoie son jeton (roamPublish) : le serveur lit lui-même la fleet sur ESI et la garde 60 s.
@@ -827,6 +851,7 @@ function killList(){
     : '<p class="dim">No kill in the systems shown.</p>');
 }
 /* fenêtre Skyhooks : ouverts d'abord (fin la plus proche), puis à venir ; zone affichée ou tout New Eden, rangés par sauts depuis moi */
+const lootTitle = L => `${L.rate.toLocaleString('en-US')} u/h · ${m3Txt(L.lo)} – ${m3Txt(L.hi)} u · ${m3Txt(L.m3[0])} – ${m3Txt(L.m3[1])} m³ · ${Math.round(L.px).toLocaleString('en-US')} ISK/u (Jita buy)`;
 function hookList(){
   const box = $('#hooks'); if (!box) return;
   const now = Date.now(), all = [...hooksBy().values()].flat();
@@ -837,8 +862,8 @@ function hookList(){
   for (const b of document.querySelectorAll('#hRg button')) b.setAttribute('aria-pressed', String((b.dataset.h === 'all') === !!cfg.hookAll));
   $('#hRg').hidden = !cfg.hooks;
   box.innerHTML = !cfg.hooks ? '' : (hookErr ? `<p class="warn">${hookErr}</p>` : '') + (rows.length ? rows.slice(0, 80).map(h => {
-    const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h);
-    return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
+    const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h), L = hookLoot(h);
+    return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}">≈ <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
     : `<p class="dim">${HOOKS.length ? (cfg.hookAll ? 'No raidable skyhook right now.' : 'No raidable skyhook in the systems shown.') : 'Reading EVE…'}</p>`);
 }
 function whoList(){
@@ -1075,7 +1100,7 @@ function liveTip(i){
 }
 function hookTip(i){
   const hs = (hooksBy().get(i) || []).sort((a, b) => a.start - b.start), now = Date.now(); if (!hs.length) return '';
-  return `<div class="hkt">${hs.map(h => { const k = hookKind(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>`; }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
+  return `<div class="hkt">${hs.map(h => { const k = hookKind(h); const L = hookLoot(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>` + (L ? `<div class="lt"><span>Estimated loot:</span> <span data-noi18n>${lootTxt(L)} · ${m3Txt(L.m3[0])} – ${m3Txt(L.m3[1])} m³ · ${L.rate}/h</span></div>` : ''); }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
 }
 function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
