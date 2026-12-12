@@ -463,7 +463,7 @@ function lvOpen(tok){
     ws.onclose = () => { if (LV.ws === ws){ LV.ws = null; LV.ready = null; } };
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('Live server unreachable'));
       setTimeout(() => { if (ws.readyState !== 1){ try{ ws.close(); }catch(e){} rej(new Error('Live server unreachable')); } }, 8000); });   // connexion qui ne s'ouvre jamais
-    await lvSend({ op:'auth', token:tok.access_token }, ws);
+    await lvSend({ op:'auth', token:tok.access_token, from:'roamer' }, ws);   // from : le serveur compte les connexions de Roamer à part
     return ws;
   })();
   p.catch(() => { if (LV.ready === p) LV.ready = null; });

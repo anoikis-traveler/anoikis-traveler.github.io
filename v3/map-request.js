@@ -9,7 +9,7 @@ function showMapRequest(record){
   requestForm.hidden = status === 'pending' || status === 'approved';
   $('#mapRequestRefresh').hidden = status !== 'pending';
   $('#mapRequestOpenMap').hidden = status !== 'approved';
-  requestStatus.textContent = status === 'pending' ? 'Request sent. Approval is manual and may take a little time depending on the site owner’s availability.'
+  requestStatus.textContent = status === 'pending' ? 'Creating your map…'
     : status === 'approved' ? 'Your map is ready.'
     : status === 'refused' ? 'The previous request was declined. You can submit a new request.'
     : 'Signed in as ' + (fb?.name || tok?.charName || 'your EVE character') + '.';
@@ -50,7 +50,7 @@ function closeMapRequest(){
 function getMapHtml(){
   return `<h4>Want your own map?</h4>
     <p>Request a free map for yourself, your corporation or your alliance.</p>
-    <p class="gm-note">Requests are reviewed by hand. Please allow some time, as real-life commitments can delay approval.</p>
+    <p class="gm-note">Your map is created at once, free.</p>
     <button type="button" class="primary" data-map-request>Request a map</button>`;
 }
 function fillGetMap(){

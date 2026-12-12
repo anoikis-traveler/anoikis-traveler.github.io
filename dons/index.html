@@ -119,6 +119,27 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 .mapi .side{text-align:right;font-size:12px;color:var(--dim)}
 .mapi .side b{display:block;font:700 13px var(--mono);color:var(--ok)}
 .empty{color:var(--dim);font-size:13px;padding:6px 0}
+.tabs.t2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.app{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.app h4{margin:0 0 6px;font:700 13px var(--display);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.app h4 i{width:9px;height:9px;border-radius:2px;background:var(--c)}
+.app .big{font:700 26px var(--mono);color:var(--c);line-height:1.1}
+.app .lbl{font-size:11.5px;color:var(--dim)}
+.app .line{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-top:3px}.app .line b{color:var(--text);font:600 12.5px var(--mono)}
+.stack{display:flex;align-items:flex-end;gap:3px;height:90px;margin:10px 0 2px}
+.stack div{flex:1;display:flex;flex-direction:column-reverse;min-height:2px;border-radius:3px 3px 0 0;overflow:hidden;background:rgba(154,166,189,.18)}
+.stack div i{display:block;width:100%}
+.ring{display:flex;align-items:center;gap:10px}
+.ring svg{width:54px;height:54px;flex:none}
+.who{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.who:first-child{border-top:0}
+.who small{color:var(--dim)}
+.tag2{display:inline-block;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;margin:2px 4px 0 0}
+.tag2.T{background:rgba(242,167,75,.16);color:var(--gold)}.tag2.R{background:rgba(110,200,255,.14);color:#7fd0ff}
+.tag2.back{background:#123222;color:var(--ok)}.tag2.once{background:#3a2e10;color:var(--gold)}.tag2.never{background:#3a1717;color:var(--bad)}.tag2.gst{background:#1b2a4a;color:var(--wh)}
+.mp{padding:10px 0;border-top:1px solid var(--line)}.mp:first-of-type{border-top:0}
+.mp .nm{font-weight:700;font-size:15px}.mp .co{color:var(--dim);font-size:12.5px}
+:root{--tc:#f2a74b;--rc:#6ec8ff}
 [hidden]{display:none!important}
 @media (max-width:380px){.kpis.k4{grid-template-columns:repeat(2,1fr)}.tabs button{font-size:12px}}
 </style>
@@ -158,52 +179,16 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
   <div id="mainView" hidden>
     <div class="status"><span id="status"></span>
       <span class="acts">
-        <button class="ib" id="btnCheck" title="Vérifier maintenant" aria-label="Vérifier maintenant">↻</button>
+        <button class="ib" id="btnCheck" title="Actualiser" aria-label="Actualiser">↻</button>
         <button class="ib" id="btnTest" title="Notification de test" aria-label="Notification de test">🔔</button>
         <button class="ib" id="btnResub" title="Réactiver les notifications sur ce téléphone" aria-label="Réactiver les notifications sur ce téléphone">📲</button>
       </span></div>
-
-    <nav class="tabs" role="tablist" aria-label="Sections">
-      <button role="tab" data-tab="over" aria-selected="true">Aperçu</button>
-      <button role="tab" data-tab="dons" aria-selected="false">Dons</button>
+    <nav class="tabs t2" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="dash" aria-selected="true">Tableau de bord</button>
       <button role="tab" data-tab="maps" aria-selected="false">Cartes</button>
-      <button role="tab" data-tab="demandes" aria-selected="false">Demandes</button>
-      <button role="tab" data-tab="visits" aria-selected="false">Visites</button>
     </nav>
-
-    <section data-panel="over">
-      <div id="overview"></div>
-    </section>
-
-    <section data-panel="dons" hidden>
-      <div class="card">
-        <h3>💰 Total reçu <span class="r" id="totalNote">100 derniers dons</span></h3>
-        <div id="total" style="font:700 30px var(--mono);color:var(--gold)">0 <small style="font-size:14px;color:var(--dim);font-weight:400">ISK</small></div>
-        <div id="donStats"></div>
-      </div>
-      <div class="card" id="donChart"></div>
-      <div class="card" id="donTop"></div>
-      <div class="card">
-        <h3>🧾 Tous les dons</h3>
-        <div id="list"><span class="note">Aucun don reçu pour l'instant.</span></div>
-      </div>
-      <p class="note">CCP met à jour le portefeuille environ une fois par heure : un don peut mettre jusqu'à une heure à apparaître.</p>
-    </section>
-
-    <section data-panel="maps" hidden>
-      <div class="card" id="cartes" hidden></div>
-      <div class="card" id="mapsList" hidden></div>
-    </section>
-
-    <section data-panel="demandes" hidden>
-      <div class="card" id="demandes"></div>
-    </section>
-
-    <section data-panel="visits" hidden>
-      <div class="card" id="visites" hidden></div>
-      <div class="card" id="visitsMore" hidden></div>
-      <div class="card" id="roamStats"><h3>✦ Anoikis Roamer</h3><p class="note">Chargement…</p></div>
-    </section>
+    <section data-panel="dash"><div id="dash"><p class="note">Chargement…</p></div></section>
+    <section data-panel="maps" hidden><div id="maps"><p class="note">Chargement…</p></div></section>
   </div>
   <p class="note bad" id="err"></p>
 </main>
@@ -337,87 +322,44 @@ async function requestApi(body){
   if (!response.ok) throw new Error(result.error || ('Erreur ' + response.status));
   return result;
 }
-async function refreshRequests(){
-  if (!dev) return;
-  try{
-    const response = await requestApi({ action:'list' });
-    webRequests = response.requests;
-    webRequestsError = '';
-  }catch(e){ webRequests = null; webRequestsError = e.message; }
-  renderRequests();
-  if (TAB === 'demandes') prepareRequestPush();
+/* ---------- Tableau de bord (serveur de la carte anoikis-live, action « dash ») ----------
+   Cartes (les demandes sont acceptées automatiquement), visites et persos connectés par appli : Anoikis Traveler (carte et outils) et Anoikis Roamer. */
+let D = store.get('dons.dash', null), dashErr = '', dashAt = 0;
+async function refreshDash(force){
+  if (!dev || (!force && Date.now() - dashAt < 30000)) return;
+  dashAt = Date.now();
+  try{ D = await requestApi({ action:'dash' }); dashErr = ''; store.set('dons.dash', D); }catch(e){ dashErr = e.message; }
 }
 async function refreshList(){
   if (!dev) return;
-  try{ stats = await api('/stats?key=' + encodeURIComponent(dev.appKey)); }catch(e){ stats = null; }
-  try{ subs = await api('/subs?key=' + encodeURIComponent(dev.appKey)); }catch(e){ subs = null; }
-  try{ data = await api('/donations?key=' + encodeURIComponent(dev.appKey)); store.set('dons.cache', { data, stats, subs, at:Date.now() }); }
+  try{ data = await api('/donations?key=' + encodeURIComponent(dev.appKey)); store.set('dons.cache', { data, at:Date.now() }); }
   catch(e){ if (/Unknown device/.test(e.message)){ dev = null; store.set('dons.dev', null); } err(e.message); }
-  await refreshRequests();
+  await refreshDash(true);
 }
-// last figures kept on the phone: the app shows them at once, even offline, then refreshes
-(() => { const c = store.get('dons.cache', null); if (c && dev){ data = c.data; stats = c.stats; subs = c.subs; } })();
+(() => { const c = store.get('dons.cache', null); if (c && dev) data = c.data; })();
 
-/* ---------- Helpers for the figures ---------- */
+/* ---------- Aides ---------- */
 const when = d => new Date(d).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
-const dshort = t => new Date(t).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' });
-const trend = (cur, prev) => { if (!prev && !cur) return '<i class="flat">—</i>'; if (!prev) return '<i class="up">nouveau</i>';
-  const p = Math.round((cur - prev) / prev * 100); return `<i class="${p > 0 ? 'up' : p < 0 ? 'down' : 'flat'}">${p > 0 ? '▲ +' : p < 0 ? '▼ ' : ''}${p} %</i>`; };
-const kpi = (v, label, extra = '') => `<div class="kpi"><b>${v}</b><span>${label}</span>${extra}</div>`;
-// weekly buckets (12 weeks, the current one last)
-function weeks(n, items, at, val){ const now = Date.now(), out = Array.from({ length:n }, () => 0);
-  for (const x of items){ const t = at(x); if (!t) continue; const k = n - 1 - Math.floor((now - t) / WEEK); if (k >= 0 && k < n) out[k] += val(x); } return out; }
-function barsHtml(vals, fmtv, labels){ const max = Math.max(1, ...vals);
-  return `<div class="bars">${vals.map((v, i) => `<div class="${i === vals.length - 1 ? 'now' : ''}${v ? '' : ' zero'}" style="height:${Math.max(2, Math.round(v / max * 100))}%" title="${esc(labels[i])} : ${fmtv(v)}"></div>`).join('')}</div>`; }
-function spark(vals){ const w = 300, h = 70, max = Math.max(1, ...vals), min = Math.min(...vals), sp = max - min || 1;
-  const pts = vals.map((v, i) => [i / (vals.length - 1 || 1) * w, h - 6 - (v - min) / sp * (h - 14)]);
-  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f2a74b" stop-opacity=".45"/><stop offset="1" stop-color="#f2a74b" stop-opacity="0"/></linearGradient></defs>
-    <path d="${d} L${w} ${h} L0 ${h} Z" fill="url(#sg)"/><path d="${d}" fill="none" stroke="#f2a74b" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>`; }
-const weekLabels = n => Array.from({ length:n }, (_, i) => 'sem. du ' + dshort(Date.now() - (n - 1 - i) * WEEK - 6 * DAY));
-
-/* ---------- Donations: figures ---------- */
-function donFigures(){
-  const ds = ((data && data.donations) || []).map(d => ({ ...d, t:Date.parse(d.date) || 0 }));
-  const now = Date.now(), inR = (a, b) => ds.filter(d => d.t > now - a && d.t <= now - b);
-  const sum = l => l.reduce((s, d) => s + (Number(d.amount) || 0), 0);
-  const d7 = inR(7 * DAY, 0), d30 = inR(30 * DAY, 0), p7 = inR(14 * DAY, 7 * DAY), p30 = inR(60 * DAY, 30 * DAY);
-  const donors = new Map(); for (const d of ds){ const k = d.from || 'Pilote'; const o = donors.get(k) || donors.set(k, { name:k, sum:0, n:0, last:0 }).get(k); o.sum += Number(d.amount) || 0; o.n++; o.last = Math.max(o.last, d.t); }
-  const best = ds.reduce((m, d) => (Number(d.amount) || 0) > (m ? Number(m.amount) : 0) ? d : m, null);
-  return { ds, total:sum(ds), s7:sum(d7), s30:sum(d30), sp7:sum(p7), sp30:sum(p30), n30:d30.length, n:ds.length, avg:ds.length ? sum(ds) / ds.length : 0, best,
-    donors:[...donors.values()].sort((a, b) => b.sum - a.sum),
-    first:ds.length ? Math.min(...ds.map(d => d.t)) : 0 };
-}
-/* ---------- Maps: figures ---------- */
-function mapFigures(){
-  const maps = ((subs && subs.maps) || []).slice(), now = (subs && subs.now) || Date.now(), born = m => Number(m.created) || 0;
-  maps.sort((a, b) => born(b) - born(a));
-  const corps = new Set(maps.map(m => m.corp).filter(Boolean));
-  const n7 = maps.filter(m => born(m) > now - 7 * DAY).length, n30 = maps.filter(m => born(m) > now - 30 * DAY).length, p30 = maps.filter(m => born(m) > now - 60 * DAY && born(m) <= now - 30 * DAY).length;
-  const wk = weeks(12, maps, born, () => 1);
-  // total maps at the end of each week (maps without a date count from the start)
-  const old = maps.filter(m => !born(m)).length, cum = Array.from({ length:12 }, (_, i) => old + maps.filter(m => born(m) && born(m) <= now - (11 - i) * WEEK).length);
-  return { maps, now, corps:corps.size, n7, n30, p30, wk, cum };
-}
-/* ---------- Visits: figures ---------- */
 const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit' }).format(d);
 const lastDays = n => Array.from({ length:n }, (_, i) => dayKey(new Date(Date.now() - (n - 1 - i) * DAY)));
-function visitFigures(){
-  if (!stats || !stats.days) return null;
-  const v = k => (stats.days[k] || {}).v || 0, sum = ks => ks.reduce((t, k) => t + v(k), 0);
-  const d30 = lastDays(30), d14 = lastDays(14), d7 = lastDays(7), prev7 = lastDays(14).slice(0, 7), today = d30[29];
-  const langs = {}; let fresh = 0;
-  for (const k of d30){ const d = stats.days[k]; if (!d) continue; fresh += d.n || 0; for (const l in d.l || {}) langs[l] = (langs[l] || 0) + d.l[l]; }
-  const all = Object.keys(stats.days).sort(), best = all.reduce((m, k) => v(k) > (m ? v(m) : -1) ? k : m, null);
-  return { v, d30, d14, today, t:v(today), s7:sum(d7), sp7:sum(prev7), s30:sum(d30), total:stats.total || 0, langs, fresh, best, avg30:sum(d30) / 30, yest:v(d30[28]) };
+const lab = k => k ? `${k.slice(8)}/${k.slice(5, 7)}` : '';
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const APPS = { traveler:{ n:'Traveler', c:'var(--tc)', k:'T' }, roamer:{ n:'Roamer', c:'var(--rc)', k:'R' } };
+function stackHtml(days, get){   // barres empilées Traveler + Roamer
+  const tot = days.map(k => get(k, 'traveler') + get(k, 'roamer')), max = Math.max(1, ...tot);
+  return `<div class="stack">${days.map((k, i) => `<div style="height:${Math.max(2, tot[i] / max * 100)}%" title="${lab(k)} : Traveler ${get(k, 'traveler')} · Roamer ${get(k, 'roamer')}">` +
+    (tot[i] ? ['traveler', 'roamer'].map(a => `<i style="height:${get(k, a) / tot[i] * 100}%;background:${APPS[a].c}"></i>`).join('') : '') + '</div>').join('')}</div>
+    <div class="axis"><span>${lab(days[0])}</span><span>aujourd'hui</span></div>`;
 }
+function ring(p, c){ const r = 22, L = 2 * Math.PI * r;
+  return `<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" fill="none" stroke="rgba(154,166,189,.2)" stroke-width="6"/><circle cx="27" cy="27" r="${r}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${L * p / 100} ${L}" transform="rotate(-90 27 27)"/><text x="27" y="31" text-anchor="middle" font-family="IBM Plex Mono" font-size="12" font-weight="700" fill="#e2e8f3">${p}%</text></svg>`; }
 
-/* ---------- Screen ---------- */
-let TAB = ['over', 'dons', 'maps', 'demandes', 'visits'].includes(location.hash.slice(1)) ? location.hash.slice(1) : store.get('dons.tab', 'over'), MAPQ = '';
-function showTab(t){ TAB = t; store.set('dons.tab', t);
+/* ---------- Écran ---------- */
+let TAB = ['dash', 'maps'].includes(location.hash.slice(1)) ? location.hash.slice(1) : (store.get('dons.tab2', 'dash')), MAPF = 'all', MAPQ = '';
+function showTab(t){ TAB = t; store.set('dons.tab2', t);
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t); }
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'demandes') refreshRequests(); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'maps') prepareRequestPush(); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
 
 function render(){
   const waitingNotif = !!sessionStorage.getItem('dons.refresh');
@@ -427,177 +369,76 @@ function render(){
   $('#androidCard').hidden = !installEvt || standalone;
   if (!pushOK) $('#notifText').textContent = 'Ce navigateur ne gère pas les notifications. Sur iPhone, ouvrez l\'appli depuis l\'écran d\'accueil.';
   $('#mainView').hidden = !dev;
-  if (!dev || !data) return;
-  $('#who').textContent = `Dons en ISK reçus par ${data.name || dev.name}`;
-  const D = donFigures(), M = mapFigures(), V = visitFigures();
-  $('#heroSum').hidden = false;
-  $('#heroSum').innerHTML = `<b>${isk(D.s30)} ISK</b>reçus ces 30 derniers jours`;
-  const ago = data.lastCheck ? Math.round((Date.now() - data.lastCheck) / 60000) : null;
-  $('#status').innerHTML = `${ago == null ? 'Pas encore vérifié' : ago < 1 ? 'Vérifié à l\'instant' : `Vérifié il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`} · <span class="pill${Notification.permission === 'granted' ? '' : ' off'}">${Notification.permission === 'granted' ? 'notifications actives' : 'notifications coupées'}</span>${data.lastError ? `<br><span class="bad">${esc(data.lastError)}</span>` : ''}`;
-  renderRequests();
-  renderOverview(D, M, V); renderDons(D); renderMaps(M, D); renderVisits(V); refreshRoam();
+  if (!dev) return;
+  $('#who').textContent = 'Anoikis Traveler · tableau de bord';
+  const n = D ? D.maps.length : null;
+  $('#heroSum').hidden = n == null;
+  if (n != null) $('#heroSum').innerHTML = `<b>${num(n)} cartes</b>${num(D.maps.filter(m => m.created > Date.now() - 7 * DAY).length)} cette semaine`;
+  const ago = D ? Math.round((Date.now() - (D.now || 0)) / 60000) : null;
+  $('#status').innerHTML = `${ago == null ? 'Chargement…' : ago < 1 ? 'À jour' : `Mis à jour il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`} · <span class="pill${Notification.permission === 'granted' ? '' : ' off'}">${Notification.permission === 'granted' ? 'notifications actives' : 'notifications coupées'}</span>${dashErr ? `<br><span class="bad">${esc(dashErr)}</span>` : ''}${data && data.lastError ? `<br><span class="bad">${esc(data.lastError)}</span>` : ''}`;
+  renderDash(); renderMaps();
   showTab(TAB);
 }
-function renderOverview(D, M, V){
-  const last = D.ds.slice().sort((a, b) => b.t - a.t).slice(0, 3), lastMaps = M.maps.slice(0, 3);
-  $('#overview').innerHTML = `<div class="kpis big">
-      ${kpi(isk(D.s30), 'ISK reçus · 30 j', trend(D.s30, D.sp30))}
-      ${kpi(isk(D.total), `ISK au total · ${D.n} don${D.n > 1 ? 's' : ''}`)}
-      ${kpi(num(M.maps.length), 'cartes au total', `<i class="up">+${M.n7} cette semaine</i>`)}
-      ${V ? kpi(num(V.t), 'visites aujourd\'hui', trend(V.t, V.yest).replace('</i>', ' vs hier</i>')) : ''}
-      ${V ? kpi(num(V.s7), 'visites · 7 j', trend(V.s7, V.sp7)) : ''}
-    </div>
-    <div class="card"><h3>💸 Derniers dons <span class="r">${D.n30} sur 30 j</span></h3>
-      ${last.length ? last.map(donHtml).join('') : '<div class="empty">Aucun don reçu pour l\'instant.</div>'}
-      ${D.n > 3 ? '<div class="row" style="margin-top:6px"><button class="small" data-go="dons">Tous les dons →</button></div>' : ''}</div>
-    <div class="card"><h3>🗺️ Dernières cartes créées <span class="r">${M.n30} sur 30 j</span></h3>
-      ${lastMaps.length ? lastMaps.map(m => `<div class="hist"><span><b style="color:var(--text)">${esc(m.name || m.uid)}</b> <small>${esc(m.corp || '')}</small></span><span>${m.created ? dshort(Number(m.created)) : 'ancienne'}</span></div>`).join('') : '<div class="empty">Aucune carte pour l\'instant.</div>'}
-      ${M.maps.length > 3 ? '<div class="row" style="margin-top:6px"><button class="small" data-go="maps">Toutes les cartes →</button></div>' : ''}</div>`;
-  $('#overview').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { showTab(b.dataset.go); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
+function renderDash(){
+  const box = $('#dash');
+  if (!D){ box.innerHTML = `<p class="note${dashErr ? ' bad' : ''}">${dashErr ? esc(dashErr) : 'Chargement…'}</p>`; return; }
+  const days = lastDays(30), today = days[29], d7 = days.slice(23);
+  const V = {}, C = {}; for (const v of D.visits) V[v.day + v.app] = v; for (const c of D.chars) C[c.day + c.app] = c;
+  const vg = (k, a, f = 'n') => (V[k + a] || {})[f] || 0, cg = (k, a, f = 'n') => (C[k + a] || {})[f] || 0;
+  const sum = (ks, g, a, f) => ks.reduce((t, k) => t + g(k, a, f), 0);
+  const M = D.maps, m7 = M.filter(m => m.created > Date.now() - 7 * DAY).length, m30 = M.filter(m => m.created > Date.now() - 30 * DAY).length;
+  const back = M.filter(m => m.odays >= 2).length, opened = M.filter(m => m.days > 0).length;
+  const appCard = a => { const A = APPS[a], v30 = sum(days, vg, a), r30 = sum(days, vg, a, 'ret'), T = D.totals[a] || {};
+    return `<div class="app" style="--c:${A.c}"><h4><i></i>${A.n}</h4>
+      <div class="big">${num(vg(today, a))}</div><div class="lbl">visites aujourd'hui</div>
+      <div class="line"><span>7 jours</span><b>${num(sum(d7, vg, a))}</b></div><div class="line"><span>30 jours</span><b>${num(v30)}</b></div>
+      <div class="ring" style="margin-top:8px">${ring(pct(r30, v30), A.c)}<span class="lbl">déjà venus<br>(30 jours)</span></div>
+      <div class="line" style="margin-top:8px"><span>Nouveaux connectés auj.</span><b>${num(cg(today, a, 'nw'))}</b></div>
+      <div class="line"><span>Connectés auj.</span><b>${num(cg(today, a))}</b></div>
+      <div class="line"><span>Connectés 30 j</span><b>${num(T.u30 || 0)}</b></div>
+      <div class="line"><span>Persos au total</span><b>${num(T.all || 0)}</b></div></div>`; };
+  const L = D.live || {}, ds = data && data.donations ? data.donations.map(d => ({ ...d, t:Date.parse(d.date) || 0 })) : [];
+  const s30 = ds.filter(d => d.t > Date.now() - 30 * DAY).reduce((t, d) => t + (Number(d.amount) || 0), 0), lastDon = ds.slice().sort((a, b) => b.t - a.t)[0];
+  box.innerHTML = `<div class="kpis k3">${kpi(num(M.length), 'cartes', `<i class="up">+${m7} en 7 j</i>`)}${kpi(pct(back, opened) + ' %', 'cartes où le joueur revient')}${kpi(num(m30), 'cartes · 30 j')}</div>
+    <div class="two" style="margin-top:10px">${appCard('traveler')}${appCard('roamer')}</div>
+    <div class="card"><h3>📊 Visites par jour <span class="r">30 jours</span></h3>${stackHtml(days, vg)}
+      <div class="legend" style="margin-top:6px"><span style="--c:var(--tc)">Traveler</span><span style="--c:var(--rc)">Roamer</span></div></div>
+    <div class="card"><h3>🆕 Nouveaux connectés par jour <span class="r">30 jours</span></h3>${stackHtml(days, (k, a) => cg(k, a, 'nw'))}
+      ${D.newest && D.newest.length ? `<h3 style="margin-top:12px">Derniers nouveaux <span class="r">7 jours</span></h3>` + D.newest.slice(0, 12).map(x => `<div class="who"><span>${esc(x.name || x.uid)} <span class="tag2 ${APPS[x.app].k}">${APPS[x.app].n}</span></span><small>${lab(x.day)}</small></div>`).join('') : ''}</div>
+    <div class="card"><h3>✦ Roamer en direct</h3><div class="kpis k3">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres')}</div></div>
+    <div class="card"><h3>💰 Dons <span class="r">30 jours</span></h3><div style="font:700 22px var(--mono);color:var(--gold)">${isk(s30)} ISK</div>
+      ${lastDon ? `<p class="note" style="margin:4px 0 0">Dernier : <b>${esc(lastDon.from || 'Pilote')}</b> +${isk(Number(lastDon.amount) || 0)} ISK · ${when(lastDon.date)}</p>` : '<p class="note" style="margin:4px 0 0">Aucun don pour l\'instant.</p>'}</div>
+    <p class="note">Une visite = un navigateur par jour et par appli (ce téléphone n'est pas compté). Connecté = un perso qui se connecte avec EVE, une fois par jour. Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
 }
-function donHtml(d){
-  return `<div class="don"><b>${esc(d.from || 'Pilote')}</b><span class="amt">+${isk(Number(d.amount) || 0)}</span>
-    <span class="when">${when(d.date)}</span><span></span>
-    ${d.reason ? `<span class="why">« ${esc(d.reason)} »</span><span></span>` : ''}</div>`;
-}
-function renderDons(D){
-  $('#total').innerHTML = `${isk(D.total)} <small style="font-size:14px;color:var(--dim);font-weight:400">ISK</small>`;
-  $('#totalNote').textContent = D.first ? `depuis le ${dshort(D.first)} · ${D.n} dons` : '100 derniers dons';
-  $('#donStats').innerHTML = `<div class="kpis k3" style="margin-top:8px">${kpi(isk(D.s7), '7 jours', trend(D.s7, D.sp7))}${kpi(isk(D.s30), '30 jours', trend(D.s30, D.sp30))}${kpi(isk(D.avg), 'don moyen')}</div>
-    <div class="kpis k3">${kpi(D.best ? isk(Number(D.best.amount)) : '—', D.best ? `record · ${esc(D.best.from || 'Pilote')}` : 'record')}${kpi(num(D.donors.length), 'donateurs')}${kpi(num(D.n30), 'dons · 30 j')}</div>
-`;
-  const wk = weeks(12, D.ds, d => d.t, d => Number(d.amount) || 0), lb = weekLabels(12);
-  $('#donChart').innerHTML = `<h3>📊 ISK reçus par semaine <span class="r">12 semaines</span></h3>${barsHtml(wk, v => isk(v) + ' ISK', lb)}
-    <div class="axis"><span>${lb[0].replace('sem. du ', '')}</span><span>cette semaine : <b class="gold">${isk(wk[11])} ISK</b></span></div>`;
-  const top = D.donors.slice(0, 6), mx = top.length ? top[0].sum : 1;
-  $('#donTop').innerHTML = `<h3>🏆 Meilleurs donateurs</h3>${top.length ? top.map(o => `<div class="hbar"><span>${esc(o.name)}</span><span class="tr"><i style="width:${Math.max(3, o.sum / mx * 100)}%"></i></span><span class="v">${isk(o.sum)} · ${o.n}×</span></div>`).join('') : '<div class="empty">Personne pour l\'instant.</div>'}`;
-  const list = D.ds.slice().sort((a, b) => b.t - a.t);
-  $('#list').innerHTML = list.length ? list.map(donHtml).join('') : '<span class="note">Aucun don de ce type pour l\'instant.</span>';
-}
-/* ---------- Maps ---------- */
-function renderMaps(M, D){
-  const box = $('#cartes');
-  if (!subs || !subs.maps){ box.hidden = true; $('#mapsList').hidden = true; return; }
-  const lb = weekLabels(12);
-  box.innerHTML = `<h3>🗺️ Cartes</h3>
-    <div class="kpis k4">${kpi(num(M.maps.length), 'au total')}${kpi(num(M.n7), '7 jours')}${kpi(num(M.n30), '30 jours', trend(M.n30, M.p30))}${kpi(num(M.corps), 'corporations')}</div>
-    <h3 style="margin-top:12px">📈 Nombre de cartes <span class="r">12 semaines</span></h3>${spark(M.cum)}
-    <div class="axis"><span>${num(M.cum[0])}</span><span>aujourd'hui : <b class="gold">${num(M.cum[11])}</b></span></div>
-    <h3 style="margin-top:12px">🆕 Créées par semaine</h3>${barsHtml(M.wk, v => v + ' carte(s)', lb)}
-    <div class="axis"><span>${lb[0].replace('sem. du ', '')}</span><span>cette semaine : <b class="gold">${M.wk[11]}</b></span></div>
-    <p class="note" style="margin:10px 0 0">Le site est entièrement gratuit, sans limite de personnages par carte.</p>`;
-  box.hidden = false;
-  const lst = $('#mapsList'), q = MAPQ.toLowerCase(), shown = M.maps.filter(m => !q || `${m.name} ${m.corp} ${m.code} ${m.uid}`.toLowerCase().includes(q));
-  lst.innerHTML = `<h3>📋 Toutes les cartes <span class="r">${shown.length} / ${M.maps.length}</span></h3>
-    <input type="search" id="mapQ" placeholder="Chercher un pilote, une corporation…" value="${esc(MAPQ)}" aria-label="Chercher une carte">
-    ${shown.length ? shown.slice(0, 80).map(m => {
-      return `<div class="mapi"><div><div class="nm">${esc(m.name || m.uid)}</div>
-        <div class="co">${esc(m.corp || 'corporation inconnue')}${m.code ? ' · code ' + esc(m.code) : ''}</div>
-        <div class="co">${m.created ? 'Créée le ' + when(Number(m.created)) : 'Carte ancienne'}</div></div>
-        </div>`; }).join('')
-      + (shown.length > 80 ? `<p class="note">… et ${shown.length - 80} autre(s) : affinez la recherche.</p>` : '')
-      : '<p class="note">Aucune carte ne correspond.</p>'}`;
-  lst.hidden = false;
-  const qi = $('#mapQ'); qi.oninput = () => { MAPQ = qi.value; const pos = qi.selectionStart; renderMaps(M, D); const n = $('#mapQ'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} };
-}
-/* ---------- Guide visits ---------- */
-function renderVisits(V){
-  const box = $('#visites'), more = $('#visitsMore');
-  if (!V){ box.hidden = true; more.hidden = true; return; }
-  const fmt = k => V.v(k) >= 400 ? '400+' : V.v(k), lab = k => `${k.slice(8)}/${k.slice(5, 7)}`;
-  box.innerHTML = `<h3>📈 Visites du guide</h3>
-    <div class="kpis k4">${kpi(fmt(V.today), 'aujourd\'hui')}${kpi(num(V.s7), '7 jours', trend(V.s7, V.sp7))}${kpi(num(V.s30), '30 jours')}${kpi(num(V.total), 'total')}</div>
-    <h3 style="margin-top:12px">📊 30 derniers jours <span class="r">moyenne ${V.avg30.toLocaleString('fr-FR', { maximumFractionDigits:1 })} / jour</span></h3>
-    ${barsHtml(V.d30.map(V.v), v => v + ' visite(s)', V.d30.map(lab))}
-    <div class="axis"><span>${lab(V.d30[0])}</span><span>auj. : <b class="gold">${fmt(V.today)}</b></span></div>
-    <p class="note" style="margin:8px 0 0">Une visite = un navigateur par jour. Ce téléphone n'est pas compté.${V.best ? ` Record : <b>${V.v(V.best)}</b> le ${lab(V.best)}.` : ''}</p>`;
-  box.hidden = false;
-  const L = { en:'Anglais', fr:'Français', de:'Allemand', es:'Espagnol', other:'Autre' }, tot = Object.values(V.langs).reduce((a, b) => a + b, 0);
-  const ls = Object.entries(V.langs).sort((a, b) => b[1] - a[1]);
-  more.innerHTML = `<h3>🌍 Langues <span class="r">30 jours</span></h3>
-    ${tot ? ls.map(([l, n]) => `<div class="hbar"><span>${L[l] || esc(l)}</span><span class="tr"><i style="width:${n / tot * 100}%"></i></span><span class="v">${Math.round(n / tot * 100)} %</span></div>`).join('') : '<div class="empty">Aucune visite pour l\'instant.</div>'}
-    ${V.s30 ? `<h3 style="margin-top:12px">👤 Visiteurs</h3><div class="split"><i style="width:${V.fresh / V.s30 * 100}%;background:var(--ok)"></i><i style="width:${100 - V.fresh / V.s30 * 100}%;background:var(--wh)"></i></div>
-      <div class="legend"><span style="--c:var(--ok)">Nouveaux ${Math.round(V.fresh / V.s30 * 100)} %</span><span style="--c:var(--wh)">Déjà venus ${100 - Math.round(V.fresh / V.s30 * 100)} %</span></div>` : ''}`;
-  more.hidden = false;
-}
-
-/* ---------- Connexions à Anoikis Roamer (serveur de la carte, action roam-stats) ---------- */
-let roamS = null, roamErr = '', roamAt = 0;
-async function refreshRoam(force){
-  if (!dev || (!force && Date.now() - roamAt < 60000)) return renderRoam();
-  roamAt = Date.now();
-  try{ roamS = await requestApi({ action:'roam-stats' }); roamErr = ''; }catch(e){ roamErr = e.message; }
-  renderRoam();
-}
-function renderRoam(){
-  const box = $('#roamStats'); if (!box) return;
-  if (!roamS){ box.innerHTML = `<h3>✦ Anoikis Roamer</h3><p class="note${roamErr ? ' bad' : ''}">${roamErr ? esc(roamErr) : 'Chargement…'}</p>`; return; }
-  const S = roamS, byDay = Object.fromEntries((S.days || []).map(d => [d.day, d]));
-  const days = []; for (let i = 29; i >= 0; i--) days.push(new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Paris' }).format(new Date(Date.now() - i * 864e5)));
-  const g = (k, f) => (byDay[k] || {})[f] || 0, lab = k => `${k.slice(8)}/${k.slice(5, 7)}`, today = days[days.length - 1];
-  const L = S.live || {};
-  box.innerHTML = `<h3>✦ Anoikis Roamer <span class="r">connexions</span></h3>
-    <div class="kpis k4">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres dans ces fleets')}${kpi(num(g(today, 'chars')), 'persos aujourd\'hui')}</div>
-    <div class="kpis k4" style="margin-top:8px">${kpi(num(S.u7 || 0), 'persos 7 jours')}${kpi(num(S.u30 || 0), 'persos 30 jours')}${kpi(num(S.total || 0), 'persos au total')}${kpi(num(days.reduce((n, k) => n + g(k, 'bosses'), 0)), 'partages de fleet 30 j')}</div>
-    <h3 style="margin-top:12px">📊 Persos connectés par jour <span class="r">30 jours</span></h3>
-    ${barsHtml(days.map(k => g(k, 'chars')), v => v + ' perso(s)', days.map(lab))}
-    <div class="axis"><span>${lab(days[0])}</span><span>auj. : <b class="gold">${g(today, 'chars')}</b> dont ${g(today, 'members')} en fleet partagée, ${g(today, 'bosses')} chef(s) de fleet</span></div>
-    <p class="note" style="margin:8px 0 0">Un perso compte une fois par jour (heure de Paris), connecté sur la page Roamer : seul, membre d'une fleet partagée ou chef de fleet qui partage. « Pages ouvertes » = persos vus ces 2 dernières minutes.${S.since ? ' Compté depuis le ' + lab(S.since) + '.' : ''}</p>
-    <button type="button" id="roamRefresh" style="margin-top:8px">Actualiser</button>`;
-  $('#roamRefresh').onclick = () => refreshRoam(true);
-}
-
-/* ---------- Demandes envoyées depuis le site ---------- */
-function renderRequests(){
-  const box = $('#demandes');
-  const pending = (webRequests || []).filter(r => r.status === 'pending');
-  const done = (webRequests || []).filter(r => r.status !== 'pending');
+function renderMaps(){
+  const box = $('#maps');
+  if (!D){ box.innerHTML = `<p class="note">${dashErr ? esc(dashErr) : 'Chargement…'}</p>`; return; }
   const types = { character:'Personnage', corporation:'Corporation', alliance:'Alliance' };
-  const tab = document.querySelector('[data-tab="demandes"]');
-  const pushStatus = !pushOK ? '<p class="note">Pour recevoir les alertes sur iPhone, ouvrez l’appli depuis l’écran d’accueil.</p>'
-    : requestPush?.active ? '<p class="note">Notifications de nouvelles demandes activées sur cet appareil.</p>'
+  const kind = m => m.odays >= 2 ? 'back' : m.days > 0 ? 'once' : 'never';
+  const M = D.maps, cnt = k => M.filter(m => kind(m) === k).length, q = MAPQ.toLowerCase();
+  const shown = M.filter(m => (MAPF === 'all' || kind(m) === MAPF) && (!q || `${m.name} ${m.entity} ${m.title}`.toLowerCase().includes(q)));
+  const pushStatus = !pushOK ? '' : requestPush?.active ? '<p class="note">🔔 Une notification arrive à chaque nouvelle carte, avec le nom du joueur.</p>'
     : Notification.permission === 'denied' ? '<p class="note">Autorisez les notifications dans les réglages du téléphone.</p>'
-    : requestPush ? '<button type="button" class="primary" data-request-push>Activer les notifications de demande</button>'
-    : requestPushError ? '<button type="button" data-request-push>Réessayer les notifications</button>'
-    : '<p class="note">Préparation des notifications…</p>';
-  tab.textContent = pending.length ? 'Demandes (' + pending.length + ')' : 'Demandes';
-  const subject = row => esc(types[row.type]) + ' · ' + esc(row.entityName || ('ID EVE ' + row.subject));
-  box.innerHTML = `<h3>Demandes de carte</h3>${pushStatus}${requestPushError ? '<p class="note bad">' + esc(requestPushError) + '</p>' : ''}${
-    webRequestsError ? '<p class="note bad">' + esc(webRequestsError) + '</p>'
-      : webRequests === null ? '<p class="note">Chargement…</p>'
-      : pending.length ? pending.map(row => `<div class="req">
-        <div class="nm">${esc(row.name || row.character)}</div>
-        <div class="co">${subject(row)} · ${esc(row.character)} · ${when(row.submitted)}</div>
-        ${row.message ? '<p>' + esc(row.message) + '</p>' : ''}
-        <div class="row"><button class="ok" type="button" data-action="approve" data-id="${esc(row.id)}" data-owner="${esc(row.owner)}">Valider</button>
-        <button class="no" type="button" data-action="refuse" data-id="${esc(row.id)}" data-owner="${esc(row.owner)}">Refuser</button></div>
-        </div>`).join('')
-      : '<p class="note">Aucune demande en attente.</p>'
-  }${done.length ? '<h3>Demandes traitées</h3>' + done.map(row => `<div class="hist"><span>${esc(row.name || row.character)} <small>${subject(row)}</small></span><span>${row.status === 'approved' ? 'Validée' : 'Refusée'}</span></div>`).join('') : ''}`;
+    : requestPush ? '<button type="button" class="primary" data-request-push>Me prévenir des nouvelles cartes</button>'
+    : requestPushError ? `<button type="button" data-request-push>Réessayer les notifications</button><p class="note bad">${esc(requestPushError)}</p>` : '';
+  const chip = (k, t) => `<button type="button" data-f="${k}" aria-pressed="${MAPF === k}">${t}</button>`;
+  box.innerHTML = `<div class="card"><h3>🗺️ Historique des cartes <span class="r">${shown.length} / ${M.length}</span></h3>${pushStatus}
+    <p class="note">Les demandes sont acceptées automatiquement. « Revient » = le joueur a rouvert sa carte un autre jour.</p>
+    <div class="chips">${chip('all', 'Toutes')}${chip('back', `Reviennent (${cnt('back')})`)}${chip('once', `Un seul jour (${cnt('once')})`)}${chip('never', `Jamais ouvertes (${cnt('never')})`)}</div>
+    <input type="search" id="mapQ" placeholder="Chercher un joueur, une corporation…" value="${esc(MAPQ)}" aria-label="Chercher une carte">
+    ${shown.length ? shown.slice(0, 150).map(m => { const k = kind(m);
+      return `<div class="mp"><div class="nm">${esc(m.name)}</div>
+        <div class="co">${esc(types[m.type] || 'Carte')}${m.entity && m.entity !== m.name ? ' · ' + esc(m.entity) : ''}${m.title ? ' · « ' + esc(m.title) + ' »' : ''}</div>
+        <div class="co">${m.created ? 'Prise le ' + when(m.created) : 'Carte ancienne'}${m.olast ? ' · joueur vu le ' + lab(m.olast) : ''}${m.last && m.last !== m.olast ? ' · carte utilisée le ' + lab(m.last) : ''}</div>
+        <div><span class="tag2 ${k}">${k === 'back' ? `Revient · ${m.odays} jours` : k === 'once' ? 'Ouverte un seul jour' : 'Jamais ouverte'}</span>${m.days ? `<span class="tag2 gst">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag2 gst">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}</div></div>`; }).join('')
+      + (shown.length > 150 ? `<p class="note">… et ${shown.length - 150} autre(s) : affinez la recherche.</p>` : '')
+      : '<p class="note">Aucune carte ne correspond.</p>'}</div>`;
+  box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { MAPF = b.dataset.f; renderMaps(); });
+  const qi = $('#mapQ'); qi.oninput = () => { MAPQ = qi.value; const pos = qi.selectionStart; renderMaps(); const n = $('#mapQ'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} };
+  const en = box.querySelector('[data-request-push]'); if (en) en.onclick = async () => { en.disabled = true; if (requestPush) await enableRequestPush(); else prepareRequestPush(); };
 }
-$('#demandes').addEventListener('click', async event => {
-  const enable = event.target.closest('[data-request-push]');
-  if (enable){
-    enable.disabled = true;
-    if (requestPush) await enableRequestPush();
-    else prepareRequestPush();
-    return;
-  }
-  const button = event.target.closest('button[data-action]');
-  if (!button || button.disabled) return;
-  const row = button.closest('.req');
-  const label = row.querySelector('.nm').textContent;
-  if (!confirm((button.dataset.action === 'approve' ? 'Valider' : 'Refuser') + ' la demande de « ' + label + ' » ?')) return;
-  for (const control of row.querySelectorAll('button')) control.disabled = true;
-  err('');
-  try{
-    await requestApi({ action:button.dataset.action, id:button.dataset.id, owner:button.dataset.owner });
-    await refreshRequests();
-  }catch(e){
-    err(e.message);
-    for (const control of row.querySelectorAll('button')) control.disabled = false;
-  }
-});
+function renderRequests(){ renderMaps(); }
+const kpi = (v, label, extra = '') => `<div class="kpi"><b>${v}</b><span>${label}</span>${extra}</div>`;
 /* ---------- Install on Android (Chrome's install prompt) ---------- */
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
@@ -610,10 +451,10 @@ $('#btnResub').addEventListener('click', enableNotif);
 $('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
 $('#btnTest').addEventListener('click', async () => { err(''); try{ const r = await api('/test', { appKey:dev.appKey }); if (!r.sent) err('Aucun téléphone abonné : touchez 📲 pour réactiver les notifications.'); }catch(e){ err(e.message); } });
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#demandes'){ showTab('demandes'); refreshRequests(); }
+  if (location.hash === '#maps' || location.hash === '#demandes'){ showTab('maps'); refreshDash(true).then(render); }
 });
 document.addEventListener('visibilitychange', async () => { if (!document.hidden && dev){ await refreshList(); render(); } });
-try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone is not counted in the guide visits
+try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone is not counted in the visits
 (async () => {
   render();   // the figures kept on the phone, at once
   try{ CFG = await (await fetch('config.json', { cache:'no-store' })).json(); }catch(e){}
@@ -621,8 +462,9 @@ try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   await handleCallback();
   await refreshList(); render();
-  if (location.hash === '#demandes'){ showTab('demandes'); prepareRequestPush(); }
-  setInterval(() => { if (!document.hidden && dev) refreshRequests(); }, 45000);
+  if (location.hash === '#demandes' || location.hash === '#maps'){ showTab('maps'); }
+  prepareRequestPush();
+  setInterval(async () => { if (!document.hidden && dev){ await refreshDash(); render(); } }, 60000);
 })();
 </script>
 </body>

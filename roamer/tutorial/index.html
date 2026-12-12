@@ -79,6 +79,6 @@ document.querySelectorAll('.langs button').forEach(b => { b.setAttribute('aria-p
 document.getElementById('donCopy').onclick = () => { const ok = () => { document.getElementById('donOk').hidden = false; };
   (navigator.clipboard ? navigator.clipboard.writeText('Sava Yesh') : Promise.reject()).then(ok, () => {}); };
 </script>
-<script src="/visit.js?v=2" defer></script>
+<script src="/visit.js?v=3" data-app="roamer" defer></script>
 </body>
 </html>

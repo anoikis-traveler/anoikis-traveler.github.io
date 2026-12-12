@@ -298,9 +298,19 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Appli Dons ISK (`dons/`, PWA du propriétaire)
 - Worker `petit-poucet-dons` (`config.json`) : endpoints `/stats`, `/subs`, `/donations`, `/check`, `/test`, `/register`, `/subscribe`, `/vapid`, `/decide`.
   Clé du téléphone : `localStorage` `dons.dev` (ne pas renommer). Onglets Aperçu · Dons · Cartes · Demandes · Visites.
-- Onglet « Demandes » : les demandes de carte envoyées depuis la v3 (« Request a map »), à accepter ou refuser ; notifications via `dons/map-request-push.js`.
-- Visites : beacon `/hit` (`{lang, isNew}`, une fois par navigateur et par jour, clé `at.counted` ; `at.nocount` exclut le téléphone du propriétaire),
-  envoyé par `/visit.js` (accueil, guide, v3, PI planner).
+- **Écran refait le 12/12/2026** : deux onglets, Tableau de bord et Cartes, lus sur le serveur de la carte `anoikis-live` (`/map-requests` action `dash`, clé du téléphone) :
+  nombre de cartes, par appli (Traveler = carte v3 et outils, Roamer) visites du jour / 7 j / 30 j, % de visiteurs déjà venus, persos connectés et **nouveaux connectés**
+  (première connexion EVE), barres empilées sur 30 jours, derniers nouveaux, Roamer en direct, petit résumé des dons (`/donations` du worker Dons).
+  Onglet Cartes = **historique** : chaque carte avec le nom du joueur, son type, la date de prise, « Revient » (le joueur a rouvert sa carte un autre jour, `stats_map_days.owner_visited`),
+  « Ouverte un seul jour », « Jamais ouverte », jours d'utilisation, invités ; filtres et recherche. Cache du dernier tableau : `dons.dash`.
+- **Demandes de carte acceptées automatiquement** (12/12/2026, choix du propriétaire) : `submitMapRequest` du serveur appelle `decideMapRequest` aussitôt (les demandes en attente
+  sont acceptées à la lecture de `list` / `dash`) ; la v3 affiche « Your map is ready » tout de suite. Notification « Nouvelle carte ouverte » avec le nom du joueur :
+  `dons/map-request-push.js` lit l'action `latest` avec la clé gardée dans IndexedDB.
+- Visites : `/visit.js` (`?v=3`) envoie `traveler:1|0` ou `roamer:1|0` (1 = premier passage de ce navigateur) au serveur de la carte (`/visit`, table `stats_visits`),
+  une fois par navigateur, par jour et par appli (clés `at.counted` et `at.counted.roamer`) ; `data-app="roamer"` sur la page Roamer et son tutoriel. `at.nocount` exclut le téléphone du propriétaire.
+  L'ancien `/hit` du worker Dons n'est plus appelé (ses chiffres d'avant le 12/12 restent sur ce worker).
+- Connexions : à chaque `auth` du WebSocket avec l'appli EVE du site, le serveur note le perso du jour (`stats_chars`, `charSeen()`) et sa première venue (`stats_first`) ;
+  Roamer envoie `from:'roamer'`. Les persos connus avant le 12/12 ne comptent pas comme nouveaux.
 - Appli Android (TWA, projet `Desktop\Android studio\DonsISK` sur le PC du propriétaire) : `/.well-known/assetlinks.json` déclare la clé de signature ;
   `_config.yml` (`include: [".well-known"]`) fait publier ce dossier.
 
