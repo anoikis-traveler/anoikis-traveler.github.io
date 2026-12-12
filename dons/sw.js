@@ -1,12 +1,13 @@
 /* Petit Poucet · Dons : service worker (notifications + offline shell) */
-const CACHE = 'dons-v4';   // v4: new screens (tabs, statistics), portrait icon
+const CACHE = 'dons-v5';   // v5: the page is always read fresh (no 10-min HTTP cache), new dashboard
 const SHELL = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icon-192.png?v=4', 'badge-96.png?v=4', '../img/finale-face.jpg', '../img/neweden.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('config.json')) return;
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
+  // the page and its scripts are always read fresh from the server (GitHub Pages keeps them 10 min in the browser cache otherwise); offline: the copy kept here
+  e.respondWith(fetch(e.request, { cache:'no-store' }).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
 });
 self.addEventListener('push', e => {
   let msg = { title:'Nouveau don en ISK', body:'Ouvrez l\'appli pour voir le détail.' };
