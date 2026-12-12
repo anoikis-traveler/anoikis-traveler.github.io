@@ -1033,7 +1033,12 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display:none!important}
 #toolMenu{overflow:auto;min-height:0;padding:5px;scrollbar-width:thin}
 .tool-group{display:grid;gap:3px;margin:0 0 8px}
-.tool-group h2{margin:2px 3px;color:var(--dim);font:600 10px/1.2 var(--body)}
+.tool-group h2{margin:2px 3px;color:var(--dim);font:600 10px/1.2 var(--body);cursor:pointer;user-select:none;display:flex;align-items:center;gap:4px}
+.tool-group h2::after{content:'▾';margin-left:auto;font-size:9px;opacity:.7}
+.tool-group h2:hover,.tool-group h2:focus-visible{color:var(--hud);outline:none}
+.tool-group.folded h2::after{content:'▸'}
+#toolMenu .tool-group.folded > button{display:none}
+.tools-collapsed .tool-group h2::after{content:none}
 #toolMenu button{width:100%;text-align:left;padding:5px 6px;min-height:25px;white-space:normal;overflow-wrap:anywhere;display:block}
 #toolMenu button[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
 #toolMenu button:disabled{opacity:.55}
@@ -1199,29 +1204,28 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" data-window="intel" aria-expanded="false">Intel alarm</button>
 <button type="button" data-window="pilots" aria-expanded="false">Pilots</button>
 <button type="button" data-window="fleet" aria-expanded="false">Fleet</button>
-<button type="button" class="fsbtn" id="btnRoam" data-fs="fsRoam" aria-pressed="false" title="Anoikis Roamer: your fleet live on a 3D map, with the systems a chosen number of jumps around (full screen)">Anoikis Roamer</button>
+<button type="button" class="fsbtn" id="btnRoam" data-fs="fsRoam" aria-pressed="false" title="Your fleet live on a 3D map (full screen)">Anoikis Roamer</button>
 <button type="button" data-window="probers" aria-expanded="false">Top probers</button>
 <button type="button" data-window="residents" aria-expanded="false">WH residents</button>
-<button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" title="WH residents: who lives in a wormhole, and certify residents (full screen)">Residents register</button>
+<button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" hidden>Residents register</button><!-- opened by "Open large view" in the WH residents window and ?open=residents -->
         </div>
         <div class="tool-group" role="group" aria-label="ISK"><h2>ISK</h2>
-<button type="button" data-window="margins" aria-expanded="false" title="Items to buy in one station and sell in another, region by region: margin, gain per jump">Market margins</button>
-<button type="button" class="fsbtn" id="btnBuyRep" data-fs="fsBuyRep" aria-pressed="false" title="Buy to reprocess: items worth more as minerals with your character's skills, where to sell the minerals, compared with the 5 hubs (full screen)">Buy to reprocess</button>
-<button type="button" class="fsbtn" id="btnMaxBuy" data-fs="fsMaxBuy" aria-pressed="false" title="Max buy price: for every item that can be reprocessed (modules, ships, charges, ore), the most to pay per unit to keep your minimum gain once reprocessed and sold in the 5 hubs (full screen)">Max buy price</button>
+<button type="button" data-window="margins" aria-expanded="false" title="Buy in one station, sell in another">Market margins</button>
+<button type="button" class="fsbtn" id="btnBuyRep" data-fs="fsBuyRep" aria-pressed="false" title="Items worth more as minerals (full screen)">Buy to reprocess</button>
+<button type="button" class="fsbtn" id="btnMaxBuy" data-fs="fsMaxBuy" aria-pressed="false" title="The most to pay to reprocess at a profit (full screen)">Max buy price</button>
         </div>
         <div class="tool-group" role="group" aria-label="Tools"><h2>Tools</h2>
 <button type="button" data-window="roll" aria-expanded="false">Roll calculator</button>
 <button type="button" data-window="jp" aria-expanded="false">Jump planner</button>
 <button type="button" data-window="assets" aria-expanded="false">Assets</button>
 <button type="button" data-window="trade" aria-expanded="false">Trade hubs</button>
-<button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Appraisal: paste any item list, get Jita, Amarr, Dodixie, Rens or Hek values (full screen)">Appraisal</button>
-<button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="PI planner: production chains, where to build, your colonies' extractors, setup library (full screen)">PI planner</button>
-<button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail for all your characters (full screen)">EVE mail</button>
+<button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Value of an item list in the 5 hubs (full screen)">Appraisal</button>
+<button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="Planetary production chains (full screen)">PI planner</button>
+<button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail of all your characters (full screen)">EVE mail</button>
 <button type="button" data-window="notes" aria-expanded="false">Notes</button>
         </div>
     </nav>
     <div id="dockSupport" aria-label="Support">
-      <a href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener" title="Discord" aria-label="Discord"><span aria-hidden="true">◈</span><span class="support-label">Discord</span></a>
       <button type="button" data-window="support" aria-expanded="false" title="Help keep it free" aria-label="Help keep it free"><span aria-hidden="true">♥</span><span class="support-label">Help keep it free</span></button>
     </div>
     <div hidden aria-hidden="true"><div id="getMapSide" hidden></div></div>
@@ -1649,7 +1653,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=48"></script>
+<script src="map-util.js?v=49"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=2"></script>
 <script src="map-auth.js?v=1"></script>
@@ -1936,6 +1940,33 @@ body::after{bottom:var(--ads-clearance,0px)}
     setCollapsed(!menu.hidden);
     try { localStorage.setItem(layoutKey, menu.hidden ? '1' : '0'); } catch {}
   });
+
+  /* groupes du dock repliables (clic ou Entrée sur le titre), choix gardé dans anoikis.dockFold */
+  {
+    const FK = 'anoikis.dockFold';
+    let fold = {};
+    try { fold = JSON.parse(localStorage.getItem(FK)) || {}; } catch {}
+    document.querySelectorAll('#toolMenu .tool-group').forEach(group => {
+      const head = group.querySelector('h2'), key = group.getAttribute('aria-label');
+      if (!head || !key) return;
+      head.tabIndex = 0;
+      head.setAttribute('role', 'button');
+      const apply = () => {
+        group.classList.toggle('folded', !!fold[key]);
+        head.setAttribute('aria-expanded', String(!fold[key]));
+        head.title = fold[key] ? 'Show ' + key : 'Hide ' + key;
+      };
+      const flip = () => {
+        fold[key] = !fold[key];
+        if (!fold[key]) delete fold[key];
+        try { localStorage.setItem(FK, JSON.stringify(fold)); } catch {}
+        apply();
+      };
+      head.addEventListener('click', flip);
+      head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); flip(); } });
+      apply();
+    });
+  }
 
   document.querySelectorAll('#toolMenu [data-window], #dockSupport [data-window], #hm-admin [data-window]').forEach(button => {
     const name = button.dataset.window;
