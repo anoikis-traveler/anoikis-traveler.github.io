@@ -466,6 +466,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeSetup(
 /* Passerelle en lecture seule pour la vue galaxie (galaxy.js) */
 window.AnoikisBridge = Object.freeze({
   chain: () => map.nodes, links: () => map.links, me: () => me.current,
+  // vaisseau du perso de l'onglet (sphère de portée de saut de la galaxie, jump-range.js)
+  myShip: () => demoMode ? null : { id:pilot.shipTypeId || 0, name:pilot.shipType || '' },
   saferRoute: saferDestinationRoute,
   publicRouteLinks: () => HUB_IDS.flatMap(id => hubConns(id).map(c => ({ a:id, b:c.sys }))),
   overviewScope: () => overview ? overview.selected || 'all' : null,

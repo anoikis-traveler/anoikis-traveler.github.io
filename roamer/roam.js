@@ -812,7 +812,7 @@ function whIndex(){
 const saveWh = () => store.set('roam.wh', WHX);
 whIndex();
 function whFleet(key){ if (key == null || String(key) === String(WHX.fleet)) return; WHX.fleet = String(key); WHX.list = []; whIndex(); saveWh(); }   // nouvelle fleet : on repart de zéro
-const lyDist = (a, b) => Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b], G.h[a] - G.h[b]) / 100;   // positions des données : 1/100 d'année-lumière
+const lyDist = (a, b) => Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b], G.h[a] - G.h[b]) / 94.607;   // positions des données : 1 unité = 1e14 m (1 al = 94,607 unités)
 function whNote(a, b, x){
   if (a == null || b == null || a === b || ADJ[a].includes(b)) return;                         // une porte : pas un trou
   if (!isWh(a) && !isWh(b) && SEC[a] <= 0 && SEC[b] <= 0 && lyDist(a, b) <= 5) return;          // deux null-sec proches : jump bridge probable
@@ -1226,6 +1226,9 @@ function frame(now){
     for (const i of ends){ const p = pp(i), r = sysR(i, p); ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 7); ctx.stroke(); }
     ctx.setLineDash([]); ctx.lineDashOffset = 0;
   }
+  // portée de saut : MON perso dans un vaisseau à jump drive (capital, JF, Rorqual, black ops) → sphère à l'échelle réelle (hauteur accentuée comme la carte)
+  // et anneau sur chaque système à portée où un cyno peut s'ouvrir (jump-range.js)
+  jumpSphere(now);
   // systèmes, du plus loin au plus près
   const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
   const ids = [...new Set([...vis, ...occ.keys(), ...WHA.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
@@ -1326,6 +1329,23 @@ function frame(now){
   if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
   if (needList || Date.now() - lkListAt > 30000) list();
   if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); legCol(); }
+}
+
+/* sphère de portée de saut autour de MON perso (cfg.who) s'il est dans un vaisseau à jump drive (pas en W-space ni dans la fleet d'exemple) */
+function jumpSphere(now){
+  const J = window.AtJump; if (!J || mode === 'sample') return;
+  const me = M.get(Number(cfg.who)); const ty = Number(me && me.ship); if (!me || me.sys == null || isWh(me.sys) || !(ty > 0)) return;
+  const ly = J.range(ty); if (!ly) return;
+  const c = me.sys, tr = s => window.I18N ? window.I18N.t(s) : s;
+  const near = J.inRange(G, c, ly, cynoOk);
+  ctx.save(); ctx.strokeStyle = 'rgba(120,170,255,.75)'; ctx.lineWidth = 1.2; ctx.beginPath();
+  for (const i of near){ const p = proj(i); if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue; const r = sysR(i, p) + 3; ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 7); }
+  ctx.stroke(); ctx.restore();
+  const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const P = (x, y, h) => { const dx = x - cam.cx, up = (is3d() ? h * VEX : 0) - cam.cy, dz = y - cam.cz, x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp;
+    const f = D / Math.max(D * 0.25, D - d * s); return [W / 2 + cam.px + x1 * s * f, H / 2 + cam.py + (z1 * sp - up * cp) * s * f, D - d * s > D * 0.25]; };
+  J.draw(ctx, { P, x:G.x[c], y:G.y[c], h:G.h[c], ly, flat:!is3d(), pulse:0.5 + 0.5 * Math.sin(now / 700),
+    lines:[tr('Jump range') + ' ' + ly.toFixed(1) + ' ly', [NAMEC[ty], 'JDC ' + J.roman(J.jdc()), near.length + ' ' + tr('cyno systems')].filter(Boolean).join(' · ')] });
 }
 
 /* ---------- souris / doigts ---------- */
@@ -1450,6 +1470,7 @@ function wire(){
   for (const [id, k] of [['#cNames', 'names'], ['#cKills', 'kills'], ['#cTrails', 'trails'], ['#cFollow', 'follow'], ['#cLive', 'live'], ['#cNpc', 'liveNpc'], ['#cShare', 'share']]){
     const c = $(id); c.checked = !!cfg[k]; c.onchange = () => { cfg[k] = c.checked; saveCfg(); if (k === 'follow' && c.checked){ cam.px = cam.py = 0; fit(false); } };
   }
+  const jd = $('#jdc'); if (window.AtJump){ jd.value = String(AtJump.jdc()); jd.onchange = () => AtJump.setJdc(jd.value); } else jd.disabled = true;
   const lm = $('#liveMin'); lm.value = cfg.liveMin;
   lm.onchange = () => { cfg.liveMin = Math.max(1, Math.min(120, Math.round(Number(lm.value) || 15))); lm.value = cfg.liveMin; saveCfg(); needList = true; };
   for (const c of ['#cLive', '#cNpc']) $(c).addEventListener('change', () => { needList = true; });

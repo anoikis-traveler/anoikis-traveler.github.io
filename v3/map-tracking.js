@@ -30,7 +30,7 @@ async function tick(){
       // ESI renvoie parfois le nom du vaisseau sous une forme brute (u'\xb2…') : on l'ignore dans ce cas
       let sn = String(sh.ship_name || '').trim();
       if (/^u['"]|\\x[0-9a-f]{2}/i.test(sn)) sn = '';
-      pilot.ship = sn ? `${sn} (${typeName})` : typeName; pilot.shipType = typeName;
+      pilot.ship = sn ? `${sn} (${typeName})` : typeName; pilot.shipType = typeName; pilot.shipTypeId = Number(sh.ship_type_id) || 0;
     }
     if (character !== tabChar || demoMode) return;
     await arriveAt(loc.solar_system_id);
