@@ -530,6 +530,7 @@ function applyFleet(rows, mine){
 function applyShared(sh, pushed){
   const mine = ownLoc();                                                      // mes persos : leur position directe, plus fraîche que celle relayée par le serveur
   applyMembers(sh.members.map(x => { const v = mine.get(x.id); return v ? { id:x.id, sysId:v.sys, ship:v.ship || x.ship, station:v.station, role:x.role } : { id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role }; }));
+  if (Array.isArray(sh.marks)) setMarks(sh.marks, true);
   lastOk = sh.t || lastOk; DIAG.shared = { t:sh.t || 0, at:Date.now(), push:!!pushed };
   if (pushed){ shOkAt = Date.now(); if (!polling) render(); }   // la destination suit à la relecture suivante (chaque seconde, avec ces données)
 }
@@ -560,6 +561,7 @@ function bossState(r){
   if (!r || mode !== 'fleet') return;
   if (Array.isArray(r.scouts)){ scoutsSrv = true; setScouts(r.scouts); }
   if (r.sdests) setSDests(r.sdests);
+  if (Array.isArray(r.marks)){ marksSrv = true; setMarks(r.marks, false); }
 }
 async function toggleScout(id){
   const n = new Set(SCOUTS); n.has(id) ? n.delete(id) : n.add(id);
@@ -567,6 +569,50 @@ async function toggleScout(id){
   const me = await fresh(tokOf(cfg.who)); if (!me) return;
   try{ const r = await lv(me, 'roamScouts', { ids:[...n] }); setScouts(r.scouts); }
   catch(e){ if (/Unknown operation/.test(e.message)){ scoutsSrv = false; destMsg = 'The map server does not offer scouts yet.'; } else destMsg = 'Scouts not saved: ' + e.message; destBad = true; needList = true; }
+}
+/* ---------- Ordres du FC sur la carte (12/12/2026) ----------
+   Clic droit sur un système : le FC (boss qui partage) y pose un ordre rapide (regroupement, hold sur la gate vers un système, hold, à éviter,
+   hostiles, combat, texte court) ; op serveur roamMarks (toute la liste à chaque fois), reçue par chaque page de la fleet (marks), gardée 3 h.
+   Sans fleet partagée (perso seul, ?sample) : ordres personnels gardés dans ce navigateur (roam.marks). Un membre (mode shared) les voit seulement. */
+const MARK_K = {
+  regroup:{ ic:'◎', lbl:'Regroup here', tag:'REGROUP', col:'#45e38a' },
+  gate:{ ic:'⏸', lbl:'Hold on the gate to', tag:'HOLD GATE', col:'#ffb43b' },
+  hold:{ ic:'✋', lbl:'Hold here', tag:'HOLD', col:'#7fb8ff' },
+  hostile:{ ic:'⚠', lbl:'Hostiles reported', tag:'HOSTILES', col:'#ff7a2e' },
+  avoid:{ ic:'⛔', lbl:'Avoid', tag:'AVOID', col:'#ff4d4d' },
+  fight:{ ic:'⚔', lbl:'Fight here', tag:'FIGHT', col:'#ff4df0' },
+  note:{ ic:'✎', lbl:'Note', tag:'NOTE', col:'#e8e8e8' } };
+const MARK_TTL = 3 * 3600e3, MARK_MAX = 30;
+const L = s => window.I18N ? I18N.t(s) : s;                               // textes dessinés sur la carte et des messages composés
+let SRV_MARKS = [], marksSrv = null, LOCAL_MARKS = store.get('roam.marks', []);
+const marksShared = () => mode === 'shared' || (mode === 'fleet' && cfg.share && shareOk);
+const canMark = () => mode !== 'shared';                                   // FC qui partage : pour la fleet ; sinon pour soi
+function marks(){ const now = Date.now(); return (marksShared() ? SRV_MARKS : LOCAL_MARKS).filter(x => now - x.t < MARK_TTL && IDX.has(x.sys)); }
+const markOf = i => marks().find(x => x.sys === IDS[i]);
+const markTxt = x => { const k = MARK_K[x.k] || MARK_K.note; return x.k === 'note' ? (x.txt || L('Note')) : x.k === 'gate' && x.to && IDX.has(x.to) ? L(k.lbl) + ' ' + NAMES[IDX.get(x.to)] : L(k.lbl); };
+const mkey = x => x.sys + ':' + x.k + ':' + (x.to || '') + ':' + (x.txt || '') + ':' + x.t;
+/* ordres reçus du serveur ; un membre est prévenu de chaque nouvel ordre (toast, bip si 🔔 Son, notification du bureau si cochée et page cachée) */
+function setMarks(list, notify){
+  const old = new Set(SRV_MARKS.map(mkey)), n = (list || []).filter(x => x && IDX.has(x.sys));
+  if (n.map(mkey).join() === SRV_MARKS.map(mkey).join()) return;
+  const fresh = notify && marksSeen ? n.filter(x => !old.has(mkey(x)) && Date.now() - x.t < 120000) : [];
+  SRV_MARKS = n; marksSeen = true; needList = true;
+  if (fresh.length){ const x = fresh[fresh.length - 1], msg = (MARK_K[x.k] || MARK_K.note).ic + ' ' + L('FC order') + ': ' + markTxt(x) + ' · ' + NAMES[IDX.get(x.sys)];
+    toast(msg); beep();
+    if (cfg.thrNotif && document.hidden && 'Notification' in window && Notification.permission === 'granted'){ try{ new Notification('Anoikis Roamer', { body:msg, tag:'mark' + x.sys }); }catch(e){} } }
+}
+let marksSeen = false;
+async function saveMarks(list){
+  list = list.filter(x => Date.now() - x.t < MARK_TTL).slice(-MARK_MAX);
+  if (!marksShared()){ LOCAL_MARKS = list; store.set('roam.marks', list); needList = true; return; }
+  const me = await fresh(tokOf(cfg.who)); if (!me) return;
+  try{ const r = await lv(me, 'roamMarks', { marks:list }); marksSrv = true; SRV_MARKS = r.marks || list; needList = true; toast(L('Sent to the fleet')); }
+  catch(e){ if (/Unknown operation/.test(e.message)){ marksSrv = false; toast(L('The map server does not offer FC orders yet.'), true); } else toast(L('Order not sent:') + ' ' + e.message, true); }
+}
+function putMark(i, k, extra){
+  const list = marks().filter(x => x.sys !== IDS[i]);
+  if (k) list.push(Object.assign({ sys:IDS[i], k, t:Date.now() }, extra || {}));
+  saveMarks(list);
 }
 /* destinations des scouts à montrer : toutes pour le FC, la mienne pour un scout ([id du scout, destination]) */
 const scoutDests = () => mode === 'shared' ? (SDEST ? [[Number(cfg.who), SDEST]] : []) : [...SDESTS].filter(([id]) => SCOUTS.has(id));
@@ -1059,7 +1105,7 @@ const GRP_MIN = new Set(store.get('roam.grpMin', []));
 const scoutCell = m => canScout() && !m.boss ? `<button type="button" class="sc${isScout(m.id) ? ' on' : ''}" data-sc="${m.id}" title="${isScout(m.id) ? 'Scout: click to remove' : 'Make this pilot a scout'}" aria-pressed="${isScout(m.id)}">🔭</button>`
   : `<span class="sc${isScout(m.id) ? ' on' : ''}"${isScout(m.id) ? ' title="Scout"' : ''}>${isScout(m.id) ? '🔭' : ''}</span>`;
 function list(){
-  needList = false; thrCompute(); killList(); hookList(); ttList(); thrList(); destUI(); routeUI();
+  needList = false; thrCompute(); killList(); hookList(); ttList(); marksList(); thrList(); destUI(); routeUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -1110,6 +1156,13 @@ function hookList(){
     const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h), L = hookLoot(h);
     return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}"><span>Low estimate:</span> <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
     : `<p class="dim">${HOOKS.length ? (cfg.hookAll ? 'No raidable skyhook right now.' : 'No raidable skyhook in the systems shown.') : 'Reading EVE…'}</p>`);
+}
+/* ordres du FC, en haut de la fenêtre Fleet : le plus récent d'abord, sauts depuis moi, âge ; ✕ pour le FC (ou pour soi hors fleet partagée) */
+function marksList(){
+  const box = $('#marks'); if (!box) return;
+  const ms = marks().sort((a, b) => b.t - a.t), now = Date.now();
+  box.innerHTML = ms.length ? `<div class="mt">${marksShared() || mode === 'sample' ? 'FC orders' : 'My marks'}</div>` + ms.map(x => { const i = IDX.get(x.sys), k = MARK_K[x.k] || MARK_K.note, d = TT_D.get(i);
+    return `<div class="mk${now - x.t < 120000 ? ' new' : ''}" data-sys="${i}" title="Centre the map on this system" style="--mc:${k.col}"><b class="mi">${k.ic}</b><span class="kn"><span data-noi18n>${esc(markTxt(x))}</span><br><b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}</span><span class="ma" data-noi18n>${ageTxt(now - x.t)}</span>${canMark() ? `<button type="button" class="mx" data-del="${x.sys}" title="Remove this order">✕</button>` : ''}</div>`; }).join('') : '';
 }
 /* fenêtre Thera / Turnur : pour chacun, l'entrée la plus proche (gros chiffre = sauts par les portes depuis moi), puis les autres (dépliables, roam.ttOpen) */
 const TT_OPEN = new Set(store.get('roam.ttOpen', []));
@@ -1353,6 +1406,25 @@ function frame(now){
           ctx.fillStyle = h.col; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, 12, 3); else ctx.rect(bx, by, w, 12); ctx.fill();
           ctx.fillStyle = '#0a0e1a'; ctx.fillText(h.tag, bx + w / 2, by + 9); }); }
     } }
+  // ordres du FC : étiquette au-dessus du système (icône + ordre), anneau qui pulse les 2 premières minutes ; hold gate : flèche vers le système de la gate
+  { const wall = Date.now();
+    for (const x of marks()){
+      const i = IDX.get(x.sys), k = MARK_K[x.k] || MARK_K.note; let px, py, r, inZ = P.has(i);
+      if (inZ){ const p = P.get(i); px = p.x; py = p.y; r = sysR(i, p); } else if (BOK[i]){ px = BX[i]; py = BY[i]; r = 2; } else continue;
+      if (x.k === 'gate' && x.to && IDX.has(x.to)){ const j = IDX.get(x.to), t = P.has(j) ? P.get(j) : BOK[j] ? { x:BX[j], y:BY[j] } : null;
+        if (t){ const ex = px + (t.x - px) * 0.45, ey = py + (t.y - py) * 0.45, a = Math.atan2(ey - py, ex - px);
+          ctx.strokeStyle = k.col; ctx.fillStyle = k.col; ctx.lineWidth = 3; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+          ctx.beginPath(); ctx.moveTo(ex + 7 * Math.cos(a), ey + 7 * Math.sin(a)); ctx.lineTo(ex + 7 * Math.cos(a + 2.5), ey + 7 * Math.sin(a + 2.5)); ctx.lineTo(ex + 7 * Math.cos(a - 2.5), ey + 7 * Math.sin(a - 2.5)); ctx.fill(); } }
+      const age = wall - x.t;
+      if (age < 120000){ const q = (now % 1400) / 1400; ctx.strokeStyle = k.col; ctx.lineWidth = 2.2; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.arc(px, py, r + 6 + q * 22, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = k.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, r + 3, 0, 7); ctx.stroke();
+      const txt = k.ic + ' ' + (x.k === 'note' ? (x.txt || L('Note')).slice(0, 28) : x.k === 'gate' && x.to && IDX.has(x.to) ? L(k.tag) + ' → ' + NAMES[IDX.get(x.to)] : L(k.tag));
+      ctx.font = '700 10px "IBM Plex Sans",sans-serif'; const w = ctx.measureText(txt).width + 10, bx = px - w / 2, by = py - r - 26;
+      ctx.fillStyle = 'rgba(8,12,22,.92)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, 16, 4); else ctx.rect(bx, by, w, 16); ctx.fill();
+      ctx.strokeStyle = k.col; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px - 4, by + 16); ctx.lineTo(px + 4, by + 16); ctx.lineTo(px, by + 21); ctx.closePath(); ctx.fillStyle = k.col; ctx.fill();
+      ctx.fillStyle = k.col; ctx.textAlign = 'center'; ctx.fillText(txt, px, by + 12);
+    } }
   // camps de gate : trait rouge épais sur la liaison vers le système d'arrivée de la porte, ⚠ qui pulse ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
   { const q = (now % 1600) / 1600;
     for (const c of CAMPS){
@@ -1446,6 +1518,7 @@ function tip(i, x, y){
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
+    (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
     thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
@@ -1453,8 +1526,50 @@ function tip(i, x, y){
   const r = cv.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = Math.min(r.width - w - 6, x + 14) + 'px'; el.style.top = Math.min(r.height - h - 6, y + 14) + 'px';
 }
+/* menu du clic droit sur un système : ordres du FC (MARK_K), destination, centrer */
+let menuSys = null, focusSysFn = null;
+function closeMenu(){ const m = $('#cMenu'); if (m) m.hidden = true; menuSys = null; }
+function openMenu(i, x, y, sub){
+  const m = $('#cMenu'); if (!m) return; menuSys = i;
+  const cur = markOf(i), edit = canMark(), b = (act, ic, txt, col, extra) => `<button type="button" data-a="${act}"${extra || ''}><b style="color:${col || 'var(--text)'}">${ic}</b><span>${txt}</span></button>`;
+  let h = `<div class="mh"><b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span></div>`;
+  if (cur) h += `<div class="mc" style="color:${(MARK_K[cur.k] || MARK_K.note).col}">${(MARK_K[cur.k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(cur))}</span></div>`;
+  if (sub === 'gate') h += '<div class="ml">Hold on the gate to</div>' + ADJ[i].filter(j => !isWh(j)).sort((a, c) => NAMES[a].localeCompare(NAMES[c]))
+    .map(j => `<button type="button" data-a="gateTo" data-to="${IDS[j]}"><b style="color:${MARK_K.gate.col}">⏸</b><span data-noi18n>${esc(NAMES[j])} <span class="sec ${secClass(j)}">${secTxt(j)}</span></span></button>`).join('') + b('back', '‹', 'Back');
+  else if (sub === 'note') h += `<div class="ml">Note for the fleet</div><div class="mn"><input id="cmNote" maxlength="60" placeholder="Short text…" value="${esc(cur && cur.k === 'note' ? cur.txt : '')}"><button type="button" data-a="noteOk" class="primary">OK</button></div>` + b('back', '‹', 'Back');
+  else {
+    if (edit){
+      h += `<div class="ml">${marksShared() || mode === 'sample' ? 'Order for the fleet' : 'Mark for me only'}</div>`;
+      for (const k of ['regroup', 'gate', 'hold', 'hostile', 'avoid', 'fight', 'note']){ const d = MARK_K[k]; h += b(k === 'gate' || k === 'note' ? 'sub:' + k : 'k:' + k, d.ic, d.lbl + (k === 'gate' || k === 'note' ? ' …' : ''), d.col); }
+      if (cur) h += b('del', '✕', 'Remove this order', '#ff8a8a');
+      if (marks().length > 1 || (marks().length && !cur)) h += b('clear', '✕', 'Clear all orders', '#ff8a8a');
+    } else h += '<div class="ml">Only the FC can place orders.</div>';
+    h += '<div class="sep"></div>';
+    if (mode !== 'none' && mode !== 'sample') h += b('dest', '⚑', mode === 'fleet' && cfg.share ? 'Set as destination' : 'Set destination in my game', '#c88cff');
+    h += b('focus', '⌖', 'Centre the map here');
+  }
+  m.innerHTML = h; m.hidden = false;
+  const W = cv.clientWidth, H = cv.clientHeight; m.style.left = Math.max(4, Math.min(W - m.offsetWidth - 4, x + 6)) + 'px'; m.style.top = Math.max(4, Math.min(H - m.offsetHeight - 4, y + 6)) + 'px';
+  m.dataset.x = x; m.dataset.y = y;
+  const n = $('#cmNote'); if (n){ n.focus(); n.onkeydown = e => { if (e.key === 'Enter') m.querySelector('[data-a="noteOk"]').click(); if (e.key === 'Escape') closeMenu(); }; }
+}
+function menuAct(e){
+  const btn = e.target.closest('button[data-a]'), m = $('#cMenu'); if (!btn || menuSys == null) return;
+  const i = menuSys, a = btn.dataset.a, x = Number(m.dataset.x), y = Number(m.dataset.y);
+  if (a.startsWith('sub:')) return openMenu(i, x, y, a.slice(4));
+  if (a === 'back') return openMenu(i, x, y);
+  if (a.startsWith('k:')) putMark(i, a.slice(2));
+  else if (a === 'gateTo') putMark(i, 'gate', { to:Number(btn.dataset.to) });
+  else if (a === 'noteOk'){ const t = ($('#cmNote').value || '').trim().slice(0, 60); putMark(i, 'note', { txt:t }); }
+  else if (a === 'del') putMark(i, null);
+  else if (a === 'clear') saveMarks([]);
+  else if (a === 'dest') destSet(i, cfg.routeMode);
+  else if (a === 'focus' && focusSysFn) focusSysFn(i);
+  closeMenu();
+}
 const ptrs = new Map(); let drag = null, pinch = 0;
 cv.addEventListener('pointerdown', e => {
+  closeMenu();
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
   drag = { x:e.offsetX, y:e.offsetY, moved:false, pan:e.button === 2 || e.shiftKey || !is3d() };
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
@@ -1469,14 +1584,16 @@ cv.addEventListener('pointermove', e => {
   drag.x = e.offsetX; drag.y = e.offsetY; tip(null);
   void old;
 });
+let rMoved = false;   // clic droit glissé = déplacement de la vue, pas de menu
 const up = e => {
+  if (e.button === 2) rMoved = !!(drag && drag.moved);
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0;
   if (drag && !drag.moved && ptrs.size === 0){ const i = pick(e.offsetX, e.offsetY); selSys = i === selSys ? null : i; needList = true; if (selSys != null && !$('#dBoss').hidden) { $('#dIn').value = NAMES[selSys]; $('#dIn').dispatchEvent(new Event('input')); } if (selSys != null){ const g = document.querySelector(`.grp[data-sys="${selSys}"]`); if (g) setTimeout(() => document.querySelector(`.grp[data-sys="${selSys}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }), 30); } }
   if (ptrs.size === 0) drag = null;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { if (!drag){ hover = null; tip(null); } });
-cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('contextmenu', e => { e.preventDefault(); if (rMoved){ rMoved = false; return; } const i = pick(e.offsetX, e.offsetY); if (i != null) openMenu(i, e.offsetX, e.offsetY); else closeMenu(); });
 cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015)); if (cam.zoom * cam.s < cam.ts * 0.5) galaxyView = false; }, { passive:false });
 cv.addEventListener('dblclick', () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); });
 
@@ -1557,6 +1674,12 @@ function wire(){
     if (cfg.follow){ cfg.follow = false; saveCfg(); $('#cFollow').checked = false; toast('Following paused: ◎ Recenter follows the fleet again.'); }   // sinon la carte revient sur la fleet
     galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
   $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (b) focusSys(Number(b.dataset.sys)); };
+  focusSysFn = focusSys; $('#cMenu').onclick = menuAct;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#cMenu') && e.target !== cv) closeMenu(); });
+  $('#marks').onclick = e => { const d = e.target.closest('[data-del]'); if (d){ e.stopPropagation(); putMark(IDX.get(Number(d.dataset.del)), null); return; } const b = e.target.closest('.mk'); if (b) focusSys(Number(b.dataset.sys)); };
+  $('#marks').addEventListener('mouseover', e => { const a = e.target.closest('.mk'); hover = a ? Number(a.dataset.sys) : null; });
+  $('#marks').addEventListener('mouseleave', () => { hover = null; });
   { const ct = $('#cTT'); ct.checked = !!cfg.tt; ct.onchange = () => { cfg.tt = ct.checked; saveCfg(); if (cfg.tt) loadTT(); needList = true; }; }
   $('#tt').onclick = e => {
     const m = e.target.closest('.tmore'); if (m){ const k = m.dataset.tt; TT_OPEN.has(k) ? TT_OPEN.delete(k) : TT_OPEN.add(k); store.set('roam.ttOpen', [...TT_OPEN]); needList = true; return; }

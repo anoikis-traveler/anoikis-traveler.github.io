@@ -1033,6 +1033,22 @@ const RX = [
   X('other entrance', 'autre entrée', 'weiterer Eingang', 'otra entrada'); X('other entrances', 'autres entrées', 'weitere Eingänge', 'otras entradas');
   X('Log in (or choose a character) to count the jumps.', 'Connecte-toi (ou choisis un perso) pour compter les sauts.', 'Melde dich an (oder wähle einen Charakter), um die Sprünge zu zählen.', 'Conéctate (o elige un personaje) para contar los saltos.');
   X('Thera entrance', 'Entrée de Thera', 'Eingang nach Thera', 'Entrada a Thera'); X('Turnur entrance', 'Entrée de Turnur', 'Eingang nach Turnur', 'Entrada a Turnur');
+  // Anoikis Roamer: FC orders on the map, right-click menu (12/12/2026)
+  X('Regroup here', 'Regroupement ici', 'Hier sammeln', 'Reagruparse aquí'); X('Hold on the gate to', 'Hold sur la gate vers', 'Am Gate warten nach', 'Esperar en la puerta hacia');
+  X('Hold on the gate to …', 'Hold sur la gate vers …', 'Am Gate warten nach …', 'Esperar en la puerta hacia …'); X('Hold here', 'Hold ici', 'Hier warten', 'Esperar aquí');
+  X('Hostiles reported', 'Hostiles signalés', 'Feinde gemeldet', 'Hostiles avistados'); X('Avoid', 'À éviter', 'Meiden', 'Evitar'); X('Fight here', 'Combat ici', 'Hier kämpfen', 'Combate aquí');
+  X('Note', 'Note', 'Notiz', 'Nota'); X('Note …', 'Note …', 'Notiz …', 'Nota …');
+  X('REGROUP', 'REGROUPEMENT', 'SAMMELN', 'REAGRUPAR'); X('HOLD GATE', 'HOLD GATE', 'AM GATE WARTEN', 'ESPERAR EN PUERTA'); X('HOLD', 'HOLD', 'WARTEN', 'ESPERAR');
+  X('HOSTILES', 'HOSTILES', 'FEINDE', 'HOSTILES'); X('AVOID', 'À ÉVITER', 'MEIDEN', 'EVITAR'); X('FIGHT', 'COMBAT', 'KAMPF', 'COMBATE'); X('NOTE', 'NOTE', 'NOTIZ', 'NOTA');
+  X('FC order', 'Ordre du FC', 'FC-Befehl', 'Orden del FC'); X('FC orders', 'Ordres du FC', 'FC-Befehle', 'Órdenes del FC'); X('My marks', 'Mes repères', 'Meine Markierungen', 'Mis marcas');
+  X('Order for the fleet', 'Ordre pour la fleet', 'Befehl für die Flotte', 'Orden para la flota'); X('Mark for me only', 'Repère pour moi seul', 'Markierung nur für mich', 'Marca solo para mí');
+  X('Note for the fleet', 'Note pour la fleet', 'Notiz für die Flotte', 'Nota para la flota'); X('Short text…', 'Texte court…', 'Kurzer Text…', 'Texto corto…'); X('Back', 'Retour', 'Zurück', 'Volver');
+  X('Remove this order', 'Retirer cet ordre', 'Diesen Befehl entfernen', 'Quitar esta orden'); X('Clear all orders', 'Effacer tous les ordres', 'Alle Befehle löschen', 'Borrar todas las órdenes');
+  X('Only the FC can place orders.', 'Seul le FC peut poser des ordres.', 'Nur der FC kann Befehle setzen.', 'Solo el FC puede poner órdenes.');
+  X('Set as destination', 'Mettre en destination', 'Als Ziel setzen', 'Fijar como destino'); X('Centre the map here', 'Centrer la carte ici', 'Karte hier zentrieren', 'Centrar el mapa aquí');
+  X('Sent to the fleet', 'Envoyé à la fleet', 'An die Flotte gesendet', 'Enviado a la flota'); X('The map server does not offer FC orders yet.', 'Le serveur de la carte ne propose pas encore les ordres du FC.', 'Der Kartenserver bietet noch keine FC-Befehle an.', 'El servidor del mapa aún no ofrece órdenes del FC.');
+  X('Order not sent:', 'Ordre non envoyé :', 'Befehl nicht gesendet:', 'Orden no enviada:'); X('Orders on this system', 'Ordres sur ce système', 'Befehle für dieses System', 'Órdenes en este sistema');
+  X('FC order (right-click a system)', 'Ordre du FC (clic droit sur un système)', 'FC-Befehl (Rechtsklick auf ein System)', 'Orden del FC (clic derecho en un sistema)');
   // Anoikis Roamer: threats, gate camps and possible droppers (12/12/2026)
   X('Threats', 'Menaces', 'Bedrohungen', 'Amenazas'); X('Gate camps', 'Camps de gate', 'Gate-Camps', 'Campeos de puerta'); X('Droppers', 'Droppers', 'Dropper', 'Droppers');
   X('🔔 Sound', '🔔 Son', '🔔 Ton', '🔔 Sonido'); X('Desktop alert', 'Alerte bureau', 'Desktop-Hinweis', 'Aviso de escritorio');
