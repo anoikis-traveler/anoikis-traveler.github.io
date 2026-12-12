@@ -393,9 +393,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Promotion
 - Vidéo Reddit (30/11/2026) : pages filmées avec Playwright, voix off Kokoro, musique synthétisée en Python, montage ffmpeg.
   Démo de la carte : bloquer les `setTimeout` scriptés, couper « Follow me » et ralentir le temps de la page pendant la capture.
-- Vidéo Anoikis Roamer (12/12/2026) : page `roam/video/` (choix de la langue au lancement, `at.lang` ou langue du navigateur en premier, sélecteur pendant la lecture)
-  et 4 vidéos `roamer-promo-{en,fr,de,es}.mp4` (~12 Mo chacune, x264 CRF 25). Filmées sur `/roam/?sample` avec `at.lang` dans chaque langue (interface traduite),
-  capture CDP `Page.startScreencast` (Playwright), sous-titres et cartes injectés dans la page, voix Kokoro-onnx (en `bm_george`, fr `ff_siwis`, es `em_alex`) et Piper (de `thorsten-high`),
+- Vidéo Anoikis Roamer (12/12/2026) : page `roam/video/` (écran de départ, bouton ▶) et **une seule vidéo, en anglais** `roamer-promo-en.mp4` (~12 Mo, x264 CRF 25),
+  liée par « ▶ Video » dans l'en-tête de Roamer et du tutoriel. Les versions fr / de / es ont été retirées à la demande du propriétaire (pas assez bonnes) : ne pas les remettre.
+  Filmée sur `/roam/?sample`, capture CDP `Page.startScreencast` (Playwright), sous-titres et cartes injectés dans la page, voix Kokoro-onnx (`bm_george`),
   musique synthétisée en numpy, montage ffmpeg. Changer de langue dans Roamer recharge la page : ne pas cliquer sur les langues pendant une capture.
 
 ## En cours
