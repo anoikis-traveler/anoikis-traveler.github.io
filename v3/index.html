@@ -1533,6 +1533,8 @@ body::after{bottom:var(--ads-clearance,0px)}
     <div class="access-head"><h2 id="accessTitle">Access</h2><button type="button" id="closeAccess">Close</button></div>
     <h3>Displayed map</h3>
     <label class="f">Choose the map to open<select id="mapSel"></select></label>
+    <label class="f">Map at start (all the characters of this browser)<select id="startMapSel"></select></label>
+    <p class="note" id="startMapNote">Opened in every new tab of the site. A character without access to it opens its own map.</p>
     <p class="note" id="mapRoleNote"></p>
     <form id="mapTitleForm" class="row" autocomplete="off" hidden>
       <input id="mapTitle" maxlength="40" placeholder="Name this map (e.g. Home chain, Roam, Corp ops)" aria-label="Map name" style="flex:1;min-width:180px">
@@ -1653,7 +1655,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=50"></script>
+<script src="map-util.js?v=51"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=2"></script>
 <script src="map-auth.js?v=1"></script>
@@ -1666,8 +1668,8 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="map-postits.js?v=1"></script>
 <script src="map-panels.js?v=2"></script>
 <script src="map-sigs.js?v=3"></script>
-<script src="map-access.js?v=1"></script>
-<script src="map-main.js?v=4"></script>
+<script src="map-access.js?v=2"></script>
+<script src="map-main.js?v=5"></script>
 <script>
 {
   const frame = document.getElementById('rollFrame');

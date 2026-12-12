@@ -13,6 +13,17 @@ function wipeGuard(){
   if (o && String(o.charId) !== String(tok && tok.charId)){ toast(`Switch this tab to ${o.charName} to clear or replace the map.`, true); return false; }
   return true;
 }
+/* Carte au lancement (anoikis.startMap, pour tous les persos de ce navigateur) : '' = la dernière carte de chaque perso,
+   'global' = la vue globale (persos du propriétaire du site), sinon l'identifiant du propriétaire de la carte. Appliqué dans map-main.js. */
+function fillStartMap(mapSel){
+  const s = $('#startMapSel'); if (!s) return;
+  const cur = store.get(START_MAP_KEY, '') || '';
+  const opts = [['', 'Last map used by each character'], ...(isSiteChar() ? [['global', 'Global view (all my maps, read only)']] : []),
+    ...[...mapSel.options].map(o => [o.value, o.textContent])];
+  if (cur && !opts.some(o => o[0] === cur)) opts.push([cur, 'Map chosen before (not available to this character)']);
+  s.innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  s.value = cur;
+}
 function syncWipeButtons(){ ['#btnClear', '#btnImport'].forEach(q => { const e = $(q); if (e && !DEMO_ONLY && !demoMode) e.hidden = !canWipe(); }); }
 function followChar(v){
   if (!v || (tok && String(tok.charId) === String(v))) return;
@@ -197,6 +208,7 @@ async function openAccess(){
     const t = o.value === sel.value ? map.title : await fbReq('GET', `maps/${o.value}/data/title`).catch(() => '');
     if (t && typeof t === 'string') o.textContent = `${t} · ${o.textContent.replace(/'s map$/, '')}`;
   }));
+  fillStartMap(sel);
   const mine = sel.value === fb.uid || (isSiteChar() && sel.value === SITE_LOCK.owner);
   $('#mapTitleForm').hidden = !(mine && myRole === 'owner');
   $('#btnDelMap').hidden = !(SITE_LOCK && sel.value === fb.uid && fb.uid !== SITE_LOCK.owner && isMapOwner);   // la carte du site ne se supprime pas

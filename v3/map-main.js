@@ -42,6 +42,11 @@ const directMapRequest = /^eve-\d+$/.test(new URLSearchParams(location.search).g
   q.delete('map'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
 })();
 let slot = tabChar ? loadSlot(tabChar) : { mapOwner:'' };
+/* Carte au lancement (Access › Map at start) : 'global' = vue globale, sinon cette carte, pour tout perso qui y a accès (lockResolve() vérifie,
+   sinon il ouvre sa propre carte). Dans un nouvel onglet seulement : un onglet déjà ouvert garde la carte choisie (sessionStorage whmap.tabMap). */
+const startMap = DEMO_ONLY || directMapRequest ? '' : (store.get(START_MAP_KEY, '') || '');
+const tabKeepsMap = (() => { try{ const t = JSON.parse(sess.get('whmap.tabMap') || 'null'); return !!(t && t.m && (!t.c || t.c === tabChar)); }catch(e){ return false; } })();   // même perso, même onglet
+if (startMap && startMap !== 'global' && !tabKeepsMap) slot.mapOwner = startMap;
 delete cfg.mapOwner;
 let map = emptyMap();
 // galaxy-data.js arrive après ce script : à la fin du chargement, on corrige aussi la carte déjà affichée
@@ -54,7 +59,7 @@ for (const kind of Object.keys(alarmDurationKeys)){
   }catch(e){}
 }
 let fb = tok ? store.get(CK.fb + tok.charId, null) : null;   // jeton Firebase du personnage de cet onglet
-let overview = null, overviewUid = '', overviewChoice = directMapRequest ? 'single' : 'global';
+let overview = null, overviewUid = '', overviewChoice = directMapRequest || (startMap && startMap !== 'global') ? 'single' : 'global';
 
 if (/[?&]debug\b/.test(location.search)) window.__wh = { get map(){ return map; }, put:(...a) => put(...a), fit:(...a) => fitRoute(...a) };
 $('#globalChainOwner').addEventListener('change', event => {
@@ -364,6 +369,12 @@ $('#mapSel').addEventListener('change', async e => {
   overviewChoice = 'single';
   slot.mapOwner = e.target.value; saveCfg(); sel = null; lastSelKey = '';
   await connectShared(); renderAll(); center(); openAccess();
+});
+$('#startMapSel').addEventListener('change', e => {
+  const v = e.target.value;
+  if (v) store.set(START_MAP_KEY, v); else store.del(START_MAP_KEY);
+  const o = e.target.selectedOptions[0];
+  toast(v ? `At start: ${o ? o.textContent : v}, for all the characters of this browser.` : 'At start: each character opens the last map it used.');
 });
 $('#aclForm').addEventListener('submit', async ev => {
   ev.preventDefault();
