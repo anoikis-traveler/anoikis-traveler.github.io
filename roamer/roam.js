@@ -680,7 +680,7 @@ const dsShared = () => mode === 'shared' || (mode === 'fleet' && cfg.share && sh
 const canDscan = () => !dsShared() || mode === 'fleet' || isScout(Number(cfg.who));
 function dscans(){ const now = Date.now(); return (dsShared() ? SRV_DS : LOCAL_DS).filter(d => now - d.t < DS_TTL && IDX.has(d.sys)); }
 const dsOf = i => dscans().find(d => d.sys === IDS[i]);
-async function dsTypes(){ if (DST) return DST; try{ const r = await fetch('dscan-types.json?v=1'); if (r.ok) DST = await r.json(); }catch(e){} return DST || (DST = { g:{}, t:{} }); }
+async function dsTypes(){ if (DST) return DST; try{ const r = await fetch('dscan-types.json?v=2'); if (r.ok) DST = await r.json(); }catch(e){} return DST || (DST = { g:{}, t:{} }); }
 /* lecture du texte collé : [[id du type, nom du type, nombre, sur grille], ...] et le nombre d'objets */
 function dsParse(txt){
   const by = new Map(); let n = 0;
@@ -689,6 +689,9 @@ function dsParse(txt){
     let id = 0, name, dist;
     if (/^\d+$/.test(c[0]) && c.length >= 4){ id = Number(c[0]); name = c[2]; dist = c[3]; } else { name = c[1]; dist = c[2]; }
     if (!name) continue; n++;
+    // seulement les vaisseaux (catégorie 6) : drones, structures, portes, épaves, déployables… sont écartés
+    if (!id && DST && DST.s) id = DST.s[name.toLowerCase()] || DST.s[String(c[1] || '').toLowerCase()] || 0;
+    if (!DST || (DST.g[DST.t[id]] || [])[1] !== 6) continue;
     const m = String(dist || '').replace(/[\s ]/g, '').match(/^([\d.,]+)(km|m)$/i);
     const km = m ? Number(m[1].replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.')) / (m[2].toLowerCase() === 'm' ? 1000 : 1) : Infinity;
     const k = id || name, o = by.get(k) || by.set(k, [id, name, 0, 0]).get(k); o[2]++; if (km <= DS_GRID) o[3]++;
@@ -702,10 +705,11 @@ function setDscans(list, notify){
   SRV_DS = n; dsSeen = true; needList = true;
   if (nw.length){ const d = nw[nw.length - 1]; toast('📡 ' + L('D-scan from') + ' ' + nm(d.by) + ': ' + NAMES[IDX.get(d.sys)] + ' (' + dsShips(d) + ' ' + L('ships') + ')'); names([d.by]); }
 }
-const dsShips = d => d.rows.reduce((s, r) => s + ((DST && DST.g[DST.t[r[0]]] || [])[1] === 6 ? r[2] : 0), 0);
+const dsShips = d => d.rows.reduce((s, r) => s + r[2], 0);   // les lignes ne sont que des vaisseaux
 async function postDscan(i, txt){
   await dsTypes();
   const p = dsParse(txt); if (!p.n){ toast(L('Nothing read: copy the D-scan in the game (Ctrl + A, Ctrl + C) and paste it here.'), true); return false; }
+  if (!p.rows.length){ toast(L('No ship in this D-scan.')); }
   const d = { sys:IDS[i], by:Number(cfg.who) || 0, t:Date.now(), rows:p.rows, n:p.n };
   if (!dsShared()){ LOCAL_DS = dscans().filter(x => x.sys !== d.sys).concat(d); store.set('roam.dscans', LOCAL_DS); needList = true; dsShow(i); return true; }
   const me = await fresh(tokOf(cfg.who)); if (!me) return false;
@@ -717,28 +721,16 @@ async function dropDscan(i){
   const me = await fresh(tokOf(cfg.who)); if (!me) return;
   try{ const r = await lv(me, 'roamDscan', { sys:IDS[i], rows:null }); SRV_DS = (r.dscans || []).filter(x => IDX.has(x.sys)); needList = true; }catch(e){ toast(L('D-scan not sent:') + ' ' + e.message, true); }
 }
-/* fenêtre D-scan : vaisseaux par groupe (alertes : interdictors, HIC, bulles, capitaux, black ops), drones et chasseurs, structures, déployables, le reste */
-function dsShow(i){ dsOpen = i; const w = $('#dsW'); w.hidden = false; w.classList.remove('min'); dsTypes().then(() => { dsRender(); stackW(); }); }
+/* fenêtre D-scan : seulement les noms des vaisseaux, avec leur nombre quand il y en a plusieurs du même type (le collage a été trié à la lecture) */
+function dsShow(i){ dsOpen = i; const w = $('#dsW'); w.hidden = false; w.classList.remove('min'); dsRender(); stackW(); }
 function dsRender(){
   const w = $('#dsW'), box = $('#dsBody'); if (!w || w.hidden) return;
   const d = dsOpen != null ? dsOf(dsOpen) : null;
   if (!d){ box.innerHTML = `<p class="dim">${dsOpen != null ? 'This D-scan has expired.' : 'No D-scan.'}</p>`; $('#dsTitle').textContent = ''; return; }
-  const i = IDX.get(d.sys), now = Date.now(), T = DST || { g:{}, t:{} }, sections = { 6:[], f:[], 65:[], 22:[], o:[] };
-  const ALERT = new Set([541, 894, 361]);                                    // interdictor, HIC, bulle
-  for (const r of d.rows){ const g = T.t[r[0]], gi = T.g[g] || ['', 0]; const sec = gi[1] === 6 ? 6 : gi[1] === 18 || gi[1] === 87 ? 'f' : gi[1] === 65 || gi[1] === 23 ? 65 : gi[1] === 22 ? 22 : 'o';
-    sections[sec].push({ r, g, gn:gi[0], alert:ALERT.has(Number(g)) || /[TSDCFBRH]/.test(SC.get(r[0]) || '') }); }
-  const ships = sections[6].reduce((s, x) => s + x.r[2], 0), grid = sections[6].reduce((s, x) => s + x.r[3], 0);
+  const i = IDX.get(d.sys), now = Date.now(), rows = d.rows.slice().sort((a, b) => b[2] - a[2] || String(a[1]).localeCompare(String(b[1])));
   $('#dsTitle').innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b>`;
-  const row = x => `<div class="dr${x.alert ? ' al' : ''}"><span class="dn">${x.r[2]}</span><span class="dt" data-noi18n>${esc(x.r[1])}</span><span class="dgr" title="On grid (10,000 km or less)">${x.r[3] ? '◉ ' + x.r[3] : ''}</span></div>`;
-  const shipBlock = () => { const by = new Map(); for (const x of sections[6]) (by.get(x.gn) || by.set(x.gn, []).get(x.gn)).push(x);
-    return [...by].sort((a, b) => b[1].reduce((s, x) => s + x.r[2], 0) - a[1].reduce((s, x) => s + x.r[2], 0)).map(([gn, xs]) =>
-      `<div class="dg${xs.some(x => x.alert) ? ' al' : ''}"><span data-noi18n>${esc(gn || '?')}</span> <b>${xs.reduce((s, x) => s + x.r[2], 0)}</b></div>` + xs.map(row).join('')).join(''); };
-  const sec = (title, xs) => xs.length ? `<div class="dh">${title} <b>${xs.reduce((s, x) => s + x.r[2], 0)}</b></div>` + xs.map(row).join('') : '';
-  const alerts = [...sections[6], ...sections[22]].filter(x => x.alert).map(x => esc(x.r[1]));
   box.innerHTML = `<div class="dmeta"><span class="sec ${secClass(i)}">${secTxt(i)}</span> ${d.by ? `<span>by</span> <b data-noi18n>${esc(nm(d.by))}</b> · ` : ''}<span data-noi18n>${ageTxt(now - d.t)}</span> · <span>expires in</span> <span data-noi18n>${Math.max(1, Math.ceil((DS_TTL - (now - d.t)) / 60000))} min</span></div>` +
-    `<div class="dsum"><b>${ships}</b> <span>ships</span> · <span>on grid:</span> <b>${grid}</b> · <span data-noi18n>${d.n}</span> <span>objects</span></div>` +
-    (alerts.length ? `<div class="dal">⚠ <span data-noi18n>${[...new Set(alerts)].slice(0, 6).join(', ')}</span></div>` : '') +
-    (sections[6].length ? '<div class="dh">Ships</div>' + shipBlock() : '<p class="dim">No ship.</p>') + sec('Drones and fighters', sections.f) + sec('Structures', sections[65]) + sec('Deployables', sections[22]) + sec('Other', sections.o) +
+    (rows.length ? `<div class="dsum"><b>${dsShips(d)}</b> <span>ships</span></div><div class="dl" data-noi18n>` + rows.map(r => `<div class="dr">${esc(r[1])}${r[2] > 1 ? ` <b>× ${r[2]}</b>` : ''}</div>`).join('') + '</div>' : '<p class="dim">No ship.</p>') +
     (canDscan() && (!dsShared() || mode === 'fleet' || d.by === Number(cfg.who)) ? '<button type="button" id="dsDel">✕ <span>Remove this D-scan</span></button>' : '');
   const del = $('#dsDel'); if (del) del.onclick = () => { dropDscan(i); };
 }
