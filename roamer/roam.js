@@ -584,6 +584,7 @@ function applyShared(sh, pushed){
   const mine = ownLoc();                                                      // mes persos : leur position directe, plus fraîche que celle relayée par le serveur
   applyMembers(sh.members.map(x => { const v = mine.get(x.id); return v ? { id:x.id, sysId:v.sys, ship:v.ship || x.ship, station:v.station, role:x.role } : { id:x.id, sysId:x.sys, ship:x.ship, station:x.station, role:x.role }; }));
   if (Array.isArray(sh.marks)) setMarks(sh.marks, true);
+  if (Array.isArray(sh.dscans)) setDscans(sh.dscans, true);
   lastOk = sh.t || lastOk; DIAG.shared = { t:sh.t || 0, at:Date.now(), push:!!pushed };
   if (pushed){ shOkAt = Date.now(); if (!polling) render(); }   // la destination suit à la relecture suivante (chaque seconde, avec ces données)
 }
@@ -615,6 +616,7 @@ function bossState(r){
   if (Array.isArray(r.scouts)){ scoutsSrv = true; setScouts(r.scouts); }
   if (r.sdests) setSDests(r.sdests);
   if (Array.isArray(r.marks)){ marksSrv = true; setMarks(r.marks, false); }
+  if (Array.isArray(r.dscans)) setDscans(r.dscans, true);
 }
 async function toggleScout(id){
   const n = new Set(SCOUTS); n.has(id) ? n.delete(id) : n.add(id);
@@ -648,9 +650,9 @@ const mkey = x => x.sys + ':' + x.k + ':' + (x.to || '') + ':' + (x.txt || '') +
 function setMarks(list, notify){
   const old = new Set(SRV_MARKS.map(mkey)), n = (list || []).filter(x => x && IDX.has(x.sys));
   if (n.map(mkey).join() === SRV_MARKS.map(mkey).join()) return;
-  const fresh = notify && marksSeen ? n.filter(x => !old.has(mkey(x)) && Date.now() - x.t < 120000) : [];
+  const nw = notify && marksSeen ? n.filter(x => !old.has(mkey(x)) && Date.now() - x.t < 120000) : [];
   SRV_MARKS = n; marksSeen = true; needList = true;
-  if (fresh.length){ const x = fresh[fresh.length - 1], msg = (MARK_K[x.k] || MARK_K.note).ic + ' ' + L('FC order') + ': ' + markTxt(x) + ' · ' + NAMES[IDX.get(x.sys)];
+  if (nw.length){ const x = nw[nw.length - 1], msg = (MARK_K[x.k] || MARK_K.note).ic + ' ' + L('FC order') + ': ' + markTxt(x) + ' · ' + NAMES[IDX.get(x.sys)];
     toast(msg); beep();
     if (cfg.thrNotif && document.hidden && 'Notification' in window && Notification.permission === 'granted'){ try{ new Notification('Anoikis Roamer', { body:msg, tag:'mark' + x.sys }); }catch(e){} } }
 }
@@ -666,6 +668,79 @@ function putMark(i, k, extra){
   const list = marks().filter(x => x.sys !== IDS[i]);
   if (k) list.push(Object.assign({ sys:IDS[i], k, t:Date.now() }, extra || {}));
   saveMarks(list);
+}
+/* ---------- D-scans des scouts (12/12/2026) ----------
+   Clic droit sur un système › « Paste a D-scan » : un scout (ou le FC) colle la copie du D-scan du jeu (colonnes séparées par tabulations :
+   id du type, nom, type, distance). Rangé par type (nombre, sur grille = 10 000 km au plus) ; op serveur roamDscan, reçue par chaque page (dscans),
+   un par système, gardé DS_TTL (10 min). Carte : logo 📡 à côté du système, un clic ouvre la fenêtre #dsW. Groupes et catégories : roamer/dscan-types.json.
+   Sans fleet partagée : D-scans personnels (roam.dscans). */
+const DS_TTL = 10 * 60e3, DS_GRID = 10000;   // km
+let dsDraft = '', DS_HIT = [], SRV_DS = [], LOCAL_DS = store.get('roam.dscans', []), DST = null, dsOpen = null, dsSeen = false;
+const dsShared = () => mode === 'shared' || (mode === 'fleet' && cfg.share && shareOk);
+const canDscan = () => !dsShared() || mode === 'fleet' || isScout(Number(cfg.who));
+function dscans(){ const now = Date.now(); return (dsShared() ? SRV_DS : LOCAL_DS).filter(d => now - d.t < DS_TTL && IDX.has(d.sys)); }
+const dsOf = i => dscans().find(d => d.sys === IDS[i]);
+async function dsTypes(){ if (DST) return DST; try{ const r = await fetch('dscan-types.json?v=1'); if (r.ok) DST = await r.json(); }catch(e){} return DST || (DST = { g:{}, t:{} }); }
+/* lecture du texte collé : [[id du type, nom du type, nombre, sur grille], ...] et le nombre d'objets */
+function dsParse(txt){
+  const by = new Map(); let n = 0;
+  for (const line of String(txt || '').split(/\r?\n/)){
+    const c = line.split('\t').map(x => x.trim()); if (c.length < 3) continue;
+    let id = 0, name, dist;
+    if (/^\d+$/.test(c[0]) && c.length >= 4){ id = Number(c[0]); name = c[2]; dist = c[3]; } else { name = c[1]; dist = c[2]; }
+    if (!name) continue; n++;
+    const m = String(dist || '').replace(/[\s ]/g, '').match(/^([\d.,]+)(km|m)$/i);
+    const km = m ? Number(m[1].replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.')) / (m[2].toLowerCase() === 'm' ? 1000 : 1) : Infinity;
+    const k = id || name, o = by.get(k) || by.set(k, [id, name, 0, 0]).get(k); o[2]++; if (km <= DS_GRID) o[3]++;
+  }
+  return { rows:[...by.values()].sort((a, b) => b[2] - a[2]).slice(0, 300), n };
+}
+function setDscans(list, notify){
+  const key = l => l.map(d => d.sys + ':' + d.t).join();
+  const n = (list || []).filter(d => d && IDX.has(d.sys)); if (key(n) === key(SRV_DS)) return;
+  const old = new Set(SRV_DS.map(d => d.sys + ':' + d.t)), nw = notify && dsSeen ? n.filter(d => !old.has(d.sys + ':' + d.t) && d.by !== Number(cfg.who)) : [];
+  SRV_DS = n; dsSeen = true; needList = true;
+  if (nw.length){ const d = nw[nw.length - 1]; toast('📡 ' + L('D-scan from') + ' ' + nm(d.by) + ': ' + NAMES[IDX.get(d.sys)] + ' (' + dsShips(d) + ' ' + L('ships') + ')'); names([d.by]); }
+}
+const dsShips = d => d.rows.reduce((s, r) => s + ((DST && DST.g[DST.t[r[0]]] || [])[1] === 6 ? r[2] : 0), 0);
+async function postDscan(i, txt){
+  await dsTypes();
+  const p = dsParse(txt); if (!p.n){ toast(L('Nothing read: copy the D-scan in the game (Ctrl + A, Ctrl + C) and paste it here.'), true); return false; }
+  const d = { sys:IDS[i], by:Number(cfg.who) || 0, t:Date.now(), rows:p.rows, n:p.n };
+  if (!dsShared()){ LOCAL_DS = dscans().filter(x => x.sys !== d.sys).concat(d); store.set('roam.dscans', LOCAL_DS); needList = true; dsShow(i); return true; }
+  const me = await fresh(tokOf(cfg.who)); if (!me) return false;
+  try{ const r = await lv(me, 'roamDscan', { sys:d.sys, rows:d.rows, n:d.n }); SRV_DS = (r.dscans || []).filter(x => IDX.has(x.sys)); needList = true; toast(L('D-scan sent to the fleet')); dsShow(i); return true; }
+  catch(e){ toast(/Unknown operation/.test(e.message) ? L('The map server does not offer D-scans yet.') : L('D-scan not sent:') + ' ' + e.message, true); return false; }
+}
+async function dropDscan(i){
+  if (!dsShared()){ LOCAL_DS = dscans().filter(x => x.sys !== IDS[i]); store.set('roam.dscans', LOCAL_DS); needList = true; return; }
+  const me = await fresh(tokOf(cfg.who)); if (!me) return;
+  try{ const r = await lv(me, 'roamDscan', { sys:IDS[i], rows:null }); SRV_DS = (r.dscans || []).filter(x => IDX.has(x.sys)); needList = true; }catch(e){ toast(L('D-scan not sent:') + ' ' + e.message, true); }
+}
+/* fenêtre D-scan : vaisseaux par groupe (alertes : interdictors, HIC, bulles, capitaux, black ops), drones et chasseurs, structures, déployables, le reste */
+function dsShow(i){ dsOpen = i; const w = $('#dsW'); w.hidden = false; w.classList.remove('min'); dsTypes().then(() => { dsRender(); stackW(); }); }
+function dsRender(){
+  const w = $('#dsW'), box = $('#dsBody'); if (!w || w.hidden) return;
+  const d = dsOpen != null ? dsOf(dsOpen) : null;
+  if (!d){ box.innerHTML = `<p class="dim">${dsOpen != null ? 'This D-scan has expired.' : 'No D-scan.'}</p>`; $('#dsTitle').textContent = ''; return; }
+  const i = IDX.get(d.sys), now = Date.now(), T = DST || { g:{}, t:{} }, sections = { 6:[], f:[], 65:[], 22:[], o:[] };
+  const ALERT = new Set([541, 894, 361]);                                    // interdictor, HIC, bulle
+  for (const r of d.rows){ const g = T.t[r[0]], gi = T.g[g] || ['', 0]; const sec = gi[1] === 6 ? 6 : gi[1] === 18 || gi[1] === 87 ? 'f' : gi[1] === 65 || gi[1] === 23 ? 65 : gi[1] === 22 ? 22 : 'o';
+    sections[sec].push({ r, g, gn:gi[0], alert:ALERT.has(Number(g)) || /[TSDCFBRH]/.test(SC.get(r[0]) || '') }); }
+  const ships = sections[6].reduce((s, x) => s + x.r[2], 0), grid = sections[6].reduce((s, x) => s + x.r[3], 0);
+  $('#dsTitle').innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b>`;
+  const row = x => `<div class="dr${x.alert ? ' al' : ''}"><span class="dn">${x.r[2]}</span><span class="dt" data-noi18n>${esc(x.r[1])}</span><span class="dgr" title="On grid (10,000 km or less)">${x.r[3] ? '◉ ' + x.r[3] : ''}</span></div>`;
+  const shipBlock = () => { const by = new Map(); for (const x of sections[6]) (by.get(x.gn) || by.set(x.gn, []).get(x.gn)).push(x);
+    return [...by].sort((a, b) => b[1].reduce((s, x) => s + x.r[2], 0) - a[1].reduce((s, x) => s + x.r[2], 0)).map(([gn, xs]) =>
+      `<div class="dg${xs.some(x => x.alert) ? ' al' : ''}"><span data-noi18n>${esc(gn || '?')}</span> <b>${xs.reduce((s, x) => s + x.r[2], 0)}</b></div>` + xs.map(row).join('')).join(''); };
+  const sec = (title, xs) => xs.length ? `<div class="dh">${title} <b>${xs.reduce((s, x) => s + x.r[2], 0)}</b></div>` + xs.map(row).join('') : '';
+  const alerts = [...sections[6], ...sections[22]].filter(x => x.alert).map(x => esc(x.r[1]));
+  box.innerHTML = `<div class="dmeta"><span class="sec ${secClass(i)}">${secTxt(i)}</span> ${d.by ? `<span>by</span> <b data-noi18n>${esc(nm(d.by))}</b> · ` : ''}<span data-noi18n>${ageTxt(now - d.t)}</span> · <span>expires in</span> <span data-noi18n>${Math.max(1, Math.ceil((DS_TTL - (now - d.t)) / 60000))} min</span></div>` +
+    `<div class="dsum"><b>${ships}</b> <span>ships</span> · <span>on grid:</span> <b>${grid}</b> · <span data-noi18n>${d.n}</span> <span>objects</span></div>` +
+    (alerts.length ? `<div class="dal">⚠ <span data-noi18n>${[...new Set(alerts)].slice(0, 6).join(', ')}</span></div>` : '') +
+    (sections[6].length ? '<div class="dh">Ships</div>' + shipBlock() : '<p class="dim">No ship.</p>') + sec('Drones and fighters', sections.f) + sec('Structures', sections[65]) + sec('Deployables', sections[22]) + sec('Other', sections.o) +
+    (canDscan() && (!dsShared() || mode === 'fleet' || d.by === Number(cfg.who)) ? '<button type="button" id="dsDel">✕ <span>Remove this D-scan</span></button>' : '');
+  const del = $('#dsDel'); if (del) del.onclick = () => { dropDscan(i); };
 }
 /* destinations des scouts à montrer : toutes pour le FC, la mienne pour un scout ([id du scout, destination]) */
 const scoutDests = () => mode === 'shared' ? (SDEST ? [[Number(cfg.who), SDEST]] : []) : [...SDESTS].filter(([id]) => SCOUTS.has(id));
@@ -834,7 +909,7 @@ function routeUI(){
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
 /* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
-const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
+const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dsW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const saveDock = () => store.set('roam.dock', DOCK);
 function layoutDock(){
@@ -865,7 +940,7 @@ function dockAll(){
   for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
   saveDock(); layoutDock(); stackW();
 }
-const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['thrW', 'ttW', 'dCard', 'fleetW'] }];
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['dsW', 'thrW', 'ttW', 'dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
@@ -1159,7 +1234,7 @@ const GRP_MIN = new Set(store.get('roam.grpMin', []));
 const scoutCell = m => canScout() && !m.boss ? `<button type="button" class="sc${isScout(m.id) ? ' on' : ''}" data-sc="${m.id}" title="${isScout(m.id) ? 'Scout: click to remove' : 'Make this pilot a scout'}" aria-pressed="${isScout(m.id)}">🔭</button>`
   : `<span class="sc${isScout(m.id) ? ' on' : ''}"${isScout(m.id) ? ' title="Scout"' : ''}>${isScout(m.id) ? '🔭' : ''}</span>`;
 function list(){
-  needList = false; thrCompute(); killList(); hookList(); ttList(); marksList(); thrList(); destUI(); routeUI();
+  needList = false; thrCompute(); killList(); hookList(); ttList(); marksList(); dsRender(); thrList(); destUI(); routeUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -1332,6 +1407,57 @@ function drawGalaxy(){
     }
   }
 }
+/* Thera et Turnur comme dans la galaxie d'Anoikis Traveler (v3/galaxy.js) : Thera (W-space, sans vraie place) toujours au même point fixe,
+   au-dessus du centre du k-space, sur une place libre (même calcul que theraAnchor) ; Turnur à sa place ; même icône en losange et nom en capitales ;
+   liens d'entrée en arc vers chaque sortie k-space (EVE-Scout), couleur de la sortie : vert HS, orange LS, rouge null-sec ou Pochven ; fin de vie (< 4 h) : clignote. */
+const THERA_ID = 31000005, TURNUR_ID = 30002086, HUB_COL = '#e8d25a';
+const THERA_AT = (() => {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, kh = 0;
+  for (const i of KSPACE){ x0 = Math.min(x0, G.x[i]); x1 = Math.max(x1, G.x[i]); y0 = Math.min(y0, G.y[i]); y1 = Math.max(y1, G.y[i]); kh += G.h[i] * VEX; }
+  kh /= KSPACE.length; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, height = kh + 950, maxOffset = 640, clearance = 200;
+  const nearby = KSPACE.filter(i => Math.abs(G.x[i] - cx) <= maxOffset + clearance && Math.abs(G.y[i] - cy) <= maxOffset + clearance);
+  let best = [cx, cy, height], bestGap = -1;
+  for (let off = 0; off <= maxOffset; off += 80){ const count = off ? 16 : 1;
+    for (let j = 0; j < count; j++){ const a = j * 2 * Math.PI / count, x = cx + off * Math.cos(a), y = cy + off * Math.sin(a);
+      let gap = Infinity; for (const i of nearby) gap = Math.min(gap, (G.x[i] - x) ** 2 + (G.y[i] - y) ** 2);
+      if (gap >= clearance ** 2) return [x, y, height]; if (gap > bestGap){ bestGap = gap; best = [x, y, height]; } } }
+  return best;
+})();
+/* projection d'un point quelconque (x, y des données, hauteur déjà accentuée) */
+function projAt(x, y, h){
+  const dx = x - cam.cx, up = (is3d() ? h : 0) - cam.cy, dz = y - cam.cz;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy, d = z1 * cp + up * sp;
+  const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), f = D / Math.max(D * 0.25, D - d * s);
+  return { x:W / 2 + cam.px + x1 * s * f, y:H / 2 + cam.py + (z1 * sp - up * cp) * s * f, f };
+}
+const exitCol = i => regName(i) === 'Pochven' || secRound(SEC[i]) <= 0 ? '#e05a4f' : secRound(SEC[i]) < 0.5 ? '#e0a43a' : '#4fc36b';
+function drawHubs(now){
+  if (!cfg.tt) return;
+  const blink = 0.15 + 0.85 * (0.5 + 0.5 * Math.cos(now / 1000 * 2 * Math.PI)), live = ttLive();
+  const hubs = [[THERA_ID, projAt(THERA_AT[0], THERA_AT[1], THERA_AT[2]), 'THERA']];
+  const tu = IDX.get(TURNUR_ID); if (tu != null) hubs.push([TURNUR_ID, proj(tu), 'TURNUR']);
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [id, a] of hubs){
+    const drawn = new Set();
+    for (const c of live){ if (c.hub.id !== id || isWh(c.i) || drawn.has(c.i)) continue; drawn.add(c.i);
+      const b = P.has(c.i) ? P.get(c.i) : proj(c.i), dx = b.x - a.x, rise = Math.max(25, Math.min(115, Math.hypot(dx, b.y - a.y) * 0.24)), crest = Math.min(a.y, b.y) - rise;
+      ctx.globalAlpha = c.exp && c.exp - Date.now() < 4 * 3600e3 ? blink : 1;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x + dx * 0.18, crest, b.x - dx * 0.22, crest, b.x, b.y);
+      ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke(); ctx.strokeStyle = exitCol(c.i); ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, 7); ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+  // icône en losange et nom, comme les hubs de la galaxie
+  ctx.font = '700 12px "IBM Plex Mono",monospace'; ctx.textAlign = 'left';
+  for (const [, a, name] of hubs){ if (a.x < -60 || a.x > W + 60 || a.y < -30 || a.y > H + 30) continue;
+    const r = 6; ctx.beginPath(); ctx.moveTo(a.x, a.y - r); ctx.lineTo(a.x + r, a.y); ctx.lineTo(a.x, a.y + r); ctx.lineTo(a.x - r, a.y); ctx.closePath();
+    ctx.fillStyle = HUB_COL; ctx.fill(); ctx.strokeStyle = 'rgba(2,4,8,.95)'; ctx.lineWidth = 2; ctx.stroke();
+    // Turnur trop près de Thera : son nom passe à gauche
+    const t0 = hubs[0][1], left = name === 'TURNUR' && Math.abs(a.y - t0.y) < 18 && Math.abs(a.x - t0.x) < 110, tx = left ? a.x - 10 : a.x + 10;
+    ctx.textAlign = left ? 'right' : 'left'; ctx.lineWidth = 3; ctx.strokeText(name, tx, a.y + 4); ctx.fillStyle = HUB_COL; ctx.fillText(name, tx, a.y + 4); }
+  ctx.restore();
+}
 const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 let P = new Map();
 function frame(now){
@@ -1342,6 +1468,7 @@ function frame(now){
   P = new Map(); const pp = i => { let p = P.get(i); if (!p){ p = proj(i); P.set(i, p); } return p; };
   const vis = [...VIS.keys()];
   drawGalaxy(now);
+  drawHubs(now);
   // portes
   ctx.lineWidth = 1;
   for (const a of vis) for (const b of ADJ[a]) if (b > a && VIS.has(b)){
@@ -1479,6 +1606,18 @@ function frame(now){
       ctx.beginPath(); ctx.moveTo(px - 4, by + 16); ctx.lineTo(px + 4, by + 16); ctx.lineTo(px, by + 21); ctx.closePath(); ctx.fillStyle = k.col; ctx.fill();
       ctx.fillStyle = k.col; ctx.textAlign = 'center'; ctx.fillText(txt, px, by + 12);
     } }
+  // D-scans : logo 📡 à droite du système (nombre de vaisseaux), anneau turquoise qui pulse la première minute ; un clic ouvre la fenêtre D-scan
+  { DS_HIT = []; const wall = Date.now();
+    for (const d of dscans()){
+      const i = IDX.get(d.sys); let x, y, r; if (P.has(i)){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
+      const txt = '📡 ' + dsShips(d), age = wall - d.t; ctx.font = '700 10px "IBM Plex Sans",sans-serif';
+      const w = ctx.measureText(txt).width + 10, bx = x + r + 12, by = y - 8;
+      if (age < 60000){ const q = (now % 1300) / 1300; ctx.strokeStyle = '#3cdcc8'; ctx.globalAlpha = 1 - q; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 5 + q * 18, 0, 7); ctx.stroke(); }
+      ctx.globalAlpha = Math.max(0.55, 1 - age / DS_TTL);
+      ctx.fillStyle = i === dsOpen ? 'rgba(60,220,200,.3)' : 'rgba(8,12,22,.92)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, 16, 8); else ctx.rect(bx, by, w, 16); ctx.fill();
+      ctx.strokeStyle = '#3cdcc8'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#bff7ef'; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 5, by + 12);
+      ctx.globalAlpha = 1; DS_HIT.push({ x:bx - 3, y:by - 3, w:w + 6, h:22, i });
+    } }
   // gates à risque (camps connus sur 30 jours) : trait ambre en tirets vers la gate, triangle au bout ; plus vif si la gate tue beaucoup, qui pulse à ses heures habituelles
   { const beat = 0.5 + 0.5 * Math.sin(now / 350);
     for (const s of shownSpots()){
@@ -1585,6 +1724,7 @@ function tip(i, x, y){
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
+    (dsOf(i) ? `<div class="dst">📡 <span>D-scan:</span> ${dsShips(dsOf(i))} <span>ships</span> · <span data-noi18n>${esc(dsOf(i).by ? nm(dsOf(i).by) : '')} · ${ageTxt(Date.now() - dsOf(i).t)}</span></div>` : '') +
     thrTip(i) + spotTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
@@ -1602,6 +1742,7 @@ function openMenu(i, x, y, sub){
   if (cur) h += `<div class="mc" style="color:${(MARK_K[cur.k] || MARK_K.note).col}">${(MARK_K[cur.k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(cur))}</span></div>`;
   if (sub === 'gate') h += '<div class="ml">Hold on the gate to</div>' + ADJ[i].filter(j => !isWh(j)).sort((a, c) => NAMES[a].localeCompare(NAMES[c]))
     .map(j => `<button type="button" data-a="gateTo" data-to="${IDS[j]}"><b style="color:${MARK_K.gate.col}">⏸</b><span data-noi18n>${esc(NAMES[j])} <span class="sec ${secClass(j)}">${secTxt(j)}</span></span></button>`).join('') + b('back', '‹', 'Back');
+  else if (sub === 'dscan') h += `<div class="ml">${dsShared() ? 'D-scan for the fleet' : 'D-scan for me only'}</div><div class="md"><textarea id="cmDs" rows="5" placeholder="In the game: D-scan, Ctrl + A, Ctrl + C, then Ctrl + V here">${esc(dsDraft)}</textarea><button type="button" data-a="dsOk" class="primary">Post the D-scan</button></div>` + b('back', '‹', 'Back');
   else if (sub === 'note') h += `<div class="ml">Note for the fleet</div><div class="mn"><input id="cmNote" maxlength="60" placeholder="Short text…" value="${esc(cur && cur.k === 'note' ? cur.txt : '')}"><button type="button" data-a="noteOk" class="primary">OK</button></div>` + b('back', '‹', 'Back');
   else {
     if (edit){
@@ -1610,6 +1751,8 @@ function openMenu(i, x, y, sub){
       if (cur) h += b('del', '✕', 'Remove this order', '#ff8a8a');
       if (marks().length > 1 || (marks().length && !cur)) h += b('clear', '✕', 'Clear all orders', '#ff8a8a');
     } else h += '<div class="ml">Only the FC can place orders.</div>';
+    if (canDscan()) h += '<div class="sep"></div>' + b('sub:dscan', '📡', 'Paste a D-scan …', '#3cdcc8');
+    if (dsOf(i)) h += b('dsOpen', '📡', 'Open the D-scan', '#3cdcc8');
     h += '<div class="sep"></div>';
     if (mode !== 'none' && mode !== 'sample') h += b('dest', '⚑', mode === 'fleet' && cfg.share ? 'Set as destination' : 'Set destination in my game', '#c88cff');
     h += b('focus', '⌖', 'Centre the map here');
@@ -1617,6 +1760,7 @@ function openMenu(i, x, y, sub){
   m.innerHTML = h; m.hidden = false;
   const W = cv.clientWidth, H = cv.clientHeight; m.style.left = Math.max(4, Math.min(W - m.offsetWidth - 4, x + 6)) + 'px'; m.style.top = Math.max(4, Math.min(H - m.offsetHeight - 4, y + 6)) + 'px';
   m.dataset.x = x; m.dataset.y = y;
+  const ta = $('#cmDs'); if (ta){ ta.focus(); ta.onkeydown = e => { if (e.key === 'Escape') closeMenu(); }; }
   const n = $('#cmNote'); if (n){ n.focus(); n.onkeydown = e => { if (e.key === 'Enter') m.querySelector('[data-a="noteOk"]').click(); if (e.key === 'Escape') closeMenu(); }; }
 }
 function menuAct(e){
@@ -1628,6 +1772,8 @@ function menuAct(e){
   else if (a === 'gateTo') putMark(i, 'gate', { to:Number(btn.dataset.to) });
   else if (a === 'noteOk'){ const t = ($('#cmNote').value || '').trim().slice(0, 60); putMark(i, 'note', { txt:t }); }
   else if (a === 'del') putMark(i, null);
+  else if (a === 'dsOk'){ const t = dsDraft = $('#cmDs').value; postDscan(i, t).then(ok => { if (ok) dsDraft = ''; else openMenu(i, x, y, 'dscan'); }); }
+  else if (a === 'dsOpen') dsShow(i);
   else if (a === 'clear') saveMarks([]);
   else if (a === 'dest') destSet(i, cfg.routeMode);
   else if (a === 'focus' && focusSysFn) focusSysFn(i);
@@ -1641,7 +1787,8 @@ cv.addEventListener('pointerdown', e => {
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
 });
 cv.addEventListener('pointermove', e => {
-  if (!drag){ hover = pick(e.offsetX, e.offsetY); tip(hover, e.offsetX, e.offsetY); cv.style.cursor = hover != null ? 'pointer' : 'grab'; return; }
+  if (!drag){ const onDs = DS_HIT.some(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h);
+    hover = pick(e.offsetX, e.offsetY); tip(onDs ? null : hover, e.offsetX, e.offsetY); cv.style.cursor = hover != null || onDs ? 'pointer' : 'grab'; return; }
   const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) cam.zoom = clampZoom(cam.zoom * d / pinch); pinch = d; drag.moved = true; return; }
   const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
@@ -1654,6 +1801,7 @@ let rMoved = false;   // clic droit glissé = déplacement de la vue, pas de men
 const up = e => {
   if (e.button === 2) rMoved = !!(drag && drag.moved);
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0;
+  if (drag && !drag.moved && ptrs.size === 0 && e.button !== 2){ const hd = DS_HIT.find(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h); if (hd){ dsShow(hd.i); drag = null; return; } }
   if (drag && !drag.moved && ptrs.size === 0){ const i = pick(e.offsetX, e.offsetY); selSys = i === selSys ? null : i; needList = true; if (selSys != null && !$('#dBoss').hidden) { $('#dIn').value = NAMES[selSys]; $('#dIn').dispatchEvent(new Event('input')); } if (selSys != null){ const g = document.querySelector(`.grp[data-sys="${selSys}"]`); if (g) setTimeout(() => document.querySelector(`.grp[data-sys="${selSys}"]`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }), 30); } }
   if (ptrs.size === 0) drag = null;
 };
@@ -1718,7 +1866,7 @@ function colWidget(){
 }
 /* ---------- réglages ---------- */
 function wire(){
-  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW'); floatW($('#ttW'), 'roam.ttW');
+  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW'); floatW($('#ttW'), 'roam.ttW'); floatW($('#dsW'), 'roam.dsW'); $('#dsX').onclick = () => { $('#dsW').hidden = true; dsOpen = null; stackW(); };
   floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
   layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
   if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }

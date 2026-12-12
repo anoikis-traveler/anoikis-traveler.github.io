@@ -202,6 +202,18 @@ html.embed #adBox{display:none}
 #hookW .note{font-size:11px;margin:0} #hookW .note summary{cursor:pointer} #hookW .note p{margin:3px 0 0}
 #hookW .lt,#tip .lt{font:11px var(--mono);color:#ffcf8a}
 #thrW{right:10px;width:300px}
+#dsW{right:10px;width:290px}
+#dsW #dsTitle{color:#3cdcc8;text-transform:none;letter-spacing:0}
+#dsW #dsBody{max-height:52vh;overflow:auto;margin:0 -7px;padding:0 7px;user-select:text}
+#dsW .dmeta{font-size:11px} #dsW .dsum{font-size:12.5px;color:var(--text)} #dsW .dsum b{color:#3cdcc8;font-family:var(--mono)}
+#dsW .dal{color:#ff6b6b;font-size:12px;font-weight:600}
+#dsW .dh{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:5px 0 1px;border-top:1px solid var(--line);margin-top:3px} #dsW .dh b{color:var(--text)}
+#dsW .dg{font-size:11.5px;color:#9fd8cf;padding:2px 0 0} #dsW .dg b{font-family:var(--mono)} #dsW .dg.al{color:#ff8a8a}
+#dsW .dr{display:grid;grid-template-columns:30px 1fr auto;gap:5px;font-size:12px;color:var(--text);padding:0 0 0 6px} #dsW .dr.al{color:#ff8a8a}
+#dsW .dn{font:700 12px var(--mono);text-align:right;color:#3cdcc8} #dsW .dr.al .dn{color:#ff6b6b} #dsW .dgr{font:11px var(--mono);color:var(--dim)}
+#dsW #dsDel{margin-top:6px;align-self:flex-start}
+#cMenu .md{display:flex;flex-direction:column;gap:4px;padding:3px 10px} #cMenu .md textarea{width:100%;min-width:230px;font:11px var(--mono);resize:vertical} #cMenu .md button{width:auto;align-self:flex-end;padding:3px 10px;border-radius:4px}
+#legend .dsl{color:#3cdcc8;margin-right:5px} #tip .dst{margin-top:4px;color:#bff7ef}
 #ttW{right:10px;width:280px}
 #ttW #ttCnt{color:#ffe14d}
 #ttW .kr label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text);margin:0}
@@ -382,6 +394,10 @@ html.embed #adBox{display:none}
         <details class="note dim"><summary>How it is detected</summary><p>From the zKillboard live kills. Gate camp: 2 kills or more on the same gate within 20 min (1 recent kill by 3 attackers or more: possible camp). Possible dropper: in the last hour, a black ops (8 ly) or a capital (6 to 7 ly) on a kill outside high-sec, within jump range of a fleet system where a cyno can be lit. A camp or a dropper that kills nobody is not seen. Known camp spots: gates where ships of players were killed by players on several days of the last 30 days (all the killmails of New Eden, recomputed every day); the dashed amber line points to the gate, brighter for the busiest ones, pulsing at their usual hours.</p></details>
       </div>
     </div>
+    <div id="dsW" class="fw" hidden aria-label="D-scan">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>📡 D-scan</b> <span id="dsTitle"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button><button type="button" class="wm" id="dsX" title="Close">✕</button></div>
+      <div class="wb"><div id="dsBody"></div></div>
+    </div>
     <div id="ttW" class="fw" aria-label="Thera and Turnur entrances">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Thera / Turnur</b> <span id="ttCnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
       <div class="wb">
@@ -401,15 +417,15 @@ html.embed #adBox{display:none}
     <div id="route" hidden aria-label="Route to the destination"><div class="rh" title="Drag to move"><span class="grip">⠿</span><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
     <div id="legend" class="fw" aria-label="Legend">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Legend</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
-      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><b class="mkl">◎</b>FC order (right-click a system)</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="spl">◬</b>Known camp spot (30 days)</span><span><b class="drd">☢</b>Possible dropper</span></div>
+      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><b class="mkl">◎</b>FC order (right-click a system)</span><span><b class="dsl">📡</b>Scout D-scan (click it)</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="spl">◬</b>Known camp spot (30 days)</span><span><b class="drd">☢</b>Possible dropper</span></div>
     </div>
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=73"></script>
+<script src="/v3/i18n.js?v=74"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=3"></script>
-<script src="roam.js?v=58"></script>
+<script src="roam.js?v=59"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=3" data-app="roamer"></script>
 </body>
