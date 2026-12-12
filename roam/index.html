@@ -76,6 +76,7 @@ details p{margin:6px 0}
 .lk:hover{background:#2a1416}
 .kt{color:#ff7a7a;font:600 12px var(--mono)} .ki{color:var(--dim);font:12px var(--mono)}
 #tip .lkt{margin-top:4px;border-top:1px solid #3a2430;padding-top:3px}
+#tip .hkt{margin-top:4px;border-top:1px solid #4a3a20;padding-top:3px} .op{color:#ffb15a;font:700 10.5px var(--mono);letter-spacing:.06em}
 .mem{display:grid;grid-template-columns:18px auto 1fr auto;gap:6px;align-items:baseline;padding:1px 0 1px 6px;cursor:pointer;font-size:13px}
 .mem:hover .pn{color:#fff;text-decoration:underline}
 .mem .ro{color:var(--accent);text-align:center} .mem .ro .boss{color:#ffd84a;font-style:normal}
@@ -167,6 +168,20 @@ html.embed #adBox{display:none}
 #killW #kills{max-height:30vh;margin:0 -7px;user-select:text}
 #killW #kills:empty{display:none}
 #killW .lk{grid-template-columns:40px 1fr auto;gap:5px;padding:3px 7px;font-size:12px;line-height:1.3}
+#hookW{left:10px;width:290px}
+#hookW #hCnt{color:#ffb15a}
+#hookW .kr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#hookW .kr label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text);margin:0}
+#hookW .seg{display:flex;margin-left:auto} #hookW .seg button{border-radius:0;margin-left:-1px} #hookW .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0} #hookW .seg button:last-child{border-radius:0 4px 4px 0}
+#hookW .seg button[aria-pressed="true"]{background:#ffb15a;color:#1a1004;border-color:#ffb15a}
+#hookW #hooks{max-height:30vh;overflow:auto;margin:0 -7px;user-select:text}
+#hookW #hooks:empty{display:none}
+#hookW .hk{display:grid;grid-template-columns:14px 1fr auto;gap:5px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(255,255,255,.05);border-radius:0;padding:3px 7px;font:12px/1.3 var(--body);color:var(--text);cursor:pointer}
+#hookW .hk:hover{background:rgba(255,255,255,.05)} #hookW .hk.on{background:rgba(255,140,60,.08)}
+#hookW .hw{font:11px var(--mono);color:var(--dim);text-align:right;white-space:nowrap} #hookW .hk .hw span:last-child{display:block;color:var(--text)}
+#hookW #hooks>p{margin:2px 7px 0;font-size:12px}
+#hookW .note{font-size:11px;margin:0}
+#legend .hkd{width:8px;height:8px;background:#ff8a3d;transform:rotate(45deg);border-radius:1px;box-shadow:0 0 5px 1px rgba(255,138,61,.6)}
 #killW #kills>p{margin:2px 7px 0;font-size:12px}
 #fleetW .wb{padding:0 0 4px}
 #fleetW #list{max-height:42vh;overflow:auto;margin:0;user-select:text}
@@ -288,6 +303,14 @@ html.embed #adBox{display:none}
         <div id="kills"></div>
       </div>
     </div>
+    <div id="hookW" class="fw" aria-label="Raidable skyhooks">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Skyhooks</b> <span id="hCnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wb">
+        <div class="kr"><label><input type="checkbox" id="cHook"> <span>Raidable skyhooks</span></label><span class="seg" id="hRg"><button type="button" data-h="near" title="Only the systems shown around the fleet">Shown</button><button type="button" data-h="all" title="All of New Eden, nearest first">All</button></span></div>
+        <div id="hooks"></div>
+        <p class="note dim">From EVE, refreshed every 5 min: theft window open (◆ filled) or opening soon (◆ hollow), 2 h each. Owner: the alliance holding the system.</p>
+      </div>
+    </div>
     <div id="colW" class="fw" aria-label="System colours">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Colours</b><span class="grow"></span><button type="button" class="wm" id="cwMin" title="Fold">▾</button></div>
       <div class="wb">
@@ -299,14 +322,14 @@ html.embed #adBox{display:none}
     <div id="route" hidden aria-label="Route to the destination"><div class="rh" title="Drag to move"><span class="grip">⠿</span><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
     <div id="legend" class="fw" aria-label="Legend">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Legend</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
-      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span></div>
+      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span></div>
     </div>
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=64"></script>
+<script src="/v3/i18n.js?v=65"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="roam.js?v=45"></script>
+<script src="roam.js?v=46"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=2"></script>
 </body>

@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc' }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false }, store.get('roam.cfg', {}));
 if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
 // Don en ISK à Sava Yesh (facultatif, ne donne aucun accès en plus) : petit encadré sous le bouton de l'en-tête
@@ -225,6 +225,48 @@ function liveKills(){
 }
 async function killNames(list){ await names([...list.map(k => k.ty), ...list.map(k => k.ch)].filter(Boolean)); }
 const iskTxt = v => v >= 1e9 ? (v / 1e9).toFixed(1) + ' B' : v >= 1e6 ? Math.round(v / 1e6) + ' M' : v >= 1e3 ? Math.round(v / 1e3) + ' k' : String(Math.round(v));
+
+/* ---------- Skyhooks pillables (ESI public /skyhooks/raidable, mai 2026) ----------
+   Liste des skyhooks dont la fenêtre de vol (2 h) est ouverte ou va s'ouvrir (~4 h à l'avance) : planète, système, début et fin.
+   Relue toutes les 5 min (cache d'EVE). Planètes (nom, type : lave = magmatic gas, glace = superionic ice) gardées dans roam.planets ;
+   propriétaire = alliance qui tient la souveraineté du système (/sovereignty/systems, relu toutes les 30 min). */
+const HOOK_URL = 'https://esi.evetech.net/skyhooks/raidable?compatibility_date=2026-11-19', SOV_URL = 'https://esi.evetech.net/sovereignty/systems?compatibility_date=2026-11-19';
+let HOOKS = [], hookAt = 0, hookErr = '', sovAt = 0, HOOK_D = new Map();
+const SOV = new Map();                                        // id du système → id de l'alliance
+const PLANETS = store.get('roam.planets', {});                // id de la planète → [nom, type_id]
+const HOOK_KIND = { 2015:['lava', 'Magmatic gas', '#ff8a3d'], 12:['ice', 'Superionic ice', '#7fe0ff'] };
+const hookKind = h => HOOK_KIND[(PLANETS[h.planet] || [])[1]] || ['', 'Planet', '#e8d25a'];
+const hookOpen = (h, now) => now >= h.start && now < h.end;
+async function loadHooks(force){
+  if (!cfg.hooks || (!force && Date.now() - hookAt < 300000)) return; hookAt = Date.now();
+  try{
+    const r = await fetch(HOOK_URL, { signal:tmo(15000) }); if (!r.ok) throw r;
+    const j = await r.json();
+    HOOKS = (j.skyhooks || []).map(x => ({ planet:x.planet_id, sys:x.solar_system_id, i:IDX.get(x.solar_system_id), start:Date.parse(x.theft_vulnerability.start), end:Date.parse(x.theft_vulnerability.end) }))
+      .filter(h => h.i != null && isFinite(h.start) && isFinite(h.end));
+    hookErr = '';
+  }catch(e){ hookErr = 'EVE did not answer, retrying in 5 min.'; }
+  if (Date.now() - sovAt > 1800000){ sovAt = Date.now();
+    try{ const r = await fetch(SOV_URL, { signal:tmo(15000) }); if (r.ok){ SOV.clear(); for (const s of (await r.json()).solar_systems || []){ const a = s.claim && s.claim.alliance; if (a) SOV.set(s.solar_system_id, a.alliance_id); } } }catch(e){ sovAt = 0; } }
+  // planètes inconnues : 6 lectures à la fois
+  const need = [...new Set(HOOKS.map(h => h.planet).filter(p => !PLANETS[p]))];
+  for (let k = 0; k < need.length; k += 6){
+    await Promise.all(need.slice(k, k + 6).map(async p => { const r = await esi(`/universe/planets/${p}/`); if (r.data) PLANETS[p] = [r.data.name, r.data.type_id]; }));
+  }
+  if (need.length){ const ks = Object.keys(PLANETS); if (ks.length > 3000) ks.slice(0, ks.length - 2000).forEach(x => delete PLANETS[x]); store.set('roam.planets', PLANETS); }
+  await names([...new Set(HOOKS.map(h => SOV.get(h.sys)).filter(Boolean))]);
+  needList = true;
+}
+/* skyhooks encore à venir ou ouverts, par système */
+function hooksBy(){
+  const by = new Map(), now = Date.now(); if (!cfg.hooks) return by;
+  for (const h of HOOKS){ if (h.end <= now) continue; (by.get(h.i) || by.set(h.i, []).get(h.i)).push(h); }
+  return by;
+}
+const hmTxt = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+const hookWhen = (h, now) => hookOpen(h, now) ? `<b class="op">OPEN</b> <span>ends in</span> <span data-noi18n>${hmTxt(h.end - now)}</span>` : `<span>opens in</span> <span data-noi18n>${hmTxt(h.start - now)}</span>`;
+const hookPlanet = h => (PLANETS[h.planet] || [])[0] || 'Planet #' + h.planet;
+const hookOwner = h => { const a = SOV.get(h.sys); return a ? nm(a) : ''; };
 
 /* ---------- Partage par le serveur de la carte (anoikis-live) ----------
    Le boss envoie son jeton (roamPublish) : le serveur lit lui-même la fleet sur ESI et la garde 60 s.
@@ -444,7 +486,7 @@ function routeUI(){
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
 /* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
-const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
+const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const saveDock = () => store.set('roam.dock', DOCK);
 function layoutDock(){
@@ -475,7 +517,7 @@ function dockAll(){
   for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
   saveDock(); layoutDock(); stackW();
 }
-const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW'] }, { side:'right', ids:['dCard', 'fleetW'] }];
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
@@ -713,6 +755,9 @@ function render(){
   VIS = ball(ANCHOR, cfg.jumps);
   const ref = (M.get(bossId) || M.get(Number(cfg.who)) || am[0] || {}).sys;
   FROM_BOSS = ref != null ? ball([ref], 60) : new Map();
+  // skyhooks : sauts depuis MON perso (sinon comme ci-dessus)
+  const mine = (M.get(Number(cfg.who)) || {}).sys ?? ref;
+  HOOK_D = mine == null ? new Map() : mine === ref ? FROM_BOSS : ball([mine], 60);
   routeUI();
   const key = [...VIS.keys()].sort((a, b) => a - b).join(',');
   if (key !== lastKey){ lastKey = key; if (cfg.follow && !galaxyView) fit(false); }
@@ -745,7 +790,7 @@ function status(){
 /* systèmes repliés dans la liste de la fleet (id EVE du système, -1 = inconnu), gardés dans roam.grpMin */
 const GRP_MIN = new Set(store.get('roam.grpMin', []));
 function list(){
-  needList = false; killList(); destUI(); routeUI();
+  needList = false; killList(); hookList(); destUI(); routeUI();
   const groups = new Map();
   for (const m of M.values()){ const k = m.sys == null ? -1 : m.sys; (groups.get(k) || groups.set(k, []).get(k)).push(m); }
   const order = [...groups.keys()].sort((a, b) => groups.get(b).length - groups.get(a).length || (FROM_BOSS.get(a) ?? 999) - (FROM_BOSS.get(b) ?? 999));
@@ -780,6 +825,21 @@ function killList(){
   box.innerHTML = !cfg.live ? '' : (lkErr ? `<p class="warn">${lkErr}</p>` : '') + (all.length ? all.slice(0, 60).map(k => { const i = IDX.get(k.sys), d = FROM_BOSS.get(i);
     return `<a class="lk" href="https://zkillboard.com/kill/${k.id}/" target="_blank" rel="noopener" data-sys="${i}" title="Open on zKillboard"><span class="kt">${ageTxt(killAge(k))}</span><span class="kn" data-noi18n><b>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br>${esc(k.ty ? nm(k.ty) : '?')}${k.ch ? ' · ' + esc(nm(k.ch)) : ''}</span><span class="ki">${iskTxt(k.isk)}</span></a>`; }).join('')
     : '<p class="dim">No kill in the systems shown.</p>');
+}
+/* fenêtre Skyhooks : ouverts d'abord (fin la plus proche), puis à venir ; zone affichée ou tout New Eden, rangés par sauts depuis moi */
+function hookList(){
+  const box = $('#hooks'); if (!box) return;
+  const now = Date.now(), all = [...hooksBy().values()].flat();
+  const rows = all.filter(h => cfg.hookAll || VIS.has(h.i))
+    .sort((a, b) => (hookOpen(b, now) - hookOpen(a, now)) || ((HOOK_D.get(a.i) ?? 999) - (HOOK_D.get(b.i) ?? 999)) || a.start - b.start);
+  const open = all.filter(h => hookOpen(h, now)).length;
+  $('#hCnt').textContent = cfg.hooks && HOOKS.length ? `(${open} / ${all.length})` : '';
+  for (const b of document.querySelectorAll('#hRg button')) b.setAttribute('aria-pressed', String((b.dataset.h === 'all') === !!cfg.hookAll));
+  $('#hRg').hidden = !cfg.hooks;
+  box.innerHTML = !cfg.hooks ? '' : (hookErr ? `<p class="warn">${hookErr}</p>` : '') + (rows.length ? rows.slice(0, 80).map(h => {
+    const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h);
+    return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
+    : `<p class="dim">${HOOKS.length ? (cfg.hookAll ? 'No raidable skyhook right now.' : 'No raidable skyhook in the systems shown.') : 'Reading EVE…'}</p>`);
 }
 function whoList(){
   const cs = chars(), sel = $('#who');
@@ -948,6 +1008,26 @@ function frame(now){
     if (ks.length > 1){ ctx.font = '700 10px "IBM Plex Mono",monospace'; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(255,150,150,${a})`; ctx.fillText(String(ks.length), p.x, p.y + R + 10); }
     for (const k of ks){ const el = now - (k.seen || 0); if (k.seen && el < 2500){ const q = el / 2500; ctx.strokeStyle = `rgba(255,80,80,${1 - q})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6 + q * 40, 0, 7); ctx.stroke(); } }
   }
+  // skyhooks pillables : losange à côté du système (orange = lave, cyan = glace), anneau qui pulse si la fenêtre de vol est ouverte,
+  // anneau en tirets si elle va s'ouvrir ; hors de la zone affichée : petit losange sur le fond de New Eden (fenêtre ouverte seulement)
+  { const HB = hooksBy(), wall = Date.now();
+    for (const [i, hs] of HB){
+      const open = hs.some(h => hookOpen(h, wall)), col = hookKind(hs.find(h => hookOpen(h, wall)) || hs[0])[2];
+      let x, y, r;
+      if (P.has(i)){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); }
+      else if (open && BOK[i]){ x = BX[i]; y = BY[i]; r = 2; }
+      else continue;
+      const d = P.has(i) ? 5 : 3.2, cx = x + r + d + 2, cy = y + r + d - 1;
+      ctx.globalAlpha = open ? 1 : 0.7;
+      ctx.fillStyle = open ? col : 'rgba(10,14,26,.9)'; ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy - d); ctx.lineTo(cx + d, cy); ctx.lineTo(cx, cy + d); ctx.lineTo(cx - d, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (P.has(i)){
+        if (open){ const q = (now % 2000) / 2000; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.arc(x, y, r + 5 + q * 16, 0, 7); ctx.stroke(); }
+        else { ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(x, y, r + 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+        if (hs.length > 1){ ctx.globalAlpha = 1; ctx.font = '700 9px "IBM Plex Mono",monospace'; ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(String(hs.length), cx + d + 2, cy + 3); ctx.textAlign = 'center'; }
+      }
+      ctx.globalAlpha = 1;
+    } }
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
   const prio = i => occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
   const lab = ids.filter(i => cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
@@ -993,12 +1073,16 @@ function liveTip(i){
   const ks = (liveKills().get(i) || []).sort((a, b) => b.t - a.t).slice(0, 6);
   return ks.length ? `<div class="lkt">${ks.map(k => `<div><span class="kt">✖ ${ageTxt(killAge(k))}</span> <span data-noi18n>${esc(k.ty ? nm(k.ty) : '?')}${k.ch ? ' · ' + esc(nm(k.ch)) : ''}</span> <span class="dim">${iskTxt(k.isk)} ISK</span></div>`).join('')}</div>` : '';
 }
+function hookTip(i){
+  const hs = (hooksBy().get(i) || []).sort((a, b) => a.start - b.start), now = Date.now(); if (!hs.length) return '';
+  return `<div class="hkt">${hs.map(h => { const k = hookKind(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>`; }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
+}
 function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
-    liveTip(i) +
+    liveTip(i) + hookTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
@@ -1087,7 +1171,7 @@ function colWidget(){
 }
 /* ---------- réglages ---------- */
 function wire(){
-  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW');
+  colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW');
   floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
   layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
   if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
@@ -1100,6 +1184,13 @@ function wire(){
   const lm = $('#liveMin'); lm.value = cfg.liveMin;
   lm.onchange = () => { cfg.liveMin = Math.max(1, Math.min(120, Math.round(Number(lm.value) || 15))); lm.value = cfg.liveMin; saveCfg(); needList = true; };
   for (const c of ['#cLive', '#cNpc']) $(c).addEventListener('change', () => { needList = true; });
+  const ch = $('#cHook'); ch.checked = !!cfg.hooks; ch.onchange = () => { cfg.hooks = ch.checked; saveCfg(); loadHooks(true); needList = true; };
+  $('#hRg').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; cfg.hookAll = b.dataset.h === 'all'; saveCfg(); needList = true; };
+  $('#hooks').addEventListener('mouseover', e => { const a = e.target.closest('.hk'); hover = a ? Number(a.dataset.sys) : null; });
+  $('#hooks').addEventListener('mouseleave', () => { hover = null; });
+  $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (!b) return; const i = Number(b.dataset.sys);
+    if (cfg.follow){ cfg.follow = false; saveCfg(); $('#cFollow').checked = false; toast('Following paused: ◎ Recenter follows the fleet again.'); }   // sinon la carte revient sur la fleet
+    galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
   $('#kills').addEventListener('mouseover', e => { const a = e.target.closest('.lk'); hover = a ? Number(a.dataset.sys) : null; });
   $('#kills').addEventListener('mouseleave', () => { hover = null; });
   const dl = $('#dList'); dl.innerHTML = KSPACE.map(i => NAMES[i]).sort().map(n => `<option value="${esc(n)}">`).join('');
@@ -1159,7 +1250,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  galaxyScale(); await poll(); fit(true); lkStep(); startTicker();
+  galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); setInterval(() => { if (!document.hidden) loadHooks(); }, 60000);
   requestAnimationFrame(frame);
 })();
 })();
