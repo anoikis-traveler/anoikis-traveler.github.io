@@ -965,6 +965,7 @@ const RX = [
   X('Order not sent:', 'Ordre non envoyé :', 'Befehl nicht gesendet:', 'Orden no enviada:'); X('Orders on this system', 'Ordres sur ce système', 'Befehle für dieses System', 'Órdenes en este sistema');
   X('FC order (right-click a system)', 'Ordre du FC (clic droit sur un système)', 'FC-Befehl (Rechtsklick auf ein System)', 'Orden del FC (clic derecho en un sistema)');
   // Anoikis Roamer: scouts' D-scans (12/12/2026)
+  X('No ship in this D-scan.', 'Aucun vaisseau dans ce D-scan.', 'Kein Schiff in diesem D-Scan.', 'Ninguna nave en este D-scan.');
   X('Paste a D-scan …', 'Coller un D-scan …', 'D-Scan einfügen …', 'Pegar un D-scan …'); X('Open the D-scan', 'Ouvrir le D-scan', 'D-Scan öffnen', 'Abrir el D-scan');
   X('D-scan for the fleet', 'D-scan pour la fleet', 'D-Scan für die Flotte', 'D-scan para la flota'); X('D-scan for me only', 'D-scan pour moi seul', 'D-Scan nur für mich', 'D-scan solo para mí');
   X('In the game: D-scan, Ctrl + A, Ctrl + C, then Ctrl + V here', 'Dans le jeu : D-scan, Ctrl + A, Ctrl + C, puis Ctrl + V ici', 'Im Spiel: D-Scan, Strg + A, Strg + C, dann Strg + V hier', 'En el juego: D-scan, Ctrl + A, Ctrl + C, luego Ctrl + V aquí');

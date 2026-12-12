@@ -61,7 +61,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=74`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=75`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -191,7 +191,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 74 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 75 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -278,9 +278,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   **Seule l'estimation basse est affichée** (« Low estimate », choix du propriétaire) = moitié de la production × 72 h (vidée à la fenêtre précédente) ; `hookLoot()` calcule aussi le haut (soute pleine), non affiché ; prix = meilleur ordre d'achat de Jita (Fuzzwork, `roam.hookPx`, 1 h), sinon prix moyen ESI. Magmatic gas 0,01 m³, Superionic ice 1,5 m³.
   Clic sur une ligne : centre la carte et met « Suivre la fleet » en pause. Routes avec connexion (`/corporations/{id}/structures/skyhooks`, rôle Station_Manager : réactifs, état, timers) pas utilisées.
 - **D-scans des scouts** (12/12/2026, serveur `anoikis-live` op `roamDscan`) : clic droit › « Paste a D-scan » (`#cmDs`, `postDscan()`), permis aux scouts (🔭) et au FC dans une fleet partagée (`canDscan()`), sinon personnel (`roam.dscans`).
-  Lecture du collage `dsParse()` (colonnes id du type, nom, type, distance ; sur grille = 10 000 km au plus) → `[[id, nom, nombre, sur grille]]` ; le serveur garde un D-scan par système, 20 au plus, 10 min (`DS_TTL`), renvoyé dans `dscans`.
-  Carte : logo « 📡 N » (vaisseaux) à droite du système, `DS_HIT` pour le clic, qui ouvre la fenêtre `#dsW` (`dsShow()`, `dsRender()` : vaisseaux par groupe, drones, structures, déployables, alerte interdictor / HIC / bulle / capitaux) ;
-  groupes et catégories : `roamer/dscan-types.json` (tiré de `appraisal/data/types.json`, catégories 6, 18, 87, 65, 22, 23).
+  Lecture du collage `dsParse()` (colonnes id du type, nom, type, distance) : **seulement les vaisseaux** (catégorie 6 ; sans id, par le nom, `s` de `dscan-types.json`), le reste est écarté → `[[id, nom, nombre, sur grille]]` ; le serveur garde un D-scan par système, 20 au plus, 10 min (`DS_TTL`), renvoyé dans `dscans`.
+  Carte : logo « 📡 N » (vaisseaux) à droite du système, `DS_HIT` pour le clic, qui ouvre la fenêtre `#dsW` (`dsShow()`, `dsRender()`) : **seulement les noms des vaisseaux, « × N » s'il y en a plusieurs** (choix du propriétaire) ;
+  `roamer/dscan-types.json` (tiré de `appraisal/data/types.json` : `t` type → groupe, `g` groupe → [nom, catégorie], `s` nom de vaisseau en minuscules → type).
 - **Thera / Turnur comme dans Traveler** (12/12/2026, `drawHubs()`) : Thera au point fixe `THERA_AT` (même calcul que `theraAnchor` de `v3/galaxy.js`), Turnur à sa place, losange et nom ; arcs vers chaque entrée k-space, couleur de la sortie (vert / orange / rouge), clignote à moins de 4 h.
 - **Gates à risque** (camps connus, 12/12/2026) : bot `tools/gatecamps/update.py` + `.github/workflows/gatecamps.yml` (chaque jour à 05:17 UTC, commits « Gate camps: data update ») :
   archives de killmails d'EVE Ref (position de la victime), gate la plus proche à moins de 300 km (`NEAR`) d'après `tools/gatecamps/stargates.json` (positions des gates en km, tirées une fois du SDE JSONL de CCP `mapStargates.jsonl` ;
