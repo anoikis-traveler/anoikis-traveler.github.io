@@ -336,7 +336,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Portée = base × (1 + 0,2 × niveau de Jump Drive Calibration), niveau dans `at.jdc` (0-5, `off` = cachée, V par défaut), commun aux deux pages :
   liste « Jump range sphere » de la fenêtre View de Roamer (`#jdc`), « ◯ Jump » dans la barre de la galaxie (`#gxJdc`, visible seulement avec un vaisseau à jump drive).
 - Unités des données : 1 unité = 1e14 m (1 al = 94,607). La hauteur des systèmes est accentuée (×1,5, `VEX`) mais la sphère reste une vraie sphère (choix du propriétaire : seul son centre suit le relief) ;
-  un système peut donc paraître dedans ou dehors en hauteur, les anneaux disent ce qui est vraiment à portée.
+  un système peut donc paraître dedans ou dehors en hauteur, les anneaux disent ce qui est vraiment à portée. Sphère dessinée 3 % plus grande que la portée (`PAD`) pour garder dedans un système en bordure.
   Anneau bleu sur chaque système à portée où un cyno peut s'ouvrir (low / null-sec, pas Pochven ni W-space), nombre dans l'étiquette. En 2D : disque seulement.
 
 ## Carte v3 : fichiers du script (découpé le 10/12/2026)
