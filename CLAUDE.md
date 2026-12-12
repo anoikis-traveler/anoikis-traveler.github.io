@@ -337,7 +337,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.61 du 12/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.62 du 12/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
@@ -383,7 +383,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms, kills zKillboard) ; WH, chaînes, Thera et routes gardent leur éclat.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), fermable par ✕ (`rtHide`, la route reste ; il se rouvre à la prochaine destination ou avec ⤢ Fit), se déplie quand une route est définie ;
   il prend la largeur libre entre la publicité et les boutons du bas (`placeTrack()`), le panneau W-space et la légende s'arrêtent au-dessus. Systèmes de la route à la suite ;
-  la progression suit le système du pilote (cochés, « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
+  la progression suit le système du pilote (systèmes passés retirés de la liste, CSS `li.past`, 3.0.62 ; « YOU », sauts restants, « Off route », « Arrived »). Route gardée 12 h dans `anoikis.galaxy.v1` (pas en démo).
 - Signatures : collage du Probe Scanner (colonnes séparées par tabulations, ou à défaut par 2 espaces ou plus), groupe, type du trou, durée de vie, masse, taille max ; un nouvel import garde les saisies.
   Une écriture refusée par le serveur (autre que 401/403) affiche un message (« Not saved on the shared map »), sauf pour les positions des pilotes.
   Suppression automatique (`sweepSigs()`, appelée par `sweepExpired()`) : seulement les signatures de trou de ver ; fin de vie `sigDeadline()` = `lifeT` + durée de Life

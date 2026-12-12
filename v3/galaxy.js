@@ -1539,7 +1539,7 @@
     .rt-list li.wp .rt-dot{box-shadow:0 0 0 2px #ffd36b}.rt-list li.dest .rt-dot{border-radius:2px;transform:rotate(45deg);box-shadow:0 0 0 2px #ffd36b}
     .rt-nm{margin-top:5px;max-width:74px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6ecf6}
     .rt-sc{font-size:9.5px;opacity:.9}
-    .rt-list li.past{opacity:.42}.rt-list li.past .rt-dot::after{content:'✓';position:absolute;inset:-3px 0 0;font-size:10px;line-height:14px;color:#fff;font-weight:700}
+    .rt-list li.past{display:none}.rt-list li.past + li:not(.past)::before{display:none}   /* systèmes passés : retirés, la liste commence au système du pilote */
     .rt-list li.here .rt-dot{box-shadow:0 0 0 2px #38c8ff,0 0 12px 3px rgba(56,200,255,.7);animation:rtP 1.6s ease-in-out infinite}
     .rt-list li.here .rt-nm{color:#38c8ff;font-weight:700}.rt-list li.here::after{content:'YOU';position:absolute;top:-11px;font-size:8.5px;letter-spacing:.14em;color:#38c8ff}
     .rt-list li.next .rt-nm{color:#ffd36b}
