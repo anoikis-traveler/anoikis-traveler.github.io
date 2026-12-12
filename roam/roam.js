@@ -290,7 +290,7 @@ function hookLoot(h){
   return { rate, lo, hi, isk:[lo * px, hi * px], m3:[lo * g.vol, hi * g.vol], px };
 }
 const m3Txt = v => v >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en-US');
-const lootTxt = L => !L ? '' : L.px ? `${iskTxt(L.isk[0])} – ${iskTxt(L.isk[1])} ISK` : `${m3Txt(L.lo)} – ${m3Txt(L.hi)} u`;
+const lootTxt = L => !L ? '' : L.px ? `${iskTxt(L.isk[0])} ISK` : `${m3Txt(L.lo)} u`;   // seulement l'estimation basse (choix du propriétaire, 12/12/2026)
 
 /* ---------- Partage par le serveur de la carte (anoikis-live) ----------
    Le boss envoie son jeton (roamPublish) : le serveur lit lui-même la fleet sur ESI et la garde 60 s.
@@ -851,7 +851,7 @@ function killList(){
     : '<p class="dim">No kill in the systems shown.</p>');
 }
 /* fenêtre Skyhooks : ouverts d'abord (fin la plus proche), puis à venir ; zone affichée ou tout New Eden, rangés par sauts depuis moi */
-const lootTitle = L => `${L.rate.toLocaleString('en-US')} u/h · ${m3Txt(L.lo)} – ${m3Txt(L.hi)} u · ${m3Txt(L.m3[0])} – ${m3Txt(L.m3[1])} m³ · ${Math.round(L.px).toLocaleString('en-US')} ISK/u (Jita buy)`;
+const lootTitle = L => `${L.rate.toLocaleString('en-US')} u/h · ${m3Txt(L.lo)} u · ${m3Txt(L.m3[0])} m³ · ${Math.round(L.px).toLocaleString('en-US')} ISK/u (Jita buy)`;
 function hookList(){
   const box = $('#hooks'); if (!box) return;
   const now = Date.now(), all = [...hooksBy().values()].flat();
@@ -863,7 +863,7 @@ function hookList(){
   $('#hRg').hidden = !cfg.hooks;
   box.innerHTML = !cfg.hooks ? '' : (hookErr ? `<p class="warn">${hookErr}</p>` : '') + (rows.length ? rows.slice(0, 80).map(h => {
     const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h), L = hookLoot(h);
-    return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}">≈ <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
+    return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}"><span>Low estimate:</span> <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
     : `<p class="dim">${HOOKS.length ? (cfg.hookAll ? 'No raidable skyhook right now.' : 'No raidable skyhook in the systems shown.') : 'Reading EVE…'}</p>`);
 }
 function whoList(){
@@ -1100,7 +1100,7 @@ function liveTip(i){
 }
 function hookTip(i){
   const hs = (hooksBy().get(i) || []).sort((a, b) => a.start - b.start), now = Date.now(); if (!hs.length) return '';
-  return `<div class="hkt">${hs.map(h => { const k = hookKind(h); const L = hookLoot(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>` + (L ? `<div class="lt"><span>Estimated loot:</span> <span data-noi18n>${lootTxt(L)} · ${m3Txt(L.m3[0])} – ${m3Txt(L.m3[1])} m³ · ${L.rate}/h</span></div>` : ''); }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
+  return `<div class="hkt">${hs.map(h => { const k = hookKind(h); const L = hookLoot(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>` + (L ? `<div class="lt"><span>Loot, low estimate:</span> <span data-noi18n>${lootTxt(L)} · ${m3Txt(L.m3[0])} m³ · ${L.rate}/h</span></div>` : ''); }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
 }
 function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
