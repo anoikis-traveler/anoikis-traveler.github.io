@@ -32,6 +32,7 @@
   const setJdc = v => { put('at.jdc', v === 'off' ? 'off' : Math.max(0, Math.min(5, Number(v) || 0))); tell(); };
   /* portée en al pour ce vaisseau (0 = rien à dessiner : pas de jump drive, sphère coupée, ou encore inconnue) */
   const range = typeId => { const b = base(typeId), l = jdc(); return b && l !== 'off' ? b * (1 + 0.2 * l) : 0; };
+  const PAD = 1.03;   // sphère dessinée 3 % plus grande : un système juste en bordure (à portée) reste dedans à l'écran
   const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V'];
 
   /* systèmes à portée : distance réelle (sans l'accentuation de la hauteur) ≤ r al ; ok(i) filtre (cyno possible…) */
@@ -55,7 +56,7 @@
   /* dessine la sphère. o = { P(x, y, h) → [sx, sy, visible] (h = hauteur brute des données, P applique l'accentuation),
      x, y, h : centre ; ly : rayon ; flat : vue 2D (seulement le disque) ; col : 'r,g,b' ; lines : [titre, détail] ; pulse : 0-1 } */
   function draw(ctx, o){
-    const R = o.ly * LY, col = o.col || '120,170,255', pts = [];
+    const R = o.ly * LY * PAD, col = o.col || '120,170,255', pts = [];
     const pt = (lat, lon) => { const c = Math.cos(lat); return o.P(o.x + R * c * Math.cos(lon), o.y + R * c * Math.sin(lon), o.h + R * Math.sin(lat)); };
     const step = Math.PI / 12;
     for (let la = -6; la <= 6; la++) for (let lo = 0; lo < 24; lo++){ const p = pt(la * step, lo * step); if (p[2]) pts.push([p[0], p[1]]); }
