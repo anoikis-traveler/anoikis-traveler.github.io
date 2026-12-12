@@ -280,8 +280,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Chaque `map-*.js` est chargé avec `?v=N` dans `v3/index.html` : incrémenter celui du fichier modifié.
 
 ## Carte v3 : repères techniques
+- Écran d'arrivée sans connexion (`renderLock()`, `#lockHead`, 3.0.58) : « Your shared wormhole map », invitation à se connecter, démo, guide, demande de carte ;
+  jamais le nom du propriétaire du site. « Clear map » est caché par défaut et n'apparaît que pour le propriétaire (`syncWipeButtons()`, appelé par `renderLock()`).
+  Settings ne montre pas les réglages techniques sur le site verrouillé (`#setupTech`, `#lockNote` restent cachés).
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.57 du 11/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.58 du 12/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,

@@ -399,7 +399,7 @@ async function connectShared(){
     slot.mapOwner = mo;
   }
   $('#btnAccess').hidden = !(cloudReady() && fb);
-  if (!shared()){ lockState = tok ? 'pending' : 'out'; renderLock(); if (locked()){ map = emptyMap(); setSync('', tok ? 'Private map · connecting' : 'Private map · log in'); return; } myRole = 'owner'; setSync('', demoMode ? 'Demo' : (cloudReady() && !tok ? 'Local map · log in' : 'Local map')); return; }
+  if (!shared()){ lockState = tok ? 'pending' : 'out'; renderLock(); if (locked()){ map = emptyMap(); setSync('', tok ? 'Opening your map' : 'Log in to open your map'); return; } myRole = 'owner'; setSync('', demoMode ? 'Demo' : (cloudReady() && !tok ? 'Local map · log in' : 'Local map')); return; }
   try{ await ensureFb(); }catch(e){ toast(e.message, true); setSync('err', 'Sharing: log in again'); return; }
   map = normalize(store.get(cacheKey(), null));
   setSync('', 'Connecting to sharing…');
