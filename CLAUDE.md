@@ -54,14 +54,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=56">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=57">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=65`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=70`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -191,7 +191,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 68 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 70 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -246,7 +246,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   + notification du bureau si cochée (`cfg.thrNotif`, permission du navigateur) ; une fois par menace et par 30 min (`roam.thrAl`).
   Les kills sont lus **aussi page cachée** (le joueur est dans EVE) : l'horloge du Worker appelle `lkPump()`, jusqu'à 10 kills par tour. Un camp qui n'a encore tué personne n'est pas vu.
 - Passages par wormhole (3.0.53, `whNote()`, `roam.wh` = `{fleet, list:[{a, b, t, n}]}`) : un perso de la fleet passe d'un système à un autre sans porte entre eux (`ADJ`),
-  sauf deux null-sec à 5 al au plus (jump bridge probable, `lyDist()` : positions des données en 1/100 al) et une capsule en station (mort, jump clone) ; vu il y a moins de 90 s.
+  sauf deux null-sec à 5 al au plus (jump bridge probable, `lyDist()` : positions des données en unités de 1e14 m, 1 al = 94,607 unités) et une capsule en station (mort, jump clone) ; vu il y a moins de 90 s.
   Gardés tant que la fleet ne change pas (`whFleet()` : id de la fleet ESI ou `roamGet` `fleet`), 48 h au plus ; « Effacer traces et WH » les retire.
   Dessin : courbe violette lumineuse, pastille « WH » au milieu, anneau en tirets sur chaque système ; la zone en surbrillance passe aussi par eux (`nbrs()` dans `ball()`).
   Blocages (3.0.50) : délai de 15 s pour ESI et le jeton (`tmo()`), 8 s pour ouvrir le WebSocket ; une relecture bloquée plus de 30 s est abandonnée (`pollAt`, `pollGen`).
@@ -314,6 +314,15 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Appli Android (TWA, projet `Desktop\Android studio\DonsISK` sur le PC du propriétaire) : `/.well-known/assetlinks.json` déclare la clé de signature ;
   `_config.yml` (`include: [".well-known"]`) fait publier ce dossier.
 
+## Sphère de portée de saut (`/jump-range.js`, 12/12/2026, galaxie 3D de la v3 et Anoikis Roamer)
+- Si MON perso (perso de l'onglet dans la v3 : `pilot.shipTypeId`, pont `AnoikisBridge.myShip()` ; perso choisi `cfg.who` dans Roamer, pas en `?sample`) est en k-space
+  dans un vaisseau à jump drive, une sphère à l'échelle réelle entoure son système : `window.AtJump` (`base()`, `range()`, `inRange()`, `draw()`).
+- Portée de base lue chez EVE (ESI public `/universe/types/{id}/`, attributs dogma 867 jumpDriveRange et 861 canJump ; cache `localStorage` `at.jumpBase`) : capitals, JF, Rorqual, black ops… sans liste à tenir.
+  Portée = base × (1 + 0,2 × niveau de Jump Drive Calibration), niveau dans `at.jdc` (0-5, `off` = cachée, V par défaut), commun aux deux pages :
+  liste « Jump range sphere » de la fenêtre View de Roamer (`#jdc`), « ◯ Jump » dans la barre de la galaxie (`#gxJdc`, visible seulement avec un vaisseau à jump drive).
+- Unités des données : 1 unité = 1e14 m (1 al = 94,607). La hauteur des cartes est accentuée (×1,5, `VEX`) : la sphère l'est autant (ellipsoïde), donc les systèmes dedans sont exactement ceux à portée.
+  Anneau bleu sur chaque système à portée où un cyno peut s'ouvrir (low / null-sec, pas Pochven ni W-space), nombre dans l'étiquette. En 2D : disque seulement.
+
 ## Carte v3 : fichiers du script (découpé le 10/12/2026)
 - `v3/index.html` ne garde que le HTML et le CSS. Le script de la carte est réparti par thème dans `v3/map-*.js`, chargés dans cet ordre :
   `map-util` (constantes, stockage, réglages, toasts) · `map-sync` (serveur de la carte, connexion live, écritures, vue globale, `connectShared`) ·
@@ -337,7 +346,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.62 du 12/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.63 du 12/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
@@ -449,5 +458,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 12/12/2026 : Roamer (skyhooks pillables avec estimation basse du butin, scouts avec une destination par scout) reporté de `test` sur `main` (cherry-pick, sans Corp Finder qui reste sur `test`).
   Serveur `anoikis-live` cf20bb3 (scouts) poussé sur `main` le même jour, déploiement non vérifié.
+- 12/12/2026 : sphère de portée de saut (galaxie v3 et Roamer, `/jump-range.js`) (3.0.63) sur `test` et `main`.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
