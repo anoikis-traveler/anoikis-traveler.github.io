@@ -7,7 +7,7 @@
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.62';        // à augmenter à chaque mise à jour de la carte (map-*.js ou index.html)
+const APP_VERSION = '3.0.63';        // à augmenter à chaque mise à jour de la carte (map-*.js ou index.html)
 const APP_DATE = '12/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
@@ -73,7 +73,7 @@ let view = { x:0, y:0, k:1 };
 let sel = null;
 let pollTimer = null, demoTimer = null, demoMode = false, savedBeforeDemo = null;
 let lastShipCheck = 0, lastOnlineCheck = 0;
-const pilot = { online:false, ship:'', shipType:'' };
+const pilot = { online:false, ship:'', shipType:'', shipTypeId:0 };
 const cache = new Map();
 const routeCache = new Map();
 /* Notes des systèmes : strictement personnelles, gardées dans ce navigateur (jamais envoyées sur la carte partagée) */

@@ -126,6 +126,6 @@ function switchTabChar(charId, newTok){
   me = store.get(CK.me + charId, null) || { current:null }; if (!me.alts) me.alts = {};
   alts = (store.get(CK.alts + charId, null) || []).filter(a => a.charId !== charId);
   slot = loadSlot(charId);
-  pilot.online = false; pilot.ship = ''; pilot.shipType = ''; lastOnlineCheck = 0; lastShipCheck = 0;
+  pilot.online = false; pilot.ship = ''; pilot.shipType = ''; pilot.shipTypeId = 0; lastOnlineCheck = 0; lastShipCheck = 0;
   for (const k in altState) delete altState[k];
 }
