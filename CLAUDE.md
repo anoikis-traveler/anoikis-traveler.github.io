@@ -61,7 +61,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=63`, aussi chargé par `roam/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=65`, aussi chargé par `roam/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -185,7 +185,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 65 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roam/index.html` + `roam/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -245,6 +245,12 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Légende (`#legend`, `roam.legW`) et widget de route (`#route`, `roam.routeW`, poignée = sa ligne d'en-tête `.rh`, garde son propre repli `roam.rtMin`) aussi ;
   la légende ne remonte au-dessus de la route (`placeLegend()`) que si aucun des deux n'a été déplacé.
   Kills en direct = widget `#killW` (`roam.killW`, sous Couleur des systèmes : case, minutes, NPC, liste qui défile au-delà de 30vh).
+- **Skyhooks pillables** (12/12/2026, **seulement dans Roamer**, pas dans la galaxie de la v3, choix du propriétaire) : fenêtre `#hookW` « Skyhooks » (ancrable, pile de gauche après Kills, `roam.hookW`).
+  Données publiques ESI `GET /skyhooks/raidable` (route de mai 2026, **pas sous `/latest/`** : `esi.evetech.net/skyhooks/raidable?compatibility_date=2026-11-19`, cache 5 min, relue toutes les 5 min par `loadHooks()`) :
+  planète, système, fenêtre de vol de 2 h (ouverte ou qui s'ouvre dans les ~4 h). Planètes (`/universe/planets/`, nom et type : 2015 lave = Magmatic gas, 12 glace = Superionic ice) gardées dans `roam.planets` ;
+  propriétaire = alliance qui tient le système (`/sovereignty/systems`, relu toutes les 30 min, `SOV`). Case `cfg.hooks`, Shown / All (`cfg.hookAll` : zone affichée ou tout New Eden), triés ouverts d'abord puis par sauts depuis MON perso (`HOOK_D`).
+  Carte : losange orange / cyan à côté du système (plein + anneau qui pulse = ouvert, creux + anneau en tirets = à venir ; hors zone : petit losange sur le fond si ouvert), infobulle `hookTip()`.
+  Clic sur une ligne : centre la carte et met « Suivre la fleet » en pause. Routes avec connexion (`/corporations/{id}/structures/skyhooks`, rôle Station_Manager : réactifs, état, timers) pas utilisées.
 - Couleur des systèmes (`cfg.color`, widget flottant `#colW` sur la carte : déplaçable par son en-tête, repliable, position dans `roam.colW`, `colWidget()` ; boutons Sec / Grey / Activity puis NPC / Ships / Pods / PvP / Jumps) : `sec` (statut de sécurité, défaut), `grey`, `act` = activité de la dernière heure (`cfg.stat` : NPC tués, vaisseaux,
   capsules, vaisseaux + capsules, sauts ; ESI `system_kills` / `system_jumps`), du bleu au rouge en échelle log, maximum = celui des systèmes affichés (tout New Eden pour le fond),
   valeur à côté du nom ; échelle `#lgCol` dans le widget (`legCol()`). Les systèmes de la zone en surbrillance sont plus gros (`sysR()`).
