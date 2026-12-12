@@ -212,7 +212,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Safer = `gatePath(a, z, 'safer')` (Dijkstra, un système hors high-sec compte 1000 sauts, comme EVE) ; dans le jeu, chaque page envoie depuis la position de SON perso la destination
   et, en Safer, les points de passage nécessaires (`compactWaypoints()`, comme la galaxie v3). Shorter = destination seule (le jeu suit alors le réglage d'autopilote du joueur).
   Widget de route en bas de la carte (`#route`, `routeUI()`), affiché dès qu'une destination est fixée : systèmes de la route par les portes, sauts restants, low/null-sec restants,
-  progression du pilote suivi (FC, ou soi-même pour un membre : passés cochés, « Fleet » / « You »), nouvelle route s'il en sort ; clic sur un système = le sélectionner et centrer ; repliable (`roam.rtMin`) ; la légende remonte au-dessus.
+  progression du pilote suivi (FC, ou soi-même pour un membre : les systèmes passés sortent de la liste, qui commence au système du pilote, « Fleet » / « You »), nouvelle route s'il en sort ; clic sur un système = le sélectionner et centrer ; repliable (`roam.rtMin`) ; la légende remonte au-dessus.
   Page cachée (le joueur est dans EVE) : le navigateur arrête l'animation et ralentit les minuteurs ; une horloge dans un Worker (`startTicker()`, 1 s) relance la lecture
   de la fleet et fait partir la destination à l'heure. Un membre relit la fleet partagée toutes les 1,5 s.
   Délai d'affichage d'un saut (3.0.51) : relecture juste après la fin du cache d'EVE (en-tête `Expires`, `nextRead()`, 1 à 6 s), persos lus en parallèle, positions affichées avant les noms,

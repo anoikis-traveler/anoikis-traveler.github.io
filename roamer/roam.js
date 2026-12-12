@@ -695,7 +695,8 @@ function routeUI(){
   }
   $('#rtSum').innerHTML = sum;
   $('#rtMin').textContent = rtMin ? '▴' : '▾'; $('#rtMin').title = rtMin ? 'Unfold' : 'Fold';
-  $('#rtList').innerHTML = !path ? '' : path.map((i, k) => (k ? '<span class="ar">›</span>' : '') +
+  // systèmes déjà passés : retirés de la liste (elle commence au système du pilote suivi)
+  $('#rtList').innerHTML = !path ? '' : path.map((i, k) => k < idx ? '' : (k > Math.max(0, idx) ? '<span class="ar">›</span>' : '') +
     `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === RD.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
     (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}${CAMP_SYS.has(i) && k >= idx ? ' <b class="cp" title="Gate camp">⚠</b>' : ''}</button>`).join('');
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
