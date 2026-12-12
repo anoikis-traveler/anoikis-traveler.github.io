@@ -306,8 +306,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Écran d'arrivée sans connexion (`renderLock()`, `#lockHead`, 3.0.58) : « Your shared wormhole map », invitation à se connecter, démo, guide, demande de carte ;
   jamais le nom du propriétaire du site. « Clear map » est caché par défaut et n'apparaît que pour le propriétaire (`syncWipeButtons()`, appelé par `renderLock()`).
   Settings ne montre pas les réglages techniques sur le site verrouillé (`#setupTech`, `#lockNote` restent cachés).
+- Carte au lancement (Access › « Map at start », 3.0.61) : `localStorage` `anoikis.startMap` (`START_MAP_KEY`, pour tous les persos du navigateur) : vide = dernière carte de chaque perso,
+  `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
+  (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.60 du 12/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.61 du 12/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
