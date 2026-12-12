@@ -182,7 +182,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Envois du serveur** (v1.0, `roamPush()` dans `anoikis-live`) : dès que la fleet change (position envoyée par un membre qui a changé, nouvelle lecture chez EVE, destination),
   le serveur envoie `{push:'roam', data}` (comme `roamGet`) aux pages des membres et `{push:'roamSelf', self}` à la page du boss (sockets marqués `roam` par `roamGet` / `roamPublish` / `roamSelf`).
   Les messages sortants sont gratuits chez Cloudflare (20 messages entrants = 1 requête, 100 000 requêtes / jour sur l'offre gratuite, partagées avec la carte v3) :
-  la page (`onPush()`, `SHP`, `applyShared()`, `applyFleet()`) ne redemande `roamGet` que toutes les `SH_ASK` (10 s) en secours, ou si aucun envoi n'est arrivé depuis 15 s.
+  la page (`onPush()`, `SHP`, `applyShared()`, `applyFleet()`) ne redemande `roamGet` que toutes les `SH_ASK` (30 s) en secours, ou si aucun envoi n'est arrivé depuis `SH_PUSH` (25 s).
+- **Économie du quota Cloudflare** (12/12/2026, chaque message d'une page vers le serveur compte, 20 = 1 requête ; ceux du serveur vers les pages sont gratuits) :
+  le boss publie (`roamPublish`, relecture de la fleet chez EVE par le serveur) toutes les `PUB_EVERY` (10 s) au plus ; chaque page envoie sa position (`roamSelf`)
+  quand elle change et toutes les `SELF_EVERY` (20 s, sous les 30 s de `ROAM_SELF_TTL`) ; un perso qui n'est dans aucune fleet partagée ne redemande `roamGet` que toutes les `SOLO_ASK` (20 s).
+  De 2 à 4 fois moins de messages par page qu’avant (membre ~5 / min au lieu de 12, perso seul ~3 au lieu de ~11, boss ~9 au lieu de 18). La carte v3 envoie la position d'un pilote au plus une fois par minute s'il ne bouge pas.
 - **Comptage des connexions** (appli Dons, onglet Visites, carte `#roamStats`, `refreshRoam()`) : `anoikis-live` note chaque perso vu sur la page par jour (heure de Paris)
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.

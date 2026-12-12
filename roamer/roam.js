@@ -325,18 +325,21 @@ function lvOpen(tok){
 }
 async function lv(tok, op, extra){ const ws = await lvOpen(tok); return lvSend({ op, ...(extra || {}) }, ws); }
 /* position propre de chaque membre (roamSelf) : la page de chaque membre envoie celle de son perso, lue avec son jeton ; le serveur la met
-   à la place des données de fleet d'EVE (jusqu'à ~30 s de retard) pendant 30 s. Envoyée quand elle change, et toutes les 10 s. */
+   à la place des données de fleet d'EVE (jusqu'à ~30 s de retard) pendant 30 s. Envoyée quand elle change, et toutes les SELF_EVERY ms (sous les 30 s du serveur).
+   Économie (12/12/2026) : chaque message envoyé au serveur compte dans le quota gratuit de Cloudflare (100 000 requêtes / jour, 20 messages = 1 requête,
+   partagé avec la carte v3) ; les messages du serveur vers les pages sont gratuits. */
+const SELF_EVERY = 20000, PUB_EVERY = 10000, SOLO_ASK = 20000;
 let SELF = { list:[], at:0 }, selfSent = { k:'', t:0 };
 function sendSelf(me, v){
   if (!me || !v) return; const k = v.sys + ':' + v.station + ':' + v.ship;
-  if (k === selfSent.k && Date.now() - selfSent.t < 10000) return; selfSent = { k, t:Date.now() };
+  if (k === selfSent.k && Date.now() - selfSent.t < SELF_EVERY) return; selfSent = { k, t:Date.now() };
   lv(me, 'roamSelf', { sys:v.sys, station:v.station, ship:v.ship }).catch(() => {});   // serveur plus ancien : « Unknown operation », sans gêne
 }
 /* Envois du serveur (roamPush) dès que la fleet change : un saut d'un membre, une nouvelle lecture chez EVE, la destination.
    Membre : la fleet entière (mêmes données que roamGet) ; boss : les positions envoyées par les pages des membres.
    Les messages du serveur sont gratuits chez Cloudflare : la page ne redemande la fleet (roamGet) que toutes les SH_ASK ms, en secours. */
-const SH_ASK = 10000;
-let SHP = { data:null, at:0, getAt:0 }, lastFleetRows = null;
+const SH_ASK = 30000, SH_PUSH = 25000;   // le boss relit la fleet toutes les 10 s et le serveur l'envoie aussitôt : sans envoi depuis SH_PUSH ms, on la redemande
+let SHP = { data:null, at:0, getAt:0, noneAt:0 }, lastFleetRows = null, pubAt = 0;
 function onPush(m){
   if (m.push === 'roam' && m.data){ SHP.data = m.data; SHP.at = Date.now(); if (mode === 'shared') applyShared(m.data, true); }
   else if (m.push === 'roamSelf' && Array.isArray(m.self)){ SELF = { list:m.self, at:Date.now() }; bossState(m); if (mode === 'fleet' && lastFleetRows) applyFleet(lastFleetRows.rows, lastFleetRows.mine); }
@@ -354,9 +357,11 @@ function applyShared(sh, pushed){
   lastOk = sh.t || lastOk; DIAG.shared = { t:sh.t || 0, at:Date.now(), push:!!pushed };
   if (pushed){ shOkAt = Date.now(); if (!polling) render(); }   // la destination suit à la relecture suivante (chaque seconde, avec ces données)
 }
-const selfOf = id => Date.now() - SELF.at < 12000 ? SELF.list.find(x => x.id === id) : null;
+const selfOf = id => Date.now() - SELF.at < 25000 ? SELF.list.find(x => x.id === id) : null;
 async function sharePublish(me){
   if (!cfg.share){ if (shareOk){ shareOk = false; lv(me, 'roamStop').catch(() => {}); } shareMsg = ''; return; }
+  if (shareOk && Date.now() - pubAt < PUB_EVERY) return;            // la fleet partagée est relue (par le serveur, chez EVE) toutes les 10 s au plus
+  pubAt = Date.now();
   try{ const r = await lv(me, 'roamPublish', { token:me.access_token }); shareOk = true; shareMsg = ''; if (Array.isArray(r.self)) SELF = { list:r.self, at:Date.now() }; bossState(r); }
   catch(e){ shareOk = false; shareMsg = /Unknown operation/.test(e.message) ? 'The map server does not offer fleet sharing yet.' : 'Fleet not shared: ' + e.message; }
 }
@@ -760,9 +765,11 @@ async function pollEve(){
   } else why = 'noscope';
   // 2. la fleet partagée par son boss sur le serveur de la carte (on en est membre)
   // le serveur envoie la fleet dès qu'elle change (onPush) : on ne la redemande que toutes les 10 s, en secours (ou si les envois n'arrivent pas)
-  const pushOk = mode === 'shared' && SHP.data && Date.now() - SHP.at < 15000 && Date.now() - SHP.getAt < SH_ASK;
-  const sh = pushOk ? SHP.data : await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
-  if (!pushOk && sh !== undefined){ SHP.getAt = Date.now(); if (sh) SHP.data = sh; }
+  const pushOk = mode === 'shared' && SHP.data && Date.now() - SHP.at < SH_PUSH && Date.now() - SHP.getAt < SH_ASK;
+  const solo = mode !== 'shared' && Date.now() - SHP.noneAt < SOLO_ASK;   // dans aucune fleet partagée : on ne redemande que toutes les 20 s
+  const sh = pushOk ? SHP.data : solo ? null : await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
+  if (!pushOk && !solo && sh !== undefined){ SHP.getAt = Date.now(); if (sh) SHP.data = sh; }
+  if (!pushOk && !solo) SHP.noneAt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId) ? 0 : Date.now();
   const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
   if (mode === 'shared' && !inIt){
     // un raté (serveur injoignable, relecture du boss en retard) ne ferme pas la vue : elle reste 20 s sur la dernière position connue
