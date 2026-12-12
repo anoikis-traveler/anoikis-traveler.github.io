@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Anoikis Roamer · video</title>
-<meta name="description" content="Anoikis Roamer in 90 seconds: the free live 3D map of your EVE Online fleet. Video in English, French, German and Spanish.">
+<meta name="description" content="Anoikis Roamer in 90 seconds: the free live 3D map of your EVE Online fleet.">
 <link rel="canonical" href="https://anoikistraveler.com/roam/video/">
 <style>
   :root{--vi:#a78bfa;--am:#fbbf24}
@@ -12,72 +12,39 @@
   html,body{margin:0;height:100%;background:#05040e;color:#fff;font-family:'Segoe UI',system-ui,sans-serif}
   #wrap{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
   video{width:100%;height:100%;object-fit:contain;background:#000;display:none}
-  #pick{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
+  #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;
     background:radial-gradient(ellipse at center,#281450 0%,#05040e 75%);text-align:center;padding:24px}
   .logo{font-size:72px;color:var(--vi);text-shadow:0 0 40px var(--vi);line-height:1}
   h1{margin:0;font-size:clamp(34px,6vw,72px);letter-spacing:5px;text-transform:uppercase;font-weight:800}
   h1 b{color:var(--vi)}
-  #q{margin:0;font-size:clamp(18px,2.4vw,28px);color:#d6d3f0;min-height:1.3em}
-  .langs{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:16px}
-  .langs button{cursor:pointer;border:1px solid #4c3d85;background:rgba(20,14,44,.85);color:#fff;border-radius:14px;padding:18px 26px;
-    font:600 22px/1.2 'Segoe UI',sans-serif;display:flex;align-items:center;gap:14px;transition:all .2s}
-  .langs button .c{font:700 15px/1 Consolas,monospace;color:var(--am);border:1px solid var(--am);border-radius:6px;padding:4px 6px}
-  .langs button:hover,.langs button:focus-visible,.langs button.sug{border-color:var(--vi);box-shadow:0 0 24px rgba(167,139,250,.5);outline:none}
-  .langs button .p{margin-left:auto;color:var(--vi);font-size:20px}
-  #sw{position:absolute;top:12px;right:12px;display:none;gap:6px;z-index:2;opacity:.35;transition:opacity .2s}
-  #sw:hover,#sw:focus-within{opacity:1}
-  #sw button{cursor:pointer;background:rgba(10,8,24,.85);color:#fff;border:1px solid #4c3d85;border-radius:8px;padding:6px 10px;font:600 13px Consolas,monospace}
-  #sw button[aria-pressed=true]{border-color:var(--am);color:var(--am)}
+  .sub{margin:0;font-size:clamp(18px,2.4vw,28px);color:#d6d3f0}
+  #play{cursor:pointer;border:1px solid var(--vi);background:rgba(20,14,44,.85);color:#fff;border-radius:14px;padding:18px 34px;
+    font:600 24px/1.2 'Segoe UI',sans-serif;box-shadow:0 0 24px rgba(167,139,250,.5);transition:all .2s}
+  #play:hover,#play:focus-visible{box-shadow:0 0 36px rgba(167,139,250,.8);outline:none}
   #go{color:var(--am);font-size:18px;text-decoration:none;border-bottom:1px dashed var(--am)}
   #go:hover{color:#fff;border-color:#fff}
   #back{position:absolute;top:12px;left:12px;display:none;z-index:2;opacity:.35;transition:opacity .2s;color:#fff;text-decoration:none;
     background:rgba(10,8,24,.85);border:1px solid #4c3d85;border-radius:8px;padding:6px 10px;font:600 13px 'Segoe UI',sans-serif}
   #back:hover,#back:focus{opacity:1}
-  @media (max-width:520px){.langs{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div id="wrap">
-  <video id="v" controls playsinline preload="none"></video>
-  <div id="pick">
+  <video id="v" src="roamer-promo-en.mp4" controls playsinline preload="metadata"></video>
+  <div id="start">
     <div class="logo" aria-hidden="true">✦</div>
     <h1>Anoikis <b>Roamer</b></h1>
-    <p id="q">Choose your language</p>
-    <div class="langs" role="group" aria-label="Language">
-      <button type="button" data-l="en" lang="en"><span class="c">EN</span>English<span class="p">▶</span></button>
-      <button type="button" data-l="fr" lang="fr"><span class="c">FR</span>Français<span class="p">▶</span></button>
-      <button type="button" data-l="de" lang="de"><span class="c">DE</span>Deutsch<span class="p">▶</span></button>
-      <button type="button" data-l="es" lang="es"><span class="c">ES</span>Español<span class="p">▶</span></button>
-    </div>
+    <p class="sub">A live 3D map of your fleet · EVE Online</p>
+    <button type="button" id="play">▶ Watch the video</button>
     <a id="go" href="/roam/">Open Anoikis Roamer →</a>
   </div>
   <a id="back" href="/roam/">← Anoikis Roamer</a>
-  <div id="sw" role="group" aria-label="Language"></div>
 </div>
 <script>
-const Q = { en:'Choose your language', fr:'Choisissez votre langue', de:'Wähle deine Sprache', es:'Elige tu idioma' };
-const GO = { en:'Open Anoikis Roamer →', fr:'Ouvrir Anoikis Roamer →', de:'Anoikis Roamer öffnen →', es:'Abrir Anoikis Roamer →' };
-const LANGS = ['en', 'fr', 'de', 'es'];
-const v = document.getElementById('v'), pick = document.getElementById('pick'), sw = document.getElementById('sw');
-let saved = null; try { saved = localStorage.getItem('at.lang'); } catch (e) {}
-const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
-const sug = LANGS.includes(saved) ? saved : LANGS.includes(nav) ? nav : 'en';
-document.getElementById('q').textContent = Q[sug]; document.getElementById('go').textContent = GO[sug];
-const sb = document.querySelector(`.langs [data-l="${sug}"]`); sb.classList.add('sug'); sb.focus();
-// the question cycles through the 4 languages
-let qi = LANGS.indexOf(sug);
-const cyc = setInterval(() => { qi = (qi + 1) % 4; document.getElementById('q').textContent = Q[LANGS[qi]]; }, 2200);
-function play(l){
-  clearInterval(cyc);
-  try { localStorage.setItem('at.lang', l); } catch (e) {}
-  document.documentElement.lang = l;
-  v.src = `roamer-promo-${l}.mp4`; v.style.display = 'block'; pick.style.display = 'none'; sw.style.display = 'flex'; document.getElementById('back').style.display = 'block';
-  [...sw.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l));
-  v.play().catch(() => {});
-}
-document.querySelectorAll('.langs button').forEach(b => b.onclick = () => play(b.dataset.l));
-LANGS.forEach(l => { const b = document.createElement('button'); b.type = 'button'; b.dataset.l = l; b.textContent = l.toUpperCase(); b.onclick = () => play(l); sw.appendChild(b); });
-v.addEventListener('ended', () => { v.style.display = 'none'; sw.style.display = 'none'; document.getElementById('back').style.display = 'none'; pick.style.display = 'flex'; });
+const v = document.getElementById('v'), start = document.getElementById('start'), back = document.getElementById('back');
+function play(){ v.style.display = 'block'; start.style.display = 'none'; back.style.display = 'block'; v.currentTime = 0; v.play().catch(() => {}); }
+document.getElementById('play').onclick = play;
+v.addEventListener('ended', () => { v.style.display = 'none'; back.style.display = 'none'; start.style.display = 'flex'; });
 </script>
 </body>
 </html>
