@@ -325,10 +325,33 @@ async function requestApi(body){
 /* ---------- Tableau de bord (serveur de la carte anoikis-live, action « dash ») ----------
    Cartes (les demandes sont acceptées automatiquement), visites et persos connectés par appli : Anoikis Traveler (carte et outils) et Anoikis Roamer. */
 let D = store.get('dons.dash', null), dashErr = '', dashAt = 0;
+/* noms des persos : le serveur ne garde parfois que l'identifiant EVE (« eve-123… ») ; l'appli demande le nom à EVE et le garde sur le téléphone */
+const NAMES = store.get('dons.names', {});
+const isId = v => !v || /^(eve-)?\d+$/.test(String(v).trim());
+const idOf = v => String(v || '').replace(/^eve-/, '');
+const nameOf = (v, uid) => !isId(v) ? v : NAMES[idOf(isId(v) && v ? v : uid)] || NAMES[idOf(uid)] || 'Perso ' + idOf(uid || v);
+async function resolveNames(){
+  if (!D) return;
+  const want = new Set();
+  for (const m of D.maps || []){ if (isId(m.name)) want.add(idOf(m.owner)); }
+  for (const x of D.newest || []){ if (isId(x.name)) want.add(idOf(x.uid)); }
+  const ids = [...want].filter(i => /^\d+$/.test(i) && !NAMES[i]).map(Number);
+  for (let i = 0; i < ids.length; i += 500){
+    try{
+      const r = await fetch('https://esi.evetech.net/latest/universe/names/?datasource=tranquility', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(ids.slice(i, i + 500)) });
+      if (r.ok) for (const o of await r.json()) NAMES[o.id] = o.name;
+      else for (const id of ids.slice(i, i + 500)){   // un id inconnu fait échouer tout le lot : on les essaie un par un
+        try{ const q = await fetch('https://esi.evetech.net/latest/universe/names/?datasource=tranquility', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:'[' + id + ']' }); if (q.ok) for (const o of await q.json()) NAMES[o.id] = o.name; }catch(e){}
+      }
+    }catch(e){}
+  }
+  if (ids.length){ store.set('dons.names', NAMES); render(); }
+}
 async function refreshDash(force){
   if (!dev || (!force && Date.now() - dashAt < 30000)) return;
   dashAt = Date.now();
   try{ D = await requestApi({ action:'dash' }); dashErr = ''; store.set('dons.dash', D); }catch(e){ dashErr = e.message; }
+  resolveNames();
 }
 async function refreshList(){
   if (!dev) return;
@@ -404,7 +427,7 @@ function renderDash(){
     <div class="card"><h3>📊 Visites par jour <span class="r">30 jours</span></h3>${stackHtml(days, vg)}
       <div class="legend" style="margin-top:6px"><span style="--c:var(--tc)">Traveler</span><span style="--c:var(--rc)">Roamer</span></div></div>
     <div class="card"><h3>🆕 Nouveaux connectés par jour <span class="r">30 jours</span></h3>${stackHtml(days, (k, a) => cg(k, a, 'nw'))}
-      ${D.newest && D.newest.length ? `<h3 style="margin-top:12px">Derniers nouveaux <span class="r">7 jours</span></h3>` + D.newest.slice(0, 12).map(x => `<div class="who"><span>${esc(x.name || x.uid)} <span class="tag2 ${APPS[x.app].k}">${APPS[x.app].n}</span></span><small>${lab(x.day)}</small></div>`).join('') : ''}</div>
+      ${D.newest && D.newest.length ? `<h3 style="margin-top:12px">Derniers nouveaux <span class="r">7 jours</span></h3>` + D.newest.slice(0, 12).map(x => `<div class="who"><span>${esc(nameOf(x.name, x.uid))} <span class="tag2 ${APPS[x.app].k}">${APPS[x.app].n}</span></span><small>${lab(x.day)}</small></div>`).join('') : ''}</div>
     <div class="card"><h3>✦ Roamer en direct</h3><div class="kpis k3">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres')}</div></div>
     <div class="card"><h3>💰 Dons <span class="r">30 jours</span></h3><div style="font:700 22px var(--mono);color:var(--gold)">${isk(s30)} ISK</div>
       ${lastDon ? `<p class="note" style="margin:4px 0 0">Dernier : <b>${esc(lastDon.from || 'Pilote')}</b> +${isk(Number(lastDon.amount) || 0)} ISK · ${when(lastDon.date)}</p>` : '<p class="note" style="margin:4px 0 0">Aucun don pour l\'instant.</p>'}</div>
@@ -416,7 +439,7 @@ function renderMaps(){
   const types = { character:'Personnage', corporation:'Corporation', alliance:'Alliance' };
   const kind = m => m.odays >= 2 ? 'back' : m.days > 0 ? 'once' : 'never';
   const M = D.maps, cnt = k => M.filter(m => kind(m) === k).length, q = MAPQ.toLowerCase();
-  const shown = M.filter(m => (MAPF === 'all' || kind(m) === MAPF) && (!q || `${m.name} ${m.entity} ${m.title}`.toLowerCase().includes(q)));
+  const shown = M.filter(m => (MAPF === 'all' || kind(m) === MAPF) && (!q || `${nameOf(m.name, m.owner)} ${m.entity} ${m.title}`.toLowerCase().includes(q)));
   const pushStatus = !pushOK ? '' : requestPush?.active ? '<p class="note">🔔 Une notification arrive à chaque nouvelle carte, avec le nom du joueur.</p>'
     : Notification.permission === 'denied' ? '<p class="note">Autorisez les notifications dans les réglages du téléphone.</p>'
     : requestPush ? '<button type="button" class="primary" data-request-push>Me prévenir des nouvelles cartes</button>'
@@ -427,7 +450,7 @@ function renderMaps(){
     <div class="chips">${chip('all', 'Toutes')}${chip('back', `Reviennent (${cnt('back')})`)}${chip('once', `Un seul jour (${cnt('once')})`)}${chip('never', `Jamais ouvertes (${cnt('never')})`)}</div>
     <input type="search" id="mapQ" placeholder="Chercher un joueur, une corporation…" value="${esc(MAPQ)}" aria-label="Chercher une carte">
     ${shown.length ? shown.slice(0, 150).map(m => { const k = kind(m);
-      return `<div class="mp"><div class="nm">${esc(m.name)}</div>
+      return `<div class="mp"><div class="nm">${esc(nameOf(m.name, m.owner))}</div>
         <div class="co">${esc(types[m.type] || 'Carte')}${m.entity && m.entity !== m.name ? ' · ' + esc(m.entity) : ''}${m.title ? ' · « ' + esc(m.title) + ' »' : ''}</div>
         <div class="co">${m.created ? 'Prise le ' + when(m.created) : 'Carte ancienne'}${m.olast ? ' · joueur vu le ' + lab(m.olast) : ''}${m.last && m.last !== m.olast ? ' · carte utilisée le ' + lab(m.last) : ''}</div>
         <div><span class="tag2 ${k}">${k === 'back' ? `Revient · ${m.odays} jours` : k === 'once' ? 'Ouverte un seul jour' : 'Jamais ouverte'}</span>${m.days ? `<span class="tag2 gst">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag2 gst">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}</div></div>`; }).join('')
@@ -456,7 +479,7 @@ window.addEventListener('hashchange', () => {
 document.addEventListener('visibilitychange', async () => { if (!document.hidden && dev){ await refreshList(); render(); } });
 try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone is not counted in the visits
 (async () => {
-  render();   // the figures kept on the phone, at once
+  render(); resolveNames();   // the figures kept on the phone, at once
   try{ CFG = await (await fetch('config.json', { cache:'no-store' })).json(); }catch(e){}
   if (!CFG || !CFG.worker || !CFG.clientId){ err('config.json incomplet : indiquez l\'adresse du serveur et le Client ID.'); return; }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
