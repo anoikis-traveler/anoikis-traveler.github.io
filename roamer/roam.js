@@ -355,7 +355,7 @@ function thrList(){
       : '<p class="dim">No gate camp seen near the fleet.</p>');
   }
   if (cfg.spots){
-    const ss = shownSpots().sort((a, b) => (b.route - a.route) || (spotNow(b) - spotNow(a)) || (b.k7 * 3 + b.k) - (a.k7 * 3 + a.k)), D = TT_D;
+    const ss = shownSpots().sort((a, b) => (b.route - a.route) || (spotNow(b) - spotNow(a)) || (b.c7 * 3 + b.d) - (a.c7 * 3 + a.d) || b.k - a.k), D = TT_D;
     h += '<div class="th">Known camp spots <span class="dim">(30 days)</span></div>' + (ss.length ? ss.slice(0, 40).map(c => `<button type="button" class="tr sp${c.hot ? ' hot' : ''}${c.route ? ' rt' : ''}" data-sys="${c.i}" title="Centre the map on this system"><b class="ti">◬</b><span class="kn">` +
       sysB(c.i) + (c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : '') + (D.get(c.i) != null ? ` <span class="jd">${D.get(c.i)} j</span>` : '') +
       (c.route ? ' <span class="tg">On the route</span>' : '') + (spotNow(c) ? ' <span class="tg n">Usually active now</span>' : '') + `<br>${spotTxt(c)}` + (c.pods ? ` · <span>${c.pods} pods</span>` : '') +
@@ -390,8 +390,8 @@ async function loadSpots(){
   if (Date.now() - spotAt < 6 * 3600e3) return; spotAt = Date.now();
   try{ const r = await fetch('gatecamps.json', { cache:'no-cache', signal:tmo(20000) }); if (!r.ok) throw r; const j = await r.json();
     for (const [id, n] of Object.entries(j.n || {})) if (!NAMEC[id]) NAMEC[id] = n;
-    SPOTS = (j.g || []).map(g => ({ gate:g[0], i:IDX.get(g[1]), to:IDX.get(g[2]), k:g[3], k7:g[4], d:g[5], pods:g[6], att:g[7] / 10, h:g[8], last:g[9], grp:g[10] || [] }))
-      .filter(s => s.i != null).map(s => Object.assign(s, { hot:s.k7 >= 10 || s.k >= 40 }));
+    SPOTS = (j.g || []).map(g => ({ gate:g[0], i:IDX.get(g[1]), to:IDX.get(g[2]), k:g[3], k7:g[4], d:g[5], pods:g[6], att:g[7] / 10, h:g[8], last:g[9], grp:g[10] || [], c7:g[11] || 0, big:g[12] || 0 }))
+      .filter(s => s.i != null).map(s => Object.assign(s, { hot:s.c7 >= 1 || s.d >= 5 }));   // camp cette semaine, ou 5 camps en 30 jours
     SPOT_SYS = new Map(); for (const s of SPOTS) (SPOT_SYS.get(s.i) || SPOT_SYS.set(s.i, []).get(s.i)).push(s);
     spotT = j.t || ''; needList = true;
   }catch(e){ spotAt = Date.now() - 6 * 3600e3 + 600e3; }   // nouvel essai dans 10 min
@@ -419,10 +419,11 @@ function shownSpots(){
   for (const [i, ss] of SPOT_SYS) if (VIS.has(i)) for (const s of ss) if (!rs.has(s.gate)){ s.route = false; out.push(s); }
   return out;
 }
-const spotTxt = s => `<span>${s.k} kills in 30 days</span> · <span>${s.k7} this week</span> · <span>${s.d} days</span>`;
+/* un camp = au moins 10 kills sur la gate en 20 min (bot tools/gatecamps) */
+const spotTxt = s => `<span>${s.d} camps in 30 days</span> · <span>${s.c7} this week</span> · <span>biggest: ${s.big} kills</span>`;
 function spotTip(i){
   const ss = cfg.spots ? SPOT_SYS.get(i) : null; if (!ss) return '';
-  return `<div class="spt">${ss.slice().sort((a, b) => b.k - a.k).slice(0, 4).map(s => `<div><b class="${s.hot ? 'hot' : ''}">◬</b> <span>Known camp spot</span> <span class="dim">→</span> <span data-noi18n>${s.to != null ? esc(NAMES[s.to]) : '?'}</span> · ${spotTxt(s)}${spotNow(s) ? ' · <b class="now">Usually active now</b>' : ''}</div>`).join('')}</div>`;
+  return `<div class="spt">${ss.slice().sort((a, b) => b.d - a.d || b.k - a.k).slice(0, 4).map(s => `<div><b class="${s.hot ? 'hot' : ''}">◬</b> <span>Known camp spot</span> <span class="dim">→</span> <span data-noi18n>${s.to != null ? esc(NAMES[s.to]) : '?'}</span> · ${spotTxt(s)}${spotNow(s) ? ' · <b class="now">Usually active now</b>' : ''}</div>`).join('')}</div>`;
 }
 
 /* ---------- Skyhooks pillables (ESI public /skyhooks/raidable, mai 2026) ----------
