@@ -1,4 +1,4 @@
-/* Anoikis Roamer (/roam/) · carte 3D en direct d'une fleet, page autonome (sans le menu d'Anoikis Traveler)
+/* Anoikis Roamer (/roamer/) · carte 3D en direct d'une fleet, page autonome (sans le menu d'Anoikis Traveler)
    Carte 3D en direct d'une fleet en roaming :
    - le chef de fleet (fleet boss) lit ESI /fleets/{id}/members/ (actualisé par EVE toutes les 5 s) : système, vaisseau, rôle de chaque membre ;
      ESI ne donne la liste des membres qu'au chef de fleet ; sinon, la page montre les persos connectés sur le site (/characters/{id}/location/) ;
@@ -268,7 +268,7 @@ const hmTxt = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m < 6
 const hookWhen = (h, now) => hookOpen(h, now) ? `<b class="op">OPEN</b> <span>ends in</span> <span data-noi18n>${hmTxt(h.end - now)}</span>` : `<span>opens in</span> <span data-noi18n>${hmTxt(h.start - now)}</span>`;
 const hookPlanet = h => (PLANETS[h.planet] || [])[0] || 'Planet #' + h.planet;
 const hookOwner = h => { const a = SOV.get(h.sys); return a ? nm(a) : ''; };
-/* Butin estimé (soute volable, « surplus bay ») : production de la planète (SDE planetResources, copie roam/skyhook-planets.json : [0 lave / 1 glace, unités par heure]),
+/* Butin estimé (soute volable, « surplus bay ») : production de la planète (SDE planetResources, copie roamer/skyhook-planets.json : [0 lave / 1 glace, unités par heure]),
    capacité de chaque soute = production × 1460 h. La production est partagée moitié soute protégée, moitié soute volable ; un pillage emporte toute la soute volable.
    Bas = 72 h (fenêtres tous les 3 à 4 jours, soute vidée à la précédente) de la moitié de la production horaire (on ne sait pas si le chiffre du SDE est le total ou par soute) ;
    haut = soute pleine. Prix : meilleur ordre d'achat de Jita (Fuzzwork), relu toutes les heures, sinon prix moyen d'ESI. */

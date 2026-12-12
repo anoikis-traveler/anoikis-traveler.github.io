@@ -9,7 +9,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Ne jamais réintroduire de tarif, de « pricing », d'essai gratuit ou de barrière d'accès payante, ni dans le code, ni dans les textes, ni dans le guide.
 - **Seule la v3 existe.** La v2 et la carte v1 ont été retirées du site le 09/12/2026 (branche `archive/v2` pour mémoire, jamais servie).
   Aucun lien, texte ou fichier ne doit renvoyer vers `/v2/`. Les anciennes adresses `/map/`, `/regions/`, `/appraisal/`, `/pay/`, `/home/`
-  et `/guide/v1/` ne sont plus que de petites redirections vers la v3 (ou le guide).
+  et `/guide/v1/` ne sont plus que de petites redirections vers la v3 (ou le guide), `/roam/` vers `/roamer/`.
   Attention : `login.eveonline.com/v2/oauth` et `api.eve-scout.com/v2/` sont des adresses officielles d'EVE et d'EVE-Scout, pas notre v2 : les garder.
 - **Branches** : `main` = site officiel (GitHub Pages, chaque push sur `main` part en ligne). `test` = version de test des modifications à venir.
   On travaille sur `test` ; on ne fusionne `test` dans `main` que quand le propriétaire le décide.
@@ -47,7 +47,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - `guide/` guide de la v3 (4 langues, captures dans `/img/home/`)
 - `v3/` la carte (`index.html`, `galaxy.js`, `galaxy-data.js`, widgets `*-widget.js`, `i18n.js`, `anoikis-roll.html`) et ses outils :
   `appraisal/`, `asset-route/`, `buy-to-reprocess/`, `contracts/`, `jump-planner/`, `max-buy/`, `pi-planner/`, `trade-routes/`, `wallet/`, `wh-residents/`
-- `fitting/`, `mail/`, `roam/` outils à part · `dons/` appli du propriétaire (PWA) · `admin/`, `private-stats/` pages du propriétaire · `privacy/`
+- `fitting/`, `mail/`, `roamer/` outils à part · `dons/` appli du propriétaire (PWA) · `admin/`, `private-stats/` pages du propriétaire · `privacy/`
 - `appraisal/data/` et `regions/data/` : **données** utilisées par les outils v3 (types, portes, systèmes, régions) — ne pas supprimer.
 - `tools/wh-residency/update.py` + `.github/workflows/wh-residents.yml` : le bot met à jour `v3/wh-residents/data/residents.json`
   chaque lundi à 04:23 UTC (commits « WH residents: data update »). On ne modifie pas ces fichiers de données à la main.
@@ -61,7 +61,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=65`, aussi chargé par `roam/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=65`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -73,7 +73,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Retours de connexion EVE (`index.html`, racine)
 - `redirect_uri` = racine du site. Le préfixe du `state` dit où renvoyer : `m3` → `v3/`, `a3` → `v3/appraisal/` (aussi utilisé par asset route et wallet),
-  `p3` → `v3/pi-planner/`, `rm` → `roam/`, `ml` → `mail/`, `ad` → `admin/`, `ps` → `private-stats/`. Anciens préfixes `rv`/`rg` et anciens liens `?…`/`#config=` → `v3/`. `?demo` → `v3/?demo`.
+  `p3` → `v3/pi-planner/`, `rm` → `roamer/`, `ml` → `mail/`, `ad` → `admin/`, `ps` → `private-stats/`. Anciens préfixes `rv`/`rg` et anciens liens `?…`/`#config=` → `v3/`. `?demo` → `v3/?demo`.
 
 ## Google Search Console
 - Fichiers de vérification `googledc1d30a36613b139.html` à la racine et dans `guide/`. **Ne jamais les supprimer**.
@@ -82,7 +82,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Page d'accueil (`index.html`, refaite le 09/12/2026)
 - Présente **uniquement la v3**. Pas de `site-nav.js`. Sections : accroche (capture galaxie + boutons Ouvrir la carte / Voir la démo / Demander une carte),
-  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 14 outils (dont Market margins, lien `/v3/?open=margins`, et Anoikis Roamer, lien `/roam/`),
+  bandeau de chiffres (0 ISK, ∞ persos, EVE SSO, 4 langues), 3 étapes, 4 blocs illustrés (chaîne, galaxie, trajets, capitaux), grille des 14 outils (dont Market margins, lien `/v3/?open=margins`, et Anoikis Roamer, lien `/roamer/`),
   publicité `[data-ad="home"]`, encadré « Gratuit. Vraiment. » (visage animé `img/home/face.mp4`), FAQ courte, pied de page.
 - Données structurées JSON-LD `WebApplication` avec `price: 0` et `isAccessibleForFree` : à garder (le site est gratuit, c'est ce que lisent Google et les IA).
 - Langues : anglais dans le HTML, `T` (en/fr/de/es) en bas de page, appliqué en `innerHTML` sur `data-i18n`, `data-i18n-alt`, `data-i18n-aria` ; `title` et `description` traduits aussi.
@@ -171,10 +171,12 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Tableau resserré pour tenir en largeur (`.brTW`/`.brT` : gains abrégés, sauts sur une 3e ligne) ; s'il est encore trop large, il défile dans `.brTW`.
 - La fenêtre « Several good buys in one place » (`showSpots()`) n'est plus affichée par Buy to reprocess (`run.spots = []`).
 
-## Anoikis Roamer (`roam/`, page autonome, 11/12/2026)
+## Anoikis Roamer (`roamer/`, page autonome, 11/12/2026)
+- **Adresse : `anoikistraveler.com/roamer/`** (choix du propriétaire, 12/12/2026). L'ancienne `/roam/` (et `/roam/tutorial/`, `/roam/video/`) n'est plus qu'une redirection
+  qui garde `?…` et `#…` (`?sample`). Les clés `localStorage` `roam.*`, le `state` `rm` et `?open=roam` de la v3 gardent leur nom.
 - **Version 1.0** (11/12/2026, pastille `v1.0` à côté du nom dans l'en-tête de la page et du tutoriel). En-tête : lien « 📖 Tutorial » et bouton « ☕ Donate ISK »
   (encadré `#donP` : don facultatif en ISK à Sava Yesh, aucun accès en plus, « Copy name »).
-- **Tutoriel** `roam/tutorial/index.html` (4 langues, page généré : anglais dans le HTML, `T.fr/de/es` en bas, mêmes clés que `data-i18n`, `at.lang`) :
+- **Tutoriel** `roamer/tutorial/index.html` (4 langues, page généré : anglais dans le HTML, `T.fr/de/es` en bas, mêmes clés que `data-i18n`, `at.lang`) :
   principe, commandant de fleet (boss, connexion, partage, lien, destination), membres (connexion, état, page ouverte, mode de destination, plusieurs persos),
   fonctions, problèmes, encadré de don. Lié depuis l'en-tête de Roamer, le guide (`f3_p2`, `m_tuto`) et `sitemap.xml`. Un libellé de Roamer changé = le changer aussi dans le tutoriel.
 - **Envois du serveur** (v1.0, `roamPush()` dans `anoikis-live`) : dès que la fleet change (position envoyée par un membre qui a changé, nouvelle lecture chez EVE, destination),
@@ -186,7 +188,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
   charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 68 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
-- Carte 3D en direct d'une fleet en roaming (`roam/index.html` + `roam/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
+- Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
 - Permissions `esi-fleets.read_fleet.v1` et `esi-ui.write_waypoint.v1` : à cocher dans l'appli EVE du site **et** dans celle du test (developers.eveonline.com). Sinon EVE affiche
@@ -256,7 +258,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   planète, système, fenêtre de vol de 2 h (ouverte ou qui s'ouvre dans les ~4 h). Planètes (`/universe/planets/`, nom et type : 2015 lave = Magmatic gas, 12 glace = Superionic ice) gardées dans `roam.planets` ;
   propriétaire = alliance qui tient le système (`/sovereignty/systems`, relu toutes les 30 min, `SOV`). Case `cfg.hooks`, Shown / All (`cfg.hookAll` : zone affichée ou tout New Eden), triés ouverts d'abord puis par sauts depuis MON perso (`HOOK_D`).
   Carte : losange orange / cyan à côté du système (plein + anneau qui pulse = ouvert, creux + anneau en tirets = à venir ; hors zone : petit losange sur le fond si ouvert), infobulle `hookTip()`.
-  Butin estimé (soute volable « surplus bay », `hookLoot()`) : production par planète copiée du SDE `planetResources` dans `roam/skyhook-planets.json` (`p` = {planète: [0 lave / 1 glace, unités par heure]}, 3 462 planètes,
+  Butin estimé (soute volable « surplus bay », `hookLoot()`) : production par planète copiée du SDE `planetResources` dans `roamer/skyhook-planets.json` (`p` = {planète: [0 lave / 1 glace, unités par heure]}, 3 462 planètes,
   capacité de chaque soute = production × 1460 h, à refaire si CCP change les skyhooks). Règle du jeu : moitié soute protégée, moitié soute volable, un pillage prend toute la soute volable.
   **Seule l'estimation basse est affichée** (« Low estimate », choix du propriétaire) = moitié de la production × 72 h (vidée à la fenêtre précédente) ; `hookLoot()` calcule aussi le haut (soute pleine), non affiché ; prix = meilleur ordre d'achat de Jita (Fuzzwork, `roam.hookPx`, 1 h), sinon prix moyen ESI. Magmatic gas 0,01 m³, Superionic ice 1,5 m³.
   Clic sur une ligne : centre la carte et met « Suivre la fleet » en pause. Routes avec connexion (`/corporations/{id}/structures/skyhooks`, rôle Station_Manager : réactifs, état, timers) pas utilisées.
@@ -266,7 +268,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Kills en direct : flux zKillboard R2Z2 (comme la galaxie), gardés 2 h dans `roam.kills` ; carte et liste « Live kills » = kills de moins de `cfg.liveMin` minutes (1 à 120, 15 par défaut) dans les systèmes affichés (halo rouge pulsant, plus large avec le nombre de kills, onde à l'arrivée), PNJ en option. Au chargement, seuls les ~80 derniers kills publiés sont relus.
 - Sauts affichés autour de la fleet réglables (1 à 20), centrage sur soi (`self`, défaut, `cfg.selfV` l'a imposé une fois aux anciens réglages), toute la fleet, le boss ou un membre ;
   un seul système de départ = la vue est centrée sur lui (`fit()`). Bouton « ◎ Recenter » (`#bMe`) : revient sur soi et réactive le suivi. Noms sans chevauchement (fleet d'abord).
-- Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Anoikis Roamer », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roam/?v=`).
+- Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Anoikis Roamer », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roamer/?v=`).
   Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
 - Textes traduits dans `v3/i18n.js` (bloc « Anoikis Roamer »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
@@ -393,9 +395,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Promotion
 - Vidéo Reddit (30/11/2026) : pages filmées avec Playwright, voix off Kokoro, musique synthétisée en Python, montage ffmpeg.
   Démo de la carte : bloquer les `setTimeout` scriptés, couper « Follow me » et ralentir le temps de la page pendant la capture.
-- Vidéo Anoikis Roamer (12/12/2026) : page `roam/video/` (écran de départ, bouton ▶) et **une seule vidéo, en anglais** `roamer-promo-en.mp4` (~12 Mo, x264 CRF 25),
+- Vidéo Anoikis Roamer (12/12/2026) : page `roamer/video/` (écran de départ, bouton ▶) et **une seule vidéo, en anglais** `roamer-promo-en.mp4` (~12 Mo, x264 CRF 25),
   liée par « ▶ Video » dans l'en-tête de Roamer et du tutoriel. Les versions fr / de / es ont été retirées à la demande du propriétaire (pas assez bonnes) : ne pas les remettre.
-  Filmée sur `/roam/?sample`, capture CDP `Page.startScreencast` (Playwright), sous-titres et cartes injectés dans la page, voix Kokoro-onnx (`bm_george`),
+  Filmée sur `/roamer/?sample`, capture CDP `Page.startScreencast` (Playwright), sous-titres et cartes injectés dans la page, voix Kokoro-onnx (`bm_george`),
   musique synthétisée en numpy, montage ffmpeg. Changer de langue dans Roamer recharge la page : ne pas cliquer sur les langues pendant une capture.
 
 ## En cours
@@ -417,7 +419,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 11/12/2026 : `test` fusionnée dans `main` (vert / orange / rouge réservés à la sécurité des liaisons et des sorties WH, Thera / Turnur compris, EOL qui clignote) (3.0.29). Rien en attente.
 
-- 11/12/2026 : `test` fusionnée dans `main` (page Anoikis Roamer `/roam/` : carte 3D en direct de la fleet, page autonome, kills en direct, destination de la fleet Shorter / Safer, widget de route ; liens depuis l'accueil, le guide et le dock de la v3) (3.0.39).
+- 11/12/2026 : `test` fusionnée dans `main` (page Anoikis Roamer `/roamer/` : carte 3D en direct de la fleet, page autonome, kills en direct, destination de la fleet Shorter / Safer, widget de route ; liens depuis l'accueil, le guide et le dock de la v3) (3.0.39).
   Serveur : `roam-share` fusionnée dans `main` d'`anoikis-live` le même jour. Reste à cocher les permissions fleet / waypoint dans les applis EVE.
 
 - 12/12/2026 : Roamer (skyhooks pillables avec estimation basse du butin, scouts avec une destination par scout) reporté de `test` sur `main` (cherry-pick, sans Corp Finder qui reste sur `test`).
