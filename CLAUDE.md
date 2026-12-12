@@ -54,11 +54,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js">` juste après `<body>`), sauf sur l'accueil et la v3 qui ont leur propre barre.
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=56">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre.
+  Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
+  un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
+  Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=60`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=63`, aussi chargé par `roam/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -136,6 +139,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   sur `/universe/structures/{id}/` ; 403/404 = écartée, sinon inconnue = écartée. Cache 24 h dans `anoikis.margins.st`, 120 vérifications au plus
   par recherche, arrêt si la limite d'erreurs d'ESI tombe sous 20. Pont de la carte : `AnoikisBridge.esiRaw(charId, path)` (réponse brute) et `chars()[].st`.
 - Clic droit sur une station : `AnoikisBridge.nodeMenu()` (menu Set destination de la carte, modes de route habituels, Add waypoint).
+
+## Estimation (`v3/appraisal/`, mise en page du 12/12/2026)
+- Colonne de gauche étroite : liste collée, bouton Estimer juste dessous, perso, marché, ordres, base de prix ; le reste (station, région, ton prix, offre/buyback, prix demandé,
+  profondeur du carnet, fusion) est replié dans « More options » (`#moreOpts`, ouvert si `appr.more` ou si une de ces options n'est pas à sa valeur par défaut). Le résultat prend la largeur à droite.
+- Textes des résultats (onglets, totaux, transport…) traduits dans `v3/i18n.js` (bloc « Appraisal results »).
 
 ## Prix d'achat max (`v3/max-buy/`, code dans `v3/appraisal/app.js` `tabMaxBuy()`, refait le 10/12/2026)
 - **Arbre comme le marché d'EVE** (`#mxTree`) : groupes du marché dépliables jusqu'aux objets, chaque objet avec son prix d'achat max ; recherche (`#mxQ`) = liste à plat des objets trouvés.
@@ -299,9 +307,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   jamais le nom du propriétaire du site. « Clear map » est caché par défaut et n'apparaît que pour le propriétaire (`syncWipeButtons()`, appelé par `renderLock()`).
   Settings ne montre pas les réglages techniques sur le site verrouillé (`#setupTech`, `#lockNote` restent cachés).
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.59 du 12/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.60 du 12/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
+  Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
   Groupes du dock repliables par un clic sur leur titre (`.tool-group.folded`, `localStorage` `anoikis.dockFold`, 3.0.59). Infobulles du dock courtes (une demi-ligne).
   Plus de bouton « Residents register » visible (`#btnRes` caché : ouvert par « Open large view » du widget WH residents et `?open=residents`), plus de Discord dans le dock (il est dans la barre du haut).
 - Vue galaxie (`v3/galaxy.js`) : Thera et Turnur reconnus par leur id (31000005, 30002086) ; Turnur a la même icône que Thera (losange et nom, jamais estompés, `isHubSys()`) ; Thera est toujours dessiné à son point fixe (`theraAnchor`), même chaîne décochée, et une route « With wormholes » qui y passe y est tracée ; jump bridges Ansiblex lus via ESI (bouton 🌉 JB,

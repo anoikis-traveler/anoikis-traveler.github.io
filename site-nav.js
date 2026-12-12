@@ -10,18 +10,18 @@
   var inV3 = /^\/v3\//.test(P);
   var LINKS = [
     { k: 'map',     t: 'Map',              h: '/v3/', on: /^\/(v3\/|regions\/|map\/)$/ },
-    { k: 'wh',      t: 'WH residents',     h: '/v3/wh-residents/',    on: /^\/v3\/wh-residents\// },
-    { k: 'appr',    t: 'Appraisal',        h: '/v3/appraisal/',       on: /^\/(v3\/)?appraisal\/$/ },
-    { k: 'trade',   t: 'Trade routes',     h: '/v3/trade-routes/',    on: /^\/v3\/trade-routes\// },
-    { k: 'buyrep',  t: 'Buy to reprocess', h: '/v3/buy-to-reprocess/', on: /^\/v3\/buy-to-reprocess\// },
-    { k: 'maxbuy',  t: 'Max buy price',    h: '/v3/max-buy/',         on: /^\/v3\/max-buy\// },
-    { k: 'contracts', t: 'Contracts',      h: '/v3/contracts/',       on: /^\/v3\/contracts\// },
-    { k: 'route',   t: 'Asset route',      h: '/v3/asset-route/',     on: /^\/v3\/asset-route\// },
-    { k: 'jump',    t: 'Jump planner',     h: '/v3/jump-planner/',    on: /^\/v3\/jump-planner\// },
-    { k: 'pi',      t: 'PI planner',       h: '/v3/pi-planner/',      on: /^\/v3\/pi-planner\// },
-    { k: 'wallet',  t: 'Wallet',           h: '/v3/wallet/',          on: /^\/v3\/wallet\// },
-    { k: 'fit',     t: 'Fitting',          h: '/fitting/',            on: /^\/fitting\// },
-    { k: 'mail',    t: 'Mail',             h: '/mail/',               on: /^\/mail\// },
+    { k: 'appr',    t: 'Appraisal',        h: '/v3/appraisal/',       on: /^\/(v3\/)?appraisal\/$/, g: 'Market' },
+    { k: 'trade',   t: 'Trade routes',     h: '/v3/trade-routes/',    on: /^\/v3\/trade-routes\//, g: 'Market' },
+    { k: 'buyrep',  t: 'Buy to reprocess', h: '/v3/buy-to-reprocess/', on: /^\/v3\/buy-to-reprocess\//, g: 'Market' },
+    { k: 'maxbuy',  t: 'Max buy price',    h: '/v3/max-buy/',         on: /^\/v3\/max-buy\//, g: 'Market' },
+    { k: 'contracts', t: 'Contracts',      h: '/v3/contracts/',       on: /^\/v3\/contracts\//, g: 'Market' },
+    { k: 'wh',      t: 'WH residents',     h: '/v3/wh-residents/',    on: /^\/v3\/wh-residents\//, g: 'Tools' },
+    { k: 'route',   t: 'Asset route',      h: '/v3/asset-route/',     on: /^\/v3\/asset-route\//, g: 'Tools' },
+    { k: 'jump',    t: 'Jump planner',     h: '/v3/jump-planner/',    on: /^\/v3\/jump-planner\//, g: 'Tools' },
+    { k: 'pi',      t: 'PI planner',       h: '/v3/pi-planner/',      on: /^\/v3\/pi-planner\//, g: 'Tools' },
+    { k: 'wallet',  t: 'Wallet',           h: '/v3/wallet/',          on: /^\/v3\/wallet\//, g: 'Tools' },
+    { k: 'fit',     t: 'Fitting',          h: '/fitting/',            on: /^\/fitting\//, g: 'Tools' },
+    { k: 'mail',    t: 'Mail',             h: '/mail/',               on: /^\/mail\//, g: 'Tools' },
     { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// }
   ];
 
@@ -46,6 +46,12 @@
     '#sitebar nav a[aria-current="page"]{background:#141c30;color:#f2a74b}' +
     '#sitebar nav a[hidden]{display:none}' +
     '#sitebar nav a.navadm{color:#e8c25a}' +
+    /* Market and Tools: drop-down menus, so the banner holds on one row in every language */
+    '#sitebar .sb-ddb{background:none;border:0;cursor:pointer;color:#8b98b0;padding:5px 9px;border-radius:3px;font-family:"Saira Condensed","Arial Narrow",sans-serif;font-size:.96rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}' +
+    '#sitebar .sb-ddb::after{content:" \\25BE";font-size:.8em;opacity:.8}' +
+    '#sitebar .sb-ddb:hover,#sitebar .sb-ddb[aria-expanded="true"]{color:#e2e8f3}#sitebar .sb-ddb.on{background:#141c30;color:#f2a74b}' +
+    '#sitebar .sb-menu{position:fixed;z-index:2101;display:grid;gap:1px;min-width:210px;padding:4px;background:#0e1424;border:1px solid #24314c;border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.5)}' +
+    '#sitebar .sb-menu[hidden]{display:none}#sitebar .sb-menu a{display:block}#sitebar .sb-menu a:hover{background:#141c30}' +
     '#sitebar .sb-v3{font:600 11px "IBM Plex Mono",ui-monospace,monospace;color:#f2a74b;border:1px solid #f2a74b;border-radius:3px;padding:0 5px;margin-left:4px}' +
     '#sitebar .sb-grow{flex:1}' +
     /* wide screens, menu too long for one row (French, German…): logo and buttons on a thin first row, the whole menu below, tight rows */
@@ -68,8 +74,16 @@
   var bar = document.createElement('div');
   bar.id = 'sitebar';
   bar.setAttribute('role', 'banner');
+  var link = function (l) { return '<a href="' + l.h + '"' + (l.on.test(P) ? ' aria-current="page"' : '') + '>' + l.t + '</a>'; };
+  var done = {};
   var nav = LINKS.map(function (l) {
-    return '<a href="' + l.h + '"' + (l.on.test(P) ? ' aria-current="page"' : '') + '>' + l.t + '</a>';
+    if (!l.g) return link(l);
+    if (done[l.g]) return '';
+    done[l.g] = 1;
+    var items = LINKS.filter(function (x) { return x.g === l.g; });
+    var here = items.some(function (x) { return x.on.test(P); });
+    return '<span class="sb-dd"><button type="button" class="sb-ddb' + (here ? ' on' : '') + '" aria-expanded="false" aria-haspopup="true">' + l.g + '</button>' +
+      '<span class="sb-menu" hidden>' + items.map(link).join('') + '</span></span>';
   }).join('') ;
   bar.innerHTML = '<a class="sb-brand" href="/" title="Home">Anoikis <b>Traveler</b></a>' +
     '<nav aria-label="Site">' + nav + '</nav>' +
@@ -94,7 +108,7 @@
   if (!window.I18N) {
     /* the guide has its own translations: only the banner goes through i18n.js there */
     if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
-    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=61'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=63'; document.head.appendChild(sc);
   }
 
   /* sound & voice, on by default on every page. localStorage "at.voice": "mute" = off, anything else = on; "at.voice.vol" = volume 0..1.
@@ -204,6 +218,23 @@
   vset();
   if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.addEventListener('voiceschanged', function () { if (!vp.hidden) vfill(); }); }   // Chrome and Edge load the voices a little later
 
+  /* drop-down menus: fixed position under their button (the menu row can scroll sideways on a phone) */
+  var closeMenus = function (keep) {
+    var bs = bar.querySelectorAll('.sb-ddb');
+    for (var i = 0; i < bs.length; i++) if (bs[i] !== keep) { bs[i].setAttribute('aria-expanded', 'false'); bs[i].nextElementSibling.hidden = true; }
+  };
+  bar.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('.sb-ddb'); if (!b) return;
+    e.stopPropagation(); closeMenus(b);
+    var m = b.nextElementSibling, open = m.hidden;
+    m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (open) { var r = b.getBoundingClientRect(); m.style.top = (r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.left)) + 'px'; }
+  });
+  document.addEventListener('click', function () { closeMenus(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenus(); });
+  window.addEventListener('resize', function () { closeMenus(); });
+  window.addEventListener('scroll', function () { closeMenus(); }, true);
+
   function put() {
     var body = document.body;
     body.insertBefore(bar, body.firstChild);
@@ -234,6 +265,6 @@
 // Shared audience counter, kept separate from navigation.
 {
   const audienceScript = document.createElement('script');
-  audienceScript.src = '/site-audience.js';
+  audienceScript.src = '/site-audience.js?v=2';
   document.head.append(audienceScript);
 }
