@@ -42,7 +42,8 @@ const ADJ = Array.from({ length:N }, () => []);
 for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; ADJ[a].push(b); ADJ[b].push(a); }
 const isWh = i => !!REGN[REG[i]][3];
 const regName = i => REGN[REG[i]][0];
-const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
+// 0.0 (null-sec) en rouge vif (choix du propriétaire, 13/12/2026), puis les couleurs d'EVE
+const SEC_COL = ['#ff2020','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
 const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
 const secTxt = i => isWh(i) ? 'WH' : secRound(SEC[i]).toFixed(1).replace('-0.0', '0.0');
 const colorOf = i => { if (isWh(i)) return '#7c74e8'; if (regName(i) === 'Pochven') return '#d65a9a'; const s = secRound(SEC[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))]; };
