@@ -54,14 +54,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=58">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=59">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=78`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=79`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -191,7 +191,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 78 le 13/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 79 le 13/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -271,7 +271,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Skyhooks pillables** (12/12/2026, **seulement dans Roamer**, pas dans la galaxie de la v3, choix du propriétaire) : fenêtre `#hookW` « Skyhooks » (ancrable, pile de gauche après Kills, `roam.hookW`).
   Données publiques ESI `GET /skyhooks/raidable` (route de mai 2026, **pas sous `/latest/`** : `esi.evetech.net/skyhooks/raidable?compatibility_date=2026-11-19`, cache 5 min, relue toutes les 5 min par `loadHooks()`) :
   planète, système, fenêtre de vol de 2 h (ouverte ou qui s'ouvre dans les ~4 h). Planètes (`/universe/planets/`, nom et type : 2015 lave = Magmatic gas, 12 glace = Superionic ice) gardées dans `roam.planets` ;
-  propriétaire = alliance qui tient le système (`/sovereignty/systems`, relu toutes les 30 min, `SOV`). Case `cfg.hooks`, Shown / All (`cfg.hookAll` : zone affichée ou tout New Eden), triés ouverts d'abord puis par sauts depuis MON perso (`HOOK_D`).
+  propriétaire = alliance qui tient le système (`/sovereignty/systems`, relu toutes les 30 min, `SOV`). Case `cfg.hooks`, types affichés (cases `#hTy` Magmatic gas / Superionic ice, `cfg.hookOff` = types cachés `lava` / `ice`, filtre dans `hooksBy()` : carte, liste, bulle), Shown / All (`cfg.hookAll` : zone affichée ou tout New Eden), triés ouverts d'abord puis par sauts depuis MON perso (`HOOK_D`).
   Carte : losange orange / cyan à côté du système (plein + anneau qui pulse = ouvert, creux + anneau en tirets = à venir ; hors zone : petit losange sur le fond si ouvert), infobulle `hookTip()`.
   Butin estimé (soute volable « surplus bay », `hookLoot()`) : production par planète copiée du SDE `planetResources` dans `roamer/skyhook-planets.json` (`p` = {planète: [0 lave / 1 glace, unités par heure]}, 3 462 planètes,
   capacité de chaque soute = production × 1460 h, à refaire si CCP change les skyhooks). Règle du jeu : moitié soute protégée, moitié soute volable, un pillage prend toute la soute volable.

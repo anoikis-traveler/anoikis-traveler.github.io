@@ -189,7 +189,7 @@ html.embed #adBox{display:none}
 #killW .lk{grid-template-columns:40px 1fr auto;gap:5px;padding:3px 7px;font-size:12px;line-height:1.3}
 #hookW{left:10px;width:290px}
 #hookW #hCnt{color:#ffb15a}
-#hookW .kr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#hookW .kr[hidden],#hookW .seg[hidden]{display:none} #hookW .kr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #hookW .kr label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text);margin:0}
 #hookW .seg{display:flex;margin-left:auto} #hookW .seg button{border-radius:0;margin-left:-1px} #hookW .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0} #hookW .seg button:last-child{border-radius:0 4px 4px 0}
 #hookW .seg button[aria-pressed="true"]{background:#ffb15a;color:#1a1004;border-color:#ffb15a}
@@ -382,6 +382,7 @@ html.embed #adBox{display:none}
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Skyhooks</b> <span id="hCnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
       <div class="wb">
         <div class="kr"><label><input type="checkbox" id="cHook"> <span>Raidable skyhooks</span></label><span class="seg" id="hRg"><button type="button" data-h="near" title="Only the systems shown around the fleet">Shown</button><button type="button" data-h="all" title="All of New Eden, nearest first">All</button></span></div>
+        <div class="kr" id="hTy" title="Show or hide the skyhooks of this kind"><label><input type="checkbox" data-k="lava"> <b style="color:#ff8a3d">◆</b> <span data-noi18n>Magmatic gas</span> <span class="dim">(lava)</span></label><label><input type="checkbox" data-k="ice"> <b style="color:#7fe0ff">◆</b> <span data-noi18n>Superionic ice</span> <span class="dim">(ice)</span></label></div>
         <div id="hooks"></div>
         <details class="note dim"><summary>About these numbers</summary><p>From EVE, refreshed every 5 min: theft window open (◆ filled) or opening soon (◆ hollow), 2 h each. Owner: the alliance holding the system. Low estimate of the loot in the surplus bay, at Jita buy price: as if it was emptied at the last window (3 days of half the output); it may hold much more.</p></details>
       </div>
@@ -430,10 +431,10 @@ html.embed #adBox{display:none}
   <p>Your EVE login stays in this browser: the server only checks it and never keeps it. You can keep using this page with your own characters.</p>
   <button id="endOk" type="button" class="primary">OK</button>
 </div></div>
-<script src="/v3/i18n.js?v=78"></script>
+<script src="/v3/i18n.js?v=79"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=3"></script>
-<script src="roam.js?v=64"></script>
+<script src="roam.js?v=65"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=3" data-app="roamer"></script>
 </body>
