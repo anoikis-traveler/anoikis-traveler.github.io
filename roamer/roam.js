@@ -1753,7 +1753,7 @@ cv.addEventListener('pointermove', e => {
   if (!drag){ const onDs = DS_HIT.some(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h);
     hover = pick(e.offsetX, e.offsetY); tip(onDs ? null : hover, e.offsetX, e.offsetY); cv.style.cursor = hover != null || onDs ? 'pointer' : 'grab'; return; }
   const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
-  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) cam.zoom = clampZoom(cam.zoom * d / pinch); pinch = d; drag.moved = true; return; }
+  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomAt(cam.zoom * d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; drag.moved = true; return; }
   const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
   if (drag.pan){ cam.px += dx; cam.py += dy; }
   else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(Math.PI / 2, cam.pitch + dy * 0.006)); }
@@ -1771,7 +1771,12 @@ const up = e => {
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { if (!drag){ hover = null; tip(null); } });
 cv.addEventListener('contextmenu', e => { e.preventDefault(); if (rMoved){ rMoved = false; return; } const i = pick(e.offsetX, e.offsetY); if (i != null) openMenu(i, e.offsetX, e.offsetY); else closeMenu(); });
-cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015)); if (cam.zoom * cam.s < cam.ts * 0.5) galaxyView = false; }, { passive:false });
+// Zoom vers le point visé (souris ou milieu des deux doigts) : le décalage px / py est ajusté pour que ce point reste sous le pointeur.
+function zoomAt(z, mx, my){
+  const old = cam.zoom; cam.zoom = clampZoom(z); const r = cam.zoom / old;
+  cam.px = mx - W / 2 - (mx - W / 2 - cam.px) * r; cam.py = my - H / 2 - (my - H / 2 - cam.py) * r;
+}
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(cam.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 30 : 1) * 0.0015), e.offsetX, e.offsetY); if (cam.zoom * cam.s < cam.ts * 0.5) galaxyView = false; }, { passive:false });
 cv.addEventListener('dblclick', () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); });
 
 /* légende de la couleur des systèmes (sécurité, ou activité : échelle de 0 au maximum des systèmes affichés) */

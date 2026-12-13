@@ -7,7 +7,7 @@
 /* =========================================================
    Constantes et utilitaires
    ========================================================= */
-const APP_VERSION = '3.0.64';        // à augmenter à chaque mise à jour de la carte (map-*.js ou index.html)
+const APP_VERSION = '3.0.65';        // à augmenter à chaque mise à jour de la carte (map-*.js ou index.html)
 const APP_DATE = '13/12/2026';
 const ESI = 'https://esi.evetech.net/latest';
 const ESI_ROOT = 'https://esi.evetech.net';
