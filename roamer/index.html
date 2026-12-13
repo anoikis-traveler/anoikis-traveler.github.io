@@ -189,6 +189,29 @@ html.embed #adBox{display:none}
 #killW .lk{grid-template-columns:40px 1fr auto;gap:5px;padding:3px 7px;font-size:12px;line-height:1.3}
 #hookW{left:10px;width:290px}
 #hookW #hCnt{color:#ffb15a}
+#hookW .hBig{font-size:11px;padding:1px 6px;margin-right:4px}
+#hkT{left:320px;top:60px;width:min(980px,calc(100vw - 340px));max-width:96vw;z-index:40}
+#hkT .wb{max-height:calc(100vh - 160px);overflow:auto}
+#hkT #hkSum{margin:0 0 6px;font-size:11px}
+#hkT .hkTabs{display:flex;margin-bottom:6px} #hkT .hkTabs button{border-radius:0;margin-left:-1px} #hkT .hkTabs button:first-child{border-radius:4px 0 0 4px;margin-left:0} #hkT .hkTabs button:last-child{border-radius:0 4px 4px 0}
+#hkT .hkTabs button[aria-pressed="true"]{background:#ffb15a;color:#1a1004;border-color:#ffb15a}
+#hkT .hkF{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 6px;font-size:12px}
+#hkT .hkF label{display:flex;align-items:center;gap:4px;margin:0;color:var(--text);cursor:pointer}
+#hkT .hkF select{width:auto;max-width:180px} #hkT .hkF label>span{white-space:nowrap} #hkT .hkF input[type=number]{width:56px} #hkT #hkFrom{width:110px} #hkT #hkQ{width:150px}
+#hkT .hkH{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}
+#hkT #hkBest{border:1px solid rgba(255,177,90,.25);border-radius:6px;padding:4px 8px;margin:0 0 6px;font-size:12px}
+#hkT #hkBest ol,#hkT .hkRt{margin:2px 0;padding-left:20px} #hkT #hkBest li,#hkT .hkRt li{margin:2px 0}
+#hkT #hkRB{margin:0 0 6px;font-size:12px} #hkT #hkRB summary{cursor:pointer;margin-bottom:4px} #hkT #hkRB p{margin:3px 0}
+#hkT .hkLk{background:none;border:0;padding:0;color:var(--text);cursor:pointer;font:inherit} #hkT .hkLk:hover b{text-decoration:underline}
+#hkT .hkTb{width:100%;border-collapse:collapse;font-size:12px}
+#hkT .hkTb th{position:sticky;top:0;background:#101626;text-align:left;font-weight:600;color:var(--dim);padding:3px 4px;border-bottom:1px solid rgba(255,255,255,.1)}
+#hkT .hkTb td{padding:3px 4px;border-top:1px solid rgba(255,255,255,.05);vertical-align:top;line-height:1.3}
+#hkT .hkTb tr.on{background:rgba(255,140,60,.08)} #hkT .hkTb tbody tr:hover{background:rgba(255,255,255,.05)}
+#hkT .hkTb .hw{font:11px var(--mono);white-space:nowrap} #hkT .hkTb .hh{font-size:11px;max-width:170px}
+#hkT .pin{background:none;border:0;padding:0;font-size:15px;color:var(--dim);cursor:pointer} #hkT .pin.on{color:#ffd15a}
+#hkT .act{white-space:nowrap} #hkT .act button,#hkT .act a{font-size:11px;padding:1px 5px;margin-right:2px;display:inline-block;text-decoration:none}
+#hkT .act a{border:1px solid rgba(255,255,255,.15);border-radius:4px;color:var(--text)}
+#hkT .warn{color:#ff9a7a}
 #hookW .kr[hidden],#hookW .seg[hidden]{display:none} #hookW .kr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #hookW .kr label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text);margin:0}
 #hookW .seg{display:flex;margin-left:auto} #hookW .seg button{border-radius:0;margin-left:-1px} #hookW .seg button:first-child{border-radius:4px 0 0 4px;margin-left:0} #hookW .seg button:last-child{border-radius:0 4px 4px 0}
@@ -379,12 +402,54 @@ html.embed #adBox{display:none}
       </div>
     </div>
     <div id="hookW" class="fw" aria-label="Raidable skyhooks">
-      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Skyhooks</b> <span id="hCnt"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Skyhooks</b> <span id="hCnt"></span><span class="grow"></span><button type="button" id="hBig" class="hBig" title="Open the skyhook tracker: filters, best targets, route builder, alerts, raid history">⤢ Tracker</button><button type="button" class="wm" title="Fold">▾</button></div>
       <div class="wb">
         <div class="kr"><label><input type="checkbox" id="cHook"> <span>Raidable skyhooks</span></label><span class="seg" id="hRg"><button type="button" data-h="near" title="Only the systems shown around the fleet">Shown</button><button type="button" data-h="all" title="All of New Eden, nearest first">All</button></span></div>
         <div class="kr" id="hTy" title="Show or hide the skyhooks of this kind"><label><input type="checkbox" data-k="lava"> <b style="color:#ff8a3d">◆</b> <span data-noi18n>Magmatic gas</span> <span class="dim">(lava)</span></label><label><input type="checkbox" data-k="ice"> <b style="color:#7fe0ff">◆</b> <span data-noi18n>Superionic ice</span> <span class="dim">(ice)</span></label></div>
         <div id="hooks"></div>
         <details class="note dim"><summary>About these numbers</summary><p>From EVE, refreshed every 5 min: theft window open (◆ filled) or opening soon (◆ hollow), 2 h each. Owner: the alliance holding the system. Low estimate of the loot in the surplus bay, at Jita buy price: as if it was emptied at the last window (3 days of half the output); it may hold much more.</p></details>
+      </div>
+    </div>
+    <div id="hkT" class="fw" aria-label="Skyhook tracker" hidden>
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Skyhook tracker</b> <span id="hkTC"></span><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button><button type="button" id="hkTX" class="wm" title="Close">✕</button></div>
+      <div class="wb">
+        <p id="hkSum" class="dim"></p>
+        <div class="seg hkTabs" id="hkTab"><button type="button" data-t="list">Skyhooks</button><button type="button" data-t="log">Raid log</button></div>
+        <div id="hkPList">
+          <div class="hkF">
+            <label><span>Start</span> <input id="hkFrom" list="dList" placeholder="My character" autocomplete="off"> <b id="hkStartTxt" class="dim" data-noi18n></b></label>
+            <label><span>Max jumps</span> <input id="hkMaxJ" type="number" min="0" step="1" title="0 = no limit"></label>
+            <label title="Only skyhooks whose last windows in a row ended without a raid (raid history of the site's server)"><span>Not raided for at least</span> <input id="hkNr" type="number" min="0" step="1"> <span>windows</span></label>
+            <label><span>Reagent</span> <select id="hkReag"><option value="all">All</option><option value="lava">Magmatic gas</option><option value="ice">Superionic ice</option></select></label>
+            <label><span>Region</span> <select id="hkReg"></select></label>
+            <label><span>Filter</span> <input id="hkQ" placeholder="System, planet or owner" autocomplete="off"></label>
+            <label><span>Sort by</span> <select id="hkSort"><option value="time">Time</option><option value="jumps">Jumps</option><option value="value">Estimated loot</option><option value="nr">Not raided longest</option></select></label>
+            <label><input type="checkbox" id="hkUp"> <span>Include upcoming</span></label>
+            <label><input type="checkbox" id="hkPinOnly"> <span>Pinned only</span></label>
+            <label title="Times in your computer's time zone instead of EVE time (UTC)"><input type="checkbox" id="hkLocal"> <span>Local time</span></label>
+            <button type="button" id="hkIcs" title="Calendar of the skyhooks shown: current window and the next one (estimated, 3 days later)">Calendar (.ics)</button>
+          </div>
+          <div class="hkF">
+            <label title="Toast and sound when a window opens; keep this page open"><input type="checkbox" id="hkAl"> <span>Alert when a skyhook opens</span></label>
+            <label title="Only the skyhooks pinned with the star, whatever the filters say"><input type="checkbox" id="hkAlPin"> <span>pinned only</span></label>
+            <label><input type="checkbox" id="hkAlNotif"> <span>desktop notification</span></label>
+          </div>
+          <div id="hkBest"></div>
+          <details id="hkRB"><summary><b>Route builder</b> <span id="hkSelN"></span></summary>
+            <div class="hkF">
+              <label><span>Minutes per jump</span> <input id="hkMpj" type="number" min="0" step="0.5"></label>
+              <label><span>Minutes per raid</span> <input id="hkMpr" type="number" min="0" step="1"></label>
+              <label><span>Leave in (minutes)</span> <input id="hkLeave" type="number" min="0" step="5"></label>
+              <label><input type="checkbox" id="hkBack"> <span>Return to start</span></label>
+              <button type="button" id="hkAddShown">Add the skyhooks shown</button><button type="button" id="hkClear">Clear</button><button type="button" id="hkGo" class="primary">Build route</button>
+            </div>
+            <p class="dim">Tick skyhooks in the table (12 at most): the route visits them in the best order while their windows are open.</p>
+            <div id="hkRoute"></div>
+          </details>
+          <div id="hkTbl"></div>
+          <details class="note dim"><summary>About these numbers</summary><p>Windows from EVE (public list, every 5 min), 2 h each; the next window is estimated 3 days later. Loot: the low estimate, multiplied by the windows in a row without a raid when the site's server knows them (an assumption: EVE does not say what is stored). Raid history: the site's server checks EVE's list every 10 min; a skyhook that leaves the list while its window is open was raided.</p></details>
+        </div>
+        <div id="hkPLog" hidden><div id="hkLog"></div></div>
       </div>
     </div>
     <div id="thrW" class="fw" aria-label="Threats: gate camps and possible droppers">
@@ -431,10 +496,10 @@ html.embed #adBox{display:none}
   <p>Your EVE login stays in this browser: the server only checks it and never keeps it. You can keep using this page with your own characters.</p>
   <button id="endOk" type="button" class="primary">OK</button>
 </div></div>
-<script src="/v3/i18n.js?v=79"></script>
+<script src="/v3/i18n.js?v=80"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=3"></script>
-<script src="roam.js?v=66"></script>
+<script src="roam.js?v=67"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=3" data-app="roamer"></script>
 </body>
