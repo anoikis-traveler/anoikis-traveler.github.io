@@ -916,6 +916,8 @@ const RX = [
   X('About these numbers', 'À propos de ces chiffres', 'Zu diesen Zahlen', 'Sobre estas cifras');
   X('Low estimate:', 'Estimation basse :', 'Niedrige Schätzung:', 'Estimación baja:'); X('Loot, low estimate:', 'Butin, estimation basse :', 'Beute, niedrige Schätzung:', 'Botín, estimación baja:');
   X('OPEN', 'OUVERT', 'OFFEN', 'ABIERTO'); X('ends in', 'finit dans', 'endet in', 'termina en'); X('opens in', 's\'ouvre dans', 'öffnet in', 'se abre en');
+  X('Remove this wormhole', 'Supprimer ce wormhole', 'Dieses Wurmloch entfernen', 'Quitar este agujero de gusano'); X('Remove the wormhole to', 'Supprimer le wormhole vers', 'Wurmloch entfernen nach', 'Quitar el agujero de gusano hacia');
+  X('Wormhole removed.', 'Wormhole supprimé.', 'Wurmloch entfernt.', 'Agujero de gusano quitado.'); X('Right-click: remove this wormhole', 'Clic droit : supprimer ce wormhole', 'Rechtsklick: dieses Wurmloch entfernen', 'Clic derecho: quitar este agujero de gusano');
   // Anoikis Roamer: skyhook tracker (13/12/2026)
   X('Skyhook tracker', 'Suivi des skyhooks', 'Skyhook-Tracker', 'Seguimiento de skyhooks');
   X('⤢ Tracker', '⤢ Suivi', '⤢ Tracker', '⤢ Seguimiento');
