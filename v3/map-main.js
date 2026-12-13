@@ -164,7 +164,12 @@ window.addEventListener('storage', e => {
     if (!vd.moved){ if (vd.node) clickSystem(vd.node, vd.multi); else { sel = null; linkPick = false; render(); } }
     vd = null; vs.classList.remove('panning');
   });
-  vs.addEventListener('wheel', ev => { ev.preventDefault(); vcam.k = Math.min(3, Math.max(0.3, vcam.k * (ev.deltaY < 0 ? 1.12 : 1 / 1.12))); renderVolume(); }, { passive:false });
+  vs.addEventListener('wheel', ev => {   // zoom vers le pointeur : le décalage px / py garde le point visé sous la souris
+    ev.preventDefault();
+    const b = vs.getBoundingClientRect(), mx = ev.clientX - b.left - b.width / 2, my = ev.clientY - b.top - b.height / 2;
+    const k0 = vcam.k; vcam.k = Math.min(3, Math.max(0.3, vcam.k * (ev.deltaY < 0 ? 1.12 : 1 / 1.12))); const r = vcam.k / k0;
+    vcam.px = mx - (mx - vcam.px) * r; vcam.py = my - (my - vcam.py) * r; renderVolume();
+  }, { passive:false });
   window.addEventListener('resize', () => { if (cfg.view === 'vol') renderVolume(); });
 })();
 const svg = $('#map');

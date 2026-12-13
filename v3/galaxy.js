@@ -232,7 +232,13 @@
     kick();
   }
   function zoomAround(f, sx, sy){
-    if (!flat()){ cam.k = clampK(cam.k * f); anim = null; draw(); return; }
+    if (!flat()){
+      // 3D : le point visé (sur le plan du pivot, face à la caméra) reste sous le pointeur ; le pivot glisse dans ce plan.
+      camPrep(); const k0 = cam.k; cam.k = clampK(cam.k * f);
+      const c = 1 / k0 - 1 / cam.k, x1 = (sx - W / 2) * c, v = (sy - H / 2) * c, y1 = v * sp_;
+      cam.x += x1 * cy_ + y1 * sy_; cam.y += -x1 * sy_ + y1 * cy_; cam.h += -v * cp_;
+      anim = null; draw(); return;
+    }
     const [wx, wy] = toWorld(sx, sy);
     cam.k = clampK(cam.k * f);
     cam.x = wx - (sx - W / 2) / cam.k; cam.y = wy - (sy - H / 2) / cam.k;
