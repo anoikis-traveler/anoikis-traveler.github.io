@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
                 set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
-const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, tt:true, destTo:'fleet', camps:true, drops:true, thrSound:true, thrNotif:false }, store.get('roam.cfg', {}));
+const cfg = Object.assign({ who:'', jumps:5, around:'self', names:true, kills:true, trails:true, follow:true, live:true, liveMin:15, liveNpc:false, share:true, view:'3d', destMode:'auto', routeMode:'shorter', color:'sec', stat:'npc', hooks:true, hookAll:false, hookOff:[], tt:true, destTo:'fleet', camps:true, drops:true, thrSound:true, thrNotif:false }, store.get('roam.cfg', {}));
 if (!cfg.selfV){ cfg.around = 'self'; cfg.selfV = 1; }   // 11/12/2026 : la carte se centre d'abord sur l'utilisateur (perso choisi)
 const saveCfg = () => store.set('roam.cfg', cfg);
 // Don en ISK à Sava Yesh (facultatif, ne donne aucun accès en plus) : petit encadré sous le bouton de l'en-tête
@@ -407,7 +407,8 @@ async function loadHooks(force){
 /* skyhooks encore à venir ou ouverts, par système */
 function hooksBy(){
   const by = new Map(), now = Date.now(); if (!cfg.hooks) return by;
-  for (const h of HOOKS){ if (h.end <= now) continue; (by.get(h.i) || by.set(h.i, []).get(h.i)).push(h); }
+  const off = new Set(cfg.hookOff || []);   // types masqués (lava / ice) ; un type pas encore lu reste affiché
+  for (const h of HOOKS){ if (h.end <= now || off.has(hookKind(h)[0])) continue; (by.get(h.i) || by.set(h.i, []).get(h.i)).push(h); }
   return by;
 }
 const hmTxt = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
@@ -1252,7 +1253,8 @@ function hookList(){
   const open = all.filter(h => hookOpen(h, now)).length;
   $('#hCnt').textContent = cfg.hooks && HOOKS.length ? `(${open} / ${all.length})` : '';
   for (const b of document.querySelectorAll('#hRg button')) b.setAttribute('aria-pressed', String((b.dataset.h === 'all') === !!cfg.hookAll));
-  $('#hRg').hidden = !cfg.hooks;
+  $('#hRg').hidden = !cfg.hooks; $('#hTy').hidden = !cfg.hooks;
+  for (const c of document.querySelectorAll('#hTy input')) c.checked = !(cfg.hookOff || []).includes(c.dataset.k);
   box.innerHTML = !cfg.hooks ? '' : (hookErr ? `<p class="warn">${hookErr}</p>` : '') + (rows.length ? rows.slice(0, 80).map(h => {
     const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h), L = hookLoot(h);
     return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}"><span>Low estimate:</span> <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
@@ -1849,6 +1851,8 @@ function wire(){
   lm.onchange = () => { cfg.liveMin = Math.max(1, Math.min(120, Math.round(Number(lm.value) || 15))); lm.value = cfg.liveMin; saveCfg(); needList = true; };
   for (const c of ['#cLive', '#cNpc']) $(c).addEventListener('change', () => { needList = true; });
   const ch = $('#cHook'); ch.checked = !!cfg.hooks; ch.onchange = () => { cfg.hooks = ch.checked; saveCfg(); loadHooks(true); needList = true; };
+  $('#hTy').onchange = e => { const c = e.target.closest('input[data-k]'); if (!c) return;   // types de skyhook affichés
+    const off = new Set(cfg.hookOff || []); c.checked ? off.delete(c.dataset.k) : off.add(c.dataset.k); cfg.hookOff = [...off]; saveCfg(); needList = true; };
   $('#hRg').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; cfg.hookAll = b.dataset.h === 'all'; saveCfg(); needList = true; };
   $('#hooks').addEventListener('mouseover', e => { const a = e.target.closest('.hk'); hover = a ? Number(a.dataset.sys) : null; });
   $('#hooks').addEventListener('mouseleave', () => { hover = null; });
