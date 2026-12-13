@@ -1231,6 +1231,9 @@ function whIndex(){
   for (const w of WHX.list){ const a = IDX.get(w.a), b = IDX.get(w.b); (WHA.get(a) || WHA.set(a, []).get(a)).push(b); (WHA.get(b) || WHA.set(b, []).get(b)).push(a); }
 }
 const saveWh = () => store.set('roam.wh', WHX);
+let WH_HIT = [];   // pastilles « WH » dessinées (clic droit = menu du passage)
+/* retire un passage par wormhole (menu du clic droit) ; il revient si un perso de la fleet le reprend */
+function whDel(A, B){ WHX.list = WHX.list.filter(o => !((o.a === A && o.b === B) || (o.a === B && o.b === A))); whIndex(); saveWh(); needList = true; toast(L('Wormhole removed.')); }
 whIndex();
 function whFleet(key){ if (key == null || String(key) === String(WHX.fleet)) return; WHX.fleet = String(key); WHX.list = []; whIndex(); saveWh(); }   // nouvelle fleet : on repart de zéro
 const lyDist = (a, b) => Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b], G.h[a] - G.h[b]) / 94.607;   // positions des données : 1 unité = 1e14 m (1 al = 94,607 unités)
@@ -1727,6 +1730,7 @@ function frame(now){
     ctx.beginPath(); tr.forEach((i, n) => { const p = pp(i); n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.stroke(); ctx.setLineDash([]);
   }
   // passages par wormhole de la fleet : courbe violette lumineuse, « WH » au milieu, anneau sur chaque système
+  WH_HIT = [];
   if (WHX.list.length){
     const ends = new Set();
     for (const w of WHX.list){ const a = IDX.get(w.a), b = IDX.get(w.b), pa = pp(a), pb = pp(b); ends.add(a); ends.add(b);
@@ -1735,7 +1739,7 @@ function frame(now){
       ctx.strokeStyle = 'rgba(160,110,255,.22)'; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = 'rgba(200,160,255,.95)'; ctx.lineWidth = 2.2; ctx.stroke();
       const mx = 0.25 * pa.x + 0.5 * cx + 0.25 * pb.x, my = 0.25 * pa.y + 0.5 * cy + 0.25 * pb.y;
       ctx.fillStyle = 'rgba(40,20,80,.92)'; ctx.beginPath(); ctx.arc(mx, my, 10, 0, 7); ctx.fill(); ctx.strokeStyle = '#c8a0ff'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.font = '700 9px "IBM Plex Mono",monospace'; ctx.fillStyle = '#e6d2ff'; ctx.textAlign = 'center'; ctx.fillText('WH', mx, my + 3); }
+      ctx.font = '700 9px "IBM Plex Mono",monospace'; ctx.fillStyle = '#e6d2ff'; ctx.textAlign = 'center'; ctx.fillText('WH', mx, my + 3); WH_HIT.push({ x:mx, y:my, a:w.a, b:w.b }); }
     ctx.setLineDash([3, 3]); ctx.lineDashOffset = -now / 80; ctx.strokeStyle = 'rgba(200,160,255,.9)'; ctx.lineWidth = 1.5;
     for (const i of ends){ const p = pp(i), r = sysR(i, p); ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 7); ctx.stroke(); }
     ctx.setLineDash([]); ctx.lineDashOffset = 0;
@@ -1949,6 +1953,13 @@ function closeMenu(){ const m = $('#cMenu'); if (m) m.hidden = true; menuSys = n
 function openMenu(i, x, y, sub){
   const m = $('#cMenu'); if (!m) return; menuSys = i;
   const cur = markOf(i), edit = canMark(), b = (act, ic, txt, col, extra) => `<button type="button" data-a="${act}"${extra || ''}><b style="color:${col || 'var(--text)'}">${ic}</b><span>${txt}</span></button>`;
+  if (sub && sub.startsWith('wh:')){   // pastille « WH » : le passage seul
+    const j = IDX.get(Number(sub.slice(3))); if (j == null) return;
+    m.innerHTML = `<div class="mh"><b style="color:#c8a0ff">WH</b> <b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> ↔ <b data-noi18n>${esc(NAMES[j])}</b> <span class="sec ${secClass(j)}">${secTxt(j)}</span></div>`
+      + b('whDel', '✕', 'Remove this wormhole', '#ff8a8a', ` data-to="${IDS[j]}"`);
+    m.hidden = false; const W = cv.clientWidth, H = cv.clientHeight; m.style.left = Math.max(4, Math.min(W - m.offsetWidth - 4, x + 6)) + 'px'; m.style.top = Math.max(4, Math.min(H - m.offsetHeight - 4, y + 6)) + 'px';
+    m.dataset.x = x; m.dataset.y = y; return;
+  }
   let h = `<div class="mh"><b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span></div>`;
   if (cur) h += `<div class="mc" style="color:${(MARK_K[cur.k] || MARK_K.note).col}">${(MARK_K[cur.k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(cur))}</span></div>`;
   if (sub === 'gate') h += '<div class="ml">Hold on the gate to</div>' + ADJ[i].filter(j => !isWh(j)).sort((a, c) => NAMES[a].localeCompare(NAMES[c]))
@@ -1967,6 +1978,7 @@ function openMenu(i, x, y, sub){
     h += '<div class="sep"></div>';
     if (mode !== 'none' && mode !== 'sample') h += b('dest', '⚑', mode === 'fleet' && cfg.share ? 'Set as destination' : 'Set destination in my game', '#c88cff');
     h += b('focus', '⌖', 'Centre the map here');
+    const wj = WHA.get(i) || []; if (wj.length) h += '<div class="sep"></div>' + wj.map(j => b('whDel', '✕', `<span>Remove the wormhole to</span> <span data-noi18n>${esc(NAMES[j])}</span>`, '#c8a0ff', ` data-to="${IDS[j]}"`)).join('');
   }
   m.innerHTML = h; m.hidden = false;
   const W = cv.clientWidth, H = cv.clientHeight; m.style.left = Math.max(4, Math.min(W - m.offsetWidth - 4, x + 6)) + 'px'; m.style.top = Math.max(4, Math.min(H - m.offsetHeight - 4, y + 6)) + 'px';
@@ -1988,6 +2000,7 @@ function menuAct(e){
   else if (a === 'clear') saveMarks([]);
   else if (a === 'dest') destSet(i, cfg.routeMode);
   else if (a === 'focus' && focusSysFn) focusSysFn(i);
+  else if (a === 'whDel') whDel(IDS[i], Number(btn.dataset.to));
   closeMenu();
 }
 const ptrs = new Map(); let drag = null, pinch = 0;
@@ -1999,7 +2012,9 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   if (!drag){ const onDs = DS_HIT.some(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h);
-    hover = pick(e.offsetX, e.offsetY); tip(onDs ? null : hover, e.offsetX, e.offsetY); cv.style.cursor = hover != null || onDs ? 'pointer' : 'grab'; return; }
+    hover = pick(e.offsetX, e.offsetY); tip(onDs ? null : hover, e.offsetX, e.offsetY); const onWh = WH_HIT.some(h => Math.hypot(e.offsetX - h.x, e.offsetY - h.y) <= 12);
+    if (onWh && hover == null){ cv.title = L('Right-click: remove this wormhole'); } else if (cv.title) cv.title = '';
+    cv.style.cursor = hover != null || onDs || onWh ? 'pointer' : 'grab'; return; }
   const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomAt(cam.zoom * d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; drag.moved = true; return; }
   const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
@@ -2018,7 +2033,8 @@ const up = e => {
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('pointerleave', () => { if (!drag){ hover = null; tip(null); } });
-cv.addEventListener('contextmenu', e => { e.preventDefault(); if (rMoved){ rMoved = false; return; } const i = pick(e.offsetX, e.offsetY); if (i != null) openMenu(i, e.offsetX, e.offsetY); else closeMenu(); });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); if (rMoved){ rMoved = false; return; } const hw = WH_HIT.find(h => Math.hypot(e.offsetX - h.x, e.offsetY - h.y) <= 12); if (hw && IDX.has(hw.a)) return openMenu(IDX.get(hw.a), e.offsetX, e.offsetY, 'wh:' + hw.b);
+  const i = pick(e.offsetX, e.offsetY); if (i != null) openMenu(i, e.offsetX, e.offsetY); else closeMenu(); });
 // Zoom vers le point visé (souris ou milieu des deux doigts) : le décalage px / py est ajusté pour que ce point reste sous le pointeur.
 function zoomAt(z, mx, my){
   const old = cam.zoom; cam.zoom = clampZoom(z); const r = cam.zoom / old;
