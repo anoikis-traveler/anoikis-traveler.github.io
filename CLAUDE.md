@@ -261,6 +261,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   bouton « ⊣ Dock » `#bDock` = tout ancrer / tout libérer ; les fenêtres non ancrées de gauche s'empilent à droite de la colonne (`dockRight`).
   Sur `test`, chaque fenêtre ancrée peut être escamotée (◂) et rouverte depuis le bord gauche (▸). L’ancrage, l’ordre et l’état escamoté (`roam.dockStowed`) sont conservés.
   Le bandeau autonome se masque avec ▴ et revient avec ▾ en haut à droite (`roam.topStowed`). Ces commandes sont masquées dans le cadre de la v3.
+  Les commandes et indications d’estimation de Roamer suivent la langue choisie par `window.I18N.lang`.
   Titres courts : Pilot, View, Colours, Kills, Destination, Fleet, Legend.
   **Tout est en fenêtres sur la carte** (3.0.49) : Character `#pilotW` (connexion, partage, état), View `#viewW` (sauts, centrage, cases), destination `#dCard` (`roam.pilotW/viewW/destW`).
   Plus de panneau de gauche : publicité `#adBox` (`data-ad="v3"`, 300×100) **fixe en bas à gauche de la carte, au-dessus de tout** (z-index 60, cachée dans le cadre de la v3) ;

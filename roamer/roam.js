@@ -438,7 +438,7 @@ const HOOK_EST_NOTE = {
   de:'Geschätzter Überschuss seit dem letzten erkannten Überfall, bei lückenhafter Historie für 72 Stunden. Verkaufswert anhand der Jita-Kauforders, vor Steuern. EVE veröffentlicht den tatsächlichen Inhalt nicht.',
   es:'Excedente estimado desde el último saqueo detectado, o para 72 horas si falta historial. Valor de venta según las órdenes de compra de Jita, antes de impuestos. EVE no publica el contenido real.'
 };
-const hookEstText = () => HOOK_EST_T[localStorage.getItem('at.lang')] || HOOK_EST_T.en;
+const hookEstText = () => HOOK_EST_T[window.I18N?.lang] || HOOK_EST_T.en;
 async function hookBuyBook(id){
   const read = async page => {
     const url = ESI + '/markets/10000002/orders/?order_type=buy&type_id=' + id + '&page=' + page;
@@ -691,7 +691,7 @@ function hkLogRender(){
 }
 function hkInit(){
   for (const note of document.querySelectorAll('[data-hook-est-note]')){
-    note.textContent = HOOK_EST_NOTE[localStorage.getItem('at.lang')] || HOOK_EST_NOTE.en;
+    note.textContent = HOOK_EST_NOTE[window.I18N?.lang] || HOOK_EST_NOTE.en;
   }
   const w = $('#hkT'); if (!w) return;
   floatW(w, 'roam.hkTW', hkRender);
@@ -1184,7 +1184,7 @@ const DOCK_T = {
 const saveStowed = () => store.set('roam.dockStowed', [...DOCK_STOWED]);
 const saveDock = () => store.set('roam.dock', DOCK);
 function initEdgeControls(){
-  const [hideWindow, showWindow, hideTop, showTop] = DOCK_T[localStorage.getItem('at.lang')] || DOCK_T.en;
+  const [hideWindow, showWindow, hideTop, showTop] = DOCK_T[window.I18N?.lang] || DOCK_T.en;
   for (const id of DOCKABLE){
     const w = $('#' + id), head = w.querySelector('.wh'), hide = document.createElement('button'), tab = document.createElement('button');
     hide.type = tab.type = 'button';
