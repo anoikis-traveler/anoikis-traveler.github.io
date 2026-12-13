@@ -54,14 +54,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=57">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=58">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=77`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=78`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -191,7 +191,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 77 le 12/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 78 le 13/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -281,17 +281,22 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Lecture du collage `dsParse()` (colonnes id du type, nom, type, distance) : **seulement les vaisseaux** (catégorie 6 ; sans id, par le nom, `s` de `dscan-types.json`), le reste est écarté → `[[id, nom, nombre, sur grille]]` ; le serveur garde un D-scan par système, 20 au plus, 10 min (`DS_TTL`), renvoyé dans `dscans`.
   Carte : logo « 📡 N » (vaisseaux) à droite du système, `DS_HIT` pour le clic, qui ouvre la fenêtre `#dsW` (`dsShow()`, `dsRender()`) : **seulement les noms des vaisseaux, « × N » s'il y en a plusieurs** (choix du propriétaire) ;
   `roamer/dscan-types.json` (tiré de `appraisal/data/types.json` : `t` type → groupe, `g` groupe → [nom, catégorie], `s` nom de vaisseau en minuscules → type).
-- **Thera / Turnur comme dans Traveler** (12/12/2026, `drawHubs()`) : Thera au point fixe `THERA_AT` (même calcul que `theraAnchor` de `v3/galaxy.js`), Turnur à sa place, losange et nom ; arcs vers chaque entrée k-space, couleur de la sortie (vert / orange / rouge), clignote à moins de 4 h.
+- **Thera / Turnur comme dans Traveler** (12/12/2026, `drawHubs()`) : Thera au point fixe `THERA_AT` (même calcul que `theraAnchor` de `v3/galaxy.js`), Turnur à sa place, losange et nom ; arcs vers chaque entrée k-space, **bleu = Thera, vert = Turnur** (13/12/2026, choix du propriétaire, `c.hub.col`), clignote à moins de 4 h.
 - **Gates à risque sur 30 jours retirées** (12/12/2026, choix du propriétaire) : le bot `tools/gatecamps`, son workflow et `roamer/gatecamps.json` ont été supprimés (code dans l'historique, commits 7113172 et 7d1ce88). Ne pas les remettre : seuls les camps en direct (`thrCompute()`) restent.
 - **Ordres du FC sur la carte** (12/12/2026, serveur `anoikis-live` op `roamMarks`) : clic droit sur un système (un clic droit glissé reste un déplacement, `rMoved`) = menu `#cMenu` (`openMenu()`, `menuAct()`) :
   Regroup here, Hold on the gate to (sous-menu des systèmes voisins, `to`), Hold here, Hostiles reported, Avoid, Fight here, Note (60 caractères), Remove / Clear all, destination, centrer.
   FC qui partage : toute la liste envoyée par `roamMarks` (`saveMarks()`), le serveur la garde en mémoire (30 au plus, 3 h) et la renvoie dans `roamGet`, `roamPush` (`marks`) et la réponse de `roamPublish` ;
   membre (mode `shared`) : lecture seule, nouvel ordre = toast + bip (🔔 Son) + notification du bureau si cochée et page cachée (`setMarks()`). Sans fleet partagée (perso seul, `?sample`) : repères personnels dans `roam.marks`.
   Dessin : étiquette au-dessus du système (`MARK_K` : icône, couleur, texte traduit par `I18N.t`), anneau qui pulse 2 min, flèche en tirets vers la gate ; liste « FC orders » `#marks` en haut de la fenêtre Fleet ; bulle.
+- **Dissoudre la fleet** (13/12/2026, serveur `anoikis-live` op `roamDissolve`) : bouton « ⛔ Dissolve the fleet » `#bDissolve` dans la fenêtre Pilot, visible pour le FC qui partage (`canDissolve()`).
+  Confirmation, puis le serveur envoie `{push:'roamEnd', t}` aux pages des membres et efface aussitôt la fleet de sa mémoire (membres, positions, destinations, ordres, D-scans, scouts) ;
+  il note 10 min (`roamEnded`, `ROAM_END_TTL`) les membres, et `roamGet` renvoie `ended` à une page qui a raté l'envoi. Côté page : `fleetEnded()` ferme la vue, vide les données partagées (`clearShared()`),
+  ignore les données plus anciennes (`ENDED_T`) et ouvre `#endBox` (message : sécurité des données, rien n'est gardé, la connexion EVE reste dans le navigateur) ; le partage est décoché chez le FC. Serveur plus ancien : simple `roamStop`.
 - **Entrées de Thera et Turnur** (12/12/2026) : EVE-Scout public (`api.eve-scout.com/v2/public/signatures`, `loadTT()`, relu toutes les 5 min, `TT`), trous de ver dont `out_system_id` = Thera (31000005) ou Turnur (30002086).
-  Carte : point qui pulse sur chaque système d'entrée, **jaune `#ffe14d` = Thera, bleu `#4d94ff` = Turnur** (`TT_HUBS`), pastille TH / TU en bas à gauche du système dans la zone, point cerclé de blanc sur le fond ; bulle `ttTip()` ; légende.
+  Carte : point qui pulse sur chaque système d'entrée, **bleu `#4d94ff` = Thera, vert `#45e38a` = Turnur** (`TT_HUBS`, mêmes couleurs que les arcs), pastille TH / TU en bas à gauche du système dans la zone, point cerclé de blanc sur le fond ; bulle `ttTip()` ; légende.
   Fenêtre `#ttW` « Thera / Turnur » (pile de droite après Threats, ancrable, `roam.ttW`, case `cfg.tt`) : pour chacun, gros chiffre = sauts par les portes depuis MON perso jusqu'à l'entrée la plus proche
   (`ttDist()` : parcours sans limite par `ADJ`, `TT_D`), taille max et temps restant, « ▸ N autres entrées » dépliable (`roam.ttOpen`), pour Turnur aussi sa distance par les portes. Clic = centrer.
+  Bouton 👁 / ⊘ de chaque hub (`.tv`, `cfg.ttOff` = clés cachées, `ttOn()`) : affiche ou cache sa chaîne (entrées, arcs, losange et nom) ; `ttLive()` ne rend que les hubs affichés.
 - Couleur des systèmes (`cfg.color`, widget flottant `#colW` sur la carte : déplaçable par son en-tête, repliable, position dans `roam.colW`, `colWidget()` ; boutons Sec / Grey / Activity puis NPC / Ships / Pods / PvP / Jumps) : `sec` (statut de sécurité, défaut), `grey`, `act` = activité de la dernière heure (`cfg.stat` : NPC tués, vaisseaux,
   capsules, vaisseaux + capsules, sauts ; ESI `system_kills` / `system_jumps`), du bleu au rouge en échelle log, maximum = celui des systèmes affichés (tout New Eden pour le fond),
   valeur à côté du nom ; échelle `#lgCol` dans le widget (`legCol()`). Les systèmes de la zone en surbrillance sont plus gros (`sysR()`).
@@ -362,7 +367,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.63 du 12/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.64 du 13/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
@@ -479,5 +484,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 12/12/2026 : Roamer : ordres du FC par clic droit sur la carte, sur `test` et `main` ; serveur `anoikis-live` 2a0ffe3 (`roamMarks`) poussé sur `main` avec l'accord du propriétaire.
 - 12/12/2026 : Roamer : gates à risque (camps connus sur 30 jours, bot quotidien `gatecamps`) ajoutées puis retirées à la demande du propriétaire.
 - 12/12/2026 : Roamer : D-scans des scouts et Thera / Turnur comme dans Traveler, sur `test` et `main` ; serveur `anoikis-live` 1710f82 (`roamDscan`) poussé sur `main` avec l'accord du propriétaire.
+
+- 13/12/2026 : Roamer : arcs et entrées Thera en bleu / Turnur en vert, bouton 👁 par hub, bouton « Dissoudre la fleet » du FC (3.0.64) sur `test` et `main` ; serveur `anoikis-live` (`roamDissolve`) à pousser avec l'accord du propriétaire.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
