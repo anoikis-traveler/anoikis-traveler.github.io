@@ -287,7 +287,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   toast + bip (`beep(true)`, sans le réglage 🔔 des menaces) + notification du bureau si cochée ; une fois par fenêtre (`roam.hkAl`).
   Butin : `hkEst()` = estimation basse × (1 + fenêtres d'affilée sans pillage), plafonnée à la moitié de la soute pleine (« ≈ » quand l'historique entre en compte).
   **Historique des pillages** : serveur `anoikis-live`, GET `/skyhooks` (`hkHistLoad()`, toutes les 10 min, seulement fenêtre ouverte) : `{since, status, hooks:{planète:[fenêtres suivies, pillages, dernier pillage, série sans pillage, série exacte]}, log}`.
-  **Code serveur sur la branche `skyhook-raids` d'`anoikis-live` (commit a4a47e3), pas encore fusionnée dans `main` (donc pas en ligne) : la fusionner seulement avec l'accord du propriétaire.**
+  Code serveur `anoikis-live` : `skyhook-raids` (`a4a47e3`) intégrée à `main` le 13/12/2026 avec l’accord du propriétaire.
+  Correctif `ec72e2e` : le Durable Object réserve le WebSocket à `/ws` avec l’en-tête `Upgrade: websocket` ; une erreur de stockage de l’historique renvoie un HTTP 503 sans cache.
   Côté serveur : à chaque cron (10 min) `hkScan()` relit `/skyhooks/raidable` (table `hk_win`, 60 jours) ; un skyhook vu au relevé précédent, sorti de la liste alors que sa fenêtre est ouverte et finit dans plus de 5 min = pillé. Onglet « Raid log » (`hkLogRender()`, 100 derniers).
   Textes dans `v3/i18n.js` (bloc « Anoikis Roamer: skyhook tracker »).
 - **D-scans des scouts** (12/12/2026, serveur `anoikis-live` op `roamDscan`) : clic droit › « Paste a D-scan » (`#cmDs`, `postDscan()`), permis aux scouts (🔭) et au FC dans une fleet partagée (`canDscan()`), sinon personnel (`roam.dscans`).
