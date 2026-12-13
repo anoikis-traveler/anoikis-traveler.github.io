@@ -319,8 +319,8 @@ function thrCompute(){
 const THR_AL = store.get('roam.thrAl', {});
 let audioCtx = null;
 addEventListener('pointerdown', () => { try{ if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); }catch(e){} }, { once:false, passive:true });
-function beep(){
-  if (!audioCtx || !cfg.thrSound) return;
+function beep(force){   // force : alerte des skyhooks (case à elle, sans le réglage 🔔 des menaces)
+  if (!audioCtx || (!force && !cfg.thrSound)) return;
   try{ const t = audioCtx.currentTime; [880, 660, 880].forEach((f, k) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'square'; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, t + k * 0.16); g.gain.exponentialRampToValueAtTime(0.12, t + k * 0.16 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + k * 0.16 + 0.14);
     o.connect(g).connect(audioCtx.destination); o.start(t + k * 0.16); o.stop(t + k * 0.16 + 0.15); }); }catch(e){}
@@ -439,6 +439,250 @@ function hookLoot(h){
 }
 const m3Txt = v => v >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en-US');
 const lootTxt = L => !L ? '' : L.px ? `${iskTxt(L.isk[0])} ISK` : `${m3Txt(L.lo)} u`;   // seulement l'estimation basse (choix du propriétaire, 12/12/2026)
+
+/* ---------- Skyhook tracker (13/12/2026) : grande fenêtre #hkT ouverte par « ⤢ Tracker » de la fenêtre Skyhooks ----------
+   Filtres (départ = mon perso ou un système, sauts max, fenêtres sans pillage, réactif, région, texte, à venir, épinglés), tri,
+   meilleures cibles atteignables à temps, constructeur de route (12 skyhooks au plus, ordre calculé avec les fenêtres de vol),
+   alertes à l'ouverture d'une fenêtre, actions (destination, point de passage, copier, Dotlan), journal des pillages.
+   Historique des pillages : serveur anoikis-live, GET /skyhooks (relevé de la liste d'EVE toutes les 10 min ; un skyhook qui sort de la liste
+   pendant sa fenêtre a été pillé). Lu toutes les 10 min, seulement quand la fenêtre est ouverte. */
+const HK_DEF = { from:'', maxJ:0, nr:0, reg:'', q:'', up:true, pin:false, sort:'time', mpj:1, mpr:5, leave:0, back:false, local:false, al:false, alPin:false, alNotif:false };
+const hkC = () => (cfg.hkT = Object.assign({}, HK_DEF, cfg.hkT || {}));
+const HK_PIN = new Set(store.get('roam.hkPin', []));
+const HK_SEL = new Set(), HK_AL = store.get('roam.hkAl', {});
+let HK_HIST = null, hkHistAt = 0, hkHistErr = false, hkRoute = null, hkTab = 'list', hkDistC = { s:-1, d:null };
+const hkKey = h => h.planet + ':' + h.start;
+const hkNow = () => HOOKS.filter(h => h.end > Date.now());
+async function hkHistLoad(force){
+  if (!force && Date.now() - hkHistAt < 600e3) return; hkHistAt = Date.now();
+  try{
+    const u = await liveUrl(); if (!u) throw 0;
+    const r = await fetch(u + '/skyhooks', { signal:tmo(15000) }); if (!r.ok) throw 0;
+    HK_HIST = await r.json(); hkHistErr = false;
+    // noms des planètes du journal (30 au plus par lecture)
+    const need = [...new Set((HK_HIST.log || []).map(x => x[1]).filter(p => !PLANETS[p]))].slice(0, 30);
+    for (let k = 0; k < need.length; k += 6) await Promise.all(need.slice(k, k + 6).map(async p => { const x = await esi(`/universe/planets/${p}/`); if (x.data) PLANETS[p] = [x.data.name, x.data.type_id]; }));
+    if (need.length) store.set('roam.planets', PLANETS);
+  }catch(e){ hkHistErr = true; }
+  hkRender();
+}
+const hkHist = h => { const o = HK_HIST && HK_HIST.hooks && HK_HIST.hooks[h.planet]; return o ? { watched:o[0], raids:o[1], last:o[2], streak:o[3], exact:!!o[4] } : null; };
+/* butin estimé : estimation basse (soute vidée à la fenêtre précédente) × (1 + fenêtres d'affilée sans pillage), plafonnée à la moitié de la soute pleine */
+function hkEst(h){
+  const L = hookLoot(h); if (!L) return null;
+  const H = hkHist(h), s = H ? H.streak : 0, u = Math.min(L.lo * (1 + s), L.hi * 0.5);
+  return { L, s, u, isk:u * L.px, lo:L.isk[0] };
+}
+function hkStart(){
+  const c = hkC();
+  if (c.from){ const q = c.from.trim().toLowerCase(); let i = BYNAME.get(q); if (i == null) i = KSPACE.find(k => NAMES[k].toLowerCase().startsWith(q)); return i == null ? null : i; }
+  const m = [M.get(Number(cfg.who)), M.get(bossId), ...M.values()].find(x => x && x.sys != null);   // mon perso, sinon le boss ou un membre (fleet d'exemple)
+  return m ? m.sys : null;
+}
+function hkDist(){
+  const s = hkStart(); if (s == null) return null;
+  if (hkDistC.s !== s){ hkDistC = { s, d:ball([s], 120) }; }
+  return hkDistC.d;
+}
+const hkAgo = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : m < 2880 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' days'; };
+const hkT = (t, withDay) => { const o = { hour:'2-digit', minute:'2-digit', hour12:false }; if (withDay) o.weekday = 'short'; if (!hkC().local) o.timeZone = 'UTC';
+  try{ return new Date(t).toLocaleString((window.I18N && I18N.lang) || 'en', o); }catch(e){ return new Date(t).toISOString().slice(11, 16); } };
+function hkMatch(h, now, d){
+  const c = hkC(), off = new Set(cfg.hookOff || []);
+  if (off.has(hookKind(h)[0])) return false;
+  if (!c.up && !hookOpen(h, now)) return false;
+  if (c.pin && !HK_PIN.has(h.planet)) return false;
+  if (c.reg && regName(h.i) !== c.reg) return false;
+  if (c.q){ const q = c.q.trim().toLowerCase(); if (q && ![NAMES[h.i], hookPlanet(h), hookOwner(h)].some(x => String(x).toLowerCase().includes(q))) return false; }
+  if (c.maxJ > 0 && d){ const j = d.get(h.i); if (j == null || j > c.maxJ) return false; }
+  if (c.nr > 0){ const H = hkHist(h); if (!H || H.streak < c.nr) return false; }
+  return true;
+}
+function hkRows(){
+  const now = Date.now(), d = hkDist(), c = hkC();
+  const rows = hkNow().filter(h => hkMatch(h, now, d));
+  const val = h => { const e = hkEst(h); return e ? e.isk || e.u : 0; }, jd = h => d && d.has(h.i) ? d.get(h.i) : 999;
+  const tm = (a, b) => (hookOpen(b, now) - hookOpen(a, now)) || ((hookOpen(a, now) ? a.end - b.end : a.start - b.start));
+  rows.sort(c.sort === 'jumps' ? (a, b) => jd(a) - jd(b) || tm(a, b)
+    : c.sort === 'value' ? (a, b) => val(b) - val(a) || tm(a, b)
+    : c.sort === 'nr' ? (a, b) => { const x = hkHist(a), y = hkHist(b); return ((y ? y.exact : 0) - (x ? x.exact : 0)) || ((y ? y.streak : -1) - (x ? x.streak : -1)) || tm(a, b); }
+    : tm);
+  return rows;
+}
+/* une visite possible ? arrivée = départ + sauts × min/saut ; pillage = max(arrivée, ouverture) + min/pillage, avant la fin de la fenêtre */
+const hkVisit = (t, jumps, h) => { const c = hkC(), arr = t + jumps * c.mpj * 60e3, beg = Math.max(arr, h.start), fin = beg + c.mpr * 60e3; return fin <= h.end ? { arr, beg, fin } : null; };
+function hkBest(rows){
+  const d = hkDist(); if (!d) return [];
+  const now = Date.now(), t0 = now + hkC().leave * 60e3, out = [];
+  for (const h of rows){ const j = d.get(h.i); if (j == null) continue; const v = hkVisit(t0, j, h); if (!v) continue;
+    const e = hkEst(h), val = e ? e.isk || e.u : 1; out.push({ h, j, v, score:val / (1 + j / 8) }); }
+  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+}
+/* route : 12 skyhooks au plus ; programmation dynamique sur les sous-ensembles (le plus de skyhooks, puis le plus de butin, puis le plus tôt) */
+function hkBuild(){
+  const s = hkStart(); if (s == null){ hkRoute = { err:'Set a starting system first (or choose your character).' }; return; }
+  const list = hkNow().filter(h => HK_SEL.has(hkKey(h))).slice(0, 12); if (!list.length){ hkRoute = { err:'Tick skyhooks in the table first (12 at most).' }; return; }
+  const n = list.length, c = hkC(), t0 = Date.now() + c.leave * 60e3;
+  const D = [ball([s], 120), ...list.map(h => ball([h.i], 120))], dj = (a, b) => { const x = D[a].get(b === -1 ? s : list[b].i); return x == null ? Infinity : x; };   // a : 0 = départ, k + 1 = skyhook k
+  const val = list.map(h => { const e = hkEst(h); return e ? e.isk || e.u : 0; });
+  const S = 1 << n, fin = new Float64Array(S * n).fill(Infinity), par = new Int32Array(S * n).fill(-1);
+  for (let k = 0; k < n; k++){ const v = hkVisit(t0, dj(0, k), list[k]); if (v) fin[(1 << k) * n + k] = v.fin; }
+  for (let m = 1; m < S; m++) for (let k = 0; k < n; k++){ const f = fin[m * n + k]; if (!isFinite(f)) continue;
+    for (let q = 0; q < n; q++){ if (m & (1 << q)) continue; const v = hkVisit(f, dj(k + 1, q), list[q]); if (!v) continue; const mm = m | (1 << q);
+      if (v.fin < fin[mm * n + q]){ fin[mm * n + q] = v.fin; par[mm * n + q] = k; } } }
+  let best = null;
+  for (let m = 1; m < S; m++) for (let k = 0; k < n; k++){ const f = fin[m * n + k]; if (!isFinite(f)) continue;
+    let cnt = 0, vv = 0; for (let q = 0; q < n; q++) if (m & (1 << q)){ cnt++; vv += val[q]; }
+    const end = f + (c.back ? (dj(k + 1, -1) === Infinity ? 1e15 : dj(k + 1, -1) * c.mpj * 60e3) : 0);
+    if (!best || cnt > best.cnt || (cnt === best.cnt && (vv > best.vv || (vv === best.vv && end < best.end)))) best = { m, k, cnt, vv, end }; }
+  if (!best){ hkRoute = { err:'None of these skyhooks can be reached and raided before its window closes.' }; return; }
+  const order = []; let m = best.m, k = best.k; while (k >= 0){ order.unshift(k); const p = par[m * n + k]; m &= ~(1 << k); k = p; }
+  const steps = []; let t = t0, prev = 0, jumps = 0;
+  for (const q of order){ const j = dj(prev, q), v = hkVisit(t, j, list[q]); steps.push({ h:list[q], j, ...v }); jumps += j; t = v.fin; prev = q + 1; }
+  const back = c.back ? dj(prev, -1) : 0; if (c.back) jumps += back;
+  hkRoute = { s, steps, skipped:list.filter((h, q) => !order.includes(q)), jumps, back, end:best.end, isk:best.vv };
+}
+async function hkWp(ids, clear){
+  const t = await fresh(tokOf(cfg.who));
+  if (!t){ toast(L('Log in with EVE to send destinations to your game.'), true); return; }
+  if (!scopesOf(t).includes(WP_SCOPE)){ toast(L('This character has not given the permission to set destinations yet.'), true); return; }
+  let r = null;
+  for (let k = 0; k < ids.length; k++){ r = await esi(`/ui/autopilot/waypoint/?add_to_beginning=false&clear_other_waypoints=${clear && k === 0}&destination_id=${ids[k]}`, t, { method:'POST' });
+    if (!(r.status === 204 || r.status === 200)) break; }
+  const ok = r && (r.status === 204 || r.status === 200), nmS = IDX.has(ids[ids.length - 1]) ? NAMES[IDX.get(ids[ids.length - 1])] : '';
+  toast(ok ? L(clear ? 'Destination set in game: ' : 'Waypoint added in game: ') + nmS + (ids.length > 1 ? ` (${ids.length})` : '') : L('EVE refused the destination: is the character logged in to the game?'), !ok);
+  try{ if (window.atVoice) window.atVoice(ok ? (clear ? 'sent' : 'waypoint') : 'fail', nmS); }catch(e){}
+}
+const hkLine = h => `${NAMES[h.i]} (${secTxt(h.i)}, ${regName(h.i)}) · ${hookPlanet(h)} · ${hookKind(h)[1]} · ${hkT(h.start, true)}–${hkT(h.end)} ${hkC().local ? '' : 'EVE'}`.trim();
+const hkCopy = txt => { try{ navigator.clipboard.writeText(txt); toast(L('Copied.')); }catch(e){} };
+const dotlan = i => 'https://evemaps.dotlan.net/system/' + encodeURIComponent(NAMES[i].replace(/ /g, '_'));
+function hkIcs(rows){
+  const z = t => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), ev = [];
+  for (const h of rows){ for (const [a, b, est] of [[h.start, h.end, 0], [h.start + 72 * 3600e3, h.end + 72 * 3600e3, 1]])
+    ev.push(['BEGIN:VEVENT', `UID:${h.planet}-${a}@anoikistraveler.com`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(a)}`, `DTEND:${z(b)}`,
+      `SUMMARY:Skyhook ${hookPlanet(h)} (${hookKind(h)[1]})${est ? ' (estimated)' : ''}`, `DESCRIPTION:${NAMES[h.i]} ${secTxt(h.i)} · ${regName(h.i)}${hookOwner(h) ? ' · ' + hookOwner(h) : ''}`, 'END:VEVENT'].join('\r\n')); }
+  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Anoikis Roamer//Skyhooks//EN', ...ev, 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type:'text/calendar' })); a.download = 'skyhooks.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+/* alertes : une fenêtre qui vient de s'ouvrir (moins de 15 min) et qui passe les filtres (ou épinglée) ; une fois par fenêtre */
+function hkAlertTick(){
+  const c = hkC(); if (!c.al || !cfg.hooks) return;
+  const now = Date.now(), d = hkDist(); let fired = 0;
+  for (const h of hkNow()){
+    if (!hookOpen(h, now) || now - h.start > 15 * 60e3 || HK_AL[hkKey(h)]) continue;
+    if (c.alPin ? !HK_PIN.has(h.planet) : !hkMatch(h, now, d)) continue;
+    HK_AL[hkKey(h)] = now; fired++;
+    const msg = L('Skyhook window open: ') + `${NAMES[h.i]} · ${hookPlanet(h)} · ${hookKind(h)[1]}`;
+    if (fired === 1){ toast('◆ ' + msg); beep(true); }
+    if (c.alNotif && 'Notification' in window && Notification.permission === 'granted'){ try{ new Notification('Anoikis Roamer', { body:msg, tag:'hk' + hkKey(h) }); }catch(e){} }
+  }
+  if (fired){ for (const k of Object.keys(HK_AL)) if (now - HK_AL[k] > 864e5) delete HK_AL[k]; store.set('roam.hkAl', HK_AL); }
+}
+function hkHistTxt(h){
+  if (!HK_HIST) return '';
+  const H = hkHist(h); if (!H) return '<span class="dim">No history yet</span>';
+  const a = H.exact ? `<span>Not raided for ${H.streak} window${H.streak === 1 ? '' : 's'}</span>` : `<span>At least ${H.streak} window${H.streak === 1 ? '' : 's'} not raided</span>`;
+  return a + (H.last ? ` · <span class="dim">last raided ${hkAgo(Date.now() - H.last)} ago</span>` : '');
+}
+function hkRender(){
+  const w = $('#hkT'); if (!w || w.hidden) return;
+  const c = hkC(), now = Date.now(), all = hkNow(), rows = hkRows(), d = hkDist();
+  $('#hkTC').textContent = `(${rows.length})`;
+  for (const b of document.querySelectorAll('#hkTab button')) b.setAttribute('aria-pressed', String(b.dataset.t === hkTab));
+  $('#hkPList').hidden = hkTab !== 'list'; $('#hkPLog').hidden = hkTab !== 'log';
+  const px = HOOK_PX.p || {};
+  $('#hkSum').innerHTML = `<span>${rows.length} shown of ${all.length} listed</span>` + (hookAt ? ` · <span>EVE data read ${Math.max(0, Math.round((now - hookAt) / 60000))} min ago</span>` : '')
+    + (REAGENT.some(g => px[g.id]) ? ` · <span data-noi18n>Magmatic gas ${Math.round(px[81143] || 0).toLocaleString('en-US')} · Superionic ice ${Math.round(px[81144] || 0).toLocaleString('en-US')}</span> <span>ISK/u (Jita buy)</span>` : '')
+    + '<br>' + (HK_HIST && HK_HIST.since ? `<span>Raid history since ${new Date(HK_HIST.since).toISOString().slice(0, 10)}, read every 10 min by the site's server</span>`
+      : hkHistErr ? '<span class="warn">Raid history: the server does not offer it yet.</span>' : '<span>Reading the raid history…</span>');
+  // sélecteur de régions (celles des skyhooks listés)
+  const rs = $('#hkReg'), regs = [...new Set(all.map(h => regName(h.i)))].sort(), want = ['', ...regs].join('|');
+  if (rs.dataset.k !== want){ rs.dataset.k = want; rs.innerHTML = '<option value="">All regions</option>' + regs.map(r => `<option value="${esc(r)}" data-noi18n>${esc(r)}</option>`).join(''); }
+  rs.value = c.reg;
+  $('#hkStartTxt').textContent = hkStart() != null ? NAMES[hkStart()] : '';
+  if (hkTab === 'log') return hkLogRender();
+  // meilleures cibles
+  const best = hkBest(rows);
+  $('#hkBest').innerHTML = !d ? '<p class="dim">Set a starting system (or choose your character) to see the best targets and build a route.</p>'
+    : `<div class="hkH"><b>Best targets right now</b> <span class="dim">top 5</span><span class="grow"></span>${best.length ? '<button type="button" data-a="bestSel">Tick these</button> <button type="button" data-a="bestRoute">Build a route to these</button>' : ''}</div>`
+      + (best.length ? '<ol>' + best.map(x => { const e = hkEst(x.h); return `<li><button type="button" class="hkLk" data-sys="${x.h.i}"><b data-noi18n>${esc(NAMES[x.h.i])}</b></button> <span class="sec ${secClass(x.h.i)}">${secTxt(x.h.i)}</span> · <span data-noi18n>${esc(hookPlanet(x.h))}</span> · <span class="jd">${x.j} j</span> · ${hookWhen(x.h, now)}${e && e.isk ? ` · <span class="lt" data-noi18n>${e.s ? '≈ ' : ''}${iskTxt(e.isk)} ISK</span>` : ''}</li>`; }).join('') + '</ol>'
+        : '<p class="dim">No skyhook can be reached and raided in time with these settings.</p>');
+  // route
+  $('#hkSelN').textContent = HK_SEL.size ? `(${HK_SEL.size} / 12)` : '';
+  const R = hkRoute, rb = $('#hkRoute'); if (R && !hkRender.rbOpen){ $('#hkRB').open = true; } hkRender.rbOpen = !!R;   // une nouvelle route ouvre le constructeur
+  if (!R) rb.innerHTML = '';
+  else if (R.err) rb.innerHTML = `<p class="warn">${R.err}</p>`;
+  else rb.innerHTML = `<ol class="hkRt"><li class="dim"><span>Start:</span> <b data-noi18n>${esc(NAMES[R.s])}</b> · <span data-noi18n>${hkT(Date.now() + c.leave * 60e3)}</span></li>`
+      + R.steps.map(x => `<li><button type="button" class="hkLk" data-sys="${x.h.i}"><b data-noi18n>${esc(NAMES[x.h.i])}</b></button> <span class="sec ${secClass(x.h.i)}">${secTxt(x.h.i)}</span> · <span data-noi18n>${esc(hookPlanet(x.h))}</span> · <span class="jd">${x.j} j</span> · <span>arrive</span> <span data-noi18n>${hkT(x.arr)}</span>${x.beg > x.arr + 30e3 ? ` · <span>wait</span> <span data-noi18n>${hmTxt(x.beg - x.arr)}</span>` : ''} · <span>leave</span> <span data-noi18n>${hkT(x.fin)}</span></li>`).join('')
+      + (c.back ? `<li class="dim"><span>Back to start:</span> <span class="jd">${R.back} j</span></li>` : '') + '</ol>'
+      + `<p><b>${R.steps.length}</b> <span>skyhooks</span> · <b>${R.jumps}</b> <span>jumps</span> · <span>done at</span> <span data-noi18n>${hkT(R.end)}</span>${R.isk ? ` · <span class="lt" data-noi18n>≈ ${iskTxt(R.isk)} ISK</span>` : ''}</p>`
+      + (R.skipped.length ? `<p class="warn"><span>Left out (cannot be reached in time):</span> <span data-noi18n>${R.skipped.map(h => esc(NAMES[h.i])).join(', ')}</span></p>` : '')
+      + '<div class="hkH"><button type="button" data-a="routeGame">Set this route in my game</button> <button type="button" data-a="routeCopy">Copy</button></div>';
+  // tableau
+  const tb = $('#hkTbl');
+  tb.innerHTML = !cfg.hooks ? '<p class="dim">Raidable skyhooks are switched off in the Skyhooks window.</p>' : !rows.length ? `<p class="dim">${HOOKS.length ? 'No skyhook matches these filters.' : 'Reading EVE…'}</p>`
+    : '<table class="hkTb"><thead><tr><th title="Pin">☆</th><th title="Route">✓</th><th>Window</th><th>System</th><th>Planet</th><th>Owner</th><th>Loot</th><th>History</th><th></th></tr></thead><tbody>' + rows.slice(0, 250).map(h => {
+      const i = h.i, k = hookKind(h), e = hkEst(h), j = d && d.has(i) ? d.get(i) : null, key = hkKey(h), op = hookOpen(h, now);
+      return `<tr class="${op ? 'on' : ''}" data-k="${key}" data-sys="${i}">
+        <td><button type="button" class="pin${HK_PIN.has(h.planet) ? ' on' : ''}" data-a="pin" title="Pin: pinned skyhooks can be shown alone and alerted alone">${HK_PIN.has(h.planet) ? '★' : '☆'}</button></td>
+        <td><input type="checkbox" data-a="sel" ${HK_SEL.has(key) ? 'checked' : ''} title="Add to the route builder"></td>
+        <td class="hw">${hookWhen(h, now)}<br><span class="dim" data-noi18n>${hkT(h.start, true)}–${hkT(h.end)}</span><br><span class="dim">next (est.)</span> <span class="dim" data-noi18n>${hkT(h.start + 72 * 3600e3, true)}</span></td>
+        <td><button type="button" class="hkLk" data-sys="${i}"><b data-noi18n>${esc(NAMES[i])}</b></button> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${j != null ? ` <span class="jd">${j} j</span>` : ''}<br><span class="dim" data-noi18n>${esc(regName(i))}</span></td>
+        <td><b style="color:${k[2]}">${op ? '◆' : '◇'}</b> <span data-noi18n>${esc(hookPlanet(h))}</span><br><span class="dim">${k[1]}</span></td>
+        <td class="dim" data-noi18n>${esc(hookOwner(h))}</td>
+        <td class="lt" data-noi18n title="${e ? esc(lootTitle(e.L)) : ''}">${e && e.isk ? (e.s ? '≈ ' : '') + iskTxt(e.isk) + ' ISK' : ''}</td>
+        <td class="hh">${hkHistTxt(h)}</td>
+        <td class="act"><button type="button" data-a="dest" title="Set destination in my game">⚑</button><button type="button" data-a="wp" title="Add a waypoint in my game">+</button><button type="button" data-a="copy" title="Copy">⧉</button><a href="${dotlan(i)}" target="_blank" rel="noopener" title="Dotlan">D</a></td></tr>`; }).join('') + '</tbody></table>'
+      + (rows.length > 250 ? `<p class="dim">${rows.length - 250} more: narrow the filters.</p>` : '');
+}
+function hkLogRender(){
+  const box = $('#hkLog'), log = (HK_HIST && HK_HIST.log) || [];
+  if (!HK_HIST){ box.innerHTML = `<p class="dim">${hkHistErr ? 'Raid history: the server does not offer it yet.' : 'Reading the raid history…'}</p>`; return; }
+  const st = HK_HIST.status;
+  box.innerHTML = (st ? `<p class="dim"><span>Last check of EVE's list:</span> <span data-noi18n>${hkAgo(Date.now() - st.t)}</span> · <span data-noi18n>${st.n}</span> <span>skyhooks</span>${st.ok ? '' : ' · <span class="warn">EVE did not answer</span>'}</p>` : '')
+    + '<p class="dim">A skyhook that leaves EVE\'s list while its window is still open was raided (or its structure was lost). Checked every 10 min.</p>'
+    + (!log.length ? '<p class="dim">No raid noticed yet.</p>' : '<table class="hkTb"><thead><tr><th>Noticed</th><th>System</th><th>Planet</th><th>Window</th></tr></thead><tbody>' + log.map(([t, p, sid, s, e]) => {
+      const i = IDX.get(sid), h = { planet:p }, k = hookKind(h);
+      return `<tr data-sys="${i ?? ''}"><td><span data-noi18n>${hkAgo(Date.now() - t)}</span><br><span class="dim" data-noi18n>${hkT(t, true)}</span></td><td>${i != null ? `<button type="button" class="hkLk" data-sys="${i}"><b data-noi18n>${esc(NAMES[i])}</b></button> <span class="sec ${secClass(i)}">${secTxt(i)}</span><br><span class="dim" data-noi18n>${esc(regName(i))}</span>` : sid}</td>
+        <td><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span><br><span class="dim">${k[1]}</span></td><td class="dim" data-noi18n>${hkT(s, true)}–${hkT(e)}</td></tr>`; }).join('') + '</tbody></table>');
+}
+function hkInit(){
+  const w = $('#hkT'); if (!w) return;
+  floatW(w, 'roam.hkTW', hkRender);
+  const c = hkC(), open = v => { w.hidden = !v; store.set('roam.hkTOpen', !!v); if (v){ hkHistLoad(); hkRender(); } };
+  $('#hBig').onclick = () => open(w.hidden); $('#hkTX').onclick = () => open(false);
+  if (store.get('roam.hkTOpen', false)) open(true);
+  const bind = (id, k, num) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!c[k]; else el.value = c[k] || (num ? 0 : '');
+    el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => { const cc = hkC(); cc[k] = el.type === 'checkbox' ? el.checked : num ? Math.max(0, Number(el.value) || 0) : el.value; saveCfg(); hkRender(); }); };
+  bind('#hkFrom', 'from'); bind('#hkMaxJ', 'maxJ', 1); bind('#hkNr', 'nr', 1); bind('#hkReg', 'reg'); bind('#hkQ', 'q'); bind('#hkSort', 'sort'); bind('#hkUp', 'up'); bind('#hkPinOnly', 'pin'); bind('#hkLocal', 'local');
+  bind('#hkMpj', 'mpj', 1); bind('#hkMpr', 'mpr', 1); bind('#hkLeave', 'leave', 1); bind('#hkBack', 'back'); bind('#hkAl', 'al'); bind('#hkAlPin', 'alPin'); bind('#hkAlNotif', 'alNotif');
+  $('#hkAlNotif').addEventListener('change', e => { if (e.target.checked && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); });
+  const rg = $('#hkReag'), off = () => new Set(cfg.hookOff || []);
+  const syncReag = () => { const o = off(); rg.value = o.has('ice') && !o.has('lava') ? 'lava' : o.has('lava') && !o.has('ice') ? 'ice' : 'all'; };
+  syncReag(); rg.onchange = () => { cfg.hookOff = rg.value === 'lava' ? ['ice'] : rg.value === 'ice' ? ['lava'] : []; saveCfg(); needList = true; hkRender(); };
+  $('#hTy').addEventListener('change', () => { syncReag(); hkRender(); });
+  $('#hkTab').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; hkTab = b.dataset.t; if (hkTab === 'log') hkHistLoad(); hkRender(); };
+  $('#hkIcs').onclick = () => hkIcs(hkRows());
+  $('#hkAddShown').onclick = () => { for (const h of hkRows()){ if (HK_SEL.size >= 12) break; HK_SEL.add(hkKey(h)); } hkRender(); };
+  $('#hkClear').onclick = () => { HK_SEL.clear(); hkRoute = null; hkRender(); };
+  $('#hkGo').onclick = () => { hkBuild(); hkRender(); };
+  w.addEventListener('click', e => {
+    const lk = e.target.closest('.hkLk'); if (lk){ focusSysFn && focusSysFn(Number(lk.dataset.sys)); return; }
+    const a = e.target.closest('[data-a]'); if (!a) return;
+    const tr = a.closest('tr'), h = tr ? hkNow().find(x => hkKey(x) === tr.dataset.k) : null, act = a.dataset.a;
+    if (act === 'pin' && h){ HK_PIN.has(h.planet) ? HK_PIN.delete(h.planet) : HK_PIN.add(h.planet); store.set('roam.hkPin', [...HK_PIN]); hkRender(); }
+    else if (act === 'sel' && h){ if (a.checked && HK_SEL.size >= 12){ a.checked = false; toast(L('12 skyhooks at most in a route.'), true); return; } a.checked ? HK_SEL.add(hkKey(h)) : HK_SEL.delete(hkKey(h)); $('#hkSelN').textContent = HK_SEL.size ? `(${HK_SEL.size} / 12)` : ''; }
+    else if (act === 'dest' && h) hkWp([IDS[h.i]], true);
+    else if (act === 'wp' && h) hkWp([IDS[h.i]], false);
+    else if (act === 'copy' && h) hkCopy(hkLine(h));
+    else if (act === 'bestSel' || act === 'bestRoute'){ const b = hkBest(hkRows()); if (act === 'bestRoute') HK_SEL.clear(); for (const x of b) if (HK_SEL.size < 12) HK_SEL.add(hkKey(x.h)); if (act === 'bestRoute') hkBuild(); hkRender(); }
+    else if (act === 'routeGame' && hkRoute && hkRoute.steps) hkWp([...hkRoute.steps.map(x => IDS[x.h.i]), ...(hkC().back ? [IDS[hkRoute.s]] : [])], true);
+    else if (act === 'routeCopy' && hkRoute && hkRoute.steps) hkCopy(hkRoute.steps.map((x, n) => `${n + 1}. ${hkLine(x.h)} · ${x.j} j · ${hkT(x.arr)}`).join('\n'));
+  });
+  w.addEventListener('mouseover', e => { const r = e.target.closest('[data-sys]'); hover = r && r.dataset.sys !== '' ? Number(r.dataset.sys) : null; });
+  w.addEventListener('mouseleave', () => { hover = null; });
+  setInterval(() => { if (!w.hidden && !document.hidden && !w.classList.contains('min') && !w.contains(document.activeElement && document.activeElement.matches('input[type=text],input:not([type]),input[type=number]') ? document.activeElement : null)) hkRender(); if (!w.hidden) hkHistLoad(); }, 5000);
+}
 
 /* ---------- Entrées de Thera et Turnur (EVE-Scout, public, 12/12/2026) ----------
    api.eve-scout.com/v2/public/signatures, relu toutes les 5 min : chaque trou de ver de Thera (31000005) ou de Turnur (30002086) et son système de sortie.
@@ -1034,7 +1278,8 @@ async function poll(){
    les minuteurs de la page (jusqu'à une fois par minute) ; ceux d'un Worker continuent. Elle relance la lecture de la fleet
    à l'heure et fait partir la destination de la fleet dans le jeu sans attendre que la page soit regardée. */
 function startTicker(){
-  const tick = () => { destTick(); if (document.hidden) lkPump(); if (polling && Date.now() - pollAt > 30000) polling = false;   // relecture bloquée : on repart
+  let hkTk = 0;
+  const tick = () => { destTick(); if (++hkTk % 15 === 0) hkAlertTick(); if (document.hidden) lkPump(); if (polling && Date.now() - pollAt > 30000) polling = false;   // relecture bloquée : on repart
     if (!polling && Date.now() > nextAt + 300) poll(); };
   try{ const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type:'text/javascript' }))); w.onmessage = tick; }
   catch(e){ setInterval(tick, 1000); }
@@ -1861,7 +2106,7 @@ function wire(){
     if (cfg.follow){ cfg.follow = false; saveCfg(); $('#cFollow').checked = false; toast('Following paused: ◎ Recenter follows the fleet again.'); }   // sinon la carte revient sur la fleet
     galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
   $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (b) focusSys(Number(b.dataset.sys)); };
-  focusSysFn = focusSys; $('#cMenu').onclick = menuAct;
+  focusSysFn = focusSys; hkInit(); $('#cMenu').onclick = menuAct;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#cMenu') && e.target !== cv) closeMenu(); });
   $('#marks').onclick = e => { const d = e.target.closest('[data-del]'); if (d){ e.stopPropagation(); putMark(IDX.get(Number(d.dataset.del)), null); return; } const b = e.target.closest('.mk'); if (b) focusSys(Number(b.dataset.sys)); };

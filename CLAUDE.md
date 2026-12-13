@@ -54,14 +54,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=59">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=60">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=79`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=80`, aussi chargé par `roamer/`).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -191,7 +191,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 79 le 13/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 80 le 13/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -277,6 +277,17 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   capacité de chaque soute = production × 1460 h, à refaire si CCP change les skyhooks). Règle du jeu : moitié soute protégée, moitié soute volable, un pillage prend toute la soute volable.
   **Seule l'estimation basse est affichée** (« Low estimate », choix du propriétaire) = moitié de la production × 72 h (vidée à la fenêtre précédente) ; `hookLoot()` calcule aussi le haut (soute pleine), non affiché ; prix = meilleur ordre d'achat de Jita (Fuzzwork, `roam.hookPx`, 1 h), sinon prix moyen ESI. Magmatic gas 0,01 m³, Superionic ice 1,5 m³.
   Clic sur une ligne : centre la carte et met « Suivre la fleet » en pause. Routes avec connexion (`/corporations/{id}/structures/skyhooks`, rôle Station_Manager : réactifs, état, timers) pas utilisées.
+- **Skyhook tracker** (13/12/2026, d'après skyhooks.adh-d.com, demande du propriétaire) : bouton « ⤢ Tracker » (`#hBig`) de la fenêtre Skyhooks → grande fenêtre flottante `#hkT` (`hkInit()`, `hkRender()`, ouverte gardée dans `roam.hkTOpen`, position `roam.hkTW`).
+  Réglages `cfg.hkT` (`HK_DEF`) : départ (`from`, vide = mon perso, sinon le boss ou un membre ; `hkStart()`), sauts max, « pas pillé depuis au moins N fenêtres », réactif (= `cfg.hookOff`, synchronisé avec les cases `#hTy`), région, texte (système, planète, propriétaire),
+  tri (heure, sauts, butin estimé, pas pillé depuis le plus longtemps), avec ceux à venir, épinglés seulement (★, `roam.hkPin` = planètes), heure locale (sinon heure d'EVE), calendrier `.ics` (fenêtre en cours + suivante estimée à +72 h).
+  « Meilleures cibles » (`hkBest()`, top 5 atteignables et pillables à temps : `hkVisit()` = sauts × min/saut, attente de l'ouverture, min/pillage avant la fin). Constructeur de route (`hkBuild()`, 12 au plus, `HK_SEL`) :
+  programmation dynamique sur les sous-ensembles (le plus de skyhooks, puis le plus de butin, puis le plus tôt), retour au départ en option ; « Mettre cette route dans mon jeu » (`hkWp()`, points de passage ESI), Copier.
+  Par ligne : ⚑ destination, + point de passage, ⧉ copier, D = Dotlan. Alertes (`hkAlertTick()`, horloge du Worker toutes les 15 s, aussi page cachée) : fenêtre ouverte depuis moins de 15 min qui passe les filtres (ou épinglée seulement),
+  toast + bip (`beep(true)`, sans le réglage 🔔 des menaces) + notification du bureau si cochée ; une fois par fenêtre (`roam.hkAl`).
+  Butin : `hkEst()` = estimation basse × (1 + fenêtres d'affilée sans pillage), plafonnée à la moitié de la soute pleine (« ≈ » quand l'historique entre en compte).
+  **Historique des pillages** : serveur `anoikis-live`, GET `/skyhooks` (`hkHistLoad()`, toutes les 10 min, seulement fenêtre ouverte) : `{since, status, hooks:{planète:[fenêtres suivies, pillages, dernier pillage, série sans pillage, série exacte]}, log}`.
+  Côté serveur : à chaque cron (10 min) `hkScan()` relit `/skyhooks/raidable` (table `hk_win`, 60 jours) ; un skyhook vu au relevé précédent, sorti de la liste alors que sa fenêtre est ouverte et finit dans plus de 5 min = pillé. Onglet « Raid log » (`hkLogRender()`, 100 derniers).
+  Textes dans `v3/i18n.js` (bloc « Anoikis Roamer: skyhook tracker »).
 - **D-scans des scouts** (12/12/2026, serveur `anoikis-live` op `roamDscan`) : clic droit › « Paste a D-scan » (`#cmDs`, `postDscan()`), permis aux scouts (🔭) et au FC dans une fleet partagée (`canDscan()`), sinon personnel (`roam.dscans`).
   Lecture du collage `dsParse()` (colonnes id du type, nom, type, distance) : **seulement les vaisseaux** (catégorie 6 ; sans id, par le nom, `s` de `dscan-types.json`), le reste est écarté → `[[id, nom, nombre, sur grille]]` ; le serveur garde un D-scan par système, 20 au plus, 10 min (`DS_TTL`), renvoyé dans `dscans`.
   Carte : logo « 📡 N » (vaisseaux) à droite du système, `DS_HIT` pour le clic, qui ouvre la fenêtre `#dsW` (`dsShow()`, `dsRender()`) : **seulement les noms des vaisseaux, « × N » s'il y en a plusieurs** (choix du propriétaire) ;
