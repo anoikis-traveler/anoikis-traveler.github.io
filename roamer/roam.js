@@ -404,6 +404,7 @@ async function loadHooks(force){
   if (need.length){ const ks = Object.keys(PLANETS); if (ks.length > 3000) ks.slice(0, ks.length - 2000).forEach(x => delete PLANETS[x]); store.set('roam.planets', PLANETS); }
   await names([...new Set(HOOKS.map(h => SOV.get(h.sys)).filter(Boolean))]);
   needList = true;
+  hkHistLoad();
 }
 /* skyhooks encore à venir ou ouverts, par système */
 function hooksBy(){
@@ -417,28 +418,77 @@ const hookWhen = (h, now) => hookOpen(h, now) ? `<b class="op">OPEN</b> <span>en
 const hookPlanet = h => (PLANETS[h.planet] || [])[0] || 'Planet #' + h.planet;
 const hookOwner = h => { const a = SOV.get(h.sys); return a ? nm(a) : ''; };
 /* Butin estimé (soute volable, « surplus bay ») : production de la planète (SDE planetResources, copie roamer/skyhook-planets.json : [0 lave / 1 glace, unités par heure]),
-   capacité de chaque soute = production × 1460 h. La production est partagée moitié soute protégée, moitié soute volable ; un pillage emporte toute la soute volable.
-   Bas = 72 h (fenêtres tous les 3 à 4 jours, soute vidée à la précédente) de la moitié de la production horaire (on ne sait pas si le chiffre du SDE est le total ou par soute) ;
-   haut = soute pleine. Prix : meilleur ordre d'achat de Jita (Fuzzwork), relu toutes les heures, sinon prix moyen d'ESI. */
-let HP = null; const HOOK_PX = store.get('roam.hookPx', null) || { t:0, p:{} };
+   La production est partagée moitié soute protégée, moitié soute volable ; un pillage emporte toute la soute volable.
+   Butin accumule depuis le dernier pillage detecte, ou sur 72 h ; vente immediate selon les ordres ESI. */
+let HP = null;
 const REAGENT = [{ id:81143, vol:0.01 }, { id:81144, vol:1.5 }];
+const JITA_STATION = 60003760;
+const HOOK_HOUR = 3600e3;
+const HOOK_BOOKS = store.get('roam.hookBooks', {}) || {};
+let hookBooksAt = 0;
+const HOOK_EST_T = {
+  en:['Estimated loot', 'Since last detected raid', '72 h estimate', 'Jita immediate sale, before tax', 'units sellable', 'Jita orders unavailable'],
+  fr:['Butin estimé', 'Depuis le dernier pillage détecté', 'Estimation sur 72 h', 'Vente immédiate à Jita, avant taxe', 'unités vendables', 'Ordres de Jita indisponibles'],
+  de:['Geschätzte Beute', 'Seit dem letzten erkannten Überfall', '72-Stunden-Schätzung', 'Sofortverkauf in Jita, vor Steuern', 'verkaufbare Einheiten', 'Keine Jita-Orders verfügbar'],
+  es:['Botín estimado', 'Desde el último saqueo detectado', 'Estimación de 72 h', 'Venta inmediata en Jita, antes de impuestos', 'unidades vendibles', 'Órdenes de Jita no disponibles']
+};
+const HOOK_EST_NOTE = {
+  en:'Estimated surplus since the last detected raid, or 72 hours with incomplete history. Sale value uses Jita buy orders, before tax. EVE does not publish the actual contents.',
+  fr:'Surplus estimé depuis le dernier pillage détecté, ou sur 72 heures si l’historique est incomplet. Valeur de vente selon les ordres d’achat de Jita, avant taxe. EVE ne publie pas le contenu réel.',
+  de:'Geschätzter Überschuss seit dem letzten erkannten Überfall, bei lückenhafter Historie für 72 Stunden. Verkaufswert anhand der Jita-Kauforders, vor Steuern. EVE veröffentlicht den tatsächlichen Inhalt nicht.',
+  es:'Excedente estimado desde el último saqueo detectado, o para 72 horas si falta historial. Valor de venta según las órdenes de compra de Jita, antes de impuestos. EVE no publica el contenido real.'
+};
+const hookEstText = () => HOOK_EST_T[window.I18N?.lang] || HOOK_EST_T.en;
+async function hookBuyBook(id){
+  const read = async page => {
+    const url = ESI + '/markets/10000002/orders/?order_type=buy&type_id=' + id + '&page=' + page;
+    const r = await fetch(url, { signal:tmo(15000) });
+    if (!r.ok) throw new Error('ESI ' + r.status);
+    return { orders:await r.json(), pages:Math.max(1, Number(r.headers.get('x-pages')) || 1) };
+  };
+  const first = await read(1), orders = first.orders;
+  for (let page = 2; page <= first.pages; page++) orders.push(...(await read(page)).orders);
+  return orders.filter(o => o.is_buy_order && o.location_id === JITA_STATION && o.price > 0 && o.volume_remain > 0)
+    .sort((a, b) => b.price - a.price)
+    .map(o => [o.price, o.volume_remain, Math.min(o.volume_remain, Math.max(1, o.min_volume || 1))]);
+}
 async function loadHookData(){
   if (!HP){ try{ const r = await fetch('skyhook-planets.json?v=1'); if (r.ok) HP = await r.json(); }catch(e){} }
-  if (Date.now() - HOOK_PX.t < 3600e3) return;
-  const p = {};
-  try{ const r = await fetch('https://market.fuzzwork.co.uk/aggregates/?region=10000002&types=81143,81144', { signal:tmo(15000) });
-    if (r.ok){ const j = await r.json(); for (const g of REAGENT){ const v = Number(j[g.id] && j[g.id].buy && j[g.id].buy.max); if (v > 0) p[g.id] = v; } } }catch(e){}
-  if (REAGENT.some(g => !p[g.id])){ const r = await esi('/markets/prices/'); for (const x of r.data || []) if (!p[x.type_id] && REAGENT.some(g => g.id === x.type_id) && x.average_price > 0) p[x.type_id] = x.average_price; }
-  if (Object.keys(p).length){ HOOK_PX.t = Date.now(); HOOK_PX.p = p; store.set('roam.hookPx', HOOK_PX); }
+  if (Date.now() - hookBooksAt < 300000) return;
+  hookBooksAt = Date.now();
+  await Promise.all(REAGENT.map(async g => {
+    const book = HOOK_BOOKS[g.id];
+    if (book && Date.now() - book.t < 300000) return;
+    try{ HOOK_BOOKS[g.id] = { t:Date.now(), orders:await hookBuyBook(g.id) }; }catch(e){}
+  }));
+  store.set('roam.hookBooks', HOOK_BOOKS);
 }
-function hookLoot(h){
+function hookSell(orders, units){
+  let remaining = units, isk = 0;
+  for (const [price, volume, minimum] of orders){
+    const fill = Math.min(remaining, volume);
+    if (fill < minimum) continue;
+    remaining -= fill;
+    isk += fill * price;
+    if (!remaining) break;
+  }
+  return { isk, sold:units - remaining };
+}
+function hookLoot(h, now = Date.now()){
   const d = HP && HP.p[h.planet]; if (!d) return null;
-  const g = REAGENT[d[0]], rate = d[1], px = HOOK_PX.p[g.id] || 0;
-  const lo = Math.round(rate * 0.5 * 72), hi = rate * (HP.cap_h || 1460);
-  return { rate, lo, hi, isk:[lo * px, hi * px], m3:[lo * g.vol, hi * g.vol], px };
+  const g = REAGENT[d[0]], rate = d[1], H = hkHist(h), status = HK_HIST?.status;
+  const at = Math.max(now, h.start);
+  const age = H?.last ? (at - H.last) / HOOK_HOUR : 0;
+  // The endpoint has no scan-by-scan coverage. Require a recent successful scan and reject gaps inconsistent with the observed windows.
+  const tracked = !!(H?.exact && H.last >= HK_HIST.since && age > 0 && status?.ok
+    && !hkHistErr && now - status.t <= 25 * 60e3 && age <= 96 * (1 + H.streak) + 2);
+  const u = Math.floor(rate * 0.5 * Math.min(tracked ? age : 72, HP.cap_h || 1460));
+  const book = HOOK_BOOKS[g.id], priced = !!(book && now - book.t <= 15 * 60e3);
+  const sale = priced ? hookSell(book.orders, u) : { isk:0, sold:0 };
+  return { rate, tracked, u, m3:u * g.vol, priced, ...sale };
 }
 const m3Txt = v => v >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en-US');
-const lootTxt = L => !L ? '' : L.px ? `${iskTxt(L.isk[0])} ISK` : `${m3Txt(L.lo)} u`;   // seulement l'estimation basse (choix du propriétaire, 12/12/2026)
+const lootTxt = L => !L ? '' : L.priced ? `≈ ${iskTxt(L.isk)} ISK` : `${m3Txt(L.u)} u`;
 
 /* ---------- Skyhook tracker (13/12/2026) : grande fenêtre #hkT ouverte par « ⤢ Tracker » de la fenêtre Skyhooks ----------
    Filtres (départ = mon perso ou un système, sauts max, fenêtres sans pillage, réactif, région, texte, à venir, épinglés), tri,
@@ -464,15 +514,10 @@ async function hkHistLoad(force){
     for (let k = 0; k < need.length; k += 6) await Promise.all(need.slice(k, k + 6).map(async p => { const x = await esi(`/universe/planets/${p}/`); if (x.data) PLANETS[p] = [x.data.name, x.data.type_id]; }));
     if (need.length) store.set('roam.planets', PLANETS);
   }catch(e){ hkHistErr = true; }
+  needList = true;
   hkRender();
 }
 const hkHist = h => { const o = HK_HIST && HK_HIST.hooks && HK_HIST.hooks[h.planet]; return o ? { watched:o[0], raids:o[1], last:o[2], streak:o[3], exact:!!o[4] } : null; };
-/* butin estimé : estimation basse (soute vidée à la fenêtre précédente) × (1 + fenêtres d'affilée sans pillage), plafonnée à la moitié de la soute pleine */
-function hkEst(h){
-  const L = hookLoot(h); if (!L) return null;
-  const H = hkHist(h), s = H ? H.streak : 0, u = Math.min(L.lo * (1 + s), L.hi * 0.5);
-  return { L, s, u, isk:u * L.px, lo:L.isk[0] };
-}
 function hkStart(){
   const c = hkC();
   if (c.from){ const q = c.from.trim().toLowerCase(); let i = BYNAME.get(q); if (i == null) i = KSPACE.find(k => NAMES[k].toLowerCase().startsWith(q)); return i == null ? null : i; }
@@ -501,7 +546,7 @@ function hkMatch(h, now, d){
 function hkRows(){
   const now = Date.now(), d = hkDist(), c = hkC();
   const rows = hkNow().filter(h => hkMatch(h, now, d));
-  const val = h => { const e = hkEst(h); return e ? e.isk || e.u : 0; }, jd = h => d && d.has(h.i) ? d.get(h.i) : 999;
+  const val = h => { const e = hookLoot(h); return e ? e.isk : 0; }, jd = h => d && d.has(h.i) ? d.get(h.i) : 999;
   const tm = (a, b) => (hookOpen(b, now) - hookOpen(a, now)) || ((hookOpen(a, now) ? a.end - b.end : a.start - b.start));
   rows.sort(c.sort === 'jumps' ? (a, b) => jd(a) - jd(b) || tm(a, b)
     : c.sort === 'value' ? (a, b) => val(b) - val(a) || tm(a, b)
@@ -515,7 +560,7 @@ function hkBest(rows){
   const d = hkDist(); if (!d) return [];
   const now = Date.now(), t0 = now + hkC().leave * 60e3, out = [];
   for (const h of rows){ const j = d.get(h.i); if (j == null) continue; const v = hkVisit(t0, j, h); if (!v) continue;
-    const e = hkEst(h), val = e ? e.isk || e.u : 1; out.push({ h, j, v, score:val / (1 + j / 8) }); }
+    const e = hookLoot(h), val = e ? e.isk : 1; out.push({ h, j, v, score:val / (1 + j / 8) }); }
   return out.sort((a, b) => b.score - a.score).slice(0, 5);
 }
 /* route : 12 skyhooks au plus ; programmation dynamique sur les sous-ensembles (le plus de skyhooks, puis le plus de butin, puis le plus tôt) */
@@ -524,7 +569,7 @@ function hkBuild(){
   const list = hkNow().filter(h => HK_SEL.has(hkKey(h))).slice(0, 12); if (!list.length){ hkRoute = { err:'Tick skyhooks in the table first (12 at most).' }; return; }
   const n = list.length, c = hkC(), t0 = Date.now() + c.leave * 60e3;
   const D = [ball([s], 120), ...list.map(h => ball([h.i], 120))], dj = (a, b) => { const x = D[a].get(b === -1 ? s : list[b].i); return x == null ? Infinity : x; };   // a : 0 = départ, k + 1 = skyhook k
-  const val = list.map(h => { const e = hkEst(h); return e ? e.isk || e.u : 0; });
+  const val = list.map(h => { const e = hookLoot(h); return e ? e.isk : 0; });
   const S = 1 << n, fin = new Float64Array(S * n).fill(Infinity), par = new Int32Array(S * n).fill(-1);
   for (let k = 0; k < n; k++){ const v = hkVisit(t0, dj(0, k), list[k]); if (v) fin[(1 << k) * n + k] = v.fin; }
   for (let m = 1; m < S; m++) for (let k = 0; k < n; k++){ const f = fin[m * n + k]; if (!isFinite(f)) continue;
@@ -590,9 +635,7 @@ function hkRender(){
   $('#hkTC').textContent = `(${rows.length})`;
   for (const b of document.querySelectorAll('#hkTab button')) b.setAttribute('aria-pressed', String(b.dataset.t === hkTab));
   $('#hkPList').hidden = hkTab !== 'list'; $('#hkPLog').hidden = hkTab !== 'log';
-  const px = HOOK_PX.p || {};
   $('#hkSum').innerHTML = `<span>${rows.length} shown of ${all.length} listed</span>` + (hookAt ? ` · <span>EVE data read ${Math.max(0, Math.round((now - hookAt) / 60000))} min ago</span>` : '')
-    + (REAGENT.some(g => px[g.id]) ? ` · <span data-noi18n>Magmatic gas ${Math.round(px[81143] || 0).toLocaleString('en-US')} · Superionic ice ${Math.round(px[81144] || 0).toLocaleString('en-US')}</span> <span>ISK/u (Jita buy)</span>` : '')
     + '<br>' + (HK_HIST && HK_HIST.since ? `<span>Raid history since ${new Date(HK_HIST.since).toISOString().slice(0, 10)}, read every 10 min by the site's server</span>`
       : hkHistErr ? '<span class="warn">Raid history: the server does not offer it yet.</span>' : '<span>Reading the raid history…</span>');
   // sélecteur de régions (celles des skyhooks listés)
@@ -605,7 +648,7 @@ function hkRender(){
   const best = hkBest(rows);
   $('#hkBest').innerHTML = !d ? '<p class="dim">Set a starting system (or choose your character) to see the best targets and build a route.</p>'
     : `<div class="hkH"><b>Best targets right now</b> <span class="dim">top 5</span><span class="grow"></span>${best.length ? '<button type="button" data-a="bestSel">Tick these</button> <button type="button" data-a="bestRoute">Build a route to these</button>' : ''}</div>`
-      + (best.length ? '<ol>' + best.map(x => { const e = hkEst(x.h); return `<li><button type="button" class="hkLk" data-sys="${x.h.i}"><b data-noi18n>${esc(NAMES[x.h.i])}</b></button> <span class="sec ${secClass(x.h.i)}">${secTxt(x.h.i)}</span> · <span data-noi18n>${esc(hookPlanet(x.h))}</span> · <span class="jd">${x.j} j</span> · ${hookWhen(x.h, now)}${e && e.isk ? ` · <span class="lt" data-noi18n>${e.s ? '≈ ' : ''}${iskTxt(e.isk)} ISK</span>` : ''}</li>`; }).join('') + '</ol>'
+      + (best.length ? '<ol>' + best.map(x => { const e = hookLoot(x.h); return `<li><button type="button" class="hkLk" data-sys="${x.h.i}"><b data-noi18n>${esc(NAMES[x.h.i])}</b></button> <span class="sec ${secClass(x.h.i)}">${secTxt(x.h.i)}</span> · <span data-noi18n>${esc(hookPlanet(x.h))}</span> · <span class="jd">${x.j} j</span> · ${hookWhen(x.h, now)}${e ? ` · <span class="lt" data-noi18n>${lootTxt(e)}</span>` : ''}</li>`; }).join('') + '</ol>'
         : '<p class="dim">No skyhook can be reached and raided in time with these settings.</p>');
   // route
   $('#hkSelN').textContent = HK_SEL.size ? `(${HK_SEL.size} / 12)` : '';
@@ -622,7 +665,7 @@ function hkRender(){
   const tb = $('#hkTbl');
   tb.innerHTML = !cfg.hooks ? '<p class="dim">Raidable skyhooks are switched off in the Skyhooks window.</p>' : !rows.length ? `<p class="dim">${HOOKS.length ? 'No skyhook matches these filters.' : 'Reading EVE…'}</p>`
     : '<table class="hkTb"><thead><tr><th title="Pin">☆</th><th title="Route">✓</th><th>Window</th><th>System</th><th>Planet</th><th>Owner</th><th>Loot</th><th>History</th><th></th></tr></thead><tbody>' + rows.slice(0, 250).map(h => {
-      const i = h.i, k = hookKind(h), e = hkEst(h), j = d && d.has(i) ? d.get(i) : null, key = hkKey(h), op = hookOpen(h, now);
+      const i = h.i, k = hookKind(h), e = hookLoot(h), j = d && d.has(i) ? d.get(i) : null, key = hkKey(h), op = hookOpen(h, now);
       return `<tr class="${op ? 'on' : ''}" data-k="${key}" data-sys="${i}">
         <td><button type="button" class="pin${HK_PIN.has(h.planet) ? ' on' : ''}" data-a="pin" title="Pin: pinned skyhooks can be shown alone and alerted alone">${HK_PIN.has(h.planet) ? '★' : '☆'}</button></td>
         <td><input type="checkbox" data-a="sel" ${HK_SEL.has(key) ? 'checked' : ''} title="Add to the route builder"></td>
@@ -630,7 +673,7 @@ function hkRender(){
         <td><button type="button" class="hkLk" data-sys="${i}"><b data-noi18n>${esc(NAMES[i])}</b></button> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${j != null ? ` <span class="jd">${j} j</span>` : ''}<br><span class="dim" data-noi18n>${esc(regName(i))}</span></td>
         <td><b style="color:${k[2]}">${op ? '◆' : '◇'}</b> <span data-noi18n>${esc(hookPlanet(h))}</span><br><span class="dim">${k[1]}</span></td>
         <td class="dim" data-noi18n>${esc(hookOwner(h))}</td>
-        <td class="lt" data-noi18n title="${e ? esc(lootTitle(e.L)) : ''}">${e && e.isk ? (e.s ? '≈ ' : '') + iskTxt(e.isk) + ' ISK' : ''}</td>
+        <td class="lt" data-noi18n title="${e ? esc(lootTitle(e)) : ''}">${lootTxt(e)}</td>
         <td class="hh">${hkHistTxt(h)}</td>
         <td class="act"><button type="button" data-a="dest" title="Set destination in my game">⚑</button><button type="button" data-a="wp" title="Add a waypoint in my game">+</button><button type="button" data-a="copy" title="Copy">⧉</button><a href="${dotlan(i)}" target="_blank" rel="noopener" title="Dotlan">D</a></td></tr>`; }).join('') + '</tbody></table>'
       + (rows.length > 250 ? `<p class="dim">${rows.length - 250} more: narrow the filters.</p>` : '');
@@ -647,6 +690,9 @@ function hkLogRender(){
         <td><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span><br><span class="dim">${k[1]}</span></td><td class="dim" data-noi18n>${hkT(s, true)}–${hkT(e)}</td></tr>`; }).join('') + '</tbody></table>');
 }
 function hkInit(){
+  for (const note of document.querySelectorAll('[data-hook-est-note]')){
+    note.textContent = HOOK_EST_NOTE[window.I18N?.lang] || HOOK_EST_NOTE.en;
+  }
   const w = $('#hkT'); if (!w) return;
   floatW(w, 'roam.hkTW', hkRender);
   const c = hkC(), open = v => { w.hidden = !v; store.set('roam.hkTOpen', !!v); if (v){ hkHistLoad(); hkRender(); } };
@@ -1127,12 +1173,71 @@ function routeUI(){
 /* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
 const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dsW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
+const DOCK_STOWED = new Set((store.get('roam.dockStowed', []) || []).filter(id => DOCK.includes(id)));
+const DOCK_TABS = new Map();
+const DOCK_T = {
+  en:['Stow window','Show window','Hide top bar','Show top bar'],
+  fr:['Escamoter la fenêtre','Afficher la fenêtre','Masquer le bandeau','Afficher le bandeau'],
+  de:['Fenster einklappen','Fenster anzeigen','Kopfleiste ausblenden','Kopfleiste anzeigen'],
+  es:['Ocultar ventana','Mostrar ventana','Ocultar barra superior','Mostrar barra superior']
+};
+const saveStowed = () => store.set('roam.dockStowed', [...DOCK_STOWED]);
 const saveDock = () => store.set('roam.dock', DOCK);
+function initEdgeControls(){
+  const [hideWindow, showWindow, hideTop, showTop] = DOCK_T[window.I18N?.lang] || DOCK_T.en;
+  for (const id of DOCKABLE){
+    const w = $('#' + id), head = w.querySelector('.wh'), hide = document.createElement('button'), tab = document.createElement('button');
+    hide.type = tab.type = 'button';
+    hide.className = 'dock-stow'; hide.textContent = '◂'; hide.title = hideWindow;
+    hide.setAttribute('aria-label', hideWindow); hide.setAttribute('data-noi18n', '');
+    tab.hidden = true; tab.setAttribute('aria-expanded', 'false'); tab.setAttribute('aria-controls', id);
+    tab.setAttribute('data-noi18n', '');
+    DOCK_TABS.set(id, { tab, showWindow });
+    $('#dockRail').append(tab);
+    head.append(hide);
+    hide.onclick = () => { DOCK_STOWED.add(id); saveStowed(); layoutDock(); stackW(); tab.focus(); };
+    tab.onclick = () => { DOCK_STOWED.delete(id); saveStowed(); layoutDock(); stackW(); hide.focus(); };
+  }
+  const top = $('#top'), hide = $('#topStow'), show = $('#topRestore'), embedded = document.documentElement.classList.contains('embed');
+  hide.title = hideTop; hide.setAttribute('aria-label', hideTop);
+  show.title = showTop; show.setAttribute('aria-label', showTop); show.setAttribute('aria-expanded', 'false');
+  function foldTop(folded, interactive){
+    top.hidden = folded;
+    show.hidden = !folded;
+    document.body.classList.toggle('roam-top-folded', folded);
+    if (interactive){
+      store.set('roam.topStowed', folded);
+      size(); galaxyScale(); placeLegend(); layoutDock(); stackW(); PLACES.forEach(place => place());
+      (folded ? show : hide).focus();
+    }
+  }
+  hide.onclick = () => foldTop(true, true);
+  show.onclick = () => foldTop(false, true);
+  if (!embedded) foldTop(!!store.get('roam.topStowed', false), false);
+}
 function layoutDock(){
   // colonne sur le bord gauche, de haut en bas ; plus de place au-dessus de la publicité : colonne suivante à droite
   const view = $('#view'), ad = adRect(), lg = $('#legend'), H = lg && !lg.classList.contains('moved') ? lg.offsetTop : view.clientHeight;   // au-dessus de la légende
-  let x = 10, y = 6, wide = 0; dockRight = 0;
+  const rail = $('#dockRail');
+  let visibleTabs = 0;
+  for (const [id, {tab, showWindow}] of DOCK_TABS){
+    const w = $('#' + id), stowed = DOCK_STOWED.has(id) && DOCK.includes(id);
+    w.classList.toggle('dock-stowed', stowed);
+    tab.hidden = !stowed || w.hidden;
+    if (tab.hidden) continue;
+    const name = w.getAttribute('aria-label') || w.querySelector('.wh b')?.textContent || '';
+    const label = '▸ ' + name;
+    if (tab.textContent !== label) tab.textContent = label;
+    tab.title = showWindow + ' · ' + name;
+    tab.setAttribute('aria-label', tab.title);
+    visibleTabs++;
+  }
+  rail.hidden = !visibleTabs;
+  rail.style.maxHeight = Math.max(26, Math.min(H, ad ? ad.t : H) - 16) + 'px';
+  let x = Math.max(10, rail.offsetWidth + 6), y = 6, wide = 0;
+  dockRight = visibleTabs ? rail.offsetWidth : 0;
   for (const id of DOCK){ const w = $('#' + id); if (!w || w.hidden) continue;
+    if (DOCK_STOWED.has(id)) continue;
     const hh = w.querySelector('.wh').offsetHeight || 24, end = () => (ad && x < ad.r ? ad.t : H) - 8;
     if (y > 6 && end() - y - hh < 70){ x += wide + 6; y = 6; wide = 0; }
     w.classList.add('moved', 'docked'); w.style.right = w.style.bottom = 'auto'; w.style.left = x + 'px'; w.style.top = y + 'px';
@@ -1141,7 +1246,7 @@ function layoutDock(){
     y += w.offsetHeight + 6; wide = Math.max(wide, w.offsetWidth); dockRight = Math.max(dockRight, x + w.offsetWidth); }
   const b = $('#bDock'); if (b) b.setAttribute('aria-pressed', String(DOCKABLE.every(id => DOCK.includes(id))));
 }
-function undock(id){ DOCK = DOCK.filter(d => d !== id); saveDock(); const w = $('#' + id); if (w) w.classList.remove('docked'); layoutDock(); }
+function undock(id){ DOCK = DOCK.filter(d => d !== id); DOCK_STOWED.delete(id); saveStowed(); saveDock(); const w = $('#' + id); if (w) w.classList.remove('docked'); layoutDock(); }
 function dockAt(id, cy){
   DOCK = DOCK.filter(d => d !== id);
   let i = DOCK.findIndex(d => { const e = $('#' + d); return e && !e.hidden && e.offsetLeft < 40 && e.offsetTop + e.offsetHeight / 2 > cy; });
@@ -1151,7 +1256,7 @@ function dockAll(){
   if (DOCKABLE.every(id => DOCK.includes(id))){                      // tout est ancré : on libère tout (les fenêtres retournent dans leurs colonnes)
     for (const id of DOCK){ const w = $('#' + id), f = FW[id]; if (!w) continue; w.classList.remove('docked', 'moved'); w.style.left = w.style.top = w.style.right = '';
       if (f){ delete f.pos.x; delete f.pos.y; store.set(f.key, f.pos); } }
-    DOCK = []; saveDock(); layoutDock(); stackW(); return;
+    DOCK = []; DOCK_STOWED.clear(); saveStowed(); saveDock(); layoutDock(); stackW(); return;
   }
   for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
   saveDock(); layoutDock(); stackW();
@@ -1493,7 +1598,10 @@ function killList(){
     : '<p class="dim">No kill in the systems shown.</p>');
 }
 /* fenêtre Skyhooks : ouverts d'abord (fin la plus proche), puis à venir ; zone affichée ou tout New Eden, rangés par sauts depuis moi */
-const lootTitle = L => `${L.rate.toLocaleString('en-US')} u/h · ${m3Txt(L.lo)} u · ${m3Txt(L.m3[0])} m³ · ${Math.round(L.px).toLocaleString('en-US')} ISK/u (Jita buy)`;
+function lootTitle(L){
+  const [, tracked, fallback, sale, sellable, unavailable] = hookEstText();
+  return `${L.rate.toLocaleString('en-US')} u/h · ${L.u.toLocaleString('en-US')} u · ${m3Txt(L.m3)} m³ · ${L.tracked ? tracked : fallback} · ${L.priced ? `${sale} · ${L.sold.toLocaleString('en-US')}/${L.u.toLocaleString('en-US')} ${sellable}` : unavailable}`;
+}
 function hookList(){
   const box = $('#hooks'); if (!box) return;
   const now = Date.now(), all = [...hooksBy().values()].flat();
@@ -1506,7 +1614,7 @@ function hookList(){
   for (const c of document.querySelectorAll('#hTy input')) c.checked = !(cfg.hookOff || []).includes(c.dataset.k);
   box.innerHTML = !cfg.hooks ? '' : (hookErr ? `<p class="warn">${hookErr}</p>` : '') + (rows.length ? rows.slice(0, 80).map(h => {
     const i = h.i, k = hookKind(h), d = HOOK_D.get(i), o = hookOwner(h), L = hookLoot(h);
-    return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}"><span>Low estimate:</span> <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
+    return `<button type="button" class="hk${hookOpen(h, now) ? ' on' : ''}" data-sys="${i}" title="Centre the map on this system"><b class="hd" style="color:${k[2]}">◆</b><span class="kn"><b data-noi18n>${esc(hookPlanet(h))}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span>${d != null ? ` <span class="jd">${d} j</span>` : ''}<br><span>${k[1]}</span>${o ? ` · <span class="dim" data-noi18n>${esc(o)}</span>` : ''}${L ? `<br><span class="lt" title="${esc(lootTitle(L))}"><span data-noi18n>${hookEstText()[0]}</span> <span data-noi18n>${lootTxt(L)}</span></span>` : ''}</span><span class="hw">${hookWhen(h, now)}</span></button>`; }).join('')
     : `<p class="dim">${HOOKS.length ? (cfg.hookAll ? 'No raidable skyhook right now.' : 'No raidable skyhook in the systems shown.') : 'Reading EVE…'}</p>`);
 }
 /* ordres du FC, en haut de la fenêtre Fleet : le plus récent d'abord, sauts depuis moi, âge ; ✕ pour le FC (ou pour soi hors fleet partagée) */
@@ -1931,7 +2039,7 @@ function liveTip(i){
 }
 function hookTip(i){
   const hs = (hooksBy().get(i) || []).sort((a, b) => a.start - b.start), now = Date.now(); if (!hs.length) return '';
-  return `<div class="hkt">${hs.map(h => { const k = hookKind(h); const L = hookLoot(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>` + (L ? `<div class="lt"><span>Loot, low estimate:</span> <span data-noi18n>${lootTxt(L)} · ${m3Txt(L.m3[0])} m³ · ${L.rate}/h</span></div>` : ''); }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
+  return `<div class="hkt">${hs.map(h => { const k = hookKind(h); const L = hookLoot(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>` + (L ? `<div class="lt"><span data-noi18n>${hookEstText()[0]}</span> <span data-noi18n>${lootTxt(L)} · ${m3Txt(L.m3)} m³ · ${L.rate}/h</span></div>` : ''); }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
 }
 function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
@@ -2100,7 +2208,7 @@ function colWidget(){
 function wire(){
   colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW'); floatW($('#ttW'), 'roam.ttW'); floatW($('#dsW'), 'roam.dsW'); $('#dsX').onclick = () => { $('#dsW').hidden = true; dsOpen = null; stackW(); };
   floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
-  layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
+  initEdgeControls(); layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
   if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
   LEG_PLACE = floatW($('#legend'), 'roam.legW'); if (window.ResizeObserver) new ResizeObserver(() => stackW()).observe($('#legend')); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
   const j = $('#jumps'); j.value = cfg.jumps; $('#jOut').textContent = cfg.jumps;

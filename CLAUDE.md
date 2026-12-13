@@ -259,6 +259,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Ancrage à gauche (`DOCKABLE`, ordre dans `roam.dock`, `layoutDock()`) : une fenêtre lâchée à moins de `DOCK_SNAP` (30 px) du bord gauche (bande `#dockZone` allumée pendant le déplacement)
   s'empile en colonne de haut en bas, au-dessus de la publicité et de la légende (colonne suivante si plus de place ; repliées, même largeur 210 px), la tirer vers la droite la décroche ;
   bouton « ⊣ Dock » `#bDock` = tout ancrer / tout libérer ; les fenêtres non ancrées de gauche s'empilent à droite de la colonne (`dockRight`).
+  Chaque fenêtre ancrée peut être escamotée (◂) et rouverte depuis le bord gauche (▸). L’ancrage, l’ordre et l’état escamoté (`roam.dockStowed`) sont conservés.
+  Le bandeau autonome se masque avec ▴ et revient avec ▾ en haut à droite (`roam.topStowed`). Ces commandes sont masquées dans le cadre de la v3.
+  Les commandes et indications d’estimation de Roamer suivent la langue choisie par `window.I18N.lang`.
   Titres courts : Pilot, View, Colours, Kills, Destination, Fleet, Legend.
   **Tout est en fenêtres sur la carte** (3.0.49) : Character `#pilotW` (connexion, partage, état), View `#viewW` (sauts, centrage, cases), destination `#dCard` (`roam.pilotW/viewW/destW`).
   Plus de panneau de gauche : publicité `#adBox` (`data-ad="v3"`, 300×100) **fixe en bas à gauche de la carte, au-dessus de tout** (z-index 60, cachée dans le cadre de la v3) ;
@@ -276,7 +279,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Carte : losange orange / cyan à côté du système (plein + anneau qui pulse = ouvert, creux + anneau en tirets = à venir ; hors zone : petit losange sur le fond si ouvert), infobulle `hookTip()`.
   Butin estimé (soute volable « surplus bay », `hookLoot()`) : production par planète copiée du SDE `planetResources` dans `roamer/skyhook-planets.json` (`p` = {planète: [0 lave / 1 glace, unités par heure]}, 3 462 planètes,
   capacité de chaque soute = production × 1460 h, à refaire si CCP change les skyhooks). Règle du jeu : moitié soute protégée, moitié soute volable, un pillage prend toute la soute volable.
-  **Seule l'estimation basse est affichée** (« Low estimate », choix du propriétaire) = moitié de la production × 72 h (vidée à la fenêtre précédente) ; `hookLoot()` calcule aussi le haut (soute pleine), non affiché ; prix = meilleur ordre d'achat de Jita (Fuzzwork, `roam.hookPx`, 1 h), sinon prix moyen ESI. Magmatic gas 0,01 m³, Superionic ice 1,5 m³.
+  Une seule estimation (`hookLoot()`, liste, infobulle et tracker) : moitié de la production depuis le dernier pillage détecté jusqu'à maintenant ou l'ouverture de la fenêtre, plafonnée à la capacité de la soute volable. Repli à 72 h si le dernier pillage manque, si le relevé serveur est périmé ou si l'intervalle dépasse ce que permettent les fenêtres suivies. L'API ne documente pas chaque passage du cron.
+  Vente immédiate brute avant taxe : `hookBuyBook()` pagine les deux carnets d'achat ESI de The Forge et conserve les ordres de Jita IV - Moon 4 - Caldari Navy Assembly Plant. `hookSell()` répartit la quantité du meilleur prix au moins bon, selon le volume restant et le minimum par ordre. Cache `roam.hookBooks`, frais 5 min, utilisable 15 min ; sans carnet, seules les unités sont affichées. Magmatic gas 0,01 m³, Superionic ice 1,5 m³.
   Clic sur une ligne : centre la carte et met « Suivre la fleet » en pause. Routes avec connexion (`/corporations/{id}/structures/skyhooks`, rôle Station_Manager : réactifs, état, timers) pas utilisées.
 - **Skyhook tracker** (13/12/2026, d'après skyhooks.adh-d.com, demande du propriétaire) : bouton « ⤢ Tracker » (`#hBig`) de la fenêtre Skyhooks → grande fenêtre flottante `#hkT` (`hkInit()`, `hkRender()`, ouverte gardée dans `roam.hkTOpen`, position `roam.hkTW`).
   Réglages `cfg.hkT` (`HK_DEF`) : départ (`from`, vide = mon perso, sinon le boss ou un membre ; `hkStart()`), sauts max, « pas pillé depuis au moins N fenêtres », réactif (= `cfg.hookOff`, synchronisé avec les cases `#hTy`), région, texte (système, planète, propriétaire),
@@ -285,9 +289,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   programmation dynamique sur les sous-ensembles (le plus de skyhooks, puis le plus de butin, puis le plus tôt), retour au départ en option ; « Mettre cette route dans mon jeu » (`hkWp()`, points de passage ESI), Copier.
   Par ligne : ⚑ destination, + point de passage, ⧉ copier, D = Dotlan. Alertes (`hkAlertTick()`, horloge du Worker toutes les 15 s, aussi page cachée) : fenêtre ouverte depuis moins de 15 min qui passe les filtres (ou épinglée seulement),
   toast + bip (`beep(true)`, sans le réglage 🔔 des menaces) + notification du bureau si cochée ; une fois par fenêtre (`roam.hkAl`).
-  Butin : `hkEst()` = estimation basse × (1 + fenêtres d'affilée sans pillage), plafonnée à la moitié de la soute pleine (« ≈ » quand l'historique entre en compte).
-  **Historique des pillages** : serveur `anoikis-live`, GET `/skyhooks` (`hkHistLoad()`, toutes les 10 min, seulement fenêtre ouverte) : `{since, status, hooks:{planète:[fenêtres suivies, pillages, dernier pillage, série sans pillage, série exacte]}, log}`.
-  **Code serveur sur la branche `skyhook-raids` d'`anoikis-live` (commit a4a47e3), pas encore fusionnée dans `main` (donc pas en ligne) : la fusionner seulement avec l'accord du propriétaire.**
+  **Historique des pillages** : serveur `anoikis-live`, GET `/skyhooks` (`hkHistLoad()`, toutes les 10 min quand les Skyhooks sont actifs ou que le tracker est ouvert) : `{since, status, hooks:{planète:[fenêtres suivies, pillages, dernier pillage, série sans pillage, série exacte]}, log}`.
+  Code serveur `anoikis-live` : `skyhook-raids` (`a4a47e3`) intégrée à `main` le 13/12/2026 avec l’accord du propriétaire.
+  Correctif `ec72e2e` : le Durable Object réserve le WebSocket à `/ws` avec l’en-tête `Upgrade: websocket` ; une erreur de stockage de l’historique renvoie un HTTP 503 sans cache.
   Côté serveur : à chaque cron (10 min) `hkScan()` relit `/skyhooks/raidable` (table `hk_win`, 60 jours) ; un skyhook vu au relevé précédent, sorti de la liste alors que sa fenêtre est ouverte et finit dans plus de 5 min = pillé. Onglet « Raid log » (`hkLogRender()`, 100 derniers).
   Textes dans `v3/i18n.js` (bloc « Anoikis Roamer: skyhook tracker »).
 - **D-scans des scouts** (12/12/2026, serveur `anoikis-live` op `roamDscan`) : clic droit › « Paste a D-scan » (`#cmDs`, `postDscan()`), permis aux scouts (🔭) et au FC dans une fleet partagée (`canDscan()`), sinon personnel (`roam.dscans`).
@@ -500,5 +504,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 - 13/12/2026 : Roamer : arcs et entrées Thera en bleu / Turnur en vert, bouton 👁 par hub, bouton « Dissoudre la fleet » du FC (3.0.64) sur `test` et `main` ; serveur `anoikis-live` 33d5300 (`roamDissolve`) poussé sur `main` avec l'accord du propriétaire, déploiement non vérifié.
 - 13/12/2026 : zoom à la molette (et au pincement) vers le pointeur : Roamer (`zoomAt()`, décalage `cam.px/py`), galaxie 3D de la v3 (`zoomAround()` fait glisser le pivot dans le plan face à la caméra), carte de chaîne 3D (`vcam.px/py`) ; la 2D le faisait déjà (3.0.65).
+
+- 13/12/2026 : sur `test` et `main`, le butin Skyhook utilise le dernier pillage détecté ou 72 h de production et le carnet d’achat ESI de Jita.
+
+## Reprise du développement (13/12/2026)
+
+- Site statique en HTML et JavaScript sans build. Développer sur `test`, vérifier sur `test.anoikistraveler.com`, et garder Corp Finder sur cette branche. Le site officiel est publié par `main`.
+- Worker privé partagé `anoikis-live` : le Raid log Skyhooks est en ligne. Le relevé du 13/12 à 20 h (Paris) a lu 218 fenêtres et le journal a affiché le pillage détecté à U-W436 IV. Tout nouveau push sur le `main` du Worker exige l’accord explicite du propriétaire.
+- Côté Roamer, `test` et `main` contiennent l’estimation du butin depuis le dernier pillage détecté, le repli à 72 h, la vente estimée via le carnet d’achat de Jita et les commandes de repli des fenêtres ancrées et du bandeau. Pour les vérifications, ouvrir `/roamer/?sample` puis Skyhooks → Suivi, et tester les flèches d’ancrage et du bandeau.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
