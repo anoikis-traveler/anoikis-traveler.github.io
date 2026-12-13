@@ -440,9 +440,11 @@ const lootTxt = L => !L ? '' : L.px ? `${iskTxt(L.isk[0])} ISK` : `${m3Txt(L.lo)
 
 /* ---------- Entrées de Thera et Turnur (EVE-Scout, public, 12/12/2026) ----------
    api.eve-scout.com/v2/public/signatures, relu toutes les 5 min : chaque trou de ver de Thera (31000005) ou de Turnur (30002086) et son système de sortie.
-   Sur la carte : point qui pulse, jaune = Thera, bleu = Turnur (pastille TH / TU à côté du système, petit point sur le fond de New Eden).
+   Sur la carte : point qui pulse et arcs, bleu = Thera, vert = Turnur (13/12/2026, choix du propriétaire) (pastille TH / TU à côté du système, petit point sur le fond de New Eden).
    Fenêtre « Thera / Turnur » : l'entrée la plus proche de chacun, en sauts par les portes depuis MON perso (TT_D, sans limite), puis les autres. */
-const TT_HUBS = [{ id:31000005, key:'th', name:'Thera', tag:'TH', col:'#ffe14d' }, { id:30002086, key:'tu', name:'Turnur', tag:'TU', col:'#4d94ff' }];
+const TT_HUBS = [{ id:31000005, key:'th', name:'Thera', tag:'TH', col:'#4d94ff' }, { id:30002086, key:'tu', name:'Turnur', tag:'TU', col:'#45e38a' }];
+/* chaque hub s'affiche ou non (bouton 👁 de la fenêtre Thera / Turnur, cfg.ttOff = clés cachées) : entrées, arcs, losange et nom */
+const ttOn = h => !(cfg.ttOff || []).includes(h.key);
 const TT_SIZE = { small:'S', medium:'M', large:'L', xlarge:'XL', capital:'XL' };
 let TT = [], ttAt = 0, ttErr = '', TT_D = new Map(), ttFrom = null;
 async function loadTT(force){
@@ -458,7 +460,7 @@ async function loadTT(force){
   }catch(e){ ttErr = 'EVE-Scout did not answer, retrying in 5 min.'; }
   needList = true;
 }
-const ttLive = () => { const now = Date.now(); return cfg.tt ? TT.filter(c => !c.exp || c.exp > now) : []; };
+const ttLive = () => { const now = Date.now(); return cfg.tt ? TT.filter(c => (!c.exp || c.exp > now) && ttOn(c.hub)) : []; };
 function ttBy(){ const by = new Map(); for (const c of ttLive()) (by.get(c.i) || by.set(c.i, []).get(c.i)).push(c); return by; }
 /* sauts par les portes depuis un système, sans limite (recalculé seulement si le départ change) */
 function ttDist(from){
@@ -517,6 +519,8 @@ function sendSelf(me, v){
 const SH_ASK = 30000, SH_PUSH = 25000;   // le boss relit la fleet toutes les 10 s et le serveur l'envoie aussitôt : sans envoi depuis SH_PUSH ms, on la redemande
 let SHP = { data:null, at:0, getAt:0, noneAt:0 }, lastFleetRows = null, pubAt = 0;
 function onPush(m){
+  if (m.push === 'roamEnd'){ if (mode === 'shared' || SHP.data) fleetEnded(Number(m.t) || Date.now()); return; }
+  if (m.push === 'roam' && m.data && m.data.t && m.data.t <= ENDED_T) return;   // fleet dissolved by the FC: older data ignored
   if (m.push === 'roam' && m.data){ SHP.data = m.data; SHP.at = Date.now(); if (mode === 'shared') applyShared(m.data, true); }
   else if (m.push === 'roamSelf' && Array.isArray(m.self)){ SELF = { list:m.self, at:Date.now() }; bossState(m); if (mode === 'fleet' && lastFleetRows) applyFleet(lastFleetRows.rows, lastFleetRows.mine); }
 }
@@ -542,6 +546,34 @@ async function sharePublish(me){
   pubAt = Date.now();
   try{ const r = await lv(me, 'roamPublish', { token:me.access_token }); shareOk = true; shareMsg = ''; if (Array.isArray(r.self)) SELF = { list:r.self, at:Date.now() }; bossState(r); }
   catch(e){ shareOk = false; shareMsg = /Unknown operation/.test(e.message) ? 'The map server does not offer fleet sharing yet.' : 'Fleet not shared: ' + e.message; }
+}
+/* ---------- Dissoudre la fleet partagée (13/12/2026) ----------
+   Le FC (boss qui partage) clique « Dissolve the fleet » (#bDissolve) : op serveur roamDissolve. Le serveur envoie { push:'roamEnd' } aux pages des membres
+   et efface aussitôt tout ce qu'il gardait de cette fleet (membres, positions, vaisseaux, destinations, ordres, D-scans, scouts) ; le partage est coupé sur la page du FC.
+   Chez chaque membre (fleetEnded) : la vue de la fleet se ferme, ses données sont retirées de la page, fenêtre #endBox qui explique pourquoi.
+   Un membre qui a raté l'envoi l'apprend par roamGet (ended, 10 min). */
+let ENDED_T = 0, ENDED_AT = 0;
+function clearShared(){
+  SRV_MARKS = []; SRV_DS = []; SCOUTS = new Set(); SDEST = null; SDESTS = new Map(); DEST = null; SELF = { list:[], at:0 }; needList = true;
+}
+const canDissolve = () => mode === 'fleet' && cfg.share && shareOk;
+async function dissolveFleet(){
+  if (!canDissolve()) return;
+  if (!confirm(L('Dissolve the shared fleet? The fleet view closes on every member\'s page and the server erases everything it kept about this fleet (positions, ships, destinations, orders, D-scans). Sharing is turned off on this page: tick the box again to share a new fleet.'))) return;
+  const me = await fresh(tokOf(cfg.who)); if (!me) return;
+  let n = null;
+  try{ const r = await lv(me, 'roamDissolve'); n = r.n; }
+  catch(e){ if (!/Unknown operation/.test(e.message)){ toast(L('Fleet not dissolved:') + ' ' + e.message, true); return; } await lv(me, 'roamStop').catch(() => {}); }   // serveur plus ancien : simple arrêt du partage
+  cfg.share = false; saveCfg(); $('#cShare').checked = false; shareOk = false; shareMsg = ''; clearShared();
+  toast('⛔ ' + L('Fleet dissolved: the members\' fleet view is closed and the server erased the fleet\'s data.') + (n ? ' (' + n + ')' : ''));
+  render();
+}
+function fleetEnded(t){
+  if (t <= ENDED_T) return; ENDED_T = t; ENDED_AT = Date.now();
+  M.clear(); SHP = { data:null, at:0, getAt:0, noneAt:Date.now() }; shOkAt = 0; leftAt = 0; bossId = null; DIAG.shared = null; mode = 'none'; clearShared();
+  $('#endBox').hidden = false; beep();
+  if (cfg.thrNotif && document.hidden && 'Notification' in window && Notification.permission === 'granted'){ try{ new Notification('Anoikis Roamer', { body:L('Fleet dissolved by the FC'), tag:'roamEnd' }); }catch(e){} }
+  render();
 }
 /* ---------- Scouts (12/12/2026) ----------
    Le FC (boss qui partage la fleet) désigne ses scouts dans la liste de la fleet (bouton 🔭, op serveur roamScouts) ; tout le monde voit qui ils sont.
@@ -929,7 +961,7 @@ function destUI(){
 }
 let shOkAt = 0; const SH_GRACE = 20000;
 async function shareRead(me){
-  try{ const r = await lv(me, 'roamGet'); return r.data || null; }catch(e){ return undefined; }   // undefined = serveur injoignable (≠ pas de fleet)
+  try{ const r = await lv(me, 'roamGet'); if (r.ended && !r.data && mode === 'shared') fleetEnded(Number(r.ended)); return r.data || null; }catch(e){ return undefined; }   // undefined = serveur injoignable (≠ pas de fleet)
 }
 
 /* ---------- La fleet ---------- */
@@ -1060,7 +1092,7 @@ async function pollEve(){
   const sh = pushOk ? SHP.data : solo ? null : await Promise.race([shareRead(me), new Promise(r => setTimeout(() => r(undefined), 3000))]);   // serveur lent : on n'attend pas plus de 3 s pour afficher mes persos
   if (!pushOk && !solo && sh !== undefined){ SHP.getAt = Date.now(); if (sh) SHP.data = sh; }
   if (!pushOk && !solo) SHP.noneAt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId) ? 0 : Date.now();
-  const inIt = sh && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);
+  const inIt = sh && !(sh.t && sh.t <= ENDED_T) && Array.isArray(sh.members) && sh.members.some(x => x.id === me.charId);   // pas la fleet que le FC vient de dissoudre
   if (mode === 'shared' && !inIt){
     // un raté (serveur injoignable, relecture du boss en retard) ne ferme pas la vue : elle reste 20 s sur la dernière position connue
     if (Date.now() - shOkAt < SH_GRACE) return 1500;
@@ -1154,7 +1186,9 @@ function status(){
   else if (mode === 'chars') h = '<span class="ok">● Live</span> <span>Your characters logged in on this site</span>';
   else h = chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
   const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:noApp().includes(FLEET_SCOPE) ? 'The site\'s EVE application does not offer the fleet permission yet: only your own characters are shown.' : 'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
-  if (mode === 'chars' && leftAt && Date.now() - leftAt < 120000) h += '<br><span class="warn">You are no longer in the shared fleet (or its boss closed the page): the fleet view is closed.</span>';
+  $('#bDissolve').hidden = !canDissolve();
+  if ((mode === 'chars' || mode === 'none') && ENDED_AT && Date.now() - ENDED_AT < 600000) h += '<br><span class="warn">The FC dissolved the shared fleet: the fleet view is closed and the server erased the fleet\'s data.</span>';
+  else if (mode === 'chars' && leftAt && Date.now() - leftAt < 120000) h += '<br><span class="warn">You are no longer in the shared fleet (or its boss closed the page): the fleet view is closed.</span>';
   else if (mode === 'chars' && W[why]) h += `<br><span class="warn">${W[why]}</span>`;
   else if (mode === 'none' && why) h += `<br><span class="warn">${why}</span>`;
   $('#st').innerHTML = h;
@@ -1244,8 +1278,10 @@ function ttList(){
   box.innerHTML = (ttErr ? `<p class="warn">${ttErr}</p>` : '') + (!TT.length && !ttErr ? '<p class="dim">Reading EVE-Scout…</p>' : '') + (!TT.length ? '' : TT_HUBS.map(h => {
     const es = live.filter(c => c.hub === h).sort((a, b) => (jd(a) ?? 1e9) - (jd(b) ?? 1e9)), best = es[0], d = best ? jd(best) : null, open = TT_OPEN.has(h.key);
     const gate = h.key === 'tu' ? TT_D.get(IDX.get(h.id)) : null;
+    const eye = `<button type="button" class="tv" data-tv="${h.key}" aria-pressed="${ttOn(h)}" title="${ttOn(h) ? 'Hide this chain on the map' : 'Show this chain on the map'}">${ttOn(h) ? '👁' : '⊘'}</button>`;
+    if (!ttOn(h)) return `<div class="tb ${h.key} off" style="--tc:${h.col}"><div class="tt"><i></i><b data-noi18n>${h.name}</b><span class="grow"></span><span class="dim">Hidden</span>${eye}</div></div>`;
     return `<div class="tb ${h.key}" style="--tc:${h.col}"><div class="tt"><i></i><b data-noi18n>${h.name}</b><span class="grow"></span>` +
-      (d != null ? `<span class="tn">${d}</span> <span class="tu">${d === 1 ? 'jump' : 'jumps'}</span>` : '<span class="tn">—</span>') + '</div>' +
+      (d != null ? `<span class="tn">${d}</span> <span class="tu">${d === 1 ? 'jump' : 'jumps'}</span>` : '<span class="tn">—</span>') + eye + '</div>' +
       (best ? `<div class="tl">Nearest entrance</div>` + row(best, true) : '<p class="dim">No entrance right now.</p>') +
       (gate != null ? `<div class="tg2"><span>Turnur itself, by gates:</span> <b>${gate} j</b></div>` : '') +
       (es.length > 1 ? `<button type="button" class="tmore" data-tt="${h.key}">${open ? '▾' : '▸'} <span data-noi18n>${es.length - 1}</span> <span>${es.length === 2 ? 'other entrance' : 'other entrances'}</span></button>` +
@@ -1369,12 +1405,13 @@ function projAt(x, y, h){
   const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), f = D / Math.max(D * 0.25, D - d * s);
   return { x:W / 2 + cam.px + x1 * s * f, y:H / 2 + cam.py + (z1 * sp - up * cp) * s * f, f };
 }
-const exitCol = i => regName(i) === 'Pochven' || secRound(SEC[i]) <= 0 ? '#e05a4f' : secRound(SEC[i]) < 0.5 ? '#e0a43a' : '#4fc36b';
 function drawHubs(now){
   if (!cfg.tt) return;
   const blink = 0.15 + 0.85 * (0.5 + 0.5 * Math.cos(now / 1000 * 2 * Math.PI)), live = ttLive();
-  const hubs = [[THERA_ID, projAt(THERA_AT[0], THERA_AT[1], THERA_AT[2]), 'THERA']];
-  const tu = IDX.get(TURNUR_ID); if (tu != null) hubs.push([TURNUR_ID, proj(tu), 'TURNUR']);
+  const hubs = [], on = id => ttOn(TT_HUBS.find(h => h.id === id));
+  if (on(THERA_ID)) hubs.push([THERA_ID, projAt(THERA_AT[0], THERA_AT[1], THERA_AT[2]), 'THERA']);
+  const tu = IDX.get(TURNUR_ID); if (tu != null && on(TURNUR_ID)) hubs.push([TURNUR_ID, proj(tu), 'TURNUR']);
+  if (!hubs.length) return;
   ctx.save(); ctx.lineCap = 'round';
   for (const [id, a] of hubs){
     const drawn = new Set();
@@ -1382,7 +1419,7 @@ function drawHubs(now){
       const b = P.has(c.i) ? P.get(c.i) : proj(c.i), dx = b.x - a.x, rise = Math.max(25, Math.min(115, Math.hypot(dx, b.y - a.y) * 0.24)), crest = Math.min(a.y, b.y) - rise;
       ctx.globalAlpha = c.exp && c.exp - Date.now() < 4 * 3600e3 ? blink : 1;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x + dx * 0.18, crest, b.x - dx * 0.22, crest, b.x, b.y);
-      ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke(); ctx.strokeStyle = exitCol(c.i); ctx.lineWidth = 2.2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = 4.5; ctx.stroke(); ctx.strokeStyle = c.hub.col; ctx.lineWidth = 2.2; ctx.stroke();   // arcs : bleu = Thera, vert = Turnur (choix du propriétaire)
       ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, 7); ctx.stroke(); }
   }
   ctx.globalAlpha = 1;
@@ -1392,7 +1429,7 @@ function drawHubs(now){
     const r = 6; ctx.beginPath(); ctx.moveTo(a.x, a.y - r); ctx.lineTo(a.x + r, a.y); ctx.lineTo(a.x, a.y + r); ctx.lineTo(a.x - r, a.y); ctx.closePath();
     ctx.fillStyle = HUB_COL; ctx.fill(); ctx.strokeStyle = 'rgba(2,4,8,.95)'; ctx.lineWidth = 2; ctx.stroke();
     // Turnur trop près de Thera : son nom passe à gauche
-    const t0 = hubs[0][1], left = name === 'TURNUR' && Math.abs(a.y - t0.y) < 18 && Math.abs(a.x - t0.x) < 110, tx = left ? a.x - 10 : a.x + 10;
+    const t0 = projAt(THERA_AT[0], THERA_AT[1], THERA_AT[2]), left = name === 'TURNUR' && on(THERA_ID) && Math.abs(a.y - t0.y) < 18 && Math.abs(a.x - t0.x) < 110, tx = left ? a.x - 10 : a.x + 10;
     ctx.textAlign = left ? 'right' : 'left'; ctx.lineWidth = 3; ctx.strokeText(name, tx, a.y + 4); ctx.fillStyle = HUB_COL; ctx.fillText(name, tx, a.y + 4); }
   ctx.restore();
 }
@@ -1508,7 +1545,7 @@ function frame(now){
       }
       ctx.globalAlpha = 1;
     } }
-  // entrées de Thera (jaune) et Turnur (bleu) : point qui pulse sur le système + pastille TH / TU en bas à gauche ; hors zone : point qui pulse sur le fond
+  // entrées de Thera (bleu) et Turnur (vert) : point qui pulse sur le système + pastille TH / TU en bas à gauche ; hors zone : point qui pulse sur le fond
   { const beat = 0.5 + 0.5 * Math.sin(now / 300);
     for (const [i, cs] of ttBy()){
       const hubs = TT_HUBS.filter(h => cs.some(c => c.hub === h)); let x, y, r, inZ = P.has(i);
@@ -1820,8 +1857,10 @@ function wire(){
   $('#marks').onclick = e => { const d = e.target.closest('[data-del]'); if (d){ e.stopPropagation(); putMark(IDX.get(Number(d.dataset.del)), null); return; } const b = e.target.closest('.mk'); if (b) focusSys(Number(b.dataset.sys)); };
   $('#marks').addEventListener('mouseover', e => { const a = e.target.closest('.mk'); hover = a ? Number(a.dataset.sys) : null; });
   $('#marks').addEventListener('mouseleave', () => { hover = null; });
+  $('#bDissolve').onclick = dissolveFleet; $('#endOk').onclick = () => { $('#endBox').hidden = true; };
   { const ct = $('#cTT'); ct.checked = !!cfg.tt; ct.onchange = () => { cfg.tt = ct.checked; saveCfg(); if (cfg.tt) loadTT(); needList = true; }; }
   $('#tt').onclick = e => {
+    const v = e.target.closest('.tv'); if (v){ const k = v.dataset.tv, off = new Set(cfg.ttOff || []); off.has(k) ? off.delete(k) : off.add(k); cfg.ttOff = [...off]; saveCfg(); needList = true; return; }
     const m = e.target.closest('.tmore'); if (m){ const k = m.dataset.tt; TT_OPEN.has(k) ? TT_OPEN.delete(k) : TT_OPEN.add(k); store.set('roam.ttOpen', [...TT_OPEN]); needList = true; return; }
     const b = e.target.closest('.te'); if (b) focusSys(Number(b.dataset.sys)); };
   $('#tt').addEventListener('mouseover', e => { const a = e.target.closest('.te'); hover = a ? Number(a.dataset.sys) : null; });

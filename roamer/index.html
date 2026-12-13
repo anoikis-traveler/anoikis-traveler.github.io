@@ -211,7 +211,9 @@ html.embed #adBox{display:none}
 #cMenu .md{display:flex;flex-direction:column;gap:4px;padding:3px 10px} #cMenu .md textarea{width:100%;min-width:230px;font:11px var(--mono);resize:vertical} #cMenu .md button{width:auto;align-self:flex-end;padding:3px 10px;border-radius:4px}
 #legend .dsl{color:#3cdcc8;margin-right:5px} #tip .dst{margin-top:4px;color:#bff7ef}
 #ttW{right:10px;width:280px}
-#ttW #ttCnt{color:#ffe14d}
+#ttW #ttCnt{color:#4d94ff}
+#ttW .tv{background:none;border:1px solid rgba(255,255,255,.18);border-radius:4px;padding:0 5px;margin-left:4px;font-size:12px;line-height:18px;cursor:pointer;color:var(--text);align-self:center}
+#ttW .tv[aria-pressed="false"]{color:var(--dim)} #ttW .tb.off{opacity:.55} #ttW .tb.off .tt i{animation:none;box-shadow:none}
 #ttW .kr label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--text);margin:0}
 #ttW #tt{max-height:40vh;overflow:auto;margin:0 -7px;user-select:text}
 #ttW #tt:empty{display:none} #ttW #tt>p{margin:2px 7px 0;font-size:12px}
@@ -227,7 +229,7 @@ html.embed #adBox{display:none}
 #ttW .tmore{background:none;border:0;padding:2px 7px;font:11px var(--mono);color:var(--dim);cursor:pointer} #ttW .tmore:hover{color:var(--text)}
 #ttW .note{font-size:11px;margin:0} #ttW .note summary{cursor:pointer} #ttW .note p{margin:3px 0 0}
 @keyframes ttPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.75)}}
-#legend .tth{background:#ffe14d;box-shadow:0 0 0 3px rgba(255,225,77,.35);animation:ttPulse 1.6s ease-in-out infinite} #legend .ttu{background:#4d94ff;box-shadow:0 0 0 3px rgba(77,148,255,.45);animation:ttPulse 1.6s ease-in-out infinite}
+#legend .tth{background:#4d94ff;box-shadow:0 0 0 3px rgba(77,148,255,.45);animation:ttPulse 1.6s ease-in-out infinite} #legend .ttu{background:#45e38a;box-shadow:0 0 0 3px rgba(69,227,138,.4);animation:ttPulse 1.6s ease-in-out infinite}
 #tip .ttt{font:11px var(--mono);margin-top:2px}
 #thrW #tCnt{color:#ff6b6b}
 #thrW .kr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -272,6 +274,10 @@ html.embed #adBox{display:none}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16213a;border:1px solid var(--line);border-radius:6px;padding:8px 14px;z-index:30}
 #toast.bad{border-color:#6b2a2a;color:#ffb3b3}
 #toast[hidden]{display:none}
+#bDissolve{margin-top:8px;width:100%;background:#3a1418;border:1px solid #8a2d35;color:#ffc2c7;border-radius:5px;padding:5px 8px;cursor:pointer} #bDissolve:hover{background:#4d1a20} #bDissolve[hidden]{display:none}
+#endBox{position:fixed;inset:0;z-index:90;background:rgba(3,6,12,.7);display:flex;align-items:center;justify-content:center;padding:16px} #endBox[hidden]{display:none}
+#endBox .eb{max-width:460px;background:#111a2c;border:1px solid #8a2d35;border-radius:8px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#endBox h2{margin:0 0 10px;font-size:17px;color:#ffc2c7} #endBox p{margin:0 0 9px;font-size:13px;line-height:1.45} #endBox button{float:right;padding:5px 18px}
 @media (max-width:860px){ .card.grow{min-height:0} #fleetW #list{max-height:30vh} }
 </style>
 </head>
@@ -305,6 +311,7 @@ html.embed #adBox{display:none}
         <div class="row"><button id="btnLogin" class="primary" type="button">Log in with EVE</button><a href="?sample" style="align-self:center;font-size:13px">See a sample fleet</a></div>
         <p id="perm" class="warn" style="font-size:13px" hidden>This character has not given the fleet permission yet.</p>
         <label class="shr"><input type="checkbox" id="cShare"> Fleet boss: let the fleet members follow the fleet on this page</label>
+        <button id="bDissolve" type="button" hidden title="Close the fleet view for every member and erase the fleet's data on the server">⛔ Dissolve the fleet</button>
       </div>
       <div id="st" class="st"></div>
       <div id="tick"></div>
@@ -416,10 +423,17 @@ html.embed #adBox{display:none}
   </main>
 </div>
 <div id="toast" hidden></div>
-<script src="/v3/i18n.js?v=77"></script>
+<div id="endBox" hidden role="alertdialog" aria-labelledby="endH"><div class="eb">
+  <h2 id="endH">⛔ Fleet dissolved by the FC</h2>
+  <p>Your fleet commander has dissolved the shared fleet. The fleet view is now closed on the page of every member.</p>
+  <p>For the security of your data, the site's server erased at once everything it held about this fleet: members, positions, ships, destinations, FC orders and D-scans. Nothing about you stays shared with anyone.</p>
+  <p>Your EVE login stays in this browser: the server only checks it and never keeps it. You can keep using this page with your own characters.</p>
+  <button id="endOk" type="button" class="primary">OK</button>
+</div></div>
+<script src="/v3/i18n.js?v=78"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=3"></script>
-<script src="roam.js?v=62"></script>
+<script src="roam.js?v=63"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=3" data-app="roamer"></script>
 </body>
