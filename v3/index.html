@@ -1128,6 +1128,54 @@ header.hud{flex-wrap:wrap}
 #marketPage a{float:right}
 body.market-page :is(header.hud,#stage){display:none!important}
 @media(max-width:900px){#marketPage .mm-form{position:static}}
+/* Graphite — interface only. System and connection colours belong to Legend. */
+:root{
+ --bg:#090d12;--panel:#12181ff7;--panel-solid:#13191f;--panel-2:#0e141b;
+ --line:#29323d;--line-hi:#354251;--text:#e0e6ed;--dim:#99a7b6;
+ --accent:#95c7eb;--accent-2:#bce1ff;--hud:#95c7eb;--hud-dim:#405c70;
+ --glow-a:none;--glow-h:none;--display:var(--body);--brand:var(--body);--cut:0px
+}
+body::before,body::after,header.hud::after,.hud-scan,.hud-c,.modal .mbox::before,.widget::before,.widget::after,.hm-btn .hl::before{display:none}
+header.hud{background:#10151b;border-color:#26303b;box-shadow:none}
+header.hud .brand{background:none;clip-path:none;gap:7px}
+.brand svg{filter:none;width:27px;height:27px}
+header.hud h1{font:600 17px/1.2 var(--body);letter-spacing:-.03em;text-transform:none}
+header.hud .ver{font:11px var(--mono);letter-spacing:0;border:0;border-radius:4px;padding:2px 5px;background:#203648;color:#bce1ff}
+header.hud .hm-btn .hl,.tool-group h2{color:var(--dim);font:600 11px var(--body);letter-spacing:.04em}
+header.hud .hm-sum,header.hud .roamer-link{font:500 12px var(--body);letter-spacing:0;text-transform:none}
+header.hud .hm-btn{border-radius:0;background:transparent}
+header.hud .hm-btn[aria-expanded=true]{background:#203648;box-shadow:inset 0 -2px var(--accent)}
+#hm-pages a{border-radius:5px}
+button{clip-path:none;border-radius:6px;letter-spacing:0;text-transform:none;font-weight:500;background:#192129;border-color:var(--line)}
+button:hover{background:#243444;border-color:#58758b;box-shadow:none}
+button.primary,header.hud button.primary{background:#a0c9e8;color:#0d1a26;border-color:transparent;font-weight:600}
+button.primary:hover{background:#c3e3fa}
+input:not([type=color],[type=range],[type=checkbox],[type=radio]),select,textarea{background:#0b1117;border-color:#303c48;border-radius:5px;color:#d8e1ea}
+input,select{accent-color:var(--accent)}
+:focus-visible{outline:2px solid #93c6ec;outline-offset:1px}
+#stage #mapwrap,#mapwrap .gx-cv{background:radial-gradient(ellipse at 48% 42%,#121d28,#090d12 75%)}
+#stage :is(#dockLeft,#dockRight){background:#10151b;border-color:#29323d}
+#toolsToggle,#infoToggle{min-height:34px;background:#171f27;color:#bce1ff;border:0;border-bottom:1px solid var(--line);border-radius:0;font:600 12px var(--body)}
+#toolMenu,#infoMenu{padding:7px}
+#toolMenu button,#infoMenu button{border:1px solid transparent;background:transparent;color:#c6d1dc;font-size:12px;padding:6px;border-radius:6px}
+#toolMenu button:hover,#infoMenu button:hover{background:#19232e;color:white}
+#toolMenu button[aria-expanded=true],#infoMenu button[aria-expanded=true],#mapwrap .gx-3d[aria-pressed=true],header.hud #btnGalaxy[aria-pressed=true]{color:#bce1ff;background:#203648;border-color:#36566d;box-shadow:none}
+#infoMenu button{text-align:left}
+#widgetWindows>.window-open,.fsw,.hm-pop,.modal .mbox,.gx-card,.gx-tip,.gx-legend,.hudctl,.gx-top,.gx-route,.hint{
+ background:var(--panel);border:1px solid #2a343e;box-shadow:0 6px 24px #0003;border-radius:9px;clip-path:none
+}
+.widget .w-head{background:#171f27;border-color:#27313b;padding:7px 10px}
+#widgetWindows .w-head h2,.widget .w-head h2,.gx-ch b,.modal h2{font:600 14px var(--body);letter-spacing:.01em;text-transform:none;color:var(--text)}
+.modal h2,.gx-ch b{font-size:18px}
+.modal h3{letter-spacing:.05em}
+.widget .w-head button{background:transparent;color:#a6bacc;border:0}
+.widget .w-head button:hover{background:#273746;color:white}
+.gx-sec[hidden],.gx-lbl[hidden]{display:none}
+.gx-sec{gap:4px;align-items:center}
+.gx-sec i{width:9px;height:9px;border-radius:50%}
+.gx-sec b{font:500 11px var(--mono);margin-right:5px}
+*{scrollbar-color:#374652 transparent;scrollbar-width:thin}
+@media(max-width:700px){#toolMenu,#infoMenu{padding:4px}#toolMenu button,#infoMenu button{font-size:11px;padding:5px 3px}}
 </style>
 <header class="hud">
   <div class="brand">
@@ -1658,18 +1706,18 @@ body.market-page :is(header.hud,#stage){display:none!important}
   </div>
 </div>
 
-<script src="map-util.js?v=56"></script>
+<script src="map-util.js?v=57"></script>
 <script src="map-sync.js?v=3"></script>
-<script src="map-systems.js?v=2"></script>
+<script src="map-systems.js?v=3"></script>
 <script src="map-auth.js?v=2"></script>
 <script src="map-assets.js?v=1"></script>
 <script src="map-request.js?v=3"></script>
 <script src="map-dest.js?v=3"></script>
 <script src="map-tracking.js?v=7"></script>
 <script src="map-demo.js?v=1"></script>
-<script src="map-render.js?v=6"></script>
+<script src="map-render.js?v=7"></script>
 <script src="map-postits.js?v=1"></script>
-<script src="map-panels.js?v=2"></script>
+<script src="map-panels.js?v=3"></script>
 <script src="map-sigs.js?v=3"></script>
 <script src="map-access.js?v=2"></script>
 <script src="map-main.js?v=7"></script>
@@ -2054,7 +2102,41 @@ body.market-page :is(header.hud,#stage){display:none!important}
 </script>
 <script src="galaxy-data.js?v=2"></script>
 <script src="/jump-range.js?v=4"></script>
-<script src="galaxy.js?v=62"></script>
+<script>
+/* ===== Couleurs de la carte : réglage par utilisateur (dans ce navigateur) ===== */
+(function(){
+  const KEY = 'anoikis.colors.v1', root = document.documentElement;
+  const LINKS = [['lk-fresh','Stable wormhole',''],['lk-reduced','Mass reduced','dashed'],['lk-critical','Mass critical','dotted'],['eol','End of life (EOL)',''],['lk-gate','Stargate','dotted'],['lk-hs','High-sec exit, HS ↔ HS',''],['lk-ls','Low-sec exit, LS ↔ HS/LS',''],['lk-ns','Null-sec exit, 0.0 ↔ any k-space','']];
+  const SYS = [['hs','High-sec'],['ls','Low-sec'],['ns','Null-sec'],['c1','C1'],['c2','C2'],['c3','C3'],['c4','C4'],['c5','C5'],['c6','C6'],['thera','Thera'],['c13','C13 (shattered)'],['drift','Drifter'],['poch','Pochven']];
+  let user = {}; try{ user = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}
+  const def = {}; [...LINKS, ...SYS].forEach(([k]) => def[k] = getComputedStyle(root).getPropertyValue('--' + k).trim());
+  const cur = k => user[k] || def[k];
+  function apply(){
+    [...LINKS, ...SYS].forEach(([k]) => user[k] ? root.style.setProperty('--' + k, user[k]) : root.style.removeProperty('--' + k));
+    window.dispatchEvent(new Event('anoikis:colors'));
+    const lg = document.getElementById('lgCls');
+    if (lg) lg.innerHTML = SYS.map(([k, n]) => `<span><b style="background:var(--${k})"></b>${n.replace(' (shattered)', '')}</span>`).join('');
+  }
+  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(user)); }catch(e){} apply(); draw(); };
+  const row = ([k, n, dash]) => `<div class="colrow"><input type="color" value="${cur(k)}" data-k="${k}" aria-label="${n}"><span>${n}${dash !== undefined ? `<i class="sw" style="border-top-color:${cur(k)};border-top-style:${dash || 'solid'}"></i>` : ''}</span><button type="button" data-r="${k}" title="Back to the default colour"${user[k] ? '' : ' hidden'}>↺</button></div>`;
+  function draw(){
+    document.getElementById('colLinks').innerHTML = LINKS.map(row).join('');
+    document.getElementById('colSys').innerHTML = SYS.map(([k, n]) => row([k, n])).join('');
+    document.querySelectorAll('#colors [data-k]').forEach(i => {
+      i.oninput = () => { user[i.dataset.k] = i.value; root.style.setProperty('--' + i.dataset.k, i.value); window.dispatchEvent(new Event('anoikis:colors')); const sw = i.parentElement.querySelector('.sw'); if (sw) sw.style.borderTopColor = i.value; };
+      i.onchange = save; });
+    document.querySelectorAll('#colors [data-r]').forEach(b => b.onclick = () => { delete user[b.dataset.r]; save(); });
+  }
+  const m = document.getElementById('colors');
+  document.getElementById('btnColors').addEventListener('click', e => { e.stopPropagation(); draw(); m.classList.add('open'); });
+  document.getElementById('colClose').onclick = () => m.classList.remove('open');
+  document.getElementById('colReset').onclick = () => { user = {}; save(); };
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') m.classList.remove('open'); });
+  apply();
+})();
+</script>
+<script src="galaxy.js?v=63"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
@@ -2102,42 +2184,7 @@ body.market-page :is(header.hud,#stage){display:none!important}
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 })();
 </script>
-<script>
-/* ===== Couleurs de la carte : réglage par utilisateur (dans ce navigateur) ===== */
-(function(){
-  const KEY = 'anoikis.colors.v1', root = document.documentElement;
-  const LINKS = [['lk-fresh','Stable wormhole',''],['lk-reduced','Mass reduced','dashed'],['lk-critical','Mass critical','dotted'],['eol','End of life (EOL)',''],['lk-gate','Stargate','dotted'],['lk-hs','High-sec exit, HS ↔ HS',''],['lk-ls','Low-sec exit, LS ↔ HS/LS',''],['lk-ns','Null-sec exit, 0.0 ↔ any k-space','']];
-  const SYS = [['hs','High-sec'],['ls','Low-sec'],['ns','Null-sec'],['c1','C1'],['c2','C2'],['c3','C3'],['c4','C4'],['c5','C5'],['c6','C6'],['thera','Thera'],['c13','C13 (shattered)'],['drift','Drifter'],['poch','Pochven']];
-  const GX = { hs:'HS', ls:'LS', ns:'NS', c1:'C1', c2:'C2', c3:'C3', c4:'C4', c5:'C5', c6:'C6', thera:'THERA', c13:'C13', drift:'DRIFT', poch:'POCH' };
-  let user = {}; try{ user = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){}
-  const def = {}; [...LINKS, ...SYS].forEach(([k]) => def[k] = getComputedStyle(root).getPropertyValue('--' + k).trim());
-  const cur = k => user[k] || def[k];
-  function apply(){
-    [...LINKS, ...SYS].forEach(([k]) => user[k] ? root.style.setProperty('--' + k, user[k]) : root.style.removeProperty('--' + k));
-    const gx = {}; for (const k in GX) if (user[k]) gx[GX[k]] = user[k];
-    window.dispatchEvent(new CustomEvent('anoikis:colors', { detail:gx }));
-    const lg = document.getElementById('lgCls');
-    if (lg) lg.innerHTML = SYS.map(([k, n]) => `<span><b style="background:var(--${k})"></b>${n.replace(' (shattered)', '')}</span>`).join('');
-  }
-  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(user)); }catch(e){} apply(); draw(); };
-  const row = ([k, n, dash]) => `<div class="colrow"><input type="color" value="${cur(k)}" data-k="${k}" aria-label="${n}"><span>${n}${dash !== undefined ? `<i class="sw" style="border-top-color:${cur(k)};border-top-style:${dash || 'solid'}"></i>` : ''}</span><button type="button" data-r="${k}" title="Back to the default colour"${user[k] ? '' : ' hidden'}>↺</button></div>`;
-  function draw(){
-    document.getElementById('colLinks').innerHTML = LINKS.map(row).join('');
-    document.getElementById('colSys').innerHTML = SYS.map(([k, n]) => row([k, n])).join('');
-    document.querySelectorAll('#colors [data-k]').forEach(i => {
-      i.oninput = () => { user[i.dataset.k] = i.value; root.style.setProperty('--' + i.dataset.k, i.value); const sw = i.parentElement.querySelector('.sw'); if (sw) sw.style.borderTopColor = i.value; };
-      i.onchange = save; });
-    document.querySelectorAll('#colors [data-r]').forEach(b => b.onclick = () => { delete user[b.dataset.r]; save(); });
-  }
-  const m = document.getElementById('colors');
-  document.getElementById('btnColors').addEventListener('click', e => { e.stopPropagation(); draw(); m.classList.add('open'); });
-  document.getElementById('colClose').onclick = () => m.classList.remove('open');
-  document.getElementById('colReset').onclick = () => { user = {}; save(); };
-  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') m.classList.remove('open'); });
-  apply();
-})();
-</script>
+
 <script src="../ads.js?v=6"></script>
 <script src="/visit.js?v=3" defer></script>
 <script>

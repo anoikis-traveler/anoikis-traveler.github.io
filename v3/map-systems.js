@@ -17,11 +17,13 @@ const CLASS = {
   THERA:{label:'Thera',color:'var(--thera)'}, C13:{label:'C13',color:'var(--c13)'}, DRIFT:{label:'Drifter',color:'var(--drift)'},
   POCH:{label:'Pochven',color:'var(--poch)'}, '?':{label:'?',color:'var(--dim)'}
 };
+// The displayed security status determines the class, including low-sec below 0.05.
+const displaySecurity = s => s > 0 && s < 0.05 ? 0.1 : Math.round((s ?? 0) * 10) / 10;
 function classify(region, sec){
   const m = /^([A-K])-R\d/.exec(region || '');
   if (m) return ({A:'C1',B:'C2',C:'C3',D:'C4',E:'C5',F:'C6',G:'THERA',H:'C13',K:'DRIFT'})[m[1]] || '?';
   if (region === 'Pochven') return 'POCH';
-  const s = Math.round((sec ?? 0) * 10) / 10;
+  const s = displaySecurity(sec);
   if (s >= 0.5) return 'HS';
   if (s > 0) return 'LS';
   return 'NS';

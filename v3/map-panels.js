@@ -22,7 +22,7 @@ function renderNodePanel(box){
     ${(n.sigs || []).length ? (() => { const ss = n.sigs, w = ss.filter(s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type)).length; return `<div class="sg-badge">📡 ${ss.length} signature${ss.length > 1 ? 's' : ''} recorded${w ? ` · <b>${w} wormhole${w > 1 ? 's' : ''}</b>` : ''}</div>`; })() : '<div class="sg-badge none">📡 No signature recorded</div>'}
     <dl class="kv">
       <dt>Region</dt><dd>${esc(n.region)}</dd>
-      ${isJ(n.cls) ? '' : `<dt>Security</dt><dd class="mono">${(Math.round(n.sec * 10) / 10).toFixed(1)}</dd>`}
+      ${isJ(n.cls) ? '' : `<dt>Security</dt><dd class="mono">${displaySecurity(n.sec).toFixed(1)}</dd>`}
       ${isJ(n.cls) ? `<dt>Statics</dt><dd class="row" style="gap:4px">${staticsHtml}</dd>` : ''}
       ${ws && ws.eff ? `<dt>Effect</dt><dd><b>${esc(ws.eff)}</b><br><span class="dim">${esc(EFFECTS[ws.eff] || '')}</span></dd>` : ''}
       <dt>Activity</dt><dd>${k ? `${k.ship_kills} ship(s), ${k.pod_kills} pod(s), ${k.npc_kills} NPCs killed` : 'No kills'} <span class="dim">(last hour)</span>${j != null ? `<br>${fmtInt(j)} jump(s) in the last hour` : ''}
@@ -309,7 +309,7 @@ function renderFleet(list){
   const order = [...groups.keys()].sort((a, b) => (b === String(me.current)) - (a === String(me.current)) || (!a) - (!b) || groups.get(b).length - groups.get(a).length || sysName(a).localeCompare(sysName(b)));
   $('#flView').innerHTML = inFleet.length ? order.map(k => {
     const ps = groups.get(k), n = k ? map.nodes[k] : null;
-    const cls = n ? (n.cls || '') : '', sec = n && n.sec != null && !/^C\d|THERA|DRIFT/.test(cls) ? ' ' + (Math.round(n.sec * 10) / 10).toFixed(1) : cls && /^C\d|THERA|DRIFT/.test(cls) ? ' ' + cls : '';
+    const cls = n ? (n.cls || '') : '', sec = n && n.sec != null && !/^C\d|THERA|DRIFT/.test(cls) ? ' ' + displaySecurity(n.sec).toFixed(1) : cls && /^C\d|THERA|DRIFT/.test(cls) ? ' ' + cls : '';
     return `<div class="fl-grp"><button type="button" class="fl-gh" ${n ? `data-sys="${esc(k)}"` : 'disabled'} title="${n ? 'Center the map on ' + esc(n.name) : 'Not on the map'}">
         <b>${n ? esc(n.name) : 'Off map / unknown'}</b><span class="fl-sec">${esc(sec)}</span>${k === String(me.current) ? '<span class="fl-you">YOU</span>' : ''}<span class="fl-n">${ps.length}</span></button>
       <div class="fl-ps">${ps.sort((a, b) => String(a.name).localeCompare(String(b.name))).map(p => `<div class="fl-p${p.live ? '' : ' off'}" title="${esc(p.name)} · ${p.ship ? esc(p.ship) : 'ship unknown'}${p.ingame ? ' · in game' : ' · not in game'}"><i class="fl-g${p.ingame ? ' on' : ''}"></i><span class="fl-nm">${esc(p.name)}</span></div>`).join('')}</div>

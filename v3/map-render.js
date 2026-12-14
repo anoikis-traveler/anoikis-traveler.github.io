@@ -260,7 +260,7 @@ function render(){
     const sub = el('text', { x:14, y:39, class:'sub' }, g);
     if (HUB_IDS.includes(Number(n.id))) sub.textContent = `${hubConns(Number(n.id)).length} connections`;
     else if (isJ(n.cls) && ws && ws.st.length) sub.textContent = ws.st.map(s => `${s}→${destTxt(typeInfo(s))}`).join(' ');
-    else sub.textContent = isJ(n.cls) ? n.region : `${n.region} ${(Math.round(n.sec * 10) / 10).toFixed(1)}`;
+    else sub.textContent = isJ(n.cls) ? n.region : `${n.region} ${displaySecurity(n.sec).toFixed(1)}`;
     const line3 = [];
     const sigs = n.sigs || [];
     if (sigs.length){ const w = sigs.filter(s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type)).length; line3.push(`${sigs.length} sig${w ? ` (${w} WH)` : ''}`); }

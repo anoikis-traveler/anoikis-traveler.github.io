@@ -44,21 +44,23 @@
   // liaison / sortie en fin de vie (EOL) : clignote (fixe à mi-éclat si l'animation est réduite)
   const eolBlink = () => reduced ? 0.55 : 0.15 + 0.85 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI));
   const exitLk = cls => secLk(cls, cls) || '#ffcf8a';   // couleur d'une sortie k-space
-  const WH_COL = { C1:'#52b6e8', C2:'#4f8de8', C3:'#7c74e8', C4:'#b06ce0', C5:'#e06cb8', C6:'#e85a6c', Thera:'#e8d25a', C13:'#9aa6b8', Drifter:'#5ad6c6' };
-  // Couleurs de sécurité façon EVE (1.0 bleu → 0.0 rouge)
-  const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
-  const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
+  // The SVG map reads these variables directly. Canvas needs their resolved colours.
+  const CLS_COL = {};
+  function readPalette(){
+    const css = getComputedStyle(document.documentElement);
+    for (const key of Object.keys(CLASS)){
+      if (key !== '?') CLS_COL[key] = css.getPropertyValue('--' + key.toLowerCase()).trim();
+    }
+  }
+  readPalette();
+  const secRound = displaySecurity;
   const whClass = i => { const m = /^([A-K])-R\d/.exec(REGIONS[REG[i]].name); return m ? WH_CLASS[m[1]] : null; };
   const isPoch = i => REGIONS[REG[i]].name === 'Pochven';
   /* Couleur des systèmes k-space : selon leur sécurité, ou gris pour tous (bouton SEC, gardé dans ce navigateur) */
   const GREY_K = '#7d8696';
   let greyK = false;
-  const colorOf = i => {
-    if (REGIONS[REG[i]].wh) return WH_COL[whClass(i)] || '#9aa6b8';
-    if (greyK) return GREY_K;
-    if (isPoch(i)) return '#d65a9a';
-    const s = secRound(SEC[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))];
-  };
+  const systemClass = Array.from({length:N}, (_,i) => classify(REGIONS[REG[i]].name,SEC[i]));
+  const colorOf = i => greyK && !REGIONS[REG[i]].wh ? GREY_K : (CLS_COL[systemClass[i]] || '#9aa6b8');
   const COL = new Array(N); for (let i = 0; i < N; i++) COL[i] = colorOf(i);
   const secLabel = i => REGIONS[REG[i]].wh ? whClass(i) : (isPoch(i) ? 'Pochven' : secRound(SEC[i]).toFixed(1));
   const HUBS = ['Jita','Amarr','Dodixie','Rens','Hek','Thera','Turnur'];
@@ -126,7 +128,7 @@
   wrap.appendChild(hud);
   const legend = document.createElement('div');
   legend.className = 'gx-legend'; legend.hidden = true;
-  legend.innerHTML = `<span class="gx-sec">${SEC_COL.slice().reverse().map((c, i) => `<i style="background:${c}" title="${(1 - i / 10).toFixed(1)}"></i>`).join('')}</span><span class="gx-lbl"><b>1.0</b> security <b>0.0</b></span>
+  legend.innerHTML = `<span class="gx-sec"><i style="background:var(--hs)"></i><b>HS</b><i style="background:var(--ls)"></i><b>LS</b><i style="background:var(--ns)"></i><b>NS</b></span>
     <span class="gx-key"><i class="k-chain"></i>Your chain</span><span class="gx-key"><i class="k-me"></i>You</span>
     <span class="gx-key" id="gxJbKey" hidden><i class="k-jb"></i><span id="gxJbTxt">Jump bridges</span><button type="button" class="gx-jbr" id="gxJbReload" title="Read your jump bridges again from EVE" aria-label="Reload jump bridges">⟳</button></span>
     <span class="gx-help" id="gxHelp">Drag: pan · Wheel: zoom</span>`;
@@ -274,9 +276,11 @@
   /* ---------- Superposition : chaîne et pilotes ---------- */
   let overlay = { kwh:[], chain:[], me:-1, meId:null, pilots:[], chains:[], entrances:new Map(), nodes:{}, sig:'' };
   const J_CLS = new Set(['C1','C2','C3','C4','C5','C6','THERA','C13','DRIFT']);
-  const CLS_COL = { C1:WH_COL.C1, C2:WH_COL.C2, C3:WH_COL.C3, C4:WH_COL.C4, C5:WH_COL.C5, C6:WH_COL.C6, THERA:WH_COL.Thera, C13:WH_COL.C13, DRIFT:WH_COL.Drifter, POCH:'#d65a9a', HS:'#4ecef8', LS:'#dc6d07', NS:'#bb1116' };
-  const CLS_DEF = Object.assign({}, CLS_COL);
-  addEventListener('anoikis:colors', e => { for (const k in LKC) delete LKC[k]; Object.assign(CLS_COL, CLS_DEF, e.detail || {}); kick(); });
+  addEventListener('anoikis:colors', () => {
+    for (const k in LKC) delete LKC[k];
+    readPalette();
+    refreshSystemColours();
+  });
   const CLS_LBL = { THERA:'Thera', DRIFT:'Drifter', POCH:'Pochven' };
   function chainIndex(node, id){
     if (byId.has(String(id))) return byId.get(String(id));
@@ -573,7 +577,7 @@
       ctx.fill();
     }
     if (theraIndex != null && VIS[theraIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[theraIndex]; ctx.beginPath(); ctx.arc(SX[theraIndex], SY[theraIndex], rad(theraIndex), 0, 6.2832); ctx.fill(); }   // Thera : W-space, jamais estompé
-    if (turnurIndex != null && VIS[turnurIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = theraIndex != null ? COL[theraIndex] : COL[turnurIndex]; ctx.beginPath(); ctx.arc(SX[turnurIndex], SY[turnurIndex], rad(turnurIndex), 0, 6.2832); ctx.fill(); }   // Turnur : même couleur que Thera, jamais estompé
+    if (turnurIndex != null && VIS[turnurIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[turnurIndex]; ctx.beginPath(); ctx.arc(SX[turnurIndex], SY[turnurIndex], rad(turnurIndex), 0, 6.2832); ctx.fill(); }   // Turnur : sécurité du système, icône de hub
 
     // 7. hubs commerciaux et Thera / Turnur (prioritaires pour la place)
     ctx.font = font(700, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; setLS(ctx, '.12em');
@@ -581,10 +585,10 @@
       if (!VIS[i]) continue;
       const sx = SX[i], sy = SY[i], ri = rad(i);
       ctx.globalAlpha = isHubSys(i) ? 1 : DIM * kDim;
-      ctx.strokeStyle = isHubSys(i) ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isHubSys(i) ? COL[i] : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
       const tw = ctx.measureText(NAMES[i]).width + 14;
-      if ((z <= 7 || isHubSys(i)) && !(noText && !isHubSys(i)) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = isHubSys(i) ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
+      if ((z <= 7 || isHubSys(i)) && !(noText && !isHubSys(i)) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = isHubSys(i) ? COL[i] : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
     }
     ctx.globalAlpha = DIM * kDim;
     setLS(ctx, '0px');
@@ -1128,7 +1132,7 @@
       if (!L.visible) continue;
       const { c, box, inner, pos, pts, btns } = L, [bx, by, bw, bh] = box;
       const isF = FC === c, fade = FC && !isF ? 0.35 : 1;   // chaîne sélectionnée (Thera / Turnur aussi) : les cadres des autres s'estompent
-      const accent = c.hasMe ? '#38c8ff' : c.kind === 'hub' ? (c.key === 'THERA' ? WH_COL.Thera : '#dc6d07') : '#f2a74b';
+      const accent = c.hasMe ? '#38c8ff' : c.kind === 'hub' ? (c.key === 'THERA' ? CLS_COL.THERA : CLS_COL.LS) : '#f2a74b';
       ctx.save(); ctx.globalAlpha = fade;
       ctx.fillStyle = isF ? 'rgba(20,30,50,.96)' : 'rgba(10,17,30,.9)'; ctx.fillRect(bx, by, bw, bh);
       ctx.strokeStyle = isF ? accent : 'rgba(44,68,104,.9)'; ctx.lineWidth = isF ? 1.5 : 1; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
@@ -1582,7 +1586,7 @@
   document.head.appendChild(tst);
   let trkKey = '', trkAt = -1, trkOff = false;
   const secTxt = i => ISWH[i] ? (whClass(i) || 'W-space') : isPoch(i) ? 'Pochven' : secRound(SEC[i]).toFixed(1);
-  const secCol = i => ISWH[i] || isPoch(i) ? colorOf(i) : SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))];
+  const secCol = i => COL[i];
   function renderTrack(save){
     const bd = B();
     if (save && !(bd && bd.demo())) store.set({ route:routeSt ? { path:routeSt.path, wh:routeSt.wh, jb:routeSt.jb, wps:routeSt.wps, t:Date.now() } : null });   // gardée après un rechargement (pas en démo)
@@ -1719,7 +1723,7 @@
       const i = P[k]; if (!onMap(i)) continue;
       const ri = Math.max(2.6, rad(i) + 1.6);
       ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 1.6, 0, 6.2832); ctx.fillStyle = 'rgba(2,4,8,.95)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); ctx.fillStyle = SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))] ; ctx.fill();
+      ctx.beginPath(); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); ctx.fillStyle = COL[i]; ctx.fill();
       if (routeSt.wh[k]){ ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 6, 0, 6.2832); ctx.strokeStyle = '#c07cff'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); }
     }
     // départ, points de passage et destination : toujours nommés ; les autres systèmes si la place le permet
@@ -1742,12 +1746,19 @@
   hud.querySelector('#gxRtFit').addEventListener('click', () => { if (trk.hidden) setTrackHidden(false); fitRoute(); });
   hud.querySelector('#gxRtX').addEventListener('click', clearRoute);
   hud.querySelector('#gx3d').addEventListener('click', () => setMode(!mode3d));
+  function refreshSystemColours(){
+    for (let i = 0; i < N; i++) COL[i] = colorOf(i);
+    if (routeSt) renderRouteCard();
+    if (selected >= 0 && !card.hidden) showCard(selected);
+    tip.hidden = true;
+    kick();
+  }
   function setGrey(on){
-    greyK = !!on; for (let i = 0; i < N; i++) COL[i] = colorOf(i);
+    greyK = !!on;
     const b = hud.querySelector('#gxSec'); b.setAttribute('aria-pressed', String(!greyK)); b.textContent = greyK ? 'GREY' : 'SEC';
     b.title = greyK ? 'K-space systems are grey: click to colour them by security status' : 'K-space systems are coloured by security status: click to make them all grey';
-    legend.querySelector('.gx-sec').hidden = greyK; legend.querySelector('.gx-lbl').hidden = greyK;
-    store.set({ grey:greyK }); kick(); draw();
+    legend.querySelector('.gx-sec').hidden = greyK;
+    store.set({ grey:greyK }); refreshSystemColours();
   }
   hud.querySelector('#gxSec').addEventListener('click', () => setGrey(!greyK));
   if (store.get().grey) setGrey(true);
