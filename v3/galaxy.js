@@ -98,7 +98,7 @@
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
       <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide region and system names of the map (your chains, routes, kills and pilots stay)">Aa</button>
-      <label class="gx-kdim gx-jdc" id="gxJdcL" hidden title="Your ship has a jump drive: its jump range is drawn as a sphere at real scale around your system, with a ring on each system within range where a cyno can be lit. Choose your Jump Drive Calibration level, or Off.">◯ Jump<select id="gxJdc" aria-label="Jump range sphere"><option value="off">Off</option><option value="5">JDC V</option><option value="4">JDC IV</option><option value="3">JDC III</option><option value="2">JDC II</option><option value="1">JDC I</option><option value="0">JDC 0</option></select></label>
+      <label class="gx-kdim gx-jdc" id="gxJdcL" hidden title="Blue halos mark systems within jump range where a cyno can be lit. Choose your Jump Drive Calibration level, or Off.">◯ Jump<select id="gxJdc" aria-label="Jump range"><option value="off">Off</option><option value="5">JDC V</option><option value="4">JDC IV</option><option value="3">JDC III</option><option value="2">JDC II</option><option value="1">JDC I</option><option value="0">JDC 0</option></select></label>
       <label class="gx-kdim" title="Brightness of k-space systems, gates, names and kills. Wormholes, your chain, Thera and routes stay bright.">☀<input type="range" id="gxKDim" min="10" max="100" step="5" aria-label="Brightness of k-space systems"><output id="gxKDimV"></output></label>
     </div>
     <div class="gx-route" id="gxRoute" hidden>
@@ -629,7 +629,7 @@
 
     ctx.globalAlpha = 1;
     // 9 ter. portée de saut de votre vaisseau (capital, JF, Rorqual, black ops) : sphère à l'échelle réelle, anneau sur les systèmes à portée où un cyno peut s'ouvrir
-    drawJump(now, rad);
+    drawJump(rad);
     // 9 bis. route envoyée au jeu (Set dest. / Add waypoint), galaxie estompée ou non
     drawRoute(rad, room, z);
     if (!expandedChain()) drawKspaceWh(rad, now);
@@ -689,9 +689,9 @@
     }
   }
 
-  /* Sphère de portée de saut (jump-range.js) : perso de l'onglet en k-space dans un vaisseau à jump drive ; la hauteur est accentuée (VEX) comme la carte */
+  /* Eligible cyno systems for the current pilot. */
   const cynoOk = i => !ISWH[i] && !isPoch(i) && secRound(SEC[i]) < 0.5;
-  function drawJump(now, rad){
+  function drawJump(rad){
     const J = window.AtJump, b = B(), sh = b && b.myShip ? b.myShip() : null, el = hud.querySelector('#gxJdcL');
     const hasJd = !!(J && sh && sh.id && J.base(sh.id) > 0);
     if (el.hidden === hasJd){ el.hidden = !hasJd; if (hasJd) hud.querySelector('#gxJdc').value = String(J.jdc()); }
@@ -701,8 +701,6 @@
     ctx.save(); ctx.strokeStyle = 'rgba(120,170,255,.8)'; ctx.lineWidth = 1.2; ctx.beginPath();
     for (const i of near){ if (!VIS[i] || !SF[i]) continue; const r = rad(i) + 3; ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, 6.2832); }
     ctx.stroke(); ctx.restore();
-    J.draw(ctx, { P:(x, y, h) => { const hc = G.h ? G.h[c] : 0, p = proj(x, y, hc * VEX + (h - hc)); return [p[0], p[1], p[2] > 0]; }, x:X[c], y:Y[c], h:G.h ? G.h[c] : 0, ly, flat:t3() < 0.05,
-      pulse:reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 700), lines:['JUMP RANGE ' + ly.toFixed(1) + ' ly', [sh.name, 'JDC ' + J.roman(J.jdc()), near.length + ' cyno systems'].filter(Boolean).join(' · ')] });
   }
   if (window.AtJump) window.AtJump.onChange(() => kick());
   hud.querySelector('#gxJdc').addEventListener('change', e => { if (window.AtJump) window.AtJump.setJdc(e.target.value); });

@@ -1006,7 +1006,7 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 .fsw .fs-load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--mono);font-size:12px;color:var(--dim)}
 
 /* Compact launchers and a footer overlay that leaves the map grid intact. */
-#stage{--tools-width:145px;display:grid;grid-template-columns:var(--tools-width) minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative}
+#stage{--tools-width:145px;display:grid;grid-template-columns:var(--tools-width) minmax(0,1fr) var(--info-width,116px);grid-template-rows:minmax(0,1fr);position:relative}
 #stage.tools-collapsed{--tools-width:36px}
 #stage #dockLeft{grid-area:1/1;display:flex;flex-direction:column!important;background:var(--panel-solid);border-right:1px solid var(--line);min-height:0}
 #stage #mapwrap{grid-area:1/2;min-width:0}
@@ -1073,7 +1073,7 @@ header:has(#adminMenu:not([hidden])) :is(#btnAccess,#btnSetup,#btnClear){display
 #access .access-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel-solid);padding:4px 0}
 #access .access-head h2{margin:0}
 .fsw{left:8px;right:auto;bottom:auto;width:var(--widget-width,calc(100% - 16px));height:var(--widget-height,max(160px,calc(100dvh - var(--hdrh,58px) - 16px - var(--ads-clearance,0px))))}
-#fsMail{--widget-preferred:1120px;width:var(--widget-width,min(1120px,calc(100% - 16px)));left:8px;right:auto}
+
 #toast{
   --toast-reserve:max(8px,var(--ads-clearance,0px));
   --toast-top:clamp(8px,calc(var(--hdrh,58px) + 8px),max(8px,calc(100dvh - var(--toast-reserve) - 72px)));
@@ -1108,6 +1108,27 @@ body::after{bottom:var(--ads-clearance,0px)}
 </style>
 </head>
 <body>
+<style>
+header.hud{flex-wrap:wrap}
+@media(max-width:860px){header.hud .hgroup{width:auto}header.hud .brand{width:auto}}
+@media(max-width:700px){#stage:not(.tools-collapsed){--tools-width:101px}#stage:not(.info-collapsed){--info-width:92px}}
+#hm-pages a,.roamer-link,#marketPage a{color:var(--hud);text-decoration:none;padding:7px 10px;font:600 13px var(--body)}
+#hm-pages a::after{content:"↗";float:right}
+#hm-pages a:hover,.roamer-link:hover,#marketPage a:hover{background:#38c8ff19;color:white}
+.roamer-link{display:flex;align-items:center;border-right:1px solid var(--line)}
+#stage #dockRight{grid-area:1/3;display:flex;flex-direction:column!important;background:var(--panel-solid);min-height:0;min-width:0}
+#stage.info-collapsed{--info-width:36px}
+.info-collapsed #infoToggle span{display:none}
+#infoToggle,#infoMenu button{font:500 11px/1.2 var(--body);text-transform:none;letter-spacing:0;clip-path:none;padding:6px;white-space:normal}
+#infoMenu{overflow:auto;padding:5px}
+#infoMenu button{display:block;width:100%;margin-bottom:4px;text-align:left}
+#infoMenu button[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
+#marketPage{position:fixed;inset:0;overflow:auto;background:var(--bg);padding:16px}
+#marketPage h1{font:600 18px var(--body);margin:0 0 16px}
+#marketPage a{float:right}
+body.market-page :is(header.hud,#stage){display:none!important}
+@media(max-width:900px){#marketPage .mm-form{position:static}}
+</style>
 <header class="hud">
   <div class="brand">
     <svg viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="lgG" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffcf8a"/><stop offset="1" stop-color="#f2a74b" stop-opacity="0"/></radialGradient></defs>
@@ -1143,6 +1164,18 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 
 
+  <div class="hgroup hmenu" data-menu="pages">
+    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-pages"><span class="hl">Pages</span><span class="hm-sum">Market · PI · Mail</span><span class="chev">▾</span></button>
+    <nav class="hm-pop" id="hm-pages" hidden aria-label="Open in a new tab">
+      <a target="_blank" rel="noopener" href="?open=margins">Market margins</a>
+      <a target="_blank" rel="noopener" data-open="reprocess" href="buy-to-reprocess/">Buy to reprocess</a>
+      <a target="_blank" rel="noopener" data-open="maxbuy" href="max-buy/">Max buy price</a>
+      <a target="_blank" rel="noopener" data-open="appraisal" href="appraisal/">Appraisal</a>
+      <a target="_blank" rel="noopener" data-open="pi" href="pi-planner/">PI planner</a>
+      <a target="_blank" rel="noopener" data-open="mail" href="../mail/">EVE mail</a>
+    </nav>
+  </div>
+  <a class="roamer-link" data-open="roam" href="../roamer/" target="_blank" rel="noopener">Anoikis Roamer ↗</a>
   <div class="hgroup hmenu" data-menu="log">
     <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-log"><span class="hl">Jump log</span><span class="hm-sum" id="hmSum-log"></span><span class="chev" aria-hidden="true">▾</span></button>
     <div class="hm-pop" id="hm-log" hidden>
@@ -1152,6 +1185,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 
   <div class="hgroup" role="group" aria-label="View">
     <div class="hb">
+<button type="button" data-window="fleet" aria-expanded="false">Fleet</button>
       <button id="btnGalaxy" type="button" aria-pressed="false" title="Toggle the New Eden galaxy view">GALAXY</button>
       <button id="btnCenter" type="button">RECENTER</button>
     </div>
@@ -1197,38 +1231,38 @@ body::after{bottom:var(--ads-clearance,0px)}
 <button type="button" data-window="selection" aria-expanded="false">Selected system</button>
 <button type="button" data-window="sigs" aria-expanded="false">Signatures</button>
 <button type="button" data-window="hubs" aria-expanded="false">Thera &amp; Turnur</button>
-<button type="button" data-window="legend" aria-expanded="false">Legend</button>
+
         </div>
         <div class="tool-group" role="group" aria-label="Intel"><h2>Intel</h2>
 <button type="button" data-window="activity" aria-expanded="false">Activity</button>
 <button type="button" data-window="intel" aria-expanded="false">Intel alarm</button>
-<button type="button" data-window="pilots" aria-expanded="false">Pilots</button>
-<button type="button" data-window="fleet" aria-expanded="false">Fleet</button>
-<button type="button" class="fsbtn" id="btnRoam" data-fs="fsRoam" aria-pressed="false" title="Your fleet live on a 3D map (full screen)">Anoikis Roamer</button>
-<button type="button" data-window="probers" aria-expanded="false">Top probers</button>
+
 <button type="button" data-window="residents" aria-expanded="false">WH residents</button>
 <button type="button" class="fsbtn" id="btnRes" data-fs="fsResidents" aria-pressed="false" hidden>Residents register</button><!-- opened by "Open large view" in the WH residents window and ?open=residents -->
         </div>
-        <div class="tool-group" role="group" aria-label="ISK"><h2>ISK</h2>
-<button type="button" data-window="margins" aria-expanded="false" title="Buy in one station, sell in another">Market margins</button>
-<button type="button" class="fsbtn" id="btnBuyRep" data-fs="fsBuyRep" aria-pressed="false" title="Items worth more as minerals (full screen)">Buy to reprocess</button>
-<button type="button" class="fsbtn" id="btnMaxBuy" data-fs="fsMaxBuy" aria-pressed="false" title="The most to pay to reprocess at a profit (full screen)">Max buy price</button>
-        </div>
+
         <div class="tool-group" role="group" aria-label="Tools"><h2>Tools</h2>
 <button type="button" data-window="roll" aria-expanded="false">Roll calculator</button>
 <button type="button" data-window="jp" aria-expanded="false">Jump planner</button>
 <button type="button" data-window="assets" aria-expanded="false">Assets</button>
 <button type="button" data-window="trade" aria-expanded="false">Trade hubs</button>
-<button type="button" class="fsbtn" id="btnAppraisal" data-fs="fsAppraisal" aria-pressed="false" title="Value of an item list in the 5 hubs (full screen)">Appraisal</button>
-<button type="button" class="fsbtn" id="btnPI" data-fs="fsPI" aria-pressed="false" title="Planetary production chains (full screen)">PI planner</button>
-<button type="button" class="fsbtn" id="btnMail" data-fs="fsMail" aria-pressed="false" title="EVE mail of all your characters (full screen)">EVE mail</button>
-<button type="button" data-window="notes" aria-expanded="false">Notes</button>
+
         </div>
     </nav>
     <div id="dockSupport" aria-label="Support">
       <button type="button" data-window="support" aria-expanded="false" title="Help keep it free" aria-label="Help keep it free"><span aria-hidden="true">♥</span><span class="support-label">Help keep it free</span></button>
     </div>
     <div hidden aria-hidden="true"><div id="getMapSide" hidden></div></div>
+  </aside>
+
+  <aside class="dock" id="dockRight" aria-label="Map information">
+    <button id="infoToggle" type="button" aria-controls="infoMenu" aria-expanded="true" aria-label="Toggle information">☰ <span>Info</span></button>
+    <nav id="infoMenu" aria-label="Information">
+<button type="button" data-window="pilots" aria-expanded="false">Pilots</button>
+<button type="button" data-window="legend" aria-expanded="false">Legend</button>
+<button type="button" data-window="probers" aria-expanded="false">Top probers</button>
+<button type="button" data-window="notes" aria-expanded="false">Notes</button>
+    </nav>
   </aside>
 
   <!-- ===== CARTE ===== -->
@@ -1367,7 +1401,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       </section>
       <section class="widget" data-wid="jp" id="jpCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Jump planner panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">13</span><h2>Jump planner</h2><button type="button" class="w-set fsbtn" id="btnJP" data-fs="fsJP" aria-pressed="false" title="Open the jump planner full screen" aria-label="Open the jump planner full screen">⛶</button><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Jump planner panel"><span class="chev">▾</span></button></div>
-        <div class="w-body jp-body"><span class="fs-load">Loading…</span><iframe title="Jump planner" data-src="../v3/jump-planner/?embed=1&v=28" loading="lazy"></iframe></div>
+        <div class="w-body jp-body"><span class="fs-load">Loading…</span><iframe title="Jump planner" data-src="../v3/jump-planner/?embed=1&v=29" loading="lazy"></iframe></div>
       </section>
       <section class="widget" data-wid="hubs" id="hubCard">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Thera and Turnur panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">04</span><h2>Thera &amp; Turnur</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Thera and Turnur panel"><span class="chev">▾</span></button></div>
@@ -1380,10 +1414,7 @@ body::after{bottom:var(--ads-clearance,0px)}
           <p class="note">Connections published by EVE-Scout (Signal Cartel), refreshed every 5 minutes.</p>
         </div>
       </section>
-      <section class="widget" data-wid="margins">
-        <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Market margins panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">17</span><h2>Market margins</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Market margins panel"><span class="chev">▾</span></button></div>
-        <div class="w-body mm"></div>
-      </section>
+
       <section class="widget" data-wid="assets">
         <div class="w-head"><button type="button" class="w-grip" aria-label="Move the Asset route panel (arrow keys)" title="Drag to reorder">⠿</button><span class="w-idx">10</span><h2>Asset route</h2><button type="button" class="w-fold" aria-expanded="true" aria-label="Fold the Asset route panel"><span class="chev">▾</span></button></div>
         <div class="w-body ar"></div>
@@ -1432,43 +1463,15 @@ body::after{bottom:var(--ads-clearance,0px)}
 <section class="widget fsw" id="fsJP" hidden aria-label="Jump planner">
   <div class="w-head"><span class="w-idx">13</span><h2>Jump planner</h2><button type="button" class="w-fold fs-x" aria-label="Close the jump planner" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
-  <iframe title="Jump planner" data-src="../v3/jump-planner/?embed=1&v=28"></iframe>
+  <iframe title="Jump planner" data-src="../v3/jump-planner/?embed=1&v=29"></iframe>
 </section>
-<section class="widget fsw" id="fsAppraisal" hidden aria-label="Appraisal">
-  <div class="w-head"><span class="w-idx">18</span><h2>Appraisal</h2><button type="button" class="w-fold fs-x" aria-label="Close the appraisal" title="Close (Esc)">✕</button></div>
-  <span class="fs-load">Loading…</span>
-  <iframe title="Appraisal" data-src="appraisal/?embed=1&v=13"></iframe>
-</section>
-<section class="widget fsw" id="fsBuyRep" hidden aria-label="Buy to reprocess">
-  <div class="w-head"><span class="w-idx">19</span><h2>Buy to reprocess</h2><button type="button" class="w-fold fs-x" aria-label="Close Buy to reprocess" title="Close (Esc)">✕</button></div>
-  <span class="fs-load">Loading…</span>
-  <iframe title="Buy to reprocess" data-src="buy-to-reprocess/?embed=1&v=13"></iframe>
-</section>
-<section class="widget fsw" id="fsMaxBuy" hidden aria-label="Max buy price">
-  <div class="w-head"><span class="w-idx">20</span><h2>Max buy price</h2><button type="button" class="w-fold fs-x" aria-label="Close Max buy price" title="Close (Esc)">✕</button></div>
-  <span class="fs-load">Loading…</span>
-  <iframe title="Max buy price" data-src="max-buy/?embed=1&v=2"></iframe>
-</section>
-<section class="widget fsw" id="fsMail" hidden aria-label="Mail">
-  <div class="w-head"><span class="w-idx">14</span><h2>Mail</h2><button type="button" class="w-fold fs-x" aria-label="Close the mail" title="Close (Esc)">✕</button></div>
-  <span class="fs-load">Loading…</span>
-  <iframe title="Mail" data-src="../mail/?v=3"></iframe>
-</section>
-<section class="widget fsw" id="fsRoam" hidden aria-label="Anoikis Roamer">
-  <div class="w-head"><span class="w-idx">21</span><h2>Anoikis Roamer</h2><button type="button" class="w-fold fs-x" aria-label="Close Anoikis Roamer" title="Close (Esc)">✕</button></div>
-  <span class="fs-load">Loading…</span>
-  <iframe title="Anoikis Roamer" data-src="../roamer/?v=60"></iframe>
-</section>
+
 <section class="widget fsw" id="fsResidents" hidden aria-label="WH residents">
   <div class="w-head"><span class="w-idx">15</span><h2>WH residents</h2><button type="button" class="w-fold fs-x" aria-label="Close WH residents" title="Close (Esc)">✕</button></div>
   <span class="fs-load">Loading…</span>
   <iframe title="WH residents" data-src="wh-residents/?v=3"></iframe>
 </section>
-<section class="widget fsw" id="fsPI" hidden aria-label="PI planner">
-  <div class="w-head"><span class="w-idx">17</span><h2>PI planner</h2><button type="button" class="w-fold fs-x" aria-label="Close the PI planner" title="Close (Esc)">✕</button></div>
-  <span class="fs-load">Loading…</span>
-  <iframe title="PI planner" data-src="pi-planner/?v=2"></iframe>
-</section>
+
 
 <!-- Réglages -->
 <div class="modal" id="setup" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
@@ -1655,7 +1658,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   </div>
 </div>
 
-<script src="map-util.js?v=55"></script>
+<script src="map-util.js?v=56"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=2"></script>
 <script src="map-auth.js?v=2"></script>
@@ -1764,6 +1767,16 @@ body::after{bottom:var(--ads-clearance,0px)}
   const map = document.getElementById('mapwrap');
   const layoutKey = 'anoikis.tools.collapsed';
   const positions = new Map();
+  const info = document.getElementById('infoMenu'), infoToggle = document.getElementById('infoToggle');
+  function collapseInfo(value){
+    stage.classList.toggle('info-collapsed', value);
+    info.hidden = value;
+    infoToggle.setAttribute('aria-expanded', String(!value));
+  }
+  const narrow = matchMedia('(max-width:700px)');
+  collapseInfo(narrow.matches);
+  narrow.addEventListener('change', e => collapseInfo(e.matches));
+  infoToggle.onclick = () => collapseInfo(!info.hidden);
 
   function fitWidget(x, y, width, height, viewport, obstacle) {
     const gap = 4;
@@ -1813,11 +1826,7 @@ body::after{bottom:var(--ads-clearance,0px)}
     if (!panel.getClientRects().length) return;
     const position = positions.get(panel);
     const wide = panel.classList.contains('window-wide') || panel.classList.contains('fsw');
-    const appraisal = panel.id === 'fsAppraisal' ? panel.querySelector('iframe').contentDocument : null;
-    const appraisalMain = appraisal?.querySelector('main');
-    const hasAppraisal = appraisalMain && !appraisalMain.querySelector('#out > .empty');
-    const preferred = panel.id === 'fsAppraisal' ? (hasAppraisal ? 1120 : 650)
-      : parseFloat(getComputedStyle(panel).getPropertyValue('--widget-preferred')) || (wide ? Infinity : 520);
+    const preferred = parseFloat(getComputedStyle(panel).getPropertyValue('--widget-preferred')) || (wide ? Infinity : 520);
     const viewport = {width:document.documentElement.clientWidth, height:document.documentElement.clientHeight};
     const mapRect = map.getBoundingClientRect();
     const ad = footer.getBoundingClientRect();
@@ -1825,7 +1834,7 @@ body::after{bottom:var(--ads-clearance,0px)}
     const region = {
       left: Math.max(gap, Math.min(mapRect.left + gap, viewport.width - 180)),
       top: Math.max(gap, Math.min(mapRect.top + gap, viewport.height - 160)),
-      right: viewport.width - gap,
+      right: Math.min(viewport.width, mapRect.right) - gap,
       bottom: viewport.height - gap
     };
     const hasAd = ad.height && ad.bottom > 0 && ad.top < region.bottom && ad.right > region.left;
@@ -1842,17 +1851,13 @@ body::after{bottom:var(--ads-clearance,0px)}
     for (const room of rooms) {
       const width = Math.min(preferred, room.right - room.left);
       const height = room.bottom - room.top;
-      const score = panel.id === 'fsMail' ? width * viewport.height + height
-        : width * (wide ? height : Math.min(height, contentHeight));
+      const score = width * (wide ? height : Math.min(height, contentHeight));
       if (score > bestScore) { chosen = {room,width,height}; bestScore = score; }
     }
     const before = panel.getBoundingClientRect();
     panel.style.setProperty('--widget-width', chosen.width + 'px');
     let height = chosen.height;
-    if (appraisalMain) {
-      const content = Math.ceil(appraisalMain.getBoundingClientRect().bottom + (head?.offsetHeight || 0) + 10);
-      height = Math.min(height, Math.max(180,content));
-    }
+
     panel.style.setProperty('--widget-height', height + 'px');
     const after = panel.getBoundingClientRect();
     const center = panel.classList.contains('fsw') ? (chosen.room.right - chosen.room.left - chosen.width) / 2 : 0;
@@ -1970,7 +1975,7 @@ body::after{bottom:var(--ads-clearance,0px)}
     });
   }
 
-  document.querySelectorAll('#toolMenu [data-window], #dockSupport [data-window], #hm-admin [data-window]').forEach(button => {
+  document.querySelectorAll('#toolMenu [data-window], #infoMenu [data-window], header [data-window="fleet"], #dockSupport [data-window], #hm-admin [data-window]').forEach(button => {
     const name = button.dataset.window;
     const panel = name === 'globalChainWidget' ? document.getElementById(name) : document.querySelector('#widgetWindows > [data-wid="' + name + '"]');
     if (!panel) return;
@@ -2048,13 +2053,38 @@ body::after{bottom:var(--ads-clearance,0px)}
 })();
 </script>
 <script src="galaxy-data.js?v=2"></script>
-<script src="/jump-range.js?v=3"></script>
-<script src="galaxy.js?v=61"></script>
+<script src="/jump-range.js?v=4"></script>
+<script src="galaxy.js?v=62"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
 <script src="asset-route-widget.js?v=8"></script>
-<script src="market-widget.js?v=4"></script>
+<script>
+// Keep the map bridge for pilot permissions, routes and destinations.
+{
+  const query = new URLSearchParams(location.search);
+  const route = query.get('open');
+  const link = [...document.querySelectorAll('header [data-open]')].find(a => a.dataset.open === route);
+  if (link) {
+    query.delete('open');
+    const url = new URL(link.href);
+    url.search = query.toString();
+    url.hash = location.hash;
+    location.replace(url);
+  } else if (route === 'margins') {
+    document.title = 'Market margins · Anoikis Traveler';
+    document.body.classList.add('market-page');
+    const page = document.createElement('main');
+    page.id = 'marketPage';
+    page.dataset.wid = 'margins';
+    page.innerHTML = '<a href="./">← Map</a><h1>Market margins</h1><div class="mm"></div>';
+    document.body.append(page);
+    const script = document.createElement('script');
+    script.src = 'market-widget.js?v=4';
+    document.body.append(script);
+  }
+}
+</script>
 <script>
 /* ===== Menus repliables de l'en-tête ===== */
 (function(){
@@ -2065,7 +2095,7 @@ body::after{bottom:var(--ads-clearance,0px)}
     b.addEventListener('click', e => { e.stopPropagation(); const open = pop.hidden; close(m); pop.hidden = !open; b.setAttribute('aria-expanded', String(open));
       if (open){ const r = pop.getBoundingClientRect(); pop.style.left = r.right > innerWidth - 8 ? 'auto' : ''; pop.style.right = r.right > innerWidth - 8 ? '-1px' : ''; const f = pop.querySelector('input:not([type=checkbox]),button'); if (f && m.dataset.menu === 'nav') f.focus(); if (m.dataset.menu === 'admin') pop.querySelector('button:not([hidden]):not(:disabled)')?.focus(); } });
     // une action du menu le referme (sauf saisie)
-    pop.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('form')) setTimeout(() => close(), 0); });
+    pop.addEventListener('click', e => { if (e.target.closest('button,a') && !e.target.closest('form')) setTimeout(() => close(), 0); });
     pop.addEventListener('submit', () => setTimeout(() => close(), 0));
   });
   document.addEventListener('click', e => { if (!e.target.closest('.hmenu')) close(); });
@@ -2111,9 +2141,7 @@ body::after{bottom:var(--ads-clearance,0px)}
 <script src="../ads.js?v=6"></script>
 <script src="/visit.js?v=3" defer></script>
 <script>
-/* ===== Widgets plein écran : planificateur de sauts et messagerie =====
-   Chaque widget ouvre une page du site (même origine : mêmes connexions EVE dans le localStorage) dans un cadre,
-   sans la bannière du site. ?open=jp ou ?open=mail à l'ouverture de la page ouvre le widget (retour de connexion EVE de la messagerie). */
+/* Full-screen Jump planner and WH residents. */
 (function(){
   const hdr = document.querySelector('header.hud'), root = document.documentElement;
   const sizeHdr = () => root.style.setProperty('--hdrh', hdr.getBoundingClientRect().height + 'px');
@@ -2134,15 +2162,7 @@ body::after{bottom:var(--ads-clearance,0px)}
         const f = w.querySelector('iframe');
         if (!f.src){ f.addEventListener('load', () => {
             fit(f); w.querySelector('.fs-load').hidden = true;
-            if (id === 'fsAppraisal' || id === 'fsBuyRep' || id === 'fsMaxBuy') {
-              const main = f.contentDocument?.querySelector('main');
-              if (main) {
-                const resize = () => w.dispatchEvent(new Event('widget-content-resized'));
-                new f.contentWindow.ResizeObserver(resize).observe(main);
-                new f.contentWindow.MutationObserver(resize).observe(main.querySelector('#out'), {childList:true});
-                resize();
-              }
-            }
+
           });
           f.addEventListener('DOMContentLoaded', () => fit(f)); f.src = f.dataset.src;
           const t = setInterval(() => { fit(f); if (f.contentDocument && f.contentDocument.readyState === 'complete') clearInterval(t); }, 30); }
@@ -2155,7 +2175,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   document.querySelectorAll('.fsw .fs-x').forEach(x => x.addEventListener('click', () => show(null)));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && btns.some(b => b.getAttribute('aria-pressed') === 'true') && !document.querySelector('.modal.open')) show(null); });
   const q = new URLSearchParams(location.search), o = q.get('open');
-  const OPEN = { jp:'fsJP', mail:'fsMail', residents:'fsResidents', pi:'fsPI', appraisal:'fsAppraisal', reprocess:'fsBuyRep', maxbuy:'fsMaxBuy', roam:'fsRoam' };
+  const OPEN = { jp:'fsJP', residents:'fsResidents' };
   // Jump planner dans le dock droit : chargé quand le widget est ouvert (pas replié)
   { const card = document.getElementById('jpCard'), f = card && card.querySelector('iframe');
     if (f){
@@ -2165,7 +2185,7 @@ body::after{bottom:var(--ads-clearance,0px)}
       load(); new MutationObserver(load).observe(card, { attributes:true, attributeFilter:['class'] });
 
     } }
-  if (OPEN[o] || o === 'margins'){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); if (OPEN[o]) show(OPEN[o]); else document.querySelector('#toolMenu [data-window="margins"]')?.click(); }   // margins : fenêtre Market margins (section ISK du dock)
+  if (Object.hasOwn(OPEN,o)){ q.delete('open'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash); show(OPEN[o]); }
 })();
 </script>
 </body>

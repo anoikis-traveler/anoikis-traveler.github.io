@@ -1852,9 +1852,8 @@ function frame(now){
     for (const i of ends){ const p = pp(i), r = sysR(i, p); ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 7); ctx.stroke(); }
     ctx.setLineDash([]); ctx.lineDashOffset = 0;
   }
-  // portée de saut : MON perso dans un vaisseau à jump drive (capital, JF, Rorqual, black ops) → sphère à l'échelle réelle (hauteur accentuée comme la carte)
-  // et anneau sur chaque système à portée où un cyno peut s'ouvrir (jump-range.js)
-  jumpSphere(now);
+  // Anneau sur chaque système à portée où un cyno peut s'ouvrir (jump-range.js)
+  drawCynoHalos();
   // systèmes, du plus loin au plus près
   const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
   const ids = [...new Set([...vis, ...occ.keys(), ...WHA.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
@@ -2005,22 +2004,15 @@ function frame(now){
   if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); legCol(); }
 }
 
-/* sphère de portée de saut autour de MON perso (cfg.who) s'il est dans un vaisseau à jump drive (pas en W-space ni dans la fleet d'exemple) */
-function jumpSphere(now){
+function drawCynoHalos(){
   const J = window.AtJump; if (!J || mode === 'sample') return;
   const me = M.get(Number(cfg.who)); const ty = Number(me && me.ship); if (!me || me.sys == null || isWh(me.sys) || !(ty > 0)) return;
   const ly = J.range(ty); if (!ly) return;
-  const c = me.sys, tr = s => window.I18N ? window.I18N.t(s) : s;
+  const c = me.sys;
   const near = J.inRange(G, c, ly, cynoOk);
   ctx.save(); ctx.strokeStyle = 'rgba(120,170,255,.75)'; ctx.lineWidth = 1.2; ctx.beginPath();
   for (const i of near){ const p = proj(i); if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue; const r = sysR(i, p) + 3; ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 7); }
   ctx.stroke(); ctx.restore();
-  const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  const hc = G.h[c];   // vraie sphère : seul son centre suit le relief accentué (×VEX) de la carte
-  const P = (x, y, h) => { const dx = x - cam.cx, up = (is3d() ? hc * VEX + (h - hc) : 0) - cam.cy, dz = y - cam.cz, x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp;
-    const f = D / Math.max(D * 0.25, D - d * s); return [W / 2 + cam.px + x1 * s * f, H / 2 + cam.py + (z1 * sp - up * cp) * s * f, D - d * s > D * 0.25]; };
-  J.draw(ctx, { P, x:G.x[c], y:G.y[c], h:G.h[c], ly, flat:!is3d(), pulse:0.5 + 0.5 * Math.sin(now / 700),
-    lines:[tr('Jump range') + ' ' + ly.toFixed(1) + ' ly', [NAMEC[ty], 'JDC ' + J.roman(J.jdc()), near.length + ' ' + tr('cyno systems')].filter(Boolean).join(' · ')] });
 }
 
 /* ---------- souris / doigts ---------- */
