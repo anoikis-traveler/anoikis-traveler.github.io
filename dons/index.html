@@ -142,6 +142,12 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 :root{--tc:#f2a74b;--rc:#6ec8ff}
 [hidden]{display:none!important}
 @media (max-width:380px){.kpis.k4{grid-template-columns:repeat(2,1fr)}.tabs button{font-size:12px}}
+#ytCard a{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;margin-bottom:10px}
+#ytCard img{width:30%;max-width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:7px}
+#ytCard small{display:block;color:#ff9090;font-size:12px;margin-bottom:4px}
+#ytStatus{font-size:11px;color:var(--dim);margin:8px 0 0}
+#ytStats .kpi{padding:9px 2px}
+#ytStats .kpi span{font-size:clamp(9px,2.7vw,12px)}
 </style>
 </head>
 <body>
@@ -187,7 +193,16 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <button role="tab" data-tab="dash" aria-selected="true">Tableau de bord</button>
       <button role="tab" data-tab="maps" aria-selected="false">Cartes</button>
     </nav>
-    <section data-panel="dash"><div id="dash"><p class="note">Chargement…</p></div></section>
+    <section data-panel="dash">
+    <div class="card" id="ytCard">
+      <a href="https://youtu.be/LywYLCqweiA" target="_blank" rel="noopener noreferrer">
+        <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/LywYLCqweiA/hqdefault.jpg" alt="">
+        <span><small>YouTube · Cloporte</small><b>Anoikis Roamer EN ↗</b></span>
+      </a>
+      <div class="kpis k3" id="ytStats"></div>
+      <p id="ytStatus" role="status"></p>
+    </div>
+    <div id="dash"><p class="note">Chargement…</p></div></section>
     <section data-panel="maps" hidden><div id="maps"><p class="note">Chargement…</p></div></section>
   </div>
   <p class="note bad" id="err"></p>
@@ -347,6 +362,46 @@ async function resolveNames(){
   }
   if (ids.length){ store.set('dons.names', NAMES); render(); }
 }
+const ytId = 'LywYLCqweiA', ytKey = 'dons.youtube.' + ytId;
+const ytInterval = 15 * 60000;
+let ytHistory = store.get(ytKey, []);
+if (!Array.isArray(ytHistory)) ytHistory = [];
+const validCount = n => Number.isSafeInteger(n) && n >= 0;
+ytHistory = ytHistory.filter(x => x && validCount(x.views) && validCount(x.at) && x.at <= Date.now());
+let ytBusy = false, ytFailed = false, ytAttempt = 0;
+function renderVideo(){
+  if (!dev) return;
+  const last = ytHistory[ytHistory.length-1], dash = $('#ytStats');
+  const shown = n => validCount(n) ? num(n) : '—';
+  const base = last && ytHistory.slice().reverse().find(x => x.at <= last.at - DAY);
+  const delta = base && last.at - base.at <= DAY + ytInterval ? last.views - base.views : null;
+  const variation = delta == null ? '' : '<i>' + (delta > 0 ? '+' : '') + num(delta) + ' en 24 h</i>';
+  dash.innerHTML = kpi(shown(last?.views),last?.views === 1 ? 'vue' : 'vues',variation)
+    + kpi(shown(last?.likes),'J’aime') + kpi(shown(last?.comments),'Commentaires');
+  const date = last ? new Date(last.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+  $('#ytStatus').textContent = ytFailed ? (last ? 'Dernier relevé le ' + date + ' · hors ligne ou service indisponible' : 'Compteur temporairement indisponible')
+    : last ? 'Relevé le ' + date + ' · SocialCounts' : 'Chargement du compteur…';
+}
+async function refreshVideo(force=false){
+  if (!dev || document.hidden || ytBusy) return;
+  const now = Date.now(), last = ytHistory[ytHistory.length-1];
+  if (now - ytAttempt < 30000 || (!force && (now - ytAttempt < (ytFailed ? 300000 : ytInterval) || (last && now-last.at < ytInterval)))) return;
+  ytBusy = true; ytAttempt = now;
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(),10000);
+  try{
+    const r = await fetch('https://api.socialcounts.org/youtube-video-live-view-count/' + ytId,
+      {signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+    if (!r.ok) throw Error();
+    const counts = (await r.json())?.counters?.api;
+    if (!validCount(counts?.viewCount)) throw Error();
+    const at = Date.now();
+    ytHistory = ytHistory.filter(x => at-x.at <= DAY + ytInterval);
+    ytHistory.push({at,views:counts.viewCount,likes:counts.likeCount,comments:counts.commentCount});
+    store.set(ytKey,ytHistory); ytFailed = false;
+  }catch{ ytFailed = true; }
+  finally{ clearTimeout(timer); ytBusy = false; renderVideo(); }
+}
+
 async function refreshDash(force){
   if (!dev || (!force && Date.now() - dashAt < 30000)) return;
   dashAt = Date.now();
@@ -399,6 +454,7 @@ function render(){
   if (n != null) $('#heroSum').innerHTML = `<b>${num(n)} cartes</b>${num(D.maps.filter(m => m.created > Date.now() - 7 * DAY).length)} cette semaine`;
   const ago = D ? Math.round((Date.now() - (D.now || 0)) / 60000) : null;
   $('#status').innerHTML = `${ago == null ? 'Chargement…' : ago < 1 ? 'À jour' : `Mis à jour il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`} · <span class="pill${Notification.permission === 'granted' ? '' : ' off'}">${Notification.permission === 'granted' ? 'notifications actives' : 'notifications coupées'}</span>${dashErr ? `<br><span class="bad">${esc(dashErr)}</span>` : ''}${data && data.lastError ? `<br><span class="bad">${esc(data.lastError)}</span>` : ''}`;
+  renderVideo(); refreshVideo();
   renderDash(); renderMaps();
   showTab(TAB);
 }
@@ -471,7 +527,7 @@ $('#btnInstall').addEventListener('click', async () => { if (!installEvt) return
 $('#btnLogin').addEventListener('click', () => login());
 $('#btnNotif').addEventListener('click', enableNotif);
 $('#btnResub').addEventListener('click', enableNotif);
-$('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
+$('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); refreshVideo(true); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
 $('#btnTest').addEventListener('click', async () => { err(''); try{ const r = await api('/test', { appKey:dev.appKey }); if (!r.sent) err('Aucun téléphone abonné : touchez 📲 pour réactiver les notifications.'); }catch(e){ err(e.message); } });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#maps' || location.hash === '#demandes'){ showTab('maps'); refreshDash(true).then(render); }
