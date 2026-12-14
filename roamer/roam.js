@@ -593,6 +593,16 @@ function hkBuild(){
   hkRoute = { s, steps, skipped:list.filter((h, q) => !order.includes(q)), jumps, back, end:best.end, isk:best.vv };
 }
 async function hkWp(ids, clear){
+  if (clear && !SAMPLE && tokOf(cfg.who)){
+    let a = sysOf(cfg.who);
+    const enabled = await chooseRoute(ids,'shorter',a);
+    if (enabled == null) return;
+    if (enabled) ids = ids.flatMap(id => {
+      const path = gatePath(a,IDX.get(id),'shorter',true);
+      a = IDX.get(id);
+      return path ? routeWaypoints(path,'shorter',true) : [id];
+    });
+  }
   const t = await fresh(tokOf(cfg.who));
   if (!t){ toast(L('Log in with EVE to send destinations to your game.'), true); return; }
   if (!scopesOf(t).includes(WP_SCOPE)){ toast(L('This character has not given the permission to set destinations yet.'), true); return; }
@@ -1073,8 +1083,14 @@ async function destFollow(me, d, kind){
   if (cfg.destMode === 'auto') destTick();
 }
 /* le membre accepte (ou le délai passe en mode auto) / refuse la destination en attente */
-async function destAccept(){
-  const p = destPend; if (!p) return; destPend = null;
+async function destAccept(manual=false){
+  const p = destPend; if (!p || $('#sendRoute').open) return;
+  if (manual){
+    const enabled = await chooseRoute([p.d.sys],p.d.mode,sysOf(p.charId));
+    if (enabled == null || destPend !== p) return;
+    selectRouteJB(enabled);
+  }
+  destPend = null;
   destDone[doneKey(p.charId, p.kind)] = p.d.t; store.set('roam.destDone', destDone);
   await wpSend(await fresh(tokOf(p.charId)), p.d.sys, p.d.mode, sysOf(p.charId)); needList = true;
 }
@@ -1091,7 +1107,67 @@ function destTick(){
   if (destPend){ const left = Math.max(0, Math.ceil((destPend.at - Date.now()) / 1000)); $('#dWaitT').textContent = destPend.kind === 's' ? 'Your scout destination: set it in your game?' : cfg.destMode === 'auto' ? `Set in your game in ${left} s` : 'Set it in your game?'; }
 }
 /* FC : choisit la destination de la fleet */
+// A route decision belongs to this pilot. Fleet orders carry the destination only.
+async function chooseRoute(ids, modeName, start){
+  const dlg = $('#sendRoute');
+  if (dlg.open) return null;
+  const [without,withJB,empty,loading,unknown] = ({
+    fr:['Sans JB','Avec JB','Aucun JB détecté pour ce pilote','Recherche des JB…','Position du pilote inconnue'],
+    de:['Ohne Sprungbrücken','Mit Sprungbrücken','Keine Sprungbrücken gefunden','Suche nach Sprungbrücken…','Position unbekannt'],
+    es:['Sin puentes','Con puentes','No se encontraron puentes','Buscando puentes…','Posición desconocida']
+  })[window.I18N?.lang] || ['Without JB','With JB','No jump bridges found for this pilot','Loading jump bridges…','Pilot position unknown'];
+  const check = $('#jbRoute'), yes = $('#sendWith'), no = $('#sendWithout'), note = $('#sendNote');
+  const label = id => IDX.has(id) ? NAMES[IDX.get(id)] : String(id);
+  $('#sendName').textContent = ids.map(label).join(' → ');
+  $('#sendMode').textContent = [tokOf(cfg.who)?.charName,L(modeName === 'safer' ? 'Safer' : 'Shorter')].filter(Boolean).join(' · ');
+  function summary(enabled){
+    let a = start, jumps = 0, count = 0;
+    for (const id of ids){
+      const path = gatePath(a,IDX.get(id),modeName,enabled);
+      if (!path) return '—';
+      jumps += path.length-1;
+      if (enabled) count += path.filter((v,k) => k && bridgeAt(path[k-1],v,true)).length;
+      a = IDX.get(id);
+    }
+    return L(jumps === 1 ? '1 jump' : jumps+' jumps') + (enabled ? ' · '+count+' JB' : '');
+  }
+  no.querySelector('b').textContent = without;
+  yes.querySelector('b').textContent = withJB;
+  no.querySelector('small').textContent = summary(false);
+  yes.querySelector('small').textContent = '—';
+  yes.disabled = true;
+  $('#sendAllow').hidden = !check.disabled;
+  note.textContent = check.disabled ? L('Allow jump bridges') : loading;
+  dlg.returnValue = '';
+  const choice = new Promise(resolve => dlg.addEventListener('close',()=>resolve(dlg.returnValue),{once:true}));
+  dlg.showModal();
+  if (!check.disabled){
+    const show = () => {
+      if (!dlg.open || dlg._choice !== choice) return;
+      const stats = summary(true);
+      yes.disabled = !jbLinks.size || stats === '—';
+      yes.querySelector('small').textContent = jbLinks.size ? stats : '—';
+      note.textContent = start == null ? unknown : !jbLinks.size ? ($('#jbCount').textContent.includes('⚠') ? L('Could not load jump bridges') : empty) : '';
+    };
+    dlg._choice = choice;
+    Promise.resolve(jbPending).then(show);
+  }
+  const action = await choice;
+  if (action === 'allow') $('#jbAllow').click();
+  if (action !== 'with' && action !== 'without') return null;
+  return action === 'with';
+}
+function selectRouteJB(enabled){
+  $('#jbRoute').checked = enabled;
+  updateRoutes();
+}
+
 async function destSet(sysIdx, rmode){
+  if (sysIdx != null && !(mode === 'fleet' && cfg.destTo !== 'fleet' && canScout())){
+    const enabled = await chooseRoute([IDS[sysIdx]],rmode,sysOf(cfg.who) ?? destFrom());
+    if (enabled == null) return;
+    selectRouteJB(enabled);
+  }
   const me = await fresh(tokOf(cfg.who)); if (!me) return;
   const tg = destTargets();
   if (mode === 'fleet' && cfg.destTo !== 'fleet' && canScout()){                 // FC : destination d'un scout ou de tous les scouts (pas dans son propre jeu)
@@ -1125,8 +1201,8 @@ const JB_SCOPES = ['esi-search.search_structures.v1', 'esi-universe.read_structu
 const bridges = new Map(), jbLinks = new Map();
 let jbPending = null;
 const useJB = () => $('#jbRoute').checked && jbLinks.size > 0;
-const routeEdges = u => useJB() && jbLinks.has(u) ? ADJ[u].concat([...jbLinks.get(u).keys()]) : ADJ[u];
-const bridgeAt = (a,b) => useJB() && !ADJ[a].includes(b) && jbLinks.get(a)?.get(b);
+const routeEdges = (u,enabled) => enabled && jbLinks.has(u) ? ADJ[u].concat([...jbLinks.get(u).keys()]) : ADJ[u];
+const bridgeAt = (a,b,enabled=useJB()) => enabled && !ADJ[a].includes(b) && jbLinks.get(a)?.get(b);
 function updateRoutes(){
   PATHS.clear(); RT.t = null; rtKey = ''; needList = true;
   $('#dIn').dispatchEvent(new Event('input'));
@@ -1195,11 +1271,11 @@ function initBridges(){
   load(false);
   setInterval(() => { if (!document.hidden) load(false); },3600000);
 }
-function routeWaypoints(path,mode){
+function routeWaypoints(path,mode,enabled=useJB()){
   const out = [];
   let start = 0;
   for (let k=1; k<path.length; k++){
-    const id = bridgeAt(path[k-1],path[k]);
+    const id = bridgeAt(path[k-1],path[k],enabled);
     if (!id) continue;
     if (k-1 > start) out.push(...compactWaypoints(path.slice(start,k),mode).slice(0,-1).map(i=>IDS[i]));
     out.push(id,IDS[path[k]]);
@@ -1225,11 +1301,11 @@ function drawBridges(pp){
 
 const PATHS = new Map();
 const isSafe = i => !isWh(i) && regName(i) !== 'Pochven' && secRound(SEC[i]) >= 0.5;
-function gatePath(a, z, rmode){
+function gatePath(a, z, rmode, enabled=useJB()){
   if (a == null || z == null) return null;
-  const safer = rmode === 'safer', key = a + '>' + z + (safer ? 's' : ''); if (PATHS.has(key)) return PATHS.get(key);
+  const safer = rmode === 'safer', key = a + '>' + z + (safer ? 's' : '') + (enabled ? 'j' : ''); if (PATHS.has(key)) return PATHS.get(key);
   const par = new Int32Array(N).fill(-1); par[a] = a;
-  if (!safer){ const q = [a]; for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of routeEdges(u)) if (par[v] < 0){ par[v] = u; q.push(v); } } }
+  if (!safer){ const q = [a]; for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of routeEdges(u,enabled)) if (par[v] < 0){ par[v] = u; q.push(v); } } }
   else {
     // safer (comme EVE) : un système low-sec, null-sec, Pochven ou W-space compte comme 1000 sauts (Dijkstra, tas binaire)
     const dist = new Float64Array(N).fill(Infinity); dist[a] = 0; const heap = [[0, a]];
@@ -1237,7 +1313,7 @@ function gatePath(a, z, rmode){
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length){ heap[0] = last; let i = 0; for (;;){ const l = 2 * i + 1, r = l + 1; let m = i;
       if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     while (heap.length){ const [d, u] = pop(); if (d > dist[u]) continue; if (u === z) break;
-      for (const v of routeEdges(u)){ const nd = d + (isSafe(v) ? 1 : 1000); if (nd < dist[v]){ dist[v] = nd; par[v] = u; push([nd, v]); } } }
+      for (const v of routeEdges(u,enabled)){ const nd = d + (isSafe(v) ? 1 : 1000); if (nd < dist[v]){ dist[v] = nd; par[v] = u; push([nd, v]); } } }
   }
   let out = null; if (par[z] >= 0){ out = [z]; let c = z; while (c !== a){ c = par[c]; out.push(c); } out.reverse(); }
   if (PATHS.size > 200) PATHS.clear(); PATHS.set(key, out); return out;
@@ -2419,7 +2495,7 @@ function wire(){
   $('#dClr').onclick = () => { if (mode === 'sample'){ const tg = cfg.destTo !== 'fleet' ? destTargets() : null; if (tg) tg.forEach(id => SDESTS.delete(id)); else setDestLocal(null); needList = true; destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
   $('#dPermBtn').onclick = () => login(tokOf(cfg.who));
   $('#dMode').onchange = e => { cfg.destMode = e.target.value; saveCfg(); if (cfg.destMode === 'never') destRefuse(); else if (destPend && cfg.destMode === 'auto') destPend.at = Date.now() + DEST_WAIT; destTick(); };
-  $('#dYes').onclick = () => destAccept(); $('#dNo').onclick = () => destRefuse();
+  $('#dYes').onclick = () => destAccept(true); $('#dNo').onclick = () => destRefuse();
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
   // A new document cancels old pilot polling and clears fleet-specific state.
   function switchPilot(id){
