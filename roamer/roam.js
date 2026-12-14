@@ -76,8 +76,10 @@ const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+'
 const scopesOf = t => { const s = jwt((t && t.access_token) || '').scp || []; return Array.isArray(s) ? s : [s]; };
 let CID = null;
 async function clientId(){ if (CID) return CID; try{ const r = await fetch('/site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); CID = j.clientId; } }catch(e){} return CID; }
-const chars = () => { const o = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId) o.push(t); } } }catch(e){} return o.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); };
-const tokOf = id => id ? store.get('whmap.tok.' + id, null) : null;
+// Roamer sign-out leaves the shared Traveler credentials untouched.
+const signedOut = new Set(cfg.signedOut || []);
+const chars = () => { const o = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId && !signedOut.has(String(t.charId))) o.push(t); } } }catch(e){} return o.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); };
+const tokOf = id => id && !signedOut.has(String(id)) ? store.get('whmap.tok.' + id, null) : null;
 /* délai maximal d'une requête : sans lui, une requête d'ESI ou d'EVE qui ne répond jamais bloquait la relecture de la fleet */
 const tmo = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 async function fresh(t){
@@ -93,11 +95,11 @@ const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, 
 /* permissions que l'appli EVE du site n'offre pas (connexion jamais revenue) ; oublié après 12 h pour réessayer si l'appli a été corrigée */
 const noApp = () => { const v = store.get('roam.noApp', null); return v && Array.isArray(v.s) && Date.now() - v.t < 12 * 3600e3 ? v.s : []; };
 const setNoApp = list => store.set('roam.noApp', { s:list, t:Date.now() });
-async function login(t){
+async function login(t, keepPilot = false, askJB = false){
   const cid = await clientId(); if (!cid){ toast('No EVE application set for the site', true); return; }
   const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = 'rm' + b64(crypto.getRandomValues(new Uint8Array(12)));          // "rm" : la racine du site renvoie la réponse ici
-  sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state }));
+  sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state, keepWho:keepPilot ? cfg.who : '' }));
   // permissions en option (fleet, destinations) : si l'appli EVE du site ne les a pas, EVE affiche une page d'erreur et ne revient jamais ici.
   // Une connexion qui n'est pas revenue (moins de 30 min) : la suivante se fait sans la dernière permission en option demandée (comme la carte v3).
   let opt = [FLEET_SCOPE, WP_SCOPE];
@@ -108,7 +110,7 @@ async function login(t){
   const dropped = [FLEET_SCOPE, WP_SCOPE].filter(x => !opt.includes(x));
   if (dropped.length){ setNoApp(dropped); toast(dropped.includes(FLEET_SCOPE) ? 'Logging in without the fleet permission: the site\'s EVE application does not offer it yet.' : 'Logging in without the optional permissions: the site\'s EVE application does not offer them yet.', true); }
   store.set('roam.loginOpt', { t:Date.now(), opt });
-  const scope = [...new Set([...(t ? scopesOf(t).filter(x => !dropped.includes(x)) : []), ...MAP_SCOPES, ...opt])].join(' ');
+  const scope = [...new Set([...(t ? scopesOf(t).filter(x => !dropped.includes(x)) : []), ...MAP_SCOPES, ...opt, ...(askJB ? JB_SCOPES : [])])].join(' ');
   const url = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:location.origin + '/', client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
   // dans le cadre plein écran de la carte v3 : la page de connexion d'EVE refuse les cadres, tout l'onglet part et revient sur la carte, fenêtre ouverte
   let top = null; try{ if (window.top !== window.self && window.top.location.origin === location.origin) top = window.top; }catch(e){}
@@ -128,9 +130,12 @@ async function callback(){
   if (!saved || saved.state !== q.get('state')) return;
   try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'authorization_code', code:q.get('code'), client_id:await clientId(), code_verifier:saved.verifier }) });
     if (!r.ok) throw new Error(); const j = await r.json(), c = jwt(j.access_token), id = Number(String(c.sub || '').split(':').pop());
-    const old = tokOf(id) || {};
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error();
+    const old = store.get('whmap.tok.' + id, {}) || {};
+    signedOut.delete(String(id));
+    cfg.signedOut = [...signedOut];
     store.set('whmap.tok.' + id, { ...old, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000, charId:id, charName:c.name || old.charName || '' });
-    cfg.who = String(id); saveCfg(); toast('Logged in: ' + (c.name || id));
+    cfg.awaitPilot = false; cfg.who = tokOf(saved.keepWho) ? saved.keepWho : String(id); saveCfg(); toast('Logged in: ' + (c.name || id));
     const back = sessionStorage.getItem('roam.back'); sessionStorage.removeItem('roam.back');
     if (back && /^\/[\w\/.-]*\?open=roam$/.test(back)){ location.replace(back); return 'gone'; }
   }catch(e){ toast('EVE refused the login', true); }
@@ -149,7 +154,7 @@ async function esi(path, tok, opt){
     if (r.status === 429) esiWait = Date.now() + 1000 * (Number(r.headers.get('retry-after')) || 10);   // limite de requêtes d'EVE : on attend ce qu'EVE demande
     if (r.status === 420 || (r.headers.has('x-esi-error-limit-remain') && rem < 15)) esiWait = Date.now() + 1000 * (Number(r.headers.get('x-esi-error-limit-reset')) || 60);
     const ex = Date.parse(r.headers.get('expires') || '');
-    return { status:r.status, data:r.ok ? await r.json() : null, exp:isFinite(ex) ? ex : 0 };
+    return { status:r.status, data:r.ok && r.status !== 204 ? await r.json() : null, exp:isFinite(ex) ? ex : 0 };
   }catch(e){ return { status:0 }; }
 }
 /* prochaine relecture : juste après la fin du cache d'EVE (5 s pour la fleet et la position), entre 1 et 6 s */
@@ -1037,15 +1042,16 @@ function compactWaypoints(path, rmode){
 async function wpSend(tok, sysId, rmode, fromIdx){
   const nmS = IDX.has(sysId) ? NAMES[IDX.get(sysId)] : String(sysId);
   if (!tok || !scopesOf(tok).includes(WP_SCOPE)){ destMsg = 'This character has not given the permission to set destinations yet.'; destBad = true; return false; }
-  const path = fromIdx != null && IDX.has(sysId) && rmode === 'safer' ? gatePath(fromIdx, IDX.get(sysId), 'safer') : null;
-  const wps = path ? compactWaypoints(path, 'safer').map(i => IDS[i]) : [sysId];
+  if ($('#jbRoute').checked && jbPending) await jbPending;
+  const path = fromIdx != null && IDX.has(sysId) && (rmode === 'safer' || useJB()) ? gatePath(fromIdx, IDX.get(sysId), rmode) : null;
+  const wps = path ? routeWaypoints(path,rmode) : [sysId];
   let r = null;
   for (let k = 0; k < wps.length; k++){
     r = await esi(`/ui/autopilot/waypoint/?add_to_beginning=false&clear_other_waypoints=${k === 0}&destination_id=${wps[k]}`, tok, { method:'POST' });
     if (!(r.status === 204 || r.status === 200)) break;
   }
   const ok = r.status === 204 || r.status === 200;
-  destMsg = ok ? 'Destination set in game: ' + nmS + (wps.length > 1 ? ` · ${wps.length - 1} waypoints for the safer route` : '')
+  destMsg = ok ? 'Destination set in game: ' + nmS + (path?.some((v,k) => k && bridgeAt(path[k-1],v)) ? ' · JB' : wps.length > 1 ? ` · ${wps.length - 1} waypoints for the safer route` : '')
     : r.status === 401 || r.status === 403 ? 'EVE refused the destination: log in again with EVE and accept the permission to set destinations.'
     : r.status === 0 ? 'EVE could not be reached: check your connection.'
     : r.status === 420 ? 'Too many errors with EVE: wait a minute.'
@@ -1114,13 +1120,116 @@ async function destSet(sysIdx, rmode){
   needList = true;
 }
 /* trajet par les portes (le plus court) d'un système à un autre, pour le dessin et le nombre de sauts */
+const JB_SCOPES = ['esi-search.search_structures.v1', 'esi-universe.read_structures.v1'];
+// Directed links: visibility of one Ansiblex does not grant use of the other endpoint.
+const bridges = new Map(), jbLinks = new Map();
+let jbPending = null;
+const useJB = () => $('#jbRoute').checked && jbLinks.size > 0;
+const routeEdges = u => useJB() && jbLinks.has(u) ? ADJ[u].concat([...jbLinks.get(u).keys()]) : ADJ[u];
+const bridgeAt = (a,b) => useJB() && !ADJ[a].includes(b) && jbLinks.get(a)?.get(b);
+function updateRoutes(){
+  PATHS.clear(); RT.t = null; rtKey = ''; needList = true;
+  $('#dIn').dispatchEvent(new Event('input'));
+  routeUI();
+}
+function showBridges(list){
+  bridges.clear(); jbLinks.clear();
+  for (const {a,b,id} of list){
+    const u = IDX.get(a), v = IDX.get(b);
+    if (u == null || v == null || u === v || !Number.isSafeInteger(id)) continue;
+    if (!jbLinks.has(u)) jbLinks.set(u,new Map());
+    jbLinks.get(u).set(v,id);
+    bridges.set(Math.min(u,v)+':'+Math.max(u,v),[u,v]);
+  }
+  $('#jbCount').textContent = String(bridges.size);
+  updateRoutes();
+}
+async function scanBridges(force){
+  const key = 'roam.bridges.' + cfg.who, cached = store.get(key,null);
+  if (!force && cached && Date.now()-cached.time < 3600000){ showBridges(cached.list); return; }
+  $('#jbReload').disabled = true;
+  $('#jbCount').textContent = '…';
+  try {
+    const t = await fresh(tokOf(cfg.who));
+    if (!t) throw Error();
+    const q = new URLSearchParams({categories:'structure',search:' » ',strict:'false'});
+    const r = await esi('/characters/'+t.charId+'/search/?'+q,t);
+    if (r.status !== 200 || !r.data) throw Error();
+    const ids = (r.data.structure || []).slice(0,3000), list = [];
+    let incomplete = false;
+    async function worker(){
+      while (ids.length && Date.now() >= esiWait){
+        const id = Number(ids.pop());
+        const res = await esi('/universe/structures/'+id+'/',t);
+        if (res.status !== 200){ if (![403,404].includes(res.status)) incomplete = true; continue; }
+        const s = res.data;
+        if (Number(s?.type_id) !== 35841) continue;
+        const m = /^(.+?)\s+»\s+(.+?)(?:\s+-\s+.*)?$/.exec(String(s.name).trim());
+        if (!m) continue;
+        const a = Number(s.solar_system_id), b = BYNAME.get(m[2].trim().toLowerCase());
+        if (IDX.has(a) && b != null && a !== IDS[b]) list.push({a,b:IDS[b],id});
+      }
+    }
+    await Promise.all(Array.from({length:5},worker));
+    showBridges(list);
+    if (!incomplete && !ids.length) store.set(key,{time:Date.now(),list});
+    else $('#jbCount').textContent += ' ⚠';
+  }catch(e){ showBridges([]); $('#jbCount').textContent = '⚠'; toast(L('Could not load jump bridges'),true); }
+  finally { $('#jbReload').disabled = false; }
+}
+function initBridges(){
+  const t = tokOf(cfg.who);
+  if (!t || SAMPLE) return;
+  $('#jbPanel').hidden = false;
+  const allowed = JB_SCOPES.every(s => scopesOf(t).includes(s));
+  $('#jbAllow').hidden = allowed;
+  $('#jbReload').hidden = !allowed;
+  $('#jbAllow').onclick = () => login(t,false,true);
+  const check = $('#jbRoute'), pref = 'roam.routeJB.'+cfg.who;
+  check.disabled = !allowed;
+  check.checked = allowed && !!store.get(pref,false);
+  check.onchange = () => { store.set(pref,check.checked); updateRoutes(); };
+  if (!allowed) return;
+  const load = force => { if (!$('#jbReload').disabled) jbPending = scanBridges(force); };
+  $('#jbReload').onclick = () => load(true);
+  load(false);
+  setInterval(() => { if (!document.hidden) load(false); },3600000);
+}
+function routeWaypoints(path,mode){
+  const out = [];
+  let start = 0;
+  for (let k=1; k<path.length; k++){
+    const id = bridgeAt(path[k-1],path[k]);
+    if (!id) continue;
+    if (k-1 > start) out.push(...compactWaypoints(path.slice(start,k),mode).slice(0,-1).map(i=>IDS[i]));
+    out.push(id,IDS[path[k]]);
+    start = k;
+  }
+  if (start < path.length-1 || !out.length) out.push(...compactWaypoints(path.slice(start),mode).map(i=>IDS[i]));
+  return out;
+}
+function drawBridges(pp){
+  ctx.save(); ctx.strokeStyle = '#42e5c4'; ctx.fillStyle = '#42e5c4'; ctx.lineWidth = 1.8;
+  ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+  for (const [a,b] of bridges.values()){
+    if (!galaxyView && !VIS.has(a) && !VIS.has(b) && !(useJB() && RT.path?.includes(a) && RT.path.includes(b))) continue;
+    const p = pp(a), q = pp(b), dx=q.x-p.x, dy=q.y-p.y, d=Math.hypot(dx,dy);
+    if (d<3) continue;
+    const bend=Math.min(60,d*.28)/d, x=(p.x+q.x)/2, y=(p.y+q.y)/2;
+    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.quadraticCurveTo(x-dy*bend,y+dx*bend,q.x,q.y); ctx.stroke();
+    if (d>55) ctx.fillText('JB',x-dy*bend/2,y+dx*bend/2-4);
+    for (const point of [p,q]){ ctx.beginPath(); ctx.arc(point.x,point.y,7,0,Math.PI*2); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
 const PATHS = new Map();
 const isSafe = i => !isWh(i) && regName(i) !== 'Pochven' && secRound(SEC[i]) >= 0.5;
 function gatePath(a, z, rmode){
   if (a == null || z == null) return null;
   const safer = rmode === 'safer', key = a + '>' + z + (safer ? 's' : ''); if (PATHS.has(key)) return PATHS.get(key);
   const par = new Int32Array(N).fill(-1); par[a] = a;
-  if (!safer){ const q = [a]; for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of ADJ[u]) if (par[v] < 0){ par[v] = u; q.push(v); } } }
+  if (!safer){ const q = [a]; for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of routeEdges(u)) if (par[v] < 0){ par[v] = u; q.push(v); } } }
   else {
     // safer (comme EVE) : un système low-sec, null-sec, Pochven ou W-space compte comme 1000 sauts (Dijkstra, tas binaire)
     const dist = new Float64Array(N).fill(Infinity); dist[a] = 0; const heap = [[0, a]];
@@ -1128,7 +1237,7 @@ function gatePath(a, z, rmode){
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length){ heap[0] = last; let i = 0; for (;;){ const l = 2 * i + 1, r = l + 1; let m = i;
       if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     while (heap.length){ const [d, u] = pop(); if (d > dist[u]) continue; if (u === z) break;
-      for (const v of ADJ[u]){ const nd = d + (isSafe(v) ? 1 : 1000); if (nd < dist[v]){ dist[v] = nd; par[v] = u; push([nd, v]); } } }
+      for (const v of routeEdges(u)){ const nd = d + (isSafe(v) ? 1 : 1000); if (nd < dist[v]){ dist[v] = nd; par[v] = u; push([nd, v]); } } }
   }
   let out = null; if (par[z] >= 0){ out = [z]; let c = z; while (c !== a){ c = par[c]; out.push(c); } out.reverse(); }
   if (PATHS.size > 200) PATHS.clear(); PATHS.set(key, out); return out;
@@ -1163,7 +1272,7 @@ function routeUI(){
   $('#rtSum').innerHTML = sum;
   $('#rtMin').textContent = rtMin ? '▴' : '▾'; $('#rtMin').title = rtMin ? 'Unfold' : 'Fold';
   // systèmes déjà passés : retirés de la liste (elle commence au système du pilote suivi)
-  $('#rtList').innerHTML = !path ? '' : path.map((i, k) => k < idx ? '' : (k > Math.max(0, idx) ? '<span class="ar">›</span>' : '') +
+  $('#rtList').innerHTML = !path ? '' : path.map((i, k) => k < idx ? '' : (k > Math.max(0, idx) ? (bridgeAt(path[k-1],i) ? '<span style="color:#42e5c4">JB ↝</span>' : '<span class="ar">›</span>') : '') +
     `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === RD.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
     (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}${CAMP_SYS.has(i) && k >= idx ? ' <b class="cp" title="Gate camp">⚠</b>' : ''}</button>`).join('');
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
@@ -1175,6 +1284,23 @@ const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'd
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const DOCK_STOWED = new Set((store.get('roam.dockStowed', []) || []).filter(id => DOCK.includes(id)));
 const DOCK_TABS = new Map();
+const foldedSides = new Set(store.get('roam.foldedSides',[]));
+function sideOf(id){
+  if (DOCK.includes(id)) return 'left';
+  if ($('#'+id).classList.contains('moved')) return null;
+  return STACKS.find(s=>s.ids.includes(id))?.side;
+}
+function syncSides(){
+  for (const {side} of STACKS){
+    const button = $('#fold-'+side), folded = foldedSides.has(side);
+    button.hidden = !DOCKABLE.some(id => sideOf(id) === side && !$('#'+id).hidden);
+    button.setAttribute('aria-expanded',String(!folded));
+    button.title = L(folded ? 'Expand dock' : 'Collapse dock')+' · '+L(side === 'left' ? 'Left' : 'Right');
+    button.setAttribute('aria-label',button.title);
+    const arrow = (side === 'left') === folded ? '▶' : '◀';
+    if (button.textContent !== arrow) button.textContent = arrow;
+  }
+}
 const DOCK_T = {
   en:['Stow window','Show window','Hide top bar','Show top bar'],
   fr:['Escamoter la fenêtre','Afficher la fenêtre','Masquer le bandeau','Afficher le bandeau'],
@@ -1184,6 +1310,13 @@ const DOCK_T = {
 const saveStowed = () => store.set('roam.dockStowed', [...DOCK_STOWED]);
 const saveDock = () => store.set('roam.dock', DOCK);
 function initEdgeControls(){
+  for (const {side} of STACKS){
+    $('#fold-'+side).onclick = () => {
+      if (foldedSides.has(side)) foldedSides.delete(side); else foldedSides.add(side);
+      store.set('roam.foldedSides',[...foldedSides]);
+      layoutDock(); stackW();
+    };
+  }
   const [hideWindow, showWindow, hideTop, showTop] = DOCK_T[window.I18N?.lang] || DOCK_T.en;
   for (const id of DOCKABLE){
     const w = $('#' + id), head = w.querySelector('.wh'), hide = document.createElement('button'), tab = document.createElement('button');
@@ -1222,8 +1355,9 @@ function layoutDock(){
   let visibleTabs = 0;
   for (const [id, {tab, showWindow}] of DOCK_TABS){
     const w = $('#' + id), stowed = DOCK_STOWED.has(id) && DOCK.includes(id);
-    w.classList.toggle('dock-stowed', stowed);
-    tab.hidden = !stowed || w.hidden;
+    const folded = foldedSides.has(sideOf(id));
+    w.classList.toggle('dock-stowed', stowed || folded);
+    tab.hidden = folded || !stowed || w.hidden;
     if (tab.hidden) continue;
     const name = w.getAttribute('aria-label') || w.querySelector('.wh b')?.textContent || '';
     const label = '▸ ' + name;
@@ -1232,12 +1366,13 @@ function layoutDock(){
     tab.setAttribute('aria-label', tab.title);
     visibleTabs++;
   }
+  syncSides();
   rail.hidden = !visibleTabs;
   rail.style.maxHeight = Math.max(26, Math.min(H, ad ? ad.t : H) - 16) + 'px';
   let x = Math.max(10, rail.offsetWidth + 6), y = 6, wide = 0;
   dockRight = visibleTabs ? rail.offsetWidth : 0;
   for (const id of DOCK){ const w = $('#' + id); if (!w || w.hidden) continue;
-    if (DOCK_STOWED.has(id)) continue;
+    if (foldedSides.has('left') || DOCK_STOWED.has(id)) continue;
     const hh = w.querySelector('.wh').offsetHeight || 24, end = () => (ad && x < ad.r ? ad.t : H) - 8;
     if (y > 6 && end() - y - hh < 70){ x += wide + 6; y = 6; wide = 0; }
     w.classList.add('moved', 'docked'); w.style.right = w.style.bottom = 'auto'; w.style.left = x + 'px'; w.style.top = y + 'px';
@@ -1248,6 +1383,7 @@ function layoutDock(){
 }
 function undock(id){ DOCK = DOCK.filter(d => d !== id); DOCK_STOWED.delete(id); saveStowed(); saveDock(); const w = $('#' + id); if (w) w.classList.remove('docked'); layoutDock(); }
 function dockAt(id, cy){
+  foldedSides.delete('left'); store.set('roam.foldedSides',[...foldedSides]);
   DOCK = DOCK.filter(d => d !== id);
   let i = DOCK.findIndex(d => { const e = $('#' + d); return e && !e.hidden && e.offsetLeft < 40 && e.offsetTop + e.offsetHeight / 2 > cy; });
   if (i < 0) i = DOCK.length; DOCK.splice(i, 0, id); saveDock(); layoutDock();
@@ -1265,7 +1401,7 @@ const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW']
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
-  for (const s of STACKS){ let y = top, x = s.side === 'left' && dockRight ? dockRight + 8 : 10, wide = 0;   // à gauche : à droite de la colonne ancrée
+  for (const s of STACKS){ if (foldedSides.has(s.side)) continue; let y = top, x = s.side === 'left' && dockRight ? dockRight + 8 : 10, wide = 0;   // à gauche : à droite de la colonne ancrée
     const end = s.side === 'left' && ad ? ad.t - 8 : bottom;   // à gauche : au-dessus de la publicité
     for (const id of s.ids){ const w = $('#' + id); if (!w || w.hidden || w.classList.contains('moved')) continue;
       const wb = w.querySelector('.wb'), hh = w.querySelector('.wh').offsetHeight || 24;
@@ -1343,7 +1479,7 @@ whIndex();
 function whFleet(key){ if (key == null || String(key) === String(WHX.fleet)) return; WHX.fleet = String(key); WHX.list = []; whIndex(); saveWh(); }   // nouvelle fleet : on repart de zéro
 const lyDist = (a, b) => Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b], G.h[a] - G.h[b]) / 94.607;   // positions des données : 1 unité = 1e14 m (1 al = 94,607 unités)
 function whNote(a, b, x){
-  if (a == null || b == null || a === b || ADJ[a].includes(b)) return;                         // une porte : pas un trou
+  if (a == null || b == null || a === b || ADJ[a].includes(b) || jbLinks.get(a)?.has(b)) return;                         // une porte : pas un trou
   if (!isWh(a) && !isWh(b) && SEC[a] <= 0 && SEC[b] <= 0 && lyDist(a, b) <= 5) return;          // deux null-sec proches : jump bridge probable
   if (CAPS.has(x.ship) && x.station) return;                                                    // capsule en station : mort ou jump clone
   const A = IDS[a], B = IDS[b], w = WHX.list.find(o => (o.a === A && o.b === B) || (o.a === B && o.b === A));
@@ -1408,8 +1544,8 @@ async function readLoc(t){
 const charRows = l => l.map(({ t, v }) => { NAMEC[t.charId] = t.charName; return { id:t.charId, sysId:v.sys, ship:v.ship, station:v.station, role:'' }; });
 async function pollEve(){
   const all = chars();
-  const me = await fresh(tokOf(cfg.who) || all[0] || null);
-  if (!me){ mode = 'none'; why = all.length ? 'The EVE login of this character has expired: log in again.' : ''; M.clear(); return 15000; }
+  const me = await fresh(tokOf(cfg.who) || (!cfg.awaitPilot && all[0]) || null);
+  if (!me){ mode = 'none'; why = all.length && !cfg.awaitPilot ? 'The EVE login of this character has expired: log in again.' : ''; M.clear(); return 15000; }
   if (cfg.who !== String(me.charId)){ cfg.who = String(me.charId); saveCfg(); }
   // en même temps : la position de mes persos lue directement chez EVE (sans attendre le serveur ni la page du boss)
   const locP = Promise.all(all.slice(0, 12).map(async t0 => {
@@ -1539,7 +1675,7 @@ function status(){
     (cfg.share ? (shareOk ? '<br><span class="dim">Fleet members can follow it on this page too.</span>' : shareMsg ? `<br><span class="warn">${esc(shareMsg)}</span>` : '') : '');
   else if (mode === 'shared') h = `<span class="ok">● Live fleet</span> <span>Shared by the fleet boss:</span> <b data-noi18n>${esc(nm(bossId))}</b>`;
   else if (mode === 'chars') h = '<span class="ok">● Live</span> <span>Your characters logged in on this site</span>';
-  else h = chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
+  else h = !cfg.awaitPilot && chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
   const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:noApp().includes(FLEET_SCOPE) ? 'The site\'s EVE application does not offer the fleet permission yet: only your own characters are shown.' : 'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
   $('#bDissolve').hidden = !canDissolve();
   if ((mode === 'chars' || mode === 'none') && ENDED_AT && Date.now() - ENDED_AT < 600000) h += '<br><span class="warn">The FC dissolved the shared fleet: the fleet view is closed and the server erased the fleet\'s data.</span>';
@@ -1655,10 +1791,15 @@ function ttTip(i){
 function whoList(){
   const cs = chars(), sel = $('#who');
   sel.innerHTML = cs.length ? cs.map(t => `<option value="${t.charId}" data-noi18n>${esc(t.charName)}${scopesOf(t).includes(FLEET_SCOPE) ? '' : ' ⚠'}</option>`).join('') : '<option value="">(no character)</option>';
-  if (cs.some(t => String(t.charId) === cfg.who)) sel.value = cfg.who; else if (cs.length) cfg.who = String(cs[0].charId);
+  if (cfg.awaitPilot && cs.length) sel.prepend(new Option('(no character)', ''));
+  if (!cs.some(t => String(t.charId) === cfg.who)) cfg.who = !cfg.awaitPilot && cs.length ? String(cs[0].charId) : '';
+  sel.value = cfg.who;
+  sel.disabled = !cs.length;
   const t = tokOf(cfg.who);
   const noFleetApp = noApp().includes(FLEET_SCOPE), askFleet = t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp;
-  $('#btnLogin').textContent = !cs.length ? 'Log in with EVE' : askFleet ? 'Give the fleet permission' : 'Add a character';
+  $('#btnAddPlayer').hidden = !t;
+  $('#btnLogout').hidden = !t;
+  $('#btnFleetPerm').hidden = !askFleet;
   $('#perm').hidden = !askFleet;
 }
 
@@ -1810,6 +1951,7 @@ function frame(now){
     ctx.strokeStyle = regName(a) !== regName(b) ? 'rgba(190,140,255,.35)' : 'rgba(140,170,220,' + (edge ? .18 : .32) + ')';
     ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
   }
+  drawBridges(pp);
   // portes vers l'extérieur (amorces)
   ctx.strokeStyle = 'rgba(140,170,220,.12)';
   for (const a of vis) if (VIS.get(a) === cfg.jumps) for (const b of ADJ[a]) if (!VIS.has(b)){ const pa = pp(a), pb = pp(b); ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pa.x + (pb.x - pa.x) * 0.25, pa.y + (pb.y - pa.y) * 0.25); ctx.stroke(); }
@@ -2040,6 +2182,7 @@ function tip(i, x, y){
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
     (dsOf(i) ? `<div class="dst">📡 <span>D-scan:</span> ${dsShips(dsOf(i))} <span>ships</span> · <span data-noi18n>${esc(dsOf(i).by ? nm(dsOf(i).by) : '')} · ${ageTxt(Date.now() - dsOf(i).t)}</span></div>` : '') +
+    [...(jbLinks.get(i)?.keys() || [])].map(j => `<div style="color:#42e5c4" data-noi18n>JB → ${esc(NAMES[j])}</div>`).join('') +
     thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
@@ -2260,7 +2403,8 @@ function wire(){
       const p = z != null && a != null ? gatePath(a, z, b.dataset.rm) : null, sm = b.querySelector('small');
       if (!p){ sm.textContent = ''; continue; }
       const low = p.slice(1).filter(i => !isSafe(i)).length;
-      sm.textContent = `${p.length - 1} j` + (low ? ` · ${low} LS/NS` : ' · HS');
+      const jb = p.filter((v,k) => k && bridgeAt(p[k-1],v)).length;
+      sm.textContent = `${p.length - 1} j` + (jb ? ' · '+jb+' JB' : '') + (low ? ` · ${low} LS/NS` : ' · HS');
     }
   };
   for (const b of document.querySelectorAll('#dRm button')) b.onclick = () => { cfg.routeMode = b.dataset.rm; saveCfg(); rmPrev(); };
@@ -2277,8 +2421,24 @@ function wire(){
   $('#dMode').onchange = e => { cfg.destMode = e.target.value; saveCfg(); if (cfg.destMode === 'never') destRefuse(); else if (destPend && cfg.destMode === 'auto') destPend.at = Date.now() + DEST_WAIT; destTick(); };
   $('#dYes').onclick = () => destAccept(); $('#dNo').onclick = () => destRefuse();
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
-  $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
-  $('#btnLogin').onclick = () => { const t = tokOf(cfg.who), noFleetApp = noApp().includes(FLEET_SCOPE); login(t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp ? t : null); };
+  // A new document cancels old pilot polling and clears fleet-specific state.
+  function switchPilot(id){
+    cfg.who = id;
+    cfg.awaitPilot = !id;
+    cfg.signedOut = [...signedOut];
+    saveCfg();
+    location.reload();
+  }
+  $('#who').onchange = e => switchPilot(e.target.value);
+  $('#btnLogout').onclick = () => {
+    if (!cfg.who) return;
+    signedOut.add(String(cfg.who));
+    try{ localStorage.removeItem('roam.bridges.' + cfg.who); }catch(e){}
+    switchPilot('');
+  };
+  $('#btnFleetPerm').onclick = () => login(tokOf(cfg.who));
+  $('#btnAddPlayer').onclick = () => login(null, true);
+  $('#btnLogin').onclick = () => login(null);
   // Recentrer : revient sur l'utilisateur et le suit de nouveau (après un déplacement, un zoom, la vue New Eden ou un autre centrage)
   $('#bMe').onclick = () => { cfg.around = 'self'; cfg.follow = true; saveCfg(); $('#cFollow').checked = true; galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; lastKey = ''; render(); fit(false); };
   $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
@@ -2305,7 +2465,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); loadTT(); setInterval(() => { if (!document.hidden){ loadHooks(); loadTT(); } }, 60000);
+  initBridges(); galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); loadTT(); setInterval(() => { if (!document.hidden){ loadHooks(); loadTT(); } }, 60000);
   requestAnimationFrame(frame);
 })();
 })();

@@ -817,6 +817,14 @@ const RX = [
   X('Track my fleet', 'Suivre ma fleet', 'Meine Flotte verfolgen', 'Seguir mi flota'); X('● Live fleet', '● Fleet en direct', '● Flotte live', '● Flota en directo');
   X('Fleet boss:', 'Chef de fleet :', 'Flottenboss:', 'Jefe de flota:'); X('● Live', '● En direct', '● Live', '● En directo');
   X('Your characters logged in on this site', 'Tes persos connectés sur ce site', 'Deine auf dieser Seite angemeldeten Charaktere', 'Tus personajes conectados en este sitio');
+  X('Allow jump bridges', 'Autoriser la lecture des JB', 'Sprungbrücken freigeben', 'Autorizar puentes de salto');
+  X('Use jump bridges for routes', 'Utiliser les JB pour les itinéraires', 'Sprungbrücken für Routen nutzen', 'Usar puentes de salto en las rutas');
+  X('Could not load jump bridges', 'Chargement des JB impossible', 'Sprungbrücken konnten nicht geladen werden', 'No se pudieron cargar los puentes de salto');
+  X('Collapse dock', 'Replier le panneau', 'Leiste einklappen', 'Contraer panel');
+  X('Expand dock', 'Déplier le panneau', 'Leiste ausklappen', 'Expandir panel');
+  X('Left', 'Gauche', 'Links', 'Izquierda'); X('Right', 'Droite', 'Rechts', 'Derecha');
+  X('Add player', 'Ajouter un pilote', 'Spieler hinzufügen', 'Añadir piloto');
+  X('Log out of Roamer', 'Se déconnecter de Roamer', 'Von Roamer abmelden', 'Salir de Roamer');
   X('Reading EVE…', 'Lecture d\'EVE…', 'Lese EVE…', 'Leyendo EVE…'); X('Log in with EVE to see your fleet.', 'Connecte-toi avec EVE pour voir ta fleet.', 'Melde dich mit EVE an, um deine Flotte zu sehen.', 'Conéctate con EVE para ver tu flota.');
   X('This character is not in a fleet.', 'Ce perso n\'est pas dans une fleet.', 'Dieser Charakter ist in keiner Flotte.', 'Este personaje no está en una flota.');
   X('Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', 'Seul le chef de fleet peut lire où est chaque membre (règle d\'EVE). Prends le rôle de boss, ou demande à ton FC d\'ouvrir cette page.', 'Nur der Flottenboss kann lesen, wo jedes Mitglied ist (Regel von EVE). Übernimm die Boss-Rolle oder bitte deinen FC, diese Seite zu öffnen.', 'Solo el jefe de flota puede ver dónde está cada miembro (regla de EVE). Toma el rol de jefe o pide a tu FC que abra esta página.');
