@@ -316,6 +316,51 @@ html.embed #adBox{display:none}
 #endBox .eb{max-width:460px;background:#111a2c;border:1px solid #8a2d35;border-radius:8px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #endBox h2{margin:0 0 10px;font-size:17px;color:#ffc2c7} #endBox p{margin:0 0 9px;font-size:13px;line-height:1.45} #endBox button{float:right;padding:5px 18px}
 @media (max-width:860px){ .card.grow{min-height:0} #fleetW #list{max-height:30vh} }
+/* Roamer · Graphite */
+:root{--bg:#090d12;--panel:#13191f;--panel2:#0e141b;--line:#29323d;--text:#e0e6ed;--dim:#99a7b6;--accent:#95c7eb;--ok:#70cfab;--display:var(--body)}
+#view{background:radial-gradient(ellipse at 48% 42%,#121d28,#090d12 75%)}
+#top{padding:10px 18px;background:#10151b;border-color:#26303b;gap:12px}
+#top .brand{font:600 17px var(--body);letter-spacing:-.03em;text-transform:none;gap:6px}
+#top .brand b,a{color:var(--accent)}
+#top .logo{background:none;border:1px solid #759ab6;color:#add2ef;box-shadow:none;width:26px;height:26px;font-size:13px;margin-right:5px}
+#top .ver,.langs button[aria-pressed=true],#tools button[aria-pressed=true],.rm button[aria-pressed=true]{color:#bce1ff;background:#203648;border-color:#36566d}
+#top .ver{font:11px var(--mono);padding:3px 6px}
+#top .hb,button,#tools button,.fw button:not(.primary,.wm,.dock-stow,.rs,.mx){background:#192129;border-color:var(--line);border-radius:6px;color:#c6d1dc;font-weight:500}
+#tools{gap:4px;padding:4px;background:#11171eef;border:1px solid var(--line);border-radius:9px}
+#tools button{background:transparent;border-color:transparent;font-size:12px}
+#top .hb:hover,button:hover,#tools button:hover,.fw button:hover{border-color:#58758b;color:white;background:#243444}
+#view .fw,#view #legend,#view #route,#cMenu,#tip,#top .donp{background:#12181ff7;border:1px solid #2a343e;box-shadow:0 6px 24px #0003;border-radius:9px}
+#view .fw .wh{background:#171f27;border-bottom:1px solid #27313b;padding:6px 10px;min-height:32px;color:#dfe7ef}
+#view .fw .wh b{font:600 13px var(--body);text-transform:none;letter-spacing:.01em;color:#e0e6ee}
+#view .fw .wh button{background:transparent;border:0;color:#9badbe}
+#view .fw .grip{color:#607282}
+#view .fw .wb{background:transparent;padding:9px 11px}
+#view .fw .wb :is(input:not([type=checkbox],[type=range]),select,textarea){background:#0b1117;border:1px solid #303c48;color:#d8e1ea;border-radius:5px}
+#view .fw button.primary{color:#0d1a26;background:#a0c9e8;border-color:transparent;font-weight:600}
+#view .fw button.primary:hover{background:#c3e3fa}
+#view .fw .wb label{color:#a7b5c3;font-weight:500}
+#view .fw .wb :is(input,select){accent-color:#95c7eb}
+#view .fw :is(.st,.note){background:#10171e;border-color:var(--line)}
+#view .fold-side{background:#141c25;color:#a6bacc;border-color:#2d3946}
+#view .fw .wh .wm:hover,#view .fw .wh .dock-stow:hover{color:white;background:#273746}
+:focus-visible{outline:2px solid #93c6ec;outline-offset:2px}
+*{scrollbar-color:#374652 transparent;scrollbar-width:thin}
+@media(min-width:1200px){
+  #view :is(#pilotW,#viewW,#colW,#killW,#hookW,#thrW,#ttW,#dsW,#dCard,#fleetW).fw:not(.moved){width:288px!important}
+}
+#view .fw.min .wh{border-bottom:0}
+#view .fw .wh .grip{opacity:.55}
+#view #legend .lgb{color:#bbcad6}
+@media(max-width:1000px){
+  #top{flex-wrap:wrap;gap:6px;padding:7px 10px}
+  #top .tag{display:none}
+}
+@media(max-width:700px){
+  #tools{left:10px;overflow-x:auto;white-space:nowrap;max-width:calc(100% - 20px)}
+  #tools button,#tools .seg{flex:none}
+  #view{overflow:hidden}
+  #view .fold-side{z-index:110}
+}
 </style>
 </head>
 <body>
