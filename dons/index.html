@@ -431,7 +431,7 @@ function renderDash(){
     <div class="card"><h3>✦ Roamer en direct</h3><div class="kpis k3">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres')}</div></div>
     <div class="card"><h3>💰 Dons <span class="r">30 jours</span></h3><div style="font:700 22px var(--mono);color:var(--gold)">${isk(s30)} ISK</div>
       ${lastDon ? `<p class="note" style="margin:4px 0 0">Dernier : <b>${esc(lastDon.from || 'Pilote')}</b> +${isk(Number(lastDon.amount) || 0)} ISK · ${when(lastDon.date)}</p>` : '<p class="note" style="margin:4px 0 0">Aucun don pour l\'instant.</p>'}</div>
-    <p class="note">Une visite = un navigateur par jour et par appli (ce téléphone n'est pas compté). Connecté = un perso qui se connecte avec EVE, une fois par jour. Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
+    <p class="note">Chaque nouvelle entrée dans une appli compte, même le même jour. Les rechargements et la navigation interne ne comptent pas. Ce navigateur est exclu. Connecté = un perso qui se connecte avec EVE, une fois par jour. Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
 }
 function renderMaps(){
   const box = $('#maps');
