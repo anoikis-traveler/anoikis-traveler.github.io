@@ -1505,6 +1505,77 @@ function sampleStep(){
 }
 
 /* ---------- Ce qu'on montre ---------- */
+// Personal annotations use stable system IDs on disk and galaxy indices on screen.
+const personalKey = SAMPLE ? 'roam.personal.sample' : 'roam.personal';
+const savedMap = store.get(personalKey, {}) || {};
+const pins = new Set((Array.isArray(savedMap.systems) ? savedMap.systems : []).filter(id => IDX.has(id)).map(id => IDX.get(id)));
+let links = [];
+for (const pair of Array.isArray(savedMap.links) ? savedMap.links : []){
+  if (!Array.isArray(pair)) continue;
+  const [a,b] = pair.map(id => IDX.get(id));
+  if (a !== b && pins.has(a) && pins.has(b)) links.push([a,b]);
+}
+const personalText = (en,fr) => document.documentElement.lang === 'fr' ? fr : en;
+function savePersonal(){
+  store.set(personalKey,{systems:[...pins].map(i => IDS[i]),links:links.map(pair => pair.map(i => IDS[i]))});
+}
+function focusPersonal(points){
+  $('#personalMap').close();
+  galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0;
+  fit(false,points);
+}
+function personalRows(){
+  const list = $('#personalList');
+  list.replaceChildren();
+  function row(points,remove){
+    const line = document.createElement('div'), view = document.createElement('button'), del = document.createElement('button');
+    view.textContent = points.map(i => NAMES[i]).join(' ↔ ');
+    view.onclick = () => focusPersonal(points);
+    del.textContent = '×';
+    del.title = personalText('Remove','Retirer') + ' ' + view.textContent;
+    del.onclick = () => { remove(); savePersonal(); personalRows(); };
+    line.append(view,del); list.append(line);
+  }
+  for (const pair of links) row(pair,() => { links = links.filter(p => p !== pair); });
+  for (const i of pins) row([i],() => {
+    if (links.some(p => p.includes(i)) && !confirm(personalText('Remove this system and its links?','Retirer ce système et ses liens ?'))) return;
+    pins.delete(i); links = links.filter(p => !p.includes(i));
+  });
+}
+function openPersonal(i){
+  const dialog = $('#personalMap'), a = $('#personalA'), b = $('#personalB'), error = $('#personalError'), tr = personalText;
+  $('#personalTitle').textContent = tr('Systems & links','Systèmes et liens');
+  $('#personalHelp').textContent = tr('Saved in this browser only. Dashed links do not change routes. Select a saved item to centre the map.','Enregistrés dans ce navigateur uniquement. Les liens en pointillés ne modifient pas les itinéraires. Cliquez sur un élément pour le centrer.');
+  $('#personalOrigin').textContent = tr('System','Système');
+  $('#personalTarget').textContent = tr('Connect to (optional)','Relier à (facultatif)');
+  $('#personalClose').onclick = () => dialog.close();
+  a.value = NAMES[i] || ''; b.value = error.textContent = '';
+  function suggest(input){
+    const query = input.value.trim().toLowerCase();
+    const options = query ? NAMES.filter(n => n.toLowerCase().startsWith(query)).slice(0,30) : [...pins].map(j => NAMES[j]);
+    $('#personalOptions').replaceChildren(...options.map(n => new Option(n,n)));
+    $('#personalSave').textContent = b.value.trim() ? tr('Add link','Ajouter le lien') : tr('Add system','Ajouter le système');
+    error.textContent = '';
+  }
+  for (const input of [a,b]) input.oninput = input.onfocus = () => suggest(input);
+  $('#personalForm').onsubmit = e => {
+    e.preventDefault();
+    const points = (b.value.trim() ? [a,b] : [a]).map(input => NAMES.findIndex(n => n.toLowerCase() === input.value.trim().toLowerCase()));
+    const [x,y] = points;
+    if (points.includes(-1)) error.textContent = tr('Choose an existing system.','Choisissez un système existant.');
+    else if (x === y) error.textContent = tr('Choose two different systems.','Choisissez deux systèmes différents.');
+    else if (y == null ? pins.has(x) : links.some(p => p.includes(x) && p.includes(y))) error.textContent = tr('Already added.','Déjà ajouté.');
+    else {
+      points.forEach(j => pins.add(j));
+      if (y != null) links.push(points);
+      savePersonal(); focusPersonal([...pins]);
+    }
+  };
+  personalRows(); dialog.showModal();
+  const input = i == null ? a : b;
+  input.focus(); suggest(input);
+}
+
 let VIS = new Map(), ANCHOR = [], FROM_BOSS = new Map(), needList = true, selSys = null, hover = null;
 function anchorMembers(){
   const ms = [...M.values()].filter(m => m.sys != null);
@@ -1674,7 +1745,7 @@ const KSPACE = []; for (let i = 0; i < N; i++) if (!isWh(i)) KSPACE.push(i);    
 const KFIT = KSPACE.filter(i => ADJ[i].length);                                    // cadrage de New Eden : systèmes reliés par des portes (pas les systèmes isolés)
 let galaxyView = false;                                                          // vue d'ensemble demandée (bouton New Eden)
 function fit(instant, list){
-  const pts = list || [...VIS.keys()]; if (!pts.length) return;
+  const pts = list || [...VIS.keys(), ...pins]; if (!pts.length) return;
   const mm = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
   for (const i of pts){ const a = G.x[i], b = hOf(i), c = G.y[i]; if (a < mm[0]) mm[0] = a; if (a > mm[1]) mm[1] = a; if (b < mm[2]) mm[2] = b; if (b > mm[3]) mm[3] = b; if (c < mm[4]) mm[4] = c; if (c > mm[5]) mm[5] = c; }
   const x = (mm[0] + mm[1]) / 2, y = (mm[2] + mm[3]) / 2, z = (mm[4] + mm[5]) / 2;
@@ -1813,6 +1884,14 @@ function frame(now){
   // portes vers l'extérieur (amorces)
   ctx.strokeStyle = 'rgba(140,170,220,.12)';
   for (const a of vis) if (VIS.get(a) === cfg.jumps) for (const b of ADJ[a]) if (!VIS.has(b)){ const pa = pp(a), pb = pp(b); ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pa.x + (pb.x - pa.x) * 0.25, pa.y + (pb.y - pa.y) * 0.25); ctx.stroke(); }
+  if (links.length){
+    ctx.save(); ctx.strokeStyle = '#50e3d3'; ctx.lineWidth = 2.4; ctx.setLineDash([6,4]);
+    for (const [a,b] of links){
+      const u = pp(a), v = pp(b);
+      ctx.beginPath(); ctx.moveTo(u.x,u.y); ctx.lineTo(v.x,v.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
   // traces
   // destination de la fleet : trajet par les portes (tirets violets) et repère sur le système
   if (DEST){
@@ -1857,12 +1936,16 @@ function frame(now){
   jumpSphere(now);
   // systèmes, du plus loin au plus près
   const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
-  const ids = [...new Set([...vis, ...occ.keys(), ...WHA.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
+  const ids = [...new Set([...vis, ...pins, ...occ.keys(), ...WHA.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
   const t = now / 1000;
   if (cfg.color === 'act'){ let m = 1; for (const i of ids) m = Math.max(m, statOf(i)); visMax = m; }
   ctx.textAlign = 'center';
   for (const i of ids){
-    const p = pp(i), r = sysR(i, p), inVis = VIS.has(i);
+    const p = pp(i), r = sysR(i, p), inVis = VIS.has(i) || pins.has(i);
+    if (pins.has(i)){
+      ctx.strokeStyle = '#50e3d3'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x,p.y,r+5,0,Math.PI*2); ctx.stroke();
+    }
     if (cfg.kills){ const a = ACT.get(IDS[i]); if (a && a.ship + a.pod > 0){ const rr = r + 4 + 3 * Math.log2(1 + a.ship + a.pod) + 1.5 * Math.sin(t * 3); ctx.fillStyle = 'rgba(239,70,70,.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, 7); ctx.fill(); } }
     ctx.globalAlpha = inVis ? 1 : 0.45;
     ctx.fillStyle = sysColor(i, visMax); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
@@ -1974,8 +2057,8 @@ function frame(now){
     }
     ctx.textAlign = 'center'; }
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
-  const prio = i => occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
-  const lab = ids.filter(i => cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
+  const prio = i => pins.has(i) || occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
+  const lab = ids.filter(i => pins.has(i) || cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
   for (const i of lab){
     const p = pp(i), r = sysR(i, p), here = occ.get(i), pr = prio(i);
     ctx.font = (here ? '600 12px ' : '11px ') + '"IBM Plex Sans",system-ui,sans-serif';
@@ -2000,7 +2083,7 @@ function frame(now){
       if (isScout(m.id)){ ctx.strokeStyle = '#3cdcc8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, self ? 8.5 : 5.5, 0, 7); ctx.stroke(); }
     });
   }
-  if (!VIS.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
+  if (!VIS.size && !pins.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
   if (needList || Date.now() - lkListAt > 30000) list();
   if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); legCol(); }
 }
@@ -2075,6 +2158,7 @@ function openMenu(i, x, y, sub){
   else if (sub === 'dscan') h += `<div class="ml">${dsShared() ? 'D-scan for the fleet' : 'D-scan for me only'}</div><div class="md"><textarea id="cmDs" rows="5" placeholder="In the game: D-scan, Ctrl + A, Ctrl + C, then Ctrl + V here">${esc(dsDraft)}</textarea><button type="button" data-a="dsOk" class="primary">Post the D-scan</button></div>` + b('back', '‹', 'Back');
   else if (sub === 'note') h += `<div class="ml">Note for the fleet</div><div class="mn"><input id="cmNote" maxlength="60" placeholder="Short text…" value="${esc(cur && cur.k === 'note' ? cur.txt : '')}"><button type="button" data-a="noteOk" class="primary">OK</button></div>` + b('back', '‹', 'Back');
   else {
+    h += b('personal','＋',personalText('System or link…','Système ou liaison…'),'#50e3d3');
     if (edit){
       h += `<div class="ml">${marksShared() || mode === 'sample' ? 'Order for the fleet' : 'Mark for me only'}</div>`;
       for (const k of ['regroup', 'gate', 'hold', 'hostile', 'avoid', 'fight', 'note']){ const d = MARK_K[k]; h += b(k === 'gate' || k === 'note' ? 'sub:' + k : 'k:' + k, d.ic, d.lbl + (k === 'gate' || k === 'note' ? ' …' : ''), d.col); }
@@ -2097,6 +2181,7 @@ function openMenu(i, x, y, sub){
 function menuAct(e){
   const btn = e.target.closest('button[data-a]'), m = $('#cMenu'); if (!btn || menuSys == null) return;
   const i = menuSys, a = btn.dataset.a, x = Number(m.dataset.x), y = Number(m.dataset.y);
+  if (a === 'personal'){ closeMenu(); openPersonal(i); return; }
   if (a.startsWith('sub:')) return openMenu(i, x, y, a.slice(4));
   if (a === 'back') return openMenu(i, x, y);
   if (a.startsWith('k:')) putMark(i, a.slice(2));
@@ -2289,6 +2374,10 @@ function wire(){
   $('#btnLogin').onclick = () => { const t = tokOf(cfg.who), noFleetApp = noApp().includes(FLEET_SCOPE); login(t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp ? t : null); };
   // Recentrer : revient sur l'utilisateur et le suit de nouveau (après un déplacement, un zoom, la vue New Eden ou un autre centrage)
   $('#bMe').onclick = () => { cfg.around = 'self'; cfg.follow = true; saveCfg(); $('#cFollow').checked = true; galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; lastKey = ''; render(); fit(false); };
+  const labelPersonal = () => $('#bPersonal').textContent = personalText('＋ Systems & links','＋ Systèmes et liens');
+  labelPersonal();
+  new MutationObserver(labelPersonal).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  $('#bPersonal').onclick = () => openPersonal();
   $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
   $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
   $('#bGal').onclick = () => { galaxyView = true; cam.zoom = 1; cam.px = cam.py = 0; fit(false, KFIT); };
