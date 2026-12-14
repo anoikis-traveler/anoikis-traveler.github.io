@@ -1736,8 +1736,18 @@ for (const pair of Array.isArray(savedMap.links) ? savedMap.links : []){
   if (a !== b && pins.has(a) && pins.has(b)) links.push([a,b]);
 }
 const personalText = (en,fr) => document.documentElement.lang === 'fr' ? fr : en;
+// Display coordinates only. The galaxy data used for routes and distances stays unchanged.
+const whPositions = new Map();
+for (const [id,xyz] of Object.entries(savedMap.positions || {})){
+  const i = IDX.get(Number(id));
+  if (pins.has(i) && isWh(i) && Array.isArray(xyz) && xyz.length === 3 && xyz.every(Number.isFinite))
+    whPositions.set(i,xyz);
+}
+const mapX = i => whPositions.get(i)?.[0] ?? G.x[i];
+const mapZ = i => whPositions.get(i)?.[1] ?? G.y[i];
 function savePersonal(){
-  store.set(personalKey,{systems:[...pins].map(i => IDS[i]),links:links.map(pair => pair.map(i => IDS[i]))});
+  const positions = Object.fromEntries([...whPositions].map(([i,xyz]) => [IDS[i],xyz]));
+  store.set(personalKey,{positions,systems:[...pins].map(i => IDS[i]),links:links.map(pair => pair.map(i => IDS[i]))});
 }
 function focusPersonal(points){
 
@@ -1748,7 +1758,7 @@ function removePersonal(i,j){
   if (j == null){
     const count = links.filter(pair => pair.includes(i)).length;
     if (count && !confirm(personalText('Remove this system and its links?', 'Retirer ce système et ses liens ?') + ' ' + NAMES[i] + ' (' + count + ')')) return;
-    pins.delete(i);
+    whPositions.delete(i); pins.delete(i);
   }
   links = links.filter(pair => !(pair.includes(i) && (j == null || pair.includes(j))));
   savePersonal();
@@ -1773,7 +1783,7 @@ function openPersonal(i){
   const dialog = $('#personalMap'), a = $('#personalA'), b = $('#personalB'), error = $('#personalError'), tr = personalText;
   dialog.setAttribute('aria-label', tr('＋ Systems & links','＋ Systèmes et liens'));
   $('#personalTitle').textContent = dialog.getAttribute('aria-label');
-  $('#personalHelp').textContent = tr('Saved in this browser only. Dashed links do not change routes. Select a saved item to centre the map.','Enregistrés dans ce navigateur uniquement. Les liens en pointillés ne modifient pas les itinéraires. Cliquez sur un élément pour le centrer.');
+  $('#personalHelp').textContent = tr('Saved in this browser only. Dashed links do not change routes. Drag an added WH to move it. Right-click to reset its position.','Enregistrés dans ce navigateur uniquement. Les liens en pointillés ne modifient pas les itinéraires. Faites glisser un WH ajouté pour le déplacer. Clic droit pour rétablir sa position.');
   $('#personalOrigin').textContent = tr('System','Système');
   $('#personalTarget').textContent = tr('Connect to (optional)','Relier à (facultatif)');
 
@@ -1979,25 +1989,25 @@ const cam = { yaw:0.35, pitch:0.95, cx:0, cy:0, cz:0, s:0.05, tcx:0, tcy:0, tcz:
 function size(){ const r = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
 /* 2D : la vue de dessus à plat (hauteur ignorée), comme la galaxie de la v3 ; 3D : la vraie hauteur des systèmes */
 const is3d = () => cfg.view !== '2d';
-const hOf = i => is3d() ? G.h[i] * VEX : 0;
+const hOf = i => is3d() ? (whPositions.get(i)?.[2] ?? G.h[i] * VEX) : 0;
 const KSPACE = []; for (let i = 0; i < N; i++) if (!isWh(i)) KSPACE.push(i);       // New Eden sans le W-space (rangé à part dans les données)
 const KFIT = KSPACE.filter(i => ADJ[i].length);                                    // cadrage de New Eden : systèmes reliés par des portes (pas les systèmes isolés)
 let galaxyView = false;                                                          // vue d'ensemble demandée (bouton New Eden)
 function fit(instant, list){
   const pts = list || [...VIS.keys(), ...pins]; if (!pts.length) return;
   const mm = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
-  for (const i of pts){ const a = G.x[i], b = hOf(i), c = G.y[i]; if (a < mm[0]) mm[0] = a; if (a > mm[1]) mm[1] = a; if (b < mm[2]) mm[2] = b; if (b > mm[3]) mm[3] = b; if (c < mm[4]) mm[4] = c; if (c > mm[5]) mm[5] = c; }
+  for (const i of pts){ const a = mapX(i), b = hOf(i), c = mapZ(i); if (a < mm[0]) mm[0] = a; if (a > mm[1]) mm[1] = a; if (b < mm[2]) mm[2] = b; if (b > mm[3]) mm[3] = b; if (c < mm[4]) mm[4] = c; if (c > mm[5]) mm[5] = c; }
   const x = (mm[0] + mm[1]) / 2, y = (mm[2] + mm[3]) / 2, z = (mm[4] + mm[5]) / 2;
   // échelle : l'étendue des systèmes vue sous l'angle actuel de la caméra (sans perspective) remplit l'écran, marges comprises
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   let ex = 0, ey = 0;
-  for (const i of pts){ const dx = G.x[i] - x, up = hOf(i) - y, dz = G.y[i] - z, z1 = dx * sy + dz * cy;
+  for (const i of pts){ const dx = mapX(i) - x, up = hOf(i) - y, dz = mapZ(i) - z, z1 = dx * sy + dz * cy;
     ex = Math.max(ex, Math.abs(dx * cy - dz * sy)); ey = Math.max(ey, Math.abs(z1 * sp - up * cp)); }
   const ts = Math.min((W / 2 - 50) / Math.max(ex, 12), (H / 2 - 60) / Math.max(ey, 12));
   // centré sur le perso suivi (un seul système de départ) plutôt que sur le milieu de la zone ; l'échelle est élargie d'autant
   let c = [x, y, z], k = 0.92;
-  if (!list && ANCHOR.length === 1){ const a = ANCHOR[0], ax = G.x[a], ay = hOf(a), az = G.y[a];
-    let fx = 0, fy = 0; for (const i of pts){ const dx = G.x[i] - ax, up = hOf(i) - ay, dz = G.y[i] - az, z1 = dx * sy + dz * cy;
+  if (!list && ANCHOR.length === 1){ const a = ANCHOR[0], ax = mapX(a), ay = hOf(a), az = mapZ(a);
+    let fx = 0, fy = 0; for (const i of pts){ const dx = mapX(i) - ax, up = hOf(i) - ay, dz = mapZ(i) - az, z1 = dx * sy + dz * cy;
       fx = Math.max(fx, Math.abs(dx * cy - dz * sy)); fy = Math.max(fy, Math.abs(z1 * sp - up * cp)); }
     c = [ax, ay, az]; k = 0.92 * Math.min((W / 2 - 50) / Math.max(fx, 12), (H / 2 - 60) / Math.max(fy, 12)) / ts; }
   Object.assign(cam, { tcx:c[0], tcy:c[1], tcz:c[2], ts:Math.max(0.0005, ts * k) });
@@ -2005,7 +2015,7 @@ function fit(instant, list){
 }
 /* monde : x à droite, y (données) vers le bas de la vue de dessus, h vers le haut ; pitch = π/2 : vue de dessus comme la galaxie */
 function proj(i){
-  const dx = G.x[i] - cam.cx, up = hOf(i) - cam.cy, dz = G.y[i] - cam.cz;
+  const dx = mapX(i) - cam.cx, up = hOf(i) - cam.cy, dz = mapZ(i) - cam.cz;
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy;
   const sx = x1, syv = z1 * sp - up * cp, d = z1 * cp + up * sp;
@@ -2107,7 +2117,7 @@ let P = new Map();
 function frame(now){
   requestAnimationFrame(frame);
   if (document.hidden) return;
-  const k = 0.12; cam.cx += (cam.tcx - cam.cx) * k; cam.cy += (cam.tcy - cam.cy) * k; cam.cz += (cam.tcz - cam.cz) * k; cam.s += (cam.ts - cam.s) * k;
+  const k = drag?.wh != null ? 0 : 0.12; cam.cx += (cam.tcx - cam.cx) * k; cam.cy += (cam.tcy - cam.cy) * k; cam.cz += (cam.tcz - cam.cz) * k; cam.s += (cam.ts - cam.s) * k;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
   P = new Map(); const pp = i => { let p = P.get(i); if (!p){ p = proj(i); P.set(i, p); } return p; };
   const vis = [...VIS.keys()];
@@ -2393,6 +2403,7 @@ function openMenu(i, x, y, sub){
   else {
     h += b('personal','＋',personalText('System or link…','Système ou liaison…'),'#50e3d3');
     if (pins.has(i)){
+      if (whPositions.has(i)) h += b('resetWH','↺',personalText('Reset WH position','Rétablir la position du WH'),'#50e3d3');
       h += b('unpin','×',personalText('Remove system','Retirer le système'),'#ffa7a7');
       for (const pair of links){
         if (!pair.includes(i)) continue;
@@ -2422,6 +2433,9 @@ function openMenu(i, x, y, sub){
 function menuAct(e){
   const btn = e.target.closest('button[data-a]'), m = $('#cMenu'); if (!btn || menuSys == null) return;
   const i = menuSys, a = btn.dataset.a, x = Number(m.dataset.x), y = Number(m.dataset.y);
+  if (a === 'resetWH'){
+    closeMenu(); whPositions.delete(i); savePersonal(); focusPersonal([...pins]); return;
+  }
   if (a === 'unpin' || a === 'unlink'){
     closeMenu();
     removePersonal(i, a === 'unlink' ? Number(btn.dataset.to) : null); personalRows();
@@ -2446,17 +2460,39 @@ const ptrs = new Map(); let drag = null, pinch = 0;
 cv.addEventListener('pointerdown', e => {
   closeMenu();
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
-  drag = { x:e.offsetX, y:e.offsetY, moved:false, pan:e.button === 2 || e.shiftKey || !is3d() };
+  if (drag?.wh != null && drag.moved) savePersonal();
+  const i = ptrs.size === 1 && e.button === 0 && !e.shiftKey ? pick(e.offsetX,e.offsetY) : null;
+  drag = { x:e.offsetX, y:e.offsetY, moved:ptrs.size > 1, pan:e.button === 2 || e.shiftKey || !is3d() };
+  if (pins.has(i) && isWh(i)){
+    drag.wh = i; drag.before = whPositions.get(i);
+    cv.style.cursor = 'grabbing'; tip(null);
+  }
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
 });
 cv.addEventListener('pointermove', e => {
   if (!drag){ const onDs = DS_HIT.some(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h);
     hover = pick(e.offsetX, e.offsetY); tip(onDs ? null : hover, e.offsetX, e.offsetY); const onWh = WH_HIT.some(h => Math.hypot(e.offsetX - h.x, e.offsetY - h.y) <= 12);
     if (onWh && hover == null){ cv.title = L('Right-click: remove this wormhole'); } else if (cv.title) cv.title = '';
+    if (pins.has(hover) && isWh(hover)){
+      cv.title = personalText('Drag to move this WH','Faire glisser pour déplacer ce WH');
+      cv.style.cursor = 'move'; return;
+    }
     cv.style.cursor = hover != null || onDs || onWh ? 'pointer' : 'grab'; return; }
   const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomAt(cam.zoom * d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; drag.moved = true; return; }
   const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  if (drag.wh != null){
+    if (!drag.moved) return;
+    // Invert the camera rotation at constant depth so the node tracks the pointer.
+    const i = drag.wh, scale = cam.s * cam.zoom * proj(i).f;
+    const u = dx / scale, v = dy / scale, forward = v * Math.sin(cam.pitch);
+    const c = Math.cos(cam.yaw), sn = Math.sin(cam.yaw);
+    const height = whPositions.get(i)?.[2] ?? G.h[i] * VEX;
+    whPositions.set(i,[mapX(i) + u*c + forward*sn, mapZ(i) - u*sn + forward*c,
+      is3d() ? height - v*Math.cos(cam.pitch) : height]);
+    drag.x = e.offsetX; drag.y = e.offsetY;
+    return;
+  }
   if (drag.pan){ cam.px += dx; cam.py += dy; }
   else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(Math.PI / 2, cam.pitch + dy * 0.006)); }
   drag.x = e.offsetX; drag.y = e.offsetY; tip(null);
@@ -2464,6 +2500,14 @@ cv.addEventListener('pointermove', e => {
 });
 let rMoved = false;   // clic droit glissé = déplacement de la vue, pas de menu
 const up = e => {
+  if (drag?.wh != null){
+    cv.style.cursor = 'move';
+    if (e.type === 'pointercancel'){
+      if (drag.before) whPositions.set(drag.wh,drag.before);
+      else whPositions.delete(drag.wh);
+      drag.moved = true;
+    } else if (drag.moved) savePersonal();
+  }
   if (e.button === 2) rMoved = !!(drag && drag.moved);
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0;
   if (drag && !drag.moved && ptrs.size === 0 && e.button !== 2){ const hd = DS_HIT.find(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h); if (hd){ dsShow(hd.i); drag = null; return; } }
@@ -2559,7 +2603,7 @@ function wire(){
   $('#hooks').addEventListener('mouseleave', () => { hover = null; });
   const focusSys = i => {
     if (cfg.follow){ cfg.follow = false; saveCfg(); $('#cFollow').checked = false; toast('Following paused: ◎ Recenter follows the fleet again.'); }   // sinon la carte revient sur la fleet
-    galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
+    galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:mapX(i), tcy:hOf(i), tcz:mapZ(i) }); };
   $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (b) focusSys(Number(b.dataset.sys)); };
   focusSysFn = focusSys; hkInit(); $('#cMenu').onclick = menuAct;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
@@ -2611,7 +2655,7 @@ function wire(){
   $('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dSet').click(); });
   $('#rtMin').onclick = () => { rtMin = !rtMin; store.set('roam.rtMin', rtMin); rtKey = ''; routeUI(); };
   $('#rtList').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; const i = Number(b.dataset.sys);
-    selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
+    selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:mapX(i), tcy:hOf(i), tcz:mapZ(i) }); };
   $('#dClr').onclick = () => { if (mode === 'sample'){ const tg = cfg.destTo !== 'fleet' ? destTargets() : null; if (tg) tg.forEach(id => SDESTS.delete(id)); else setDestLocal(null); needList = true; destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
   $('#dPermBtn').onclick = () => login(tokOf(cfg.who));
   $('#dMode').onchange = e => { cfg.destMode = e.target.value; saveCfg(); if (cfg.destMode === 'never') destRefuse(); else if (destPend && cfg.destMode === 'auto') destPend.at = Date.now() + DEST_WAIT; destTick(); };
