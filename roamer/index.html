@@ -346,7 +346,7 @@ html.embed #adBox{display:none}
 :focus-visible{outline:2px solid #93c6ec;outline-offset:2px}
 *{scrollbar-color:#374652 transparent;scrollbar-width:thin}
 @media(min-width:1200px){
-  #view :is(#pilotW,#viewW,#colW,#killW,#hookW,#thrW,#ttW,#dsW,#dCard,#fleetW).fw:not(.moved){width:288px!important}
+  #view :is(#pilotW,#viewW,#personalMap,#colW,#killW,#hookW,#thrW,#ttW,#dsW,#dCard,#fleetW).fw:not(.moved){width:288px!important}
 }
 #view .fw.min .wh{border-bottom:0}
 #view .fw .wh .grip{opacity:.55}
@@ -373,8 +373,11 @@ html.embed #adBox{display:none}
 #sendNote:empty{display:none}
 </style>
 <style>
-#personalMap{background:#121820;color:#edf4ff;border:1px solid #485663;border-radius:12px;width:min(380px,85vw);padding:18px;box-shadow:0 12px 60px #0009;font:14px system-ui}
-#personalMap::backdrop{background:#03091299}
+#dockRail button[aria-controls="personalMap"]{white-space:normal;font-size:12px}
+#personalMap{left:10px;width:min(315px,94vw)}
+#personalMap .wb{display:block;max-height:60vh;overflow:auto}
+#personalList button{white-space:normal;overflow-wrap:anywhere;font-size:12px}
+#personalMap #personalHelp{margin:6px 0;font-size:12px}
 #personalMap label,#personalMap input{display:block;width:100%;margin:8px 0}
 #personalMap input{box-sizing:border-box;padding:9px;background:#090e15;color:white;border:1px solid #556675;border-radius:5px}
 #personalMap p{color:#acbdcf;font-size:13px}
@@ -406,7 +409,7 @@ html.embed #adBox{display:none}
     <button class="fold-side" type="button" id="fold-right" data-noi18n hidden>▶</button>
     <div id="dockRail" hidden></div>
     <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl">Advertisement</span><div class="ad-in"></div></aside>
-    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bPersonal" type="button" data-noi18n>＋ Systems &amp; links</button><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a column on the left, or free them again">⊣ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
+    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a column on the left, or free them again">⊣ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
     <div id="cMenu" hidden role="menu" aria-label="Orders on this system"></div>
     <div id="pilotW" class="fw" aria-label="Character">
@@ -440,6 +443,19 @@ html.embed #adBox{display:none}
         <p>The whole of New Eden is drawn, faded; the systems within the chosen number of jumps stand out. 2D: flat top view, drag to move. New Eden: zoom out to the whole galaxy.</p>
       </details>
         </div>
+    </div>
+    <div id="personalMap" class="fw" data-noi18n aria-label="＋ Systems &amp; links">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b id="personalTitle">＋ Systems &amp; links</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wb">
+
+      <form id="personalForm">
+<label><span id="personalOrigin"></span><input id="personalA" list="personalOptions" autocomplete="off" required></label>
+<label><span id="personalTarget"></span><input id="personalB" list="personalOptions" autocomplete="off"></label>
+<datalist id="personalOptions"></datalist>
+<button class="primary" id="personalSave" type="submit"></button>
+<output id="personalError" role="status"></output>
+</form><div id="personalList"></div>
+<p id="personalHelp"></p></div>
     </div>
     <div id="viewW" class="fw" aria-label="View">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>View</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
@@ -608,17 +624,7 @@ html.embed #adBox{display:none}
 <script src="/v3/i18n.js?v=83"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=4"></script>
-<dialog id="personalMap" data-noi18n aria-labelledby="personalTitle">
-<button type="button" style="float:right" id="personalClose">✕</button>
-<strong id="personalTitle"></strong><p id="personalHelp"></p>
-<form id="personalForm">
-<label><span id="personalOrigin"></span><input id="personalA" list="personalOptions" autocomplete="off" required></label>
-<label><span id="personalTarget"></span><input id="personalB" list="personalOptions" autocomplete="off"></label>
-<datalist id="personalOptions"></datalist>
-<button class="primary" id="personalSave"></button>
-<output id="personalError" role="status"></output>
-</form><div id="personalList"></div></dialog>
-<script src="roam.js?v=74"></script>
+<script src="roam.js?v=76"></script>
 <script src="/ads.js?v=6"></script>
 <script src="/visit.js?v=4" data-app="roamer"></script>
 </body>

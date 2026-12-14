@@ -1356,9 +1356,17 @@ function routeUI(){
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
 /* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
-const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dsW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
+const DOCKABLE = ['pilotW', 'viewW', 'personalMap', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dsW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const DOCK_STOWED = new Set((store.get('roam.dockStowed', []) || []).filter(id => DOCK.includes(id)));
+// Add the new tab once without resetting existing window positions.
+if (!store.get('roam.personalDockV1', false) && !DOCK.includes('personalMap')){
+  DOCK.splice(DOCK.indexOf('viewW') + 1, 0, 'personalMap');
+  DOCK_STOWED.add('personalMap');
+  store.set('roam.dock', DOCK);
+  store.set('roam.dockStowed', [...DOCK_STOWED]);
+  store.set('roam.personalDockV1', true);
+}
 const DOCK_TABS = new Map();
 const foldedSides = new Set(store.get('roam.foldedSides',[]));
 function sideOf(id){
@@ -1473,7 +1481,7 @@ function dockAll(){
   for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
   saveDock(); layoutDock(); stackW();
 }
-const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['dsW', 'thrW', 'ttW', 'dCard', 'fleetW'] }];
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'personalMap', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['dsW', 'thrW', 'ttW', 'dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
@@ -1732,35 +1740,43 @@ function savePersonal(){
   store.set(personalKey,{systems:[...pins].map(i => IDS[i]),links:links.map(pair => pair.map(i => IDS[i]))});
 }
 function focusPersonal(points){
-  $('#personalMap').close();
+
   galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0;
   fit(false,points);
+}
+function removePersonal(i,j){
+  if (j == null){
+    const count = links.filter(pair => pair.includes(i)).length;
+    if (count && !confirm(personalText('Remove this system and its links?', 'Retirer ce système et ses liens ?') + ' ' + NAMES[i] + ' (' + count + ')')) return;
+    pins.delete(i);
+  }
+  links = links.filter(pair => !(pair.includes(i) && (j == null || pair.includes(j))));
+  savePersonal();
 }
 function personalRows(){
   const list = $('#personalList');
   list.replaceChildren();
-  function row(points,remove){
+  function row(points){
     const line = document.createElement('div'), view = document.createElement('button'), del = document.createElement('button');
     view.textContent = points.map(i => NAMES[i]).join(' ↔ ');
     view.onclick = () => focusPersonal(points);
-    del.textContent = '×';
+    del.textContent = points.length === 2 ? personalText('Remove link','Retirer le lien') : personalText('Remove system','Retirer le système');
+    del.style.color = '#ffa7a7';
     del.title = personalText('Remove','Retirer') + ' ' + view.textContent;
-    del.onclick = () => { remove(); savePersonal(); personalRows(); };
+    del.onclick = () => { removePersonal(...points); personalRows(); };
     line.append(view,del); list.append(line);
   }
-  for (const pair of links) row(pair,() => { links = links.filter(p => p !== pair); });
-  for (const i of pins) row([i],() => {
-    if (links.some(p => p.includes(i)) && !confirm(personalText('Remove this system and its links?','Retirer ce système et ses liens ?'))) return;
-    pins.delete(i); links = links.filter(p => !p.includes(i));
-  });
+  for (const pair of links) row(pair);
+  for (const i of pins) row([i]);
 }
 function openPersonal(i){
   const dialog = $('#personalMap'), a = $('#personalA'), b = $('#personalB'), error = $('#personalError'), tr = personalText;
-  $('#personalTitle').textContent = tr('Systems & links','Systèmes et liens');
+  dialog.setAttribute('aria-label', tr('＋ Systems & links','＋ Systèmes et liens'));
+  $('#personalTitle').textContent = dialog.getAttribute('aria-label');
   $('#personalHelp').textContent = tr('Saved in this browser only. Dashed links do not change routes. Select a saved item to centre the map.','Enregistrés dans ce navigateur uniquement. Les liens en pointillés ne modifient pas les itinéraires. Cliquez sur un élément pour le centrer.');
   $('#personalOrigin').textContent = tr('System','Système');
   $('#personalTarget').textContent = tr('Connect to (optional)','Relier à (facultatif)');
-  $('#personalClose').onclick = () => dialog.close();
+
   a.value = NAMES[i] || ''; b.value = error.textContent = '';
   function suggest(input){
     const query = input.value.trim().toLowerCase();
@@ -1780,10 +1796,16 @@ function openPersonal(i){
     else {
       points.forEach(j => pins.add(j));
       if (y != null) links.push(points);
-      savePersonal(); focusPersonal([...pins]);
+      savePersonal(); personalRows(); focusPersonal([...pins]);
+      a.value = b.value = ''; suggest(a);
     }
   };
-  personalRows(); dialog.showModal();
+  personalRows(); layoutDock(); stackW();
+  if (i == null){ suggest(a); return; }
+  const side = sideOf(dialog.id);
+  if (foldedSides.has(side)) $('#fold-' + side).click();
+  if (DOCK_STOWED.has(dialog.id)) DOCK_TABS.get(dialog.id).tab.click();
+  if (dialog.classList.contains('min')) dialog.querySelector('.wm').click();
   const input = i == null ? a : b;
   input.focus(); suggest(input);
 }
@@ -2370,6 +2392,14 @@ function openMenu(i, x, y, sub){
   else if (sub === 'note') h += `<div class="ml">Note for the fleet</div><div class="mn"><input id="cmNote" maxlength="60" placeholder="Short text…" value="${esc(cur && cur.k === 'note' ? cur.txt : '')}"><button type="button" data-a="noteOk" class="primary">OK</button></div>` + b('back', '‹', 'Back');
   else {
     h += b('personal','＋',personalText('System or link…','Système ou liaison…'),'#50e3d3');
+    if (pins.has(i)){
+      h += b('unpin','×',personalText('Remove system','Retirer le système'),'#ffa7a7');
+      for (const pair of links){
+        if (!pair.includes(i)) continue;
+        const j = pair.find(k => k !== i);
+        h += b('unlink','×',personalText('Remove link to ','Retirer le lien vers ') + esc(NAMES[j]),'#ffa7a7',' data-to="' + j + '"');
+      }
+    }
     if (edit){
       h += `<div class="ml">${marksShared() || mode === 'sample' ? 'Order for the fleet' : 'Mark for me only'}</div>`;
       for (const k of ['regroup', 'gate', 'hold', 'hostile', 'avoid', 'fight', 'note']){ const d = MARK_K[k]; h += b(k === 'gate' || k === 'note' ? 'sub:' + k : 'k:' + k, d.ic, d.lbl + (k === 'gate' || k === 'note' ? ' …' : ''), d.col); }
@@ -2392,6 +2422,11 @@ function openMenu(i, x, y, sub){
 function menuAct(e){
   const btn = e.target.closest('button[data-a]'), m = $('#cMenu'); if (!btn || menuSys == null) return;
   const i = menuSys, a = btn.dataset.a, x = Number(m.dataset.x), y = Number(m.dataset.y);
+  if (a === 'unpin' || a === 'unlink'){
+    closeMenu();
+    removePersonal(i, a === 'unlink' ? Number(btn.dataset.to) : null); personalRows();
+    return;
+  }
   if (a === 'personal'){ closeMenu(); openPersonal(i); return; }
   if (a.startsWith('sub:')) return openMenu(i, x, y, a.slice(4));
   if (a === 'back') return openMenu(i, x, y);
@@ -2503,7 +2538,7 @@ function colWidget(){
 /* ---------- réglages ---------- */
 function wire(){
   colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW'); floatW($('#ttW'), 'roam.ttW'); floatW($('#dsW'), 'roam.dsW'); $('#dsX').onclick = () => { $('#dsW').hidden = true; dsOpen = null; stackW(); };
-  floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
+  floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#personalMap'), 'roam.personalMap'); floatW($('#dCard'), 'roam.destW');
   initEdgeControls(); layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
   if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
   LEG_PLACE = floatW($('#legend'), 'roam.legW'); if (window.ResizeObserver) new ResizeObserver(() => stackW()).observe($('#legend')); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
@@ -2602,10 +2637,8 @@ function wire(){
   $('#btnLogin').onclick = () => login(null);
   // Recentrer : revient sur l'utilisateur et le suit de nouveau (après un déplacement, un zoom, la vue New Eden ou un autre centrage)
   $('#bMe').onclick = () => { cfg.around = 'self'; cfg.follow = true; saveCfg(); $('#cFollow').checked = true; galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; lastKey = ''; render(); fit(false); };
-  const labelPersonal = () => $('#bPersonal').textContent = personalText('＋ Systems & links','＋ Systèmes et liens');
-  labelPersonal();
-  new MutationObserver(labelPersonal).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  $('#bPersonal').onclick = () => openPersonal();
+  openPersonal();
+  new MutationObserver(() => openPersonal()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
   $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
   $('#bGal').onclick = () => { galaxyView = true; cam.zoom = 1; cam.px = cam.py = 0; fit(false, KFIT); };
