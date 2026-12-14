@@ -537,18 +537,7 @@ header.hud a.discord{display:inline-grid;place-items:center;width:30px;height:28
 header.hud a.discord:hover{border-color:#8d9cff;color:#fff;box-shadow:inset 0 0 12px rgba(141,156,255,.3)}
 header.hud a.discord svg{width:17px;height:17px}
 @media (max-width:1400px){header.hud a.discord{width:26px}}
-.discord-row{position:relative;overflow:hidden;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:10px 12px;text-decoration:none;color:#fff;
-  background:linear-gradient(135deg,#5865f2,#4752c4);border:1px solid #8d97ff;box-shadow:0 0 18px rgba(88,101,242,.45),inset 0 1px 0 rgba(255,255,255,.25);
-  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));transition:box-shadow .2s,transform .2s}
-.discord-row svg{width:30px;height:30px;color:#fff;justify-self:center;filter:drop-shadow(0 0 6px rgba(255,255,255,.5))}
-.discord-row b{display:block;font-family:var(--display);letter-spacing:.12em;font-size:16px;text-transform:uppercase;color:#fff}
-.discord-row small{color:rgba(255,255,255,.85);font-size:11.5px}
-.discord-row i{font-style:normal;font-family:var(--display);font-weight:700;letter-spacing:.12em;font-size:12px;color:#5865f2;background:#fff;padding:5px 9px;clip-path:polygon(6px 0,100% 0,100% 100%,0 100%,0 6px)}
-.discord-row::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);pointer-events:none}
-@media (prefers-reduced-motion:no-preference){.discord-row::after{animation:dshine 5s ease-in-out infinite}}
-@keyframes dshine{0%,70%{left:-60%}100%{left:130%}}
-.discord-row:hover{box-shadow:0 0 28px rgba(88,101,242,.8),inset 0 1px 0 rgba(255,255,255,.3)}
-.discord-row:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
 
 /* ---------- En-tête : menus repliables ---------- */
 .hmenu{position:relative;justify-content:center;padding:0}
@@ -1017,6 +1006,9 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #stage #dockLeft{padding-bottom:var(--ad-height,0px)}
 #dockSupport{display:grid;flex:none;gap:3px;margin-top:auto;padding:5px;border-top:1px solid var(--line)}
 #dockSupport a,#dockSupport button{display:flex;align-items:center;gap:5px;min-height:22px;padding:3px 4px;color:var(--text);background:none;border:0;text-decoration:none;text-align:left;font:500 11px/1.2 var(--body);text-transform:none;letter-spacing:0;clip-path:none}
+#dockSupport .dock-discord svg{width:15px;height:15px;flex:none;color:#a6afff}
+#dockSupport .dock-discord{border-radius:5px}
+#dockSupport .dock-discord:hover{background:#202839;color:#c6cbff}
 #dockSupport a:hover,#dockSupport button:hover{color:var(--hud)}
 #dockSupport [aria-hidden=true]{color:var(--accent)}
 .tools-collapsed #dockSupport a,.tools-collapsed #dockSupport button{justify-content:center}
@@ -1298,6 +1290,7 @@ input,select{accent-color:var(--accent)}
         </div>
     </nav>
     <div id="dockSupport" aria-label="Support">
+      <a class="dock-discord" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener" title="Join the Anoikis Traveler Discord" aria-label="Join the Anoikis Traveler Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg><span class="support-label">Discord ↗</span></a>
       <button type="button" data-window="support" aria-expanded="false" title="Help keep it free" aria-label="Help keep it free"><span aria-hidden="true">♥</span><span class="support-label">Help keep it free</span></button>
     </div>
     <div hidden aria-hidden="true"><div id="getMapSide" hidden></div></div>
@@ -1488,7 +1481,6 @@ input,select{accent-color:var(--accent)}
       <section class="widget" data-wid="support">
         <div class="w-head"><h2>Support</h2></div>
         <div class="w-body">
-          <a class="discord-row" href="https://discord.gg/7sCdgdgw" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.3 5.3A16.6 16.6 0 0 0 15.2 4l-.5 1a15.4 15.4 0 0 0-5.4 0l-.5-1a16.6 16.6 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.8 10.8 0 0 1-1.7-.8l.4-.3a11.9 11.9 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8-3.2-11.4ZM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/></svg><span><b>Join our Discord</b><small>News · help · feedback · find other pilots</small></span><i aria-hidden="true">JOIN ↗</i></a>
           <div id="support">
             <div class="sp"><span class="ic" aria-hidden="true">☕</span>
               <span><b>Help keep it free</b><small>If you'd like to help, send ISK in game to <b class="who">Sava Yesh</b>. Donating gives no extra access: everyone gets the same map.</small></span>
@@ -1706,7 +1698,7 @@ input,select{accent-color:var(--accent)}
   </div>
 </div>
 
-<script src="map-util.js?v=57"></script>
+<script src="map-util.js?v=58"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=3"></script>
 <script src="map-auth.js?v=2"></script>
