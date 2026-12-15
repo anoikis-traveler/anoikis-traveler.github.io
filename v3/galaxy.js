@@ -96,7 +96,6 @@
   hud.innerHTML = `
     <div class="gx-top">
       <form class="gx-find" autocomplete="off"><input id="gxFind" placeholder="Find a system…" aria-label="Find a system in New Eden" list="gxList"><button type="submit">Go</button><datalist id="gxList"></datalist></form>
-      <button type="button" id="gxLensToggle" class="gx-3d" aria-label="Magnifier 2×" aria-pressed="false" title="Magnifier 2× · click to toggle · Esc to close"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5L18 18"/></svg>2×</button>
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
@@ -474,7 +473,6 @@
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
     if (!on || !W) return;
-    requestLens();
     camPrep();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -1813,63 +1811,6 @@
     v.x = (sx - ccx) - (sx - ccx - v.x) * r; v.y = (sy - ccy) - (sy - ccy - v.y) * r; v.k = k2;
     draw();
   }
-  // The lens samples the New Eden canvas only, without modifying the camera or hit testing.
-  const lensButton=hud.querySelector('#gxLensToggle');
-  const lens=document.createElement('canvas');
-  lens.id='gxLens'; lens.hidden=true; lens.setAttribute('aria-hidden','true');
-  cv.after(lens);
-  const lensCtx=lens.getContext('2d');
-  let magnify=false, lensPoint=null, lensFrame=0;
-  function hideLens(){
-    lensPoint=null;
-    if(lensFrame) cancelAnimationFrame(lensFrame);
-    lensFrame=0; lens.hidden=true;
-  }
-  function paintLens(){
-    lensFrame=0;
-    if(!on || !magnify || !lensPoint || !W || !H || document.hidden) return hideLens();
-    const [x,y]=lensPoint, panel=activeRect();
-    if(inR(x,y,panel)) return hideLens();
-    const size=Math.min(300,W,H), radius=size/2, pixels=Math.round(size*DPR);
-    if(lens.width!==pixels || lens.height!==pixels){
-      lens.width=lens.height=pixels;
-      lens.style.width=lens.style.height=size+'px';
-    }
-    const left=x-radius, top=y-radius;
-    lens.style.transform='translate('+left+'px,'+top+'px)';
-    // Keep chain panels outside the magnified area, including at the boundary.
-    const [px,py,pw,ph]=panel;
-    const inset=pw && left+size>px && top+size>py && left<px+pw && top<py+ph;
-    let clip='none';
-    if(inset){
-      if(x<px) clip='inset(0 '+(left+size-px)+'px 0 0)';
-      else if(x>px+pw) clip='inset(0 0 0 '+(px+pw-left)+'px)';
-      else if(y<py) clip='inset(0 0 '+(top+size-py)+'px 0)';
-      else clip='inset('+(py+ph-top)+'px 0 0 0)';
-    }
-    lens.style.clipPath=clip;
-    lensCtx.clearRect(0,0,pixels,pixels);
-    lensCtx.drawImage(cv,(x-radius/2)*DPR,(y-radius/2)*DPR,radius*DPR,radius*DPR,0,0,pixels,pixels);
-    lens.hidden=false;
-  }
-  function requestLens(){
-    if(lensPoint && !lensFrame) lensFrame=requestAnimationFrame(paintLens);
-  }
-  function toggleLens(value){
-    magnify=value;
-    lensButton.setAttribute('aria-pressed',String(value));
-    if(!value) hideLens();
-  }
-  lensButton.addEventListener('click',()=>toggleLens(!magnify));
-  cv.addEventListener('pointermove',e=>{
-    if(!magnify) return;
-    if(e.buttons || e.pointerType==='touch' || drag || pdrag || pinch) return hideLens();
-    lensPoint=[e.offsetX,e.offsetY];
-    requestLens();
-  });
-  for(const name of ['pointerleave','pointerdown','pointercancel']) cv.addEventListener(name,hideLens);
-  window.addEventListener('blur',hideLens);
-  document.addEventListener('keydown',e=>{ if(on && magnify && e.key==='Escape') toggleLens(false); });
   cv.addEventListener('pointerdown', e => {
     rDrag = false;
     if (inR(e.offsetX, e.offsetY, activeRect())){
@@ -1930,12 +1871,7 @@
     if (i >= 0){
       const R = REGIONS[REG[i]];
       tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + killsHtml(i, 6);
-      tip.hidden=false;
-      const gap=magnify ? Math.min(W,H,300)/2+10 : 14;
-      const tx=e.offsetX+gap+tip.offsetWidth<W ? e.offsetX+gap : e.offsetX-gap-tip.offsetWidth;
-      tip.style.left=Math.max(0,tx)+'px';
-      tip.style.top=Math.max(0,Math.min(H-tip.offsetHeight,e.offsetY+14))+'px';
-      cv.style.cursor='pointer';
+      tip.style.left = (e.offsetX + 14) + 'px'; tip.style.top = (e.offsetY + 14) + 'px'; tip.hidden = false; cv.style.cursor = 'pointer';
     } else { tip.hidden = true; cv.style.cursor = ''; }
   });
   const up = e => {
@@ -2303,7 +2239,6 @@
 
   let poll = 0;
   function setOn(v, quiet){
-    if(!v) hideLens();
     on = v; wrap.classList.toggle('galaxy-on', on);
     hud.hidden = legend.hidden = !on; tip.hidden = true;
     btn.setAttribute('aria-pressed', String(on));
