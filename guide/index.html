@@ -113,6 +113,7 @@ footer a{color:var(--accent)}
     <nav class="toc" aria-label="Contents" data-i18n-aria="toc_label"><span class="lbl" data-i18n="toc_label">Contents</span><a href="#start"><span data-i18n="nav_start">Get started</span></a><a href="#screen"><span data-i18n="nav_screen">The screen</span></a><a href="#chain"><span data-i18n="nav_chain">Chain map</span></a><a href="#galaxy"><span data-i18n="nav_galaxy">New Eden (Galaxy)</span></a><a href="#sharing"><span data-i18n="nav_share">Maps & sharing</span></a><a href="#intel"><span data-i18n="nav_intel">Intel</span></a><a href="#roll"><span data-i18n="nav_roll">Roll calculator</span></a><a href="#travel"><span data-i18n="nav_travel">Routes & transport</span></a><a href="#market"><span data-i18n="nav_market">Market & industry</span></a><a href="#more"><span data-i18n="nav_more">Fitting, mail & roam</span></a><a href="#data"><span data-i18n="nav_data">Your data</span></a><a href="#faq"><span data-i18n="nav_faq">FAQ</span></a></nav>
     <main>
   <section id="start" class="sec">
+    <p><a id="caseLink" href="/guide/cases/">Worked examples without login</a> · <a href="/guide/cases/fr/" lang="fr">Cas pratiques en français</a></p>
     <div class="sh"><h2 data-i18n="start_h">Get started in <b>three minutes</b></h2></div>
     <p class="intro" data-i18n="start_i">Nothing to install: the map runs in your web browser, on any computer. You only need an EVE Online account.</p>
     <ol class="steps"><li class="step"><h3 data-i18n="s1_t">1. Try the demo</h3><p data-i18n="s1_p">Open <a href="/v3/?demo">the demo</a>: a guided tour on a simulated chain shows every part of the map. Nothing you do there is saved.</p></li><li class="step"><h3 data-i18n="s2_t">2. Get a map</h3><p data-i18n="s2_p">Ask a corpmate who already has a map to allow your character, or <a href="/v3/?request-map">request a free map</a> for your character, corporation or alliance. The map is created at once.</p></li><li class="step"><h3 data-i18n="s3_t">3. Log in with EVE</h3><p data-i18n="s3_p">Click <b>EVE login</b> at the top right. You sign in on the official CCP page and choose your character; Anoikis Traveler never sees your password.</p></li><li class="step"><h3 data-i18n="s4_t">4. Fly</h3><p data-i18n="s4_p">Keep the tab open while you play. With <b>Follow me</b> ticked, the map centres on your character and adds every system you jump into, for everyone on the map.</p></li></ol>
@@ -197,6 +198,10 @@ const lang = (() => {
 })();
 if (lang !== 'en' && T[lang]){
   const D = T[lang];
+  const caseLink = document.getElementById('caseLink');
+  if (lang === 'fr') caseLink.nextElementSibling.hidden = true;
+  caseLink.href = lang === 'fr' ? '/guide/cases/fr/' : '/guide/cases/';
+  caseLink.textContent = {"en": "Worked examples without login", "fr": "Cas pratiques sans connexion", "de": "Beispiele ohne Anmeldung (EN)", "es": "Ejemplos sin iniciar sesión (EN)"}[lang];
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach(e => { const v = D[e.dataset.i18n]; if (v) e.innerHTML = v; });
   document.querySelectorAll('[data-i18n-aria]').forEach(e => { const v = D[e.dataset.i18nAria]; if (v) e.setAttribute('aria-label', v); });

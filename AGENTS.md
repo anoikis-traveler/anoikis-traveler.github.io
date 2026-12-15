@@ -207,3 +207,6 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 10/12/2026 : `test` fusionnée dans `main` (script de la carte v3 découpé en `v3/map-*.js`, route des assets : la page utilise le code du widget, noms des systèmes corrigés dans `galaxy-data.js`). Rien en attente.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._
+
+## Cas pratiques (15/12/2026)
+- Pages statiques EN et FR sous /guide/cases/ et /guide/cases/fr/. Mettre les deux exemples à jour ensemble. Les annonces manuelles sont réservées à l’accueil public.
