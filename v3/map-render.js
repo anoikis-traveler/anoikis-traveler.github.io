@@ -174,6 +174,24 @@ function whoSpans(textEl, items, prefix){
   });
 }
 function renderAll(){ renderPostits(); renderNav(); render(); renderLog(); renderProbers(); if ($('#access').classList.contains('open')) renderDelLog(); renderPilot(); renderPilots(); renderExits(); renderKillAlarms(); renderHubCard(); clearTimeout(hubSyncT); hubSyncT = setTimeout(syncHubLinks, 1500); }
+// Keep SVG groups by stable ID. A removed system or connection releases its listeners.
+const flatNodes = new Map(), flatLinks = new Map();
+function finishFlatLayer(cache, seen, parents){
+  for (const [id,entry] of cache) if (!seen.has(id)){
+    for (const group of entry.groups) group.remove();
+    cache.delete(id);
+  }
+  // Restore stacking order only when the data order actually changed.
+  parents.forEach((parent,index)=>{
+    let next=parent.firstElementChild;
+    for (const id of seen){
+      const group=cache.get(id).groups[index];
+      if (group!==next) parent.insertBefore(group,next);
+      next=group.nextElementSibling;
+    }
+  });
+}
+let flatPreview;
 function render(){
   const vol = cfg.view === 'vol';
   $('#map').toggleAttribute('hidden', vol); $('#vol').toggleAttribute('hidden', !vol); $('#volHint').hidden = !vol;
@@ -182,12 +200,13 @@ function render(){
   if (vol){ renderVolume(); renderSel(); return; }
   const gl = $('#links'), gn = $('#nodes'), glab = $('#labels');
   const route = currentRoute();
-  gl.innerHTML = ''; gn.innerHTML = ''; glab.innerHTML = '';
+  const seenNodes=new Set(), seenLinks=new Set(), links=linksArr();
+  if (flatPreview){ flatPreview.remove(); flatPreview=null; }
   const pairSeen = {}, pairCount = {};
-  for (const l of linksArr()){ const k = [String(l.a), String(l.b)].sort().join('|'); pairCount[k] = (pairCount[k] || 0) + 1; }
+  for (const l of links){ const k = [String(l.a), String(l.b)].sort().join('|'); pairCount[k] = (pairCount[k] || 0) + 1; }
   const focusIds = new Set(sel && sel.kind === 'node' ? [sel.id, sel.second].filter(x => x != null && !HUB_IDS.includes(Number(x))).map(String) : []);
   const hidden = hubHidden();
-  for (const l of linksArr()){
+  for (const l of links){
     const a = map.nodes[l.a], b = map.nodes[l.b];
     if (!a || !b || hidden.has(String(l.a)) || hidden.has(String(l.b))) continue;
     const pk = [String(l.a), String(l.b)].sort().join('|');
@@ -196,36 +215,50 @@ function render(){
     const x1 = a.x + NW/2, y1 = a.y + NH/2, x2 = b.x + NW/2, y2 = b.y + NH/2;
     const isSel = sel && sel.kind === 'link' && sel.id === l.id;
     const pl = isPairLink(l), onr = !!(route && route.links.includes(l.id));
-    const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (linkExpired(l) ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '') + linkSec(l);
+    const expired=!!linkExpired(l);
+    const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (expired ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '') + linkSec(l);
     // trou de ver direct entre deux systèmes k-space (ex. HS → HS) : liaison en courbe
     const kk = l.type !== 'gate' && l.src !== 'eve-scout' && !isJ(a.cls) && !isJ(b.cls);
     const cx = (x1 + x2) / 2 - (y2 - y1) * 0.22, cy = (y1 + y2) / 2 + (x2 - x1) * 0.22;
     const mx = kk ? 0.25 * x1 + 0.5 * cx + 0.25 * x2 : (x1 + x2) / 2, my = kk ? 0.25 * y1 + 0.5 * cy + 0.25 * y2 : (y1 + y2) / 2;
     const shape = (attrs, parent) => kk ? el('path', { d:`M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`, ...attrs }, parent) : el('line', { x1, y1, x2, y2, ...attrs }, parent);
-    if (onr) shape({ class:'routeglow', 'stroke-width':12 }, gl);
-    shape({ class:cls + (kk ? ' kk' : '') }, gl);
-    const hit = shape({ class:'link-hit' }, gl);
-    hit.dataset.link = l.id;
-    hit.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); linkMenu(l.id, ev.clientX, ev.clientY); });   // clic droit : menu de la connexion
     const scoutQuiet = l.src === 'eve-scout' && !isSel && !onr && !pl && !focusIds.has(String(l.a)) && !focusIds.has(String(l.b));
-    if (l.src === 'eve-scout'){ const tt = el('title', {}, hit); const li0 = lifeInfo(l); tt.textContent = [nm(l.a) + ' ↔ ' + nm(l.b), l.wh, l.size, li0 && li0.label, l.sigs].filter(Boolean).join(' · '); }
-    // trou de ver : gros repère (tourbillon « WH ») au milieu de la connexion
-    if (l.type !== 'gate' && !scoutQuiet){
-      const wg = el('g', { class:'whmark' + (linkExpired(l) ? ' expired' : l.eol ? ' eol' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), transform:`translate(${mx} ${my})` }, glab);
-      el('circle', { r:15, class:'whm-glow' }, wg); el('circle', { r:11, class:'whm-ring' }, wg); el('circle', { r:6, class:'whm-core' }, wg);
-      const wt = el('text', { y:3.5, 'text-anchor':'middle', class:'whm-t' }, wg); wt.textContent = 'WH';
-    }
+    const li = l.type !== 'gate' || l.src === 'eve-scout' ? lifeInfo(l) : null;
+    const title = l.src === 'eve-scout' ? [nm(l.a) + ' ↔ ' + nm(l.b), l.wh, l.size, li && li.label, l.sigs].filter(Boolean).join(' · ') : '';
+    let lines=[];
     if (l.type !== 'gate' && !scoutQuiet){
       const l1 = [], l2 = [];
       if (pairCount[pk] > 1) l1.push('×' + pairCount[pk]);
       if (l.wh) l1.push(l.wh);
       if (l.size && l.size !== '?') l1.push(l.size);
-      const li = lifeInfo(l); if (li && (li.eol || li.remain != null)) l1.push(li.label);
+      if (li && (li.eol || li.remain != null)) l1.push(li.label);
       const me_ = massEstimate(l); if (me_ && me_.used) l2.push('reste ≈' + fmtMkg((me_.lo + me_.hi) / 2));
-      const lines = [l1.join(' · '), l2.join(' · ')].filter(Boolean);
+      lines = [l1.join(' · '), l2.join(' · ')].filter(Boolean);
+    }
+    const key=JSON.stringify([x1,y1,x2,y2,cls,kk,scoutQuiet,title,lines,l.src,l.a,l.eol]);
+    seenLinks.add(l.id);
+    const old=flatLinks.get(l.id);
+    if (old && old.key===key && old.groups[0].parentNode===gl) continue;
+    if (old) for (const group of old.groups) group.remove();
+    const strokes=el('g',{},gl), labels=el('g',{},glab);
+    flatLinks.set(l.id,{key,groups:[strokes,labels]});
+    if (onr) shape({ class:'routeglow', 'stroke-width':12 }, strokes);
+    shape({ class:cls + (kk ? ' kk' : '') }, strokes);
+    const hit = shape({ class:'link-hit' }, strokes);
+    hit.dataset.link = l.id;
+    hit.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); linkMenu(l.id, ev.clientX, ev.clientY); });   // clic droit : menu de la connexion
+    if (title) el('title', {}, hit).textContent=title;
+    // trou de ver : gros repère (tourbillon « WH ») au milieu de la connexion
+    if (l.type !== 'gate' && !scoutQuiet){
+      const wg = el('g', { class:'whmark' + (expired ? ' expired' : l.eol ? ' eol' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), transform:`translate(${mx} ${my})` }, labels);
+      el('circle', { r:15, class:'whm-glow' }, wg); el('circle', { r:11, class:'whm-ring' }, wg); el('circle', { r:6, class:'whm-core' }, wg);
+      const wt = el('text', { y:3.5, 'text-anchor':'middle', class:'whm-t' }, wg); wt.textContent = 'WH';
+    }
+    if (l.type !== 'gate' && !scoutQuiet){
+
       lines.forEach((txt, i) => {
         const f = l.src === 'eve-scout' ? (HUB_IDS.includes(Number(l.a)) ? 0.7 : 0.3) : 0.5;
-        const t = el('text', { x:f === 0.5 ? mx : x1 + (x2 - x1) * f, y:(f === 0.5 ? my - 20 : y1 + (y2 - y1) * f - 8) - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:linkExpired(l) ? 'var(--lk-expired)' : l.eol ? 'var(--eol)' : '#a9c1e0' }, glab);
+        const t = el('text', { x:f === 0.5 ? mx : x1 + (x2 - x1) * f, y:(f === 0.5 ? my - 20 : y1 + (y2 - y1) * f - 8) - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:expired ? 'var(--lk-expired)' : l.eol ? 'var(--eol)' : '#a9c1e0' }, labels);
         t.textContent = txt;
       });
     }
@@ -233,20 +266,46 @@ function render(){
   const pilotsBySys = {};
   for (const p of activePilots()){ if (p.live) (pilotsBySys[p.sys] = pilotsBySys[p.sys] || []).push({ name:p.name, live:true }); }
   const whEnds = new Set(), eolEnds = new Set();
-  for (const l of linksArr()) if (l.type !== 'gate' && l.src !== 'eve-scout'){ whEnds.add(String(l.a)); whEnds.add(String(l.b)); if (l.eol && !linkExpired(l)){ eolEnds.add(String(l.a)); eolEnds.add(String(l.b)); } }
+  for (const l of links) if (l.type !== 'gate' && l.src !== 'eve-scout'){ whEnds.add(String(l.a)); whEnds.add(String(l.b)); if (l.eol && !linkExpired(l)){ eolEnds.add(String(l.a)); eolEnds.add(String(l.b)); } }
   for (const id in map.nodes){
     const n = map.nodes[id]; if (!n || hidden.has(String(id))) continue;
     const c = CLASS[n.cls] || CLASS['?'];
     const mine = mineAt(n.id), here = mine.length > 0;
     const ksF = killState(n.id);
-    const g = el('g', { class:'node' + (here ? ' here' : '') + (ksF === 'alarm' ? ' alarm' : '') + (isSelNode(n.id) ? ' sel' : '') + (pairMode() && isSelNode(n.id) ? ' pair' : '') + (route && route.ids.includes(String(n.id)) ? ' onpath' : ''), transform:`translate(${n.x} ${n.y})`, tabindex:'0', role:'button', 'aria-label':`System ${n.name}` }, gn);
+    const nodeClass='node' + (here ? ' here' : '') + (ksF === 'alarm' ? ' alarm' : '') + (isSelNode(n.id) ? ' sel' : '') + (pairMode() && isSelNode(n.id) ? ' pair' : '') + (route && route.ids.includes(String(n.id)) ? ' onpath' : '');
+    const transform=`translate(${n.x} ${n.y})`;
+    const assets=assetsAt(n.id);
+    const ws = whData.systems[n.id];
+    let subtitle;
+    if (HUB_IDS.includes(Number(n.id))) subtitle = `${hubConns(Number(n.id)).length} connections`;
+    else if (isJ(n.cls) && ws && ws.st.length) subtitle = ws.st.map(s => `${s}→${destTxt(typeInfo(s))}`).join(' ');
+    else subtitle = isJ(n.cls) ? n.region : `${n.region} ${displaySecurity(n.sec).toFixed(1)}`;
+    const line3 = [];
+    const sigs = n.sigs || [];
+    if (sigs.length){ const w = sigs.filter(s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type)).length; line3.push(`${sigs.length} sig${w ? ` (${w} WH)` : ''}`); }
+    const k = activity.kills[n.id];
+    const effect2D = ws ? ws.eff : typeof AnoikisEffects !== 'undefined' && AnoikisEffects.lookup(n.id);
+    const key=JSON.stringify([n.id,n.name,n.cls,c.color,c.label,ksF,assets.map(a=>[a.name,a.n]),
+      whEnds.has(String(n.id)),eolEnds.has(String(n.id)),isMark('enter',n.id),isMark('exit',n.id),
+      subtitle,line3,effect2D,k?.ship_kills,k?.pod_kills,mine,pilotsBySys[n.id],document.documentElement.lang]);
+    seenNodes.add(id);
+    const old=flatNodes.get(id);
+    if (old && old.key===key && old.groups[0].parentNode===gn){
+      const g=old.groups[0];
+      if(g.getAttribute('class')!==nodeClass) g.setAttribute('class',nodeClass);
+      if(g.getAttribute('transform')!==transform) g.setAttribute('transform',transform);
+      continue;
+    }
+    if(old) old.groups[0].remove();
+    const g=el('g',{class:nodeClass,transform,tabindex:'0',role:'button','aria-label':`System ${n.name}`},gn);
+    flatNodes.set(id,{key,groups:[g]});
     if (ksF) el('rect', { x:-9, y:-9, width:NW + 18, height:NH + 18, rx:11, class:'killaura ' + ksF }, g);
     if (here) el('rect', { x:-4, y:-4, width:NW + 8, height:NH + 8, rx:7, class:'halo' }, g);
     el('rect', { width:NW, height:NH, rx:4, class:'box' }, g);
     el('rect', { width:5, height:NH, rx:2, fill:c.color }, g);
     const nm = el('text', { x:14, y:22, class:'nm' }, g); nm.textContent = n.name;
     const cl = el('text', { x:NW - 10, y:19, 'text-anchor':'end', class:'cls', fill:c.color }, g); cl.textContent = c.label;
-    { const as = assetsAt(n.id); if (as.length){ const tot = as.reduce((s, a) => s + a.n, 0); const lbl = '📦 ' + tot; const w = 14 + lbl.length * 6.6;
+    { const as = assets; if (as.length){ const tot = as.reduce((s, a) => s + a.n, 0); const lbl = '📦 ' + tot; const w = 14 + lbl.length * 6.6;
         const ag = el('g', { class:'assetbadge', transform:`translate(${NW - w + 6} -11)` }, g); const tt0 = el('title', {}, ag); tt0.textContent = 'Your assets here: ' + as.map(a => `${a.name} (${a.n})`).join(', ');
         el('rect', { width:w, height:17, rx:8 }, ag); const at = el('text', { x:w / 2, y:12.5, 'text-anchor':'middle' }, ag); at.textContent = lbl; } }
     // système k-space relié par un trou de ver : boule « WH » sur le coin gauche du système
@@ -256,33 +315,26 @@ function render(){
       const bt = el('text', { y:4, 'text-anchor':'middle', class:'whm-t' }, wb); bt.textContent = 'WH';
     }
     { let tx = NW - 4; for (const kind of ['exit', 'enter']) if (isMark(kind, n.id)){ const w = kind === 'enter' ? 54 : 46; tx -= w + 14; const tp = el('g', { transform:`translate(${tx} ${NH - 6})` }, g); const tg = el('g', { class:'exittag mkpulse ' + kind }, tp); el('rect', { width:w, height:18, rx:4 }, tg); const tt = el('text', { x:w / 2, y:13, 'text-anchor':'middle' }, tg); tt.textContent = MARKS[kind].label; } }
-    const ws = whData.systems[n.id];
-    const sub = el('text', { x:14, y:39, class:'sub' }, g);
-    if (HUB_IDS.includes(Number(n.id))) sub.textContent = `${hubConns(Number(n.id)).length} connections`;
-    else if (isJ(n.cls) && ws && ws.st.length) sub.textContent = ws.st.map(s => `${s}→${destTxt(typeInfo(s))}`).join(' ');
-    else sub.textContent = isJ(n.cls) ? n.region : `${n.region} ${displaySecurity(n.sec).toFixed(1)}`;
-    const line3 = [];
-    const sigs = n.sigs || [];
-    if (sigs.length){ const w = sigs.filter(s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type)).length; line3.push(`${sigs.length} sig${w ? ` (${w} WH)` : ''}`); }
-    const k = activity.kills[n.id];
+    el('text', { x:14, y:39, class:'sub' }, g).textContent=subtitle;
     const t3 = el('text', { x:14, y:54, class:'sub' }, g); t3.textContent = line3.join(' · ');
-    const effect2D = ws ? ws.eff : typeof AnoikisEffects !== 'undefined' && AnoikisEffects.lookup(n.id);
     if (effect2D && typeof AnoikisEffects !== 'undefined') whCard2D(g,n,effect2D,t3);
     else if (k && (k.ship_kills || k.pod_kills)){ const e = el('text', { x:NW - 10, y:54, 'text-anchor':'end', class:'act' }, g); e.textContent = `☠ ${k.ship_kills + k.pod_kills}/h`; }
     let labelY = -10;
     if (here){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, mine, '▼ '); labelY -= 18; }
     if (pilotsBySys[n.id]){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, pilotsBySys[n.id]); }
-    g.addEventListener('pointerdown', ev => { if (ev.button === 2){ ev.stopPropagation(); return; } startDrag(ev, n); });
+    g.addEventListener('pointerdown', ev => { if (ev.button === 2){ ev.stopPropagation(); return; } if (map.nodes[id]) startDrag(ev, map.nodes[id]); });
     g.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); nodeMenu(n.id, ev.clientX, ev.clientY); });   // clic droit : Set destination selon le mode
     g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); select('node', n.id); } });
   }
+  finishFlatLayer(flatNodes,seenNodes,[gn]);
+  finishFlatLayer(flatLinks,seenLinks,[gl,glab]);
   // Deux systèmes sélectionnés : estompe le reste et montre la future connexion
   const pm = pairMode();
   svg.classList.toggle('focus', pm);
   svg.classList.toggle('route', !!route && !pm);
   if (pm && !linkBetween(sel.id, sel.second)){
     const a = map.nodes[sel.id], b = map.nodes[sel.second];
-    el('line', { x1:a.x + NW/2, y1:a.y + NH/2, x2:b.x + NW/2, y2:b.y + NH/2, class:'preview' }, gl);
+    flatPreview=el('line', { x1:a.x + NW/2, y1:a.y + NH/2, x2:b.x + NW/2, y2:b.y + NH/2, class:'preview' }, gl);
   }
   applyView();
   renderSel();

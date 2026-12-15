@@ -179,14 +179,20 @@ svg.addEventListener('pointerdown', ev => {
   drag = { pan:true, sx:ev.clientX, sy:ev.clientY, ox:view.x, oy:view.y, moved:false };
   svg.classList.add('panning'); try{ svg.setPointerCapture(ev.pointerId); }catch(e){}
 });
+let flatDragFrame=0;
+function flushFlatDrag(){
+  flatDragFrame=0;
+  if (drag && drag.n && drag.moved) render();
+}
 svg.addEventListener('pointermove', ev => {
   if (!drag) return;
   const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
   if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
   if (drag.pan){ view.x = drag.ox + dx; view.y = drag.oy + dy; applyView(); }
-  else if (drag.moved){ drag.n.x = Math.round(drag.ox + dx / view.k); drag.n.y = Math.round(drag.oy + dy / view.k); render(); }
+  else if (drag.moved){ drag.n.x = Math.round(drag.ox + dx / view.k); drag.n.y = Math.round(drag.oy + dy / view.k); if (!flatDragFrame) flatDragFrame=requestAnimationFrame(flushFlatDrag); }
 });
 svg.addEventListener('pointerup', () => {
+  if(flatDragFrame){ cancelAnimationFrame(flatDragFrame); flushFlatDrag(); }
   if (!drag) return;
   if (drag.pan){ if (!drag.moved){ sel = null; render(); } }
   else if (drag.moved) patch(`nodes/${drag.n.id}`, { x:drag.n.x, y:drag.n.y });
