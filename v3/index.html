@@ -1020,6 +1020,8 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #toolsToggle,#toolMenu button{font:500 11px/1.2 var(--body);letter-spacing:0;text-transform:none;clip-path:none}
 #toolsToggle{flex:0 0 auto;min-height:34px;text-align:left;padding:5px 8px}
 .tools-collapsed .tools-label{display:none}
+@media(min-width:861px){#adminMenu{margin-left:10px}}
+header.hud .login{gap:8px;flex-wrap:wrap;max-width:100%}
 #adminMenu[hidden],#hm-admin [hidden]{display:none!important}
 #hm-admin{min-width:180px}
 #hm-admin button{text-align:left}
@@ -1264,7 +1266,9 @@ input,select{accent-color:var(--accent)}
     </div>
   </div>
 
-  <div class="login"><button id="btnLogin" type="button" class="primary">EVE login</button></div>
+  <div class="login"><button id="btnLogin" type="button" class="primary">EVE login</button>
+    <button type="button" id="btnAddAlt" hidden>Add player</button>
+  </div>
 </header>
 
 <main class="stage" id="stage">
@@ -1351,7 +1355,6 @@ input,select{accent-color:var(--accent)}
           <div id="altsBox" hidden>
             <h3>Other characters</h3>
             <div id="altsList" class="plist"></div>
-            <div class="row"><button type="button" class="small" id="btnAddAlt">+ Add a character</button></div>
             <p class="note" id="altsNote">On the CCP page, pick the other character. If it is on another EVE account, first log out of the first account on the CCP page ("Log out").</p>
           </div>
           <div hidden aria-hidden="true">
@@ -1709,7 +1712,7 @@ input,select{accent-color:var(--accent)}
 <script src="map-demo.js?v=1"></script>
 <script src="map-render.js?v=7"></script>
 <script src="map-postits.js?v=1"></script>
-<script src="map-panels.js?v=3"></script>
+<script src="map-panels.js?v=4"></script>
 <script src="map-sigs.js?v=3"></script>
 <script src="map-access.js?v=2"></script>
 <script src="map-main.js?v=7"></script>

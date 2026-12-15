@@ -260,9 +260,9 @@ function renderPilot(){
   // Autres personnages
   const box = $('#altsBox');
   box.hidden = !tok || demoMode;
-  if (box.hidden) return;
-  const allowed = canMulti();
+  const allowed = !box.hidden && canMulti();
   $('#btnAddAlt').hidden = !allowed;
+  if (box.hidden) return;
   $('#altsNote').textContent = allowed
     ? 'On the CCP page, pick the other character. If it is on another EVE account, first log out of the first account on the CCP page ("Log out").'
     : 'The owner of this map has not allowed you to track several characters.';
