@@ -1219,6 +1219,13 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
  --ui-active:color-mix(in srgb,var(--ui-tint) 32%,#0c1826);
  --ui-map:color-mix(in srgb,var(--ui-tint) 12%,#0b131e);
 }
+.tintDot{width:12px;height:12px;background:var(--ui-tint,#95c7eb);border:1px solid #ffffff80;border-radius:50%}
+#hm-colour{width:284px;min-width:0;max-width:calc(100vw - 16px);max-height:65vh;overflow:auto;gap:10px}
+#hm-colour :is(h3,p,#tintPicker){margin:0}
+#hm-colour h3{font:600 14px var(--body);color:var(--text);letter-spacing:0;text-transform:none}
+#hm-colour p{font:12px/1.45 var(--body);white-space:normal;color:var(--dim)}
+#hm-colour #tintOptions{flex-basis:100%;padding:4px}
+#hm-colour #tintOptions button{padding:0}
 #tintPicker,#tintOptions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #tintPicker{margin:8px 0}
 #tintOptions button,#tintCustom{box-sizing:border-box;width:28px;height:28px;cursor:pointer;border-radius:7px;padding:0}
@@ -1289,6 +1296,18 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
       <button id="btnGalaxy" type="button" aria-pressed="false" title="Toggle the New Eden galaxy view">GALAXY</button>
       <button id="btnCenter" type="button">RECENTER</button>
       <button id="btnArrange" type="button" title="Arrange the chain from the selected system or your current position">Auto layout</button>
+    </div>
+  </div>
+  <div class="hgroup hmenu" data-menu="colour">
+    <button type="button" class="hm-btn" id="colourToggle" aria-expanded="false" aria-controls="hm-colour" title="Interface colour"><span aria-hidden="true" class="tintDot"></span>Colour<span class="chev" aria-hidden="true">▾</span></button>
+    <div id="hm-colour" class="hm-pop" hidden>
+    <h3>Interface colour</h3>
+    <div id="tintPicker">
+      <div id="tintOptions" role="group" aria-label="Interface colours"></div>
+      <label>Custom <input type="color" id="tintCustom" value="#95c7eb"></label>
+      <button id="tintReset" type="button">Reset to Graphite</button>
+    </div>
+    <p class="note" id="tintNote">Saved automatically in this browser. System and alert colours stay unchanged.</p>
     </div>
   </div>
   <div id="followControl" role="group" aria-label="Character tracking">
@@ -1579,13 +1598,7 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
 <div class="modal" id="setup" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
   <div class="mbox">
     <h2 id="setupTitle">Settings</h2>
-    <h3>Interface colour</h3>
-    <div id="tintPicker">
-      <div id="tintOptions" role="group" aria-label="Interface colours"></div>
-      <label>Custom <input type="color" id="tintCustom" value="#95c7eb"></label>
-      <button id="tintReset" type="button">Reset to Graphite</button>
-    </div>
-    <p class="note" id="tintNote">Saved automatically in this browser. System and alert colours stay unchanged.</p>
+
     <p class="note" id="lockNote" hidden>🔒 This site is locked to its owner's map: the EVE application and the database cannot be changed here.</p>
     <div id="setupTech">
     <h3>1. EVE login</h3>
@@ -1767,7 +1780,7 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
   </div>
 </div>
 
-<script src="map-util.js?v=66"></script>
+<script src="map-util.js?v=67"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=4"></script>
 <script src="map-auth.js?v=2"></script>
@@ -2237,9 +2250,15 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
   menus.forEach(m => {
     const b = m.querySelector('.hm-btn, #adminToggle'), pop = m.querySelector('.hm-pop');
     b.addEventListener('click', e => { e.stopPropagation(); const open = pop.hidden; close(m); pop.hidden = !open; b.setAttribute('aria-expanded', String(open));
+      if (open && m.dataset.menu==='colour'){
+        pop.style.left='0px'; pop.style.right='auto';
+        const rect=pop.getBoundingClientRect();
+        pop.style.left=(Math.max(8,Math.min(rect.left,innerWidth-rect.width-8))-rect.left)+'px';
+        return;
+      }
       if (open){ const r = pop.getBoundingClientRect(); pop.style.left = r.right > innerWidth - 8 ? 'auto' : ''; pop.style.right = r.right > innerWidth - 8 ? '-1px' : ''; const f = pop.querySelector('input:not([type=checkbox]),button'); if (f && m.dataset.menu === 'nav') f.focus(); if (m.dataset.menu === 'admin') pop.querySelector('button:not([hidden]):not(:disabled)')?.focus(); } });
     // une action du menu le referme (sauf saisie)
-    pop.addEventListener('click', e => { if (e.target.closest('button,a') && !e.target.closest('form')) setTimeout(() => close(), 0); });
+    pop.addEventListener('click', e => { if (m.dataset.menu !== 'colour' && e.target.closest('button,a') && !e.target.closest('form')) setTimeout(() => close(), 0); });
     pop.addEventListener('submit', () => setTimeout(() => close(), 0));
   });
   document.addEventListener('click', e => { if (!e.target.closest('.hmenu')) close(); });
