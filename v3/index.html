@@ -541,16 +541,16 @@ header.hud a.discord svg{width:17px;height:17px}
 
 /* ---------- En-tête : menus repliables ---------- */
 .hmenu{position:relative;justify-content:center;padding:0}
-.hm-btn{all:unset;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%;padding:6px 26px 6px 12px;cursor:pointer;position:relative;min-width:120px;max-width:240px}
+.hm-btn{position:relative;display:flex;align-items:center;gap:6px}
 .hm-btn:hover{background:rgba(56,200,255,.06)}
 .hm-btn:focus-visible{outline:1px solid var(--hud);outline-offset:-2px}
 .hm-btn .hl{font-family:var(--mono);font-size:10px;letter-spacing:.28em;color:var(--dim);text-transform:uppercase;line-height:1;display:flex;align-items:center;gap:6px}
 .hm-btn .hl::before{content:"";width:5px;height:5px;background:var(--hud);box-shadow:var(--glow-h)}
 .hm-sum{font-family:var(--display);font-size:13px;letter-spacing:.06em;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
 .hm-sum b{color:var(--accent);font-weight:600}
-.hm-btn .chev{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--hud);transition:transform .15s}
+.hm-btn .chev{font-size:10px;color:var(--hud);transition:transform .15s}
 .hm-btn[aria-expanded="true"]{background:rgba(56,200,255,.1);box-shadow:inset 0 -2px 0 var(--accent)}
-.hm-btn[aria-expanded="true"] .chev{transform:translateY(-50%) rotate(180deg)}
+.hm-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .hm-pop{position:absolute;top:calc(100% + 1px);left:-1px;z-index:80;min-width:260px;max-width:min(560px,96vw);padding:12px;display:flex;flex-direction:column;gap:8px;
   background:linear-gradient(180deg,rgba(10,18,34,.98),rgba(5,9,18,.98));border:1px solid var(--line-hi);border-top:2px solid var(--accent);box-shadow:0 14px 40px rgba(0,0,0,.7)}
 .hm-pop[hidden]{display:none}
@@ -1020,8 +1020,6 @@ a.gx-go:hover{border-color:var(--hud);color:#fff}
 #toolsToggle,#toolMenu button{font:500 11px/1.2 var(--body);letter-spacing:0;text-transform:none;clip-path:none}
 #toolsToggle{flex:0 0 auto;min-height:34px;text-align:left;padding:5px 8px}
 .tools-collapsed .tools-label{display:none}
-@media(min-width:861px){#adminMenu{margin-left:10px}}
-header.hud .login{gap:8px;flex-wrap:wrap;max-width:100%}
 #adminMenu[hidden],#hm-admin [hidden]{display:none!important}
 #hm-admin{min-width:180px}
 #hm-admin button{text-align:left}
@@ -1100,6 +1098,7 @@ body::after{bottom:var(--ads-clearance,0px)}
   #mapwrap .gx-hud{top:56px;max-height:calc(100% - 112px)}
 }
 </style>
+
 </head>
 <body>
 <style>
@@ -1137,8 +1136,8 @@ header.hud h1{font:600 17px/1.2 var(--body);letter-spacing:-.03em;text-transform
 header.hud .ver{font:11px var(--mono);letter-spacing:0;border:0;border-radius:4px;padding:2px 5px;background:#203648;color:#bce1ff}
 header.hud .hm-btn .hl,.tool-group h2{color:var(--dim);font:600 11px var(--body);letter-spacing:.04em}
 header.hud .hm-sum,header.hud .roamer-link{font:500 12px var(--body);letter-spacing:0;text-transform:none}
-header.hud .hm-btn{border-radius:0;background:transparent}
-header.hud .hm-btn[aria-expanded=true]{background:#203648;box-shadow:inset 0 -2px var(--accent)}
+
+
 #hm-pages a{border-radius:5px}
 button{clip-path:none;border-radius:6px;letter-spacing:0;text-transform:none;font-weight:500;background:#192129;border-color:var(--line)}
 button:hover{background:#243444;border-color:#58758b;box-shadow:none}
@@ -1171,6 +1170,22 @@ input,select{accent-color:var(--accent)}
 *{scrollbar-color:#374652 transparent;scrollbar-width:thin}
 @media(max-width:700px){#toolMenu,#infoMenu{padding:4px}#toolMenu button,#infoMenu button{font-size:11px;padding:5px 3px}}
 </style>
+<style>
+header.hud .hmenu:not(#adminMenu){border:0;padding:5px 0;margin-right:5px}
+header.hud .hmenu[data-menu="nav"]{margin-left:8px}
+header.hud .hmenu[data-menu="log"]{margin-left:5px}
+header.hud .hmenu[data-menu="log"] + .hgroup{padding-left:0;border-left:0}
+header.hud #adminMenu{margin:0 10px 0 14px;padding:5px 0 5px 14px}
+header.hud .roamer-link{align-self:center;white-space:nowrap;font:500 13px var(--body);color:var(--text);background:#192129;border:1px solid var(--line);border-radius:6px;padding:6px 11px}
+header.hud .roamer-link:hover,header.hud .hm-btn:hover{background:#243444;border-color:#58758b}
+header.hud .hm-btn[aria-expanded=true]{background:#203648;box-shadow:none;border-color:#395a72;color:#b9e2ff}
+header.hud .hm-btn .hl{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}
+@media(max-width:1720px){header.hud .roamer-link{font-size:12px;padding:4px 8px;letter-spacing:.05em}}
+@media(max-width:1500px){header.hud .roamer-link{font-size:11.5px;padding:4px 6px;letter-spacing:.02em}}
+@media(max-width:1400px){header.hud .roamer-link{font-size:11px;padding:4px 5px}}
+@media(max-width:860px){header.hud #adminMenu{margin:0 6px;padding-left:8px}}
+header.hud .login{gap:8px;flex-wrap:wrap;max-width:100%}
+</style>
 <header class="hud">
   <div class="brand">
     <svg viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="lgG" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffcf8a"/><stop offset="1" stop-color="#f2a74b" stop-opacity="0"/></radialGradient></defs>
@@ -1184,8 +1199,9 @@ input,select{accent-color:var(--accent)}
   </div>
 
   <div class="hgroup hmenu" data-menu="nav">
-    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-nav"><span class="hl">Navigation</span><span class="hm-sum" id="hmSum-nav">go to · add</span><span class="chev" aria-hidden="true">▾</span></button>
+    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-nav"><span class="hl">Navigation</span><span class="chev" aria-hidden="true">▾</span></button>
     <div class="hm-pop" id="hm-nav" hidden>
+      <span class="hm-sum" id="hmSum-nav">go to · add</span>
       <form id="addForm" autocomplete="off">
         <input id="addName" placeholder="Add system…" aria-label="Name of the system to add">
         <button type="submit">Add</button>
@@ -1207,8 +1223,9 @@ input,select{accent-color:var(--accent)}
 
 
   <div class="hgroup hmenu" data-menu="pages">
-    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-pages"><span class="hl">Pages</span><span class="hm-sum">Market · PI · Mail</span><span class="chev">▾</span></button>
+    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-pages"><span class="hl">Pages</span><span class="chev">▾</span></button>
     <nav class="hm-pop" id="hm-pages" hidden aria-label="Open in a new tab">
+      <span class="hm-sum">Market · PI · Mail</span>
       <a target="_blank" rel="noopener" href="?open=margins">Market margins</a>
       <a target="_blank" rel="noopener" data-open="reprocess" href="buy-to-reprocess/">Buy to reprocess</a>
       <a target="_blank" rel="noopener" data-open="maxbuy" href="max-buy/">Max buy price</a>
@@ -1219,8 +1236,9 @@ input,select{accent-color:var(--accent)}
   </div>
   <a class="roamer-link" data-open="roam" href="../roamer/" target="_blank" rel="noopener">Anoikis Roamer ↗</a>
   <div class="hgroup hmenu" data-menu="log">
-    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-log"><span class="hl">Jump log</span><span class="hm-sum" id="hmSum-log"></span><span class="chev" aria-hidden="true">▾</span></button>
+    <button type="button" class="hm-btn" aria-expanded="false" aria-controls="hm-log"><span class="hl">Jump log</span><span class="chev" aria-hidden="true">▾</span></button>
     <div class="hm-pop" id="hm-log" hidden>
+      <span class="hm-sum" id="hmSum-log"></span>
       <div id="log"><span class="empty">No jumps yet.</span></div>
     </div>
   </div>
@@ -1701,7 +1719,7 @@ input,select{accent-color:var(--accent)}
   </div>
 </div>
 
-<script src="map-util.js?v=60"></script>
+<script src="map-util.js?v=61"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=3"></script>
 <script src="map-auth.js?v=2"></script>
