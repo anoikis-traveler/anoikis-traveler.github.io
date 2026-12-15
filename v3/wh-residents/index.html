@@ -58,7 +58,7 @@ tr:hover td{background:rgba(56,200,255,.04)}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0e1526;border:1px solid var(--line-hi);color:var(--text);padding:8px 14px;border-radius:5px;display:none;z-index:20}
 #toast.err{border-color:var(--bad);color:#ffd5d5}
 .ad-in{min-height:90px} .ad-ph{display:grid;place-items:center;height:90px;font:500 11px ui-monospace,monospace;color:var(--dim);border:1px dashed var(--line)}
-@media (max-width:860px){ main{grid-template-columns:1fr} }
+@media (max-width:860px){ main{grid-template-columns:minmax(0,1fr)} #out{min-width:0;overflow-x:auto} .left{min-width:0;overflow-wrap:anywhere} }
 </style>
 </head>
 <body><script src="/site-nav.js?v=61"></script>
@@ -82,14 +82,11 @@ tr:hover td{background:rgba(56,200,255,.04)}
       </form>
       <p class="hint">You know who lives there: it goes to the WH holders list of the map, shown as <b>verified</b>. See all certified ones in the <b>✓ Certified</b> tab of the list.</p>
     </section>
-    <aside data-ad="tool" aria-label="Advertisement" hidden style="text-align:center;margin-bottom:14px">
-      <span style="font:500 10px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:5px">Advertisement</span>
-      <div class="ad-in"></div></aside>
+    <p style="font-size:14px;line-height:1.55;margin:14px 0">A year of activity can hide a recent departure. Compare the last sighting with the number of active months. <a href="/guide/cases/#chain" target="_blank" rel="noopener" style="color:#81dceb">Read the scouting example ↗</a></p>
   </div>
   <div id="out" aria-live="polite"><p class="dim" style="padding:20px">Loading the inhabited wormholes…</p></div>
 </main>
 <div id="toast" role="status"></div>
-<script src="/ads.js?v=6"></script>
 <script src="wh.js?v=3"></script>
 </body>
 </html>

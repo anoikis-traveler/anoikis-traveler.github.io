@@ -236,6 +236,18 @@ footer a{color:var(--accent)}
     </div>
   </section>
 
+  <section id="cases">
+    <div class="sh"><h2 data-i18n="case0">Practical examples</h2></div>
+    <article class="row">
+      <figure class="shot"><a style="position:relative;display:block" href="https://youtu.be/t1exODORdMc"><span style="position:absolute;bottom:10px;left:10px;color:white;background:#091320ed;padding:6px 12px;border-radius:4px">▶ Traveler · YouTube</span><img src="/guide/cases/traveler.webp" alt="Anoikis Traveler · YouTube" loading="lazy" width="1200" height="675"></a></figure>
+      <div class="rtext">
+        <h3 data-i18n="case1">Is one fewer jump worth five gates?</h3>
+        <p data-i18n="case2">Compare two Rhea routes to HED-GP. Then check a C247 return trip, trace a wormhole chain and calculate a day of production.</p>
+        <a class="more" data-cases href="/guide/cases/#jump" data-i18n="case3">Explore four examples</a>
+        <p><span data-i18n="case4">Watch on YouTube</span> · <a href="https://youtu.be/t1exODORdMc">Traveler</a> · <a href="https://youtu.be/LywYLCqweiA">Roamer</a></p>
+      </div>
+    </article>
+  </section>
   <section id="map">
     <div class="sh"><h2 data-i18n="show_h">Built for <b>wormhole life</b></h2></div>
     <div class="rows">
@@ -346,6 +358,11 @@ footer a{color:var(--accent)}
 /* Languages: English is written in the page; T holds the four languages (same keys as data-i18n). Choice kept in localStorage "at.lang", shared with the map and the guide. */
 const T = {
 "fr": {
+"case0": "Cas pratiques",
+"case1": "Un saut de moins vaut-il cinq portails ?",
+"case2": "Comparez deux routes vers HED-GP en Rhea. Vérifiez ensuite un aller-retour sur un C247, suivez une chaîne et calculez une journée de production.",
+"case3": "Voir les quatre exemples",
+"case4": "Voir sur YouTube",
 "title": "Anoikis Traveler · Carte de wormholes partagée et gratuite pour EVE Online",
 "description": "Carte partagée et gratuite pour les corpos wormhole d’EVE Online : chaîne, New Eden en 3D, calculateur de roll, trajets, jump planner, estimation et outils de marché. Sans abonnement.",
 "language": "Langue",
@@ -450,6 +467,11 @@ const T = {
 "legal": "EVE Online et les noms et images associés appartiennent à CCP hf. Ce site n’est ni affilié à CCP ni approuvé par CCP."
 },
 "de": {
+"case0": "Praxisbeispiele",
+"case1": "Lohnen sich fünf Tore für einen Sprung weniger?",
+"case2": "Vergleiche zwei Rhea-Routen nach HED-GP, prüfe die Rückkehr durch ein C247, verfolge eine Kette und berechne die Tagesproduktion.",
+"case3": "Vier Beispiele (EN)",
+"case4": "Auf YouTube ansehen",
 "title": "Anoikis Traveler · Kostenlose gemeinsame Wurmloch-Karte für EVE Online",
 "description": "Kostenlose gemeinsame Karte für Wurmloch-Corps in EVE Online: Kettenkarte, New Eden in 3D, Roll-Rechner, Routen, Sprungplaner, Schätzung und Markt-Tools. Kein Abo.",
 "language": "Sprache",
@@ -554,6 +576,11 @@ const T = {
 "legal": "EVE Online und alle zugehörigen Namen und Bilder sind Eigentum von CCP hf. Diese Seite ist weder mit CCP verbunden noch von CCP unterstützt."
 },
 "es": {
+"case0": "Casos prácticos",
+"case1": "¿Compensan cinco puertas por un salto menos?",
+"case2": "Compara dos rutas a HED-GP en Rhea, comprueba el regreso por un C247, sigue una cadena y calcula la producción diaria.",
+"case3": "Ver cuatro ejemplos (EN)",
+"case4": "Ver en YouTube",
 "title": "Anoikis Traveler · Mapa de agujeros de gusano compartido y gratis para EVE Online",
 "description": "Mapa compartido y gratis para corps de agujeros de gusano en EVE Online: cadena, New Eden en 3D, calculadora de roll, rutas, planificador de saltos, tasación y herramientas de mercado. Sin suscripción.",
 "language": "Idioma",
@@ -658,6 +685,11 @@ const T = {
 "legal": "EVE Online y todos los nombres e imágenes relacionados son propiedad de CCP hf. Este sitio no está afiliado ni respaldado por CCP."
 },
 "en": {
+"case0": "Practical examples",
+"case1": "Is one fewer jump worth five gates?",
+"case2": "Compare two Rhea routes to HED-GP. Then check a C247 return trip, trace a wormhole chain and calculate a day of production.",
+"case3": "Explore four examples",
+"case4": "Watch on YouTube",
 "title": "Anoikis Traveler · Free shared wormhole map for EVE Online",
 "description": "Free shared map for EVE Online wormhole corps: chain mapping, New Eden in 3D, roll calculator, routes, jump planner, appraisal and market tools. No subscription.",
 "language": "Language",
@@ -766,6 +798,7 @@ function setLang(l){
   if (!T[l]) l = 'en';
   const D = T[l];
   document.documentElement.lang = l;
+  document.querySelector('[data-cases]').href = (l === 'fr' ? '/guide/cases/fr/' : '/guide/cases/') + '#jump';
   document.title = D.title;
   document.querySelector('meta[name=description]').content = D.description;
   document.querySelectorAll('[data-i18n]').forEach(e => { const v = D[e.dataset.i18n]; if (v != null) e.innerHTML = v; });
@@ -780,7 +813,7 @@ document.querySelectorAll('.lang [data-l]').forEach(b => b.addEventListener('cli
 </script>
 <script src="/v3/galaxy-data.js?v=2" defer></script>
 <script src="/home-galaxy.js?v=2" defer></script>
-<script src="/ads.js?v=6"></script>
+<script src="/ads.js?v=7"></script>
 <script src="/visit.js?v=4" defer></script>
 </body>
 </html>

@@ -6,8 +6,10 @@
   const CLIENT = 'ca-pub-9320427071067417';                       // ex. 'ca-pub-1234567890123456'
   const SLOTS = { home: '1722630728', v3: '5546325665', tool: '1722630728' };   // tool : mail, jump planner, asset route (réutilise le bloc responsive de l'accueil ; un bloc dédié possible plus tard)      // numéros d'emplacement créés dans AdSense > Annonces > Par bloc d'annonces
   const preview = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]adpreview\b/.test(location.search);
-  function boxes(){ return [...document.querySelectorAll('[data-ad]')]; }
+  function boxes(){ return [...document.querySelectorAll('[data-ad="home"]')]; }
   function run(){
+    // Only the editorial home page carries manual ads, including when an older tool still loads this script.
+    if (!document.querySelector('[data-ad="home"]') || window.top !== window.self) return;
     const list = boxes();
     if (!CLIENT || /^test\./.test(location.hostname)){   // version de test (test.anoikistraveler.com) : pas d'annonces
       list.forEach(b => { b.hidden = !preview; if (preview && !b.querySelector('.ad-ph')) b.insertAdjacentHTML('beforeend', '<div class="ad-ph">Ad slot · inactive</div>'); });
