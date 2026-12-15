@@ -1557,6 +1557,60 @@ function whIndex(){
 }
 const saveWh = () => store.set('roam.wh', WHX);
 const effectBoxes = [], effectCache = new Map();
+const whCardAnchors = new Map();
+function whDetails(i){
+  const cls = ({A:'C1',B:'C2',C:'C3',D:'C4',E:'C5',F:'C6',G:'Thera',H:'C13',K:'Drifter'})[regName(i)[0]] || 'WH';
+  const fx = systemEffect(i);
+  const links = typeof RoamerStatics === 'undefined' ? '' : RoamerStatics.get(IDS[i]);
+  const lang = document.documentElement.lang;
+  const none = ({fr:'Sans effet',de:'Kein Effekt',es:'Sin efecto'})[lang] || 'No effect';
+  return {cls,links:links || regName(i),effect:fx ? fx.name : typeof AnoikisEffects === 'undefined' ? '—' : none,color:fx ? fx.color : '#a9bcdc'};
+}
+function drawWhCard(i,p,here,boxes){
+  const {cls,links,effect,color} = whDetails(i);
+  const w = links.length>17 ? 202 : 178, h = 68;
+  if (p.x < -w/2 || p.x > W+w/2 || p.y < -h/2 || p.y > H+h/2) return;
+  const x = Math.round(Math.max(4,Math.min(W-w-4,p.x-w/2)));
+  const start = Math.round(p.y-h/2);
+  let y = start;
+  // Keep the system anchor fixed when separating nearby cards.
+  const marked = markOf(i) || dsOf(i);
+  for (let k=marked ? 1 : 0;k<16;k++){
+    const top=start+(k%2?1:-1)*Math.ceil(k/2)*(h+12);
+    if(top<3 || top+h>H-4) continue;
+    if(!effectBoxes.some(b=>x<b.right+5 && x+w>b.left-5 && top<b.bottom+9 && top+h>b.top-9)){ y=top; break; }
+  }
+  y=Math.max(3,Math.min(H-h-4,y));
+  effectBoxes.push({i,left:x,right:x+w,top:y,bottom:y+h});
+  whCardAnchors.set(i,{x:x+w/2,y:y+h,w});
+  boxes.push([x-3,y-3,x+w+3,y+h+4]);
+  ctx.save();
+  ctx.globalAlpha=1;
+  if(y!==start){
+    ctx.strokeStyle='#879ec4'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(x+w/2,y+h/2); ctx.stroke();
+  }
+  ctx.translate(x,y);
+  const active=i===hover || i===selSys;
+  ctx.fillStyle=active?'#142942':'#0b172a';
+  ctx.strokeStyle=active?'#fff':here?'#f2a74b':pins.has(i)?'#50e3d3':'#506889';
+  ctx.lineWidth=active || here ? 2 : 1;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(0,0,w,h,7); else ctx.rect(0,0,w,h);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle=color; ctx.fillRect(0,7,3,h-14);
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle='#f1f7ff'; ctx.font='700 14px "IBM Plex Mono",monospace';
+  ctx.fillText(NAMES[i],11,19,w-85);
+  ctx.textAlign='right'; ctx.font='700 12px "IBM Plex Mono",monospace';
+  ctx.fillStyle='#b8cbff'; ctx.fillText(cls,w-10,19);
+  ctx.textAlign='left'; ctx.fillStyle=color; ctx.font='600 12px "IBM Plex Sans",sans-serif';
+  ctx.fillText(effect,11,39,w-(here?58:21));
+  if(here){ ctx.textAlign='right'; ctx.fillStyle='#ffd38d'; ctx.fillText('● '+here.length,w-10,39,39); }
+  ctx.textAlign='left'; ctx.fillStyle='#c1d1e8'; ctx.font='11px "IBM Plex Mono",monospace';
+  ctx.fillText(links,11,57,w-20);
+  ctx.restore();
+}
 function systemEffect(i){
   if (is3d() || !isWh(i) || typeof AnoikisEffects === 'undefined') return null;
   if (!effectCache.has(i)){
@@ -2205,6 +2259,7 @@ function frame(now){
   if (cfg.color === 'act'){ let m = 1; for (const i of ids) m = Math.max(m, statOf(i)); visMax = m; }
   ctx.textAlign = 'center';
   for (const i of ids){
+    if (!is3d() && isWh(i)) continue;
     const p = pp(i), r = sysR(i, p), inVis = VIS.has(i) || pins.has(i);
     if (pins.has(i)){
       ctx.strokeStyle = '#50e3d3'; ctx.lineWidth = 2;
@@ -2323,25 +2378,19 @@ function frame(now){
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
   const prio = i => pins.has(i) || occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
   effectBoxes.length = 0;
+  whCardAnchors.clear();
   const lab = ids.filter(i => pins.has(i) || cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
+  if (!is3d()) for (const i of ids) if (isWh(i)) drawWhCard(i,pp(i),occ.get(i),boxes);
   for (const i of lab){
+    if (!is3d() && isWh(i)) continue;
     const p = pp(i), r = sysR(i, p), here = occ.get(i), pr = prio(i);
     ctx.font = (here ? '600 12px ' : '11px ') + '"IBM Plex Sans",system-ui,sans-serif';
-    const v = cfg.color === 'act' ? statOf(i) : 0, fx = systemEffect(i);
-    const txt = NAMES[i] + (v > 0 ? ' · ' + v : '') + (fx ? '  ·  ' + fx.heading : '');
+    const v = cfg.color === 'act' ? statOf(i) : 0;
+    const txt = NAMES[i] + (v > 0 ? ' · ' + v : '');
     const w = ctx.measureText(txt).width, y = p.y - r - (here ? 12 : 5), bx = [p.x - w / 2 - 2, y - 11, p.x + w / 2 + 2, y + 3];
     if (pr > 1 && boxes.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) continue;
     boxes.push(bx);
     ctx.fillStyle = here ? '#ffe2b8' : 'rgba(205,215,235,' + (VIS.get(i) === cfg.jumps ? .55 : .8) + ')';
-    if (fx){
-      ctx.fillStyle = '#091425';
-      ctx.fillRect(bx[0]-2,y-13,w+8,18);
-      ctx.strokeStyle = fx.color;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx[0]-2,y-13,w+8,18);
-      effectBoxes.push({i,left:bx[0]-2,right:bx[2]+2,top:y-13,bottom:y+5});
-      ctx.fillStyle = fx.color;
-    }
     ctx.fillText(txt, p.x, y);
     if (here){ const bw = 18; ctx.fillStyle = '#f2a74b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x + r + 6, p.y - 8, bw, 16, 7) : ctx.rect(p.x + r + 6, p.y - 8, bw, 16); ctx.fill();
       ctx.font = '700 11px "IBM Plex Mono",monospace'; ctx.fillStyle = '#1a1004'; ctx.fillText(String(here.length), p.x + r + 6 + bw / 2, p.y + 4); boxes.push([p.x + r + 4, p.y - 9, p.x + r + 26, p.y + 9]); }
@@ -2351,6 +2400,11 @@ function frame(now){
     here.forEach((m, n) => {
       const p = pp(i), a = (n / here.length) * Math.PI * 2 + t * 0.35, rad = sysR(i, p) + 7;
       let x = p.x + Math.cos(a) * rad, y = p.y + Math.sin(a) * rad;
+      const card = whCardAnchors.get(i);
+      if (card){
+        x = card.x + (n-(here.length-1)/2)*Math.min(16,(card.w-20)/Math.max(1,here.length-1));
+        y = card.y+2;
+      }
       if (m.from != null && now - m.moveT < 800){ const q = pp(m.from), e = ease((now - m.moveT) / 800); x = q.x + (x - q.x) * e; y = q.y + (y - q.y) * e; }
       const self = (mode === 'shared' || mode === 'fleet') && m.id === Number(cfg.who);
       ctx.fillStyle = m.boss ? '#ffd84a' : self ? '#5ad6ff' : '#fff'; ctx.beginPath(); ctx.arc(x, y, m.boss || self ? 3.6 : 2.6, 0, 7); ctx.fill();
@@ -2379,12 +2433,12 @@ let GS = 0.01;   // échelle qui montre tout New Eden
 function galaxyScale(){ const save = { tcx:cam.tcx, tcy:cam.tcy, tcz:cam.tcz, ts:cam.ts }; fit(false, KFIT); GS = cam.ts; Object.assign(cam, save); }
 const clampZoom = z => Math.max(GS * 0.6 / Math.max(cam.s, 1e-6), Math.min(40, z));
 function pick(x, y){
-  let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } }
-  if (best != null) return best;
   if (!is3d()) for (let j=effectBoxes.length-1;j>=0;j--){
     const b=effectBoxes[j];
     if (x>=b.left && x<=b.right && y>=b.top && y<=b.bottom) return b.i;
   }
+  let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } }
+  if (best != null) return best;
   bd = 7 * 7; for (const i of KSPACE){ if (!BOK[i]) continue; const d = (BX[i] - x) ** 2 + (BY[i] - y) ** 2; if (d < bd){ bd = d; best = i; } }
   return best;
 }
@@ -2400,6 +2454,7 @@ function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
+    (!is3d() && isWh(i) ? '<div data-noi18n>'+esc(whDetails(i).cls+' · '+whDetails(i).links)+'</div>' : '') +
     effectTip(i) +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
