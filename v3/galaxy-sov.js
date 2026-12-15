@@ -1,5 +1,7 @@
 /* Galaxy SOV. Project local surfaces with Galaxy's own perspective and camera.
    No WebGL or data requests until the player enables SOV. */
+{
+const assetBase=document.currentScript.src;
 window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
   const button=hud.querySelector('#gxSov'), panel=document.createElement('section');
   panel.className='gx-sov';panel.hidden=true;
@@ -13,7 +15,7 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
     <div class="sov-row"><label><input type="checkbox" checked> Alliance names</label><input type="color" title="Selected alliance colour" aria-label="Selected alliance colour" hidden></div>
     <small class="sov-status" role="status">Loading…</small>
     <small>Estimated borders · <a target="_blank" rel="noopener" href="https://github.com/CatsEye-EVE/CatsEye/blob/main/data/coalitions.json">Cat’s Eye coalitions</a> are not standings. Grey = unknown.</small>`;
-  hud.querySelector('.gx-top').after(panel);
+  (hud.querySelector('.gx-top')||hud).after(panel);
   const el=s=>panel.querySelector(s), palette=el('.sov-palette'),mode=el('.sov-mode'),bloc=el('.sov-bloc'),owner=el('.sov-owner');
   const opacity=el('[type=range]'),labels=el('[type=checkbox]'),picker=el('[type=color]'),status=el('.sov-status');
   const index=new Map(G.id.map((id,i)=>[Number(id),i]));
@@ -72,7 +74,7 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
     if(worker)worker.terminate();
     const fail=()=>{worker?.terminate();worker=null;fallback=true;note();refresh()};
     try{
-      worker=new Worker(new URL('sov-worker.js?v=1',document.baseURI));
+      worker=new Worker(new URL('sov-worker.js?v=1',assetBase));
       worker.onerror=fail;
       worker.onmessage=e=>{
         worker.terminate();worker=null;
@@ -90,7 +92,7 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
     try{
       // Actions commits need not trigger a Pages rebuild. Read the current main snapshot
       // on the official site, falling back to the deployed copy when GitHub is unreachable.
-      const urls=['sov-data.json'];
+      const urls=[new URL('sov-data.json',assetBase)];
       if(['anoikistraveler.com','www.anoikistraveler.com','anoikis-traveler.github.io'].includes(location.hostname))
         urls.unshift('https://raw.githubusercontent.com/anoikis-traveler/anoikis-traveler.github.io/main/v3/sov-data.json');
       for(const url of urls){
@@ -138,12 +140,16 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
       uniform vec3 center;
       uniform vec4 rot;
       uniform vec4 scale;
+      uniform vec2 pan;
+      uniform float minW;
       out vec3 pos;
       void main(){
         vec3 a=vec3(p.xy,p.z*scale.w)-center;
         vec2 b=vec2(dot(a.xy,vec2(rot.x,-rot.y)),dot(a.xy,rot.yx));
         pos=vec3(b.x,b.y*rot.w-a.z*rot.z,b.y*rot.z+a.z*rot.w);
         gl_Position=vec4(pos.x*scale.x,-pos.y*scale.y,0.,1.-pos.z*scale.z);
+        if(minW>0.)gl_Position.w=max(minW,gl_Position.w);
+        gl_Position.xy+=pan*gl_Position.w;
       }`);
     shader(gl.FRAGMENT_SHADER,`#version 300 es
       precision highp float;
@@ -160,7 +166,7 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
     gl.useProgram(program);
     gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const loc=name=>gl.getUniformLocation(program,name);
-    const center=loc('center'),rot=loc('rot'),scale=loc('scale'),tint=loc('tint'),mesh=loc('mesh');
+    const minW=loc('minW'),pan=loc('pan'),center=loc('center'),rot=loc('rot'),scale=loc('scale'),tint=loc('tint'),mesh=loc('mesh');
     let cached='', buffers=[];
     canvas.addEventListener('webglcontextlost',()=>{fallback=true;note();refresh()});
     function upload(data){
@@ -176,11 +182,13 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
       cached='';
     }
     function render(ctx,cam,w,h,dpr){
-      const key=[dirty,w,h,dpr,cam.k,cam.x,cam.y,cam.h,cam.yaw,cam.pitch,cam.ps].join('/');
+      const key=[dirty,w,h,dpr,cam.k,cam.x,cam.y,cam.h,cam.yaw,cam.pitch,cam.ps,cam.px,cam.py].join('/');
       if(cached!==key){
         const width=Math.round(w*dpr),height=Math.round(h*dpr);
         if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
         gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(minW,cam.minW||0);
+        gl.uniform2f(pan,2*(cam.px||0)/w,-2*(cam.py||0)/h);
         gl.uniform3f(center,cam.x,cam.y,cam.h);
         gl.uniform4f(rot,Math.cos(cam.yaw),Math.sin(cam.yaw),Math.cos(cam.pitch),Math.sin(cam.pitch));
         gl.uniform4f(scale,2*cam.k/w,2*cam.k/h,cam.ps/dist,vex);
@@ -244,3 +252,5 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
     }
   };
 };
+
+}

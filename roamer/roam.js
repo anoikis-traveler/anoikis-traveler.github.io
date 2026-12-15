@@ -2073,6 +2073,7 @@ function whoList(){
   const t = tokOf(cfg.who);
   const noFleetApp = noApp().includes(FLEET_SCOPE), askFleet = t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp;
   $('#btnAddPlayer').hidden = !t;
+  $('#btnLogin').hidden = !!t;
   $('#btnLogout').hidden = !t;
   $('#btnFleetPerm').hidden = !askFleet;
   $('#perm').hidden = !askFleet;
@@ -2126,6 +2127,23 @@ function regionCenters(){
   for (const i of KSPACE){ const a = acc[REG[i]]; a[0] += G.x[i]; a[1] += G.y[i]; a[2] += G.h[i] * VEX; a[3]++; }
   return acc.map((a, k) => a[3] ? { k, x:a[0] / a[3], y:a[1] / a[3], h:a[2] / a[3], n:a[3] } : null).filter(Boolean);
 }
+const territory=window.createGalaxySov({
+  hud:$('#tools'),G,vex:VEX,dist:1,redraw(){ /* continuous animation loop */ },
+  focus(points){
+    if(!points.length)return;
+    galaxyView=true;cam.zoom=1;cam.px=cam.py=0;fit(false,points);
+  }
+});
+const sovPanel=$('.gx-sov'),collapse=document.createElement('button');
+collapse.type='button';collapse.textContent='−';collapse.title='Collapse or expand sovereignty';
+collapse.setAttribute('aria-expanded','true');
+collapse.onclick=()=>{
+  const mini=sovPanel.classList.toggle('compact');
+  collapse.textContent=mini?'+':'−';
+  collapse.setAttribute('aria-expanded',String(!mini));
+};
+sovPanel.querySelector('.sov-close').before(collapse);
+const showSov=()=>is3d() && territory.visible();
 function drawGalaxy(){
   const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), ox = W / 2 + cam.px, oy = H / 2 + cam.py, flat = !is3d();
@@ -2135,18 +2153,20 @@ function drawGalaxy(){
     const x = ox + x1 * s * f, y = oy + (z1 * sp - up * cp) * s * f;
     BX[i] = x; BY[i] = y; BOK[i] = x > -40 && x < W + 40 && y > -40 && y < H + 40 ? 1 : 0;
   }
+  const sovereign=showSov();
+  if(sovereign)territory.draw(ctx,{x:cam.cx,y:cam.cz,h:cam.cy,k:s,ps:s/D,minW:0.25,yaw:cam.yaw,pitch:cam.pitch,px:cam.px,py:cam.py},W,H,DPR);
   // portes : un seul tracé
   ctx.beginPath();
   for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; if (!(BOK[a] || BOK[b]) || isWh(a) || (VIS.has(a) && VIS.has(b))) continue; ctx.moveTo(BX[a], BY[a]); ctx.lineTo(BX[b], BY[b]); }
   ctx.strokeStyle = 'rgba(120,140,185,.07)'; ctx.lineWidth = 1; ctx.stroke();
   // systèmes : un tracé par couleur de sécurité
   const byCol = new Map();
-  for (const i of KSPACE){ if (!BOK[i] || VIS.has(i)) continue; const c = sysColor(i, GMAX[cfg.stat]); (byCol.get(c) || byCol.set(c, []).get(c)).push(i); }
-  ctx.globalAlpha = 0.16;
+  for (const i of KSPACE){ if (!BOK[i] || VIS.has(i)) continue; const c = sovereign ? territory.color(i) : sysColor(i, GMAX[cfg.stat]); (byCol.get(c) || byCol.set(c, []).get(c)).push(i); }
+  ctx.globalAlpha = sovereign ? 0.85 : 0.16;
   for (const [c, list] of byCol){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) ctx.rect(BX[i] - 1, BY[i] - 1, 2, 2); ctx.fill(); }
   ctx.globalAlpha = 1;
   // noms des régions quand on voit loin
-  if (s < 0.12){
+  if (!sovereign && s < 0.12){
     REG_C = REG_C || regionCenters();
     ctx.font = '600 12px "Saira Condensed","Arial Narrow",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(170,185,215,' + Math.min(0.4, (0.12 - s) * 6) + ')';
     for (const r of REG_C){
@@ -2294,7 +2314,7 @@ function frame(now){
     }
     if (cfg.kills){ const a = ACT.get(IDS[i]); if (a && a.ship + a.pod > 0){ const rr = r + 4 + 3 * Math.log2(1 + a.ship + a.pod) + 1.5 * Math.sin(t * 3); ctx.fillStyle = 'rgba(239,70,70,.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, 7); ctx.fill(); } }
     ctx.globalAlpha = inVis ? 1 : 0.45;
-    ctx.fillStyle = sysColor(i, visMax); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = showSov() && !isWh(i) ? territory.color(i) : sysColor(i, visMax); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
     if (i === selSys || i === hover){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 7); ctx.stroke(); }
     const here = occ.get(i);
     if (here){
@@ -2422,6 +2442,14 @@ function frame(now){
     if (here){ const bw = 18; ctx.fillStyle = '#f2a74b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x + r + 6, p.y - 8, bw, 16, 7) : ctx.rect(p.x + r + 6, p.y - 8, bw, 16); ctx.fill();
       ctx.font = '700 11px "IBM Plex Mono",monospace'; ctx.fillStyle = '#1a1004'; ctx.fillText(String(here.length), p.x + r + 6 + bw / 2, p.y + 4); boxes.push([p.x + r + 4, p.y - 9, p.x + r + 26, p.y + 9]); }
   }
+  if(showSov()){
+    const panel=sovPanel;
+    const room=(x,y,w,h)=>{
+      if(boxes.some(b=>x<b[2]&&x+w>b[0]&&y<b[3]&&y+h>b[1]))return false;
+      boxes.push([x,y,x+w,y+h]);return true;
+    };
+    territory.names(ctx,BX,BY,BOK,room,cam.zoom,W,H,[panel.offsetLeft,panel.offsetTop,panel.offsetWidth,panel.offsetHeight]);
+  }
   // pilotes : petits points autour de leur système, glissent d'un système à l'autre après un saut
   for (const [i, here] of occ){
     here.forEach((m, n) => {
@@ -2482,6 +2510,7 @@ function tip(i, x, y){
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (!is3d() && isWh(i) ? whSummary(i) : '') +
+    (showSov() && territory.describe(i) ? '<div data-noi18n>'+esc(territory.describe(i))+'</div>' : '') +
     effectTip(i) +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
@@ -2799,7 +2828,7 @@ function wire(){
   $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
   $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
   $('#bGal').onclick = () => { galaxyView = true; cam.zoom = 1; cam.px = cam.py = 0; fit(false, KFIT); };
-  const setView = v => { cfg.view = v; saveCfg(); $('#b2d').setAttribute('aria-pressed', String(v === '2d')); $('#b3d').setAttribute('aria-pressed', String(v !== '2d')); $('#bTop').hidden = v === '2d';
+  const setView = v => { territory.set3d(v !== "2d"); cfg.view = v; saveCfg(); $('#b2d').setAttribute('aria-pressed', String(v === '2d')); $('#b3d').setAttribute('aria-pressed', String(v !== '2d')); $('#bTop').hidden = v === '2d';
     if (v === '2d'){ cam.yaw = 0; cam.pitch = Math.PI / 2; } else if (cam.pitch > 1.5) cam.pitch = 0.95;
     REG_C = null; galaxyScale(); cam.px = cam.py = 0; galaxyView ? fit(false, KFIT) : fit(false); };
   $('#b2d').onclick = () => setView('2d'); $('#b3d').onclick = () => setView('3d');

@@ -320,7 +320,7 @@ html.embed #adBox{display:none}
 :root{--bg:#090d12;--panel:#13191f;--panel2:#0e141b;--line:#29323d;--text:#e0e6ed;--dim:#99a7b6;--accent:#95c7eb;--ok:#70cfab;--display:var(--body)}
 #view{background:radial-gradient(ellipse at 48% 42%,#121d28,#090d12 75%)}
 #top #pilotActions{margin:0}
-#pilotActions[hidden]{display:none}
+#pilotActions button[hidden],#pilotActions[hidden]{display:none}
 #top{flex-wrap:wrap;padding:10px 18px;background:#10151b;border-color:#26303b;gap:12px}
 #top .brand{font:600 17px var(--body);letter-spacing:-.03em;text-transform:none;gap:6px}
 #top .brand b,a{color:var(--accent)}
@@ -388,14 +388,26 @@ html.embed #adBox{display:none}
 #personalList div{display:flex;align-items:center;gap:8px;border-top:1px solid #34404a;padding:5px 0}
 #personalList button:first-child{flex:1;text-align:left;color:#68e4db}
 </style>
-</head>
+<style>
+#tools{z-index:3}
+.gx-sov.compact>:not(:first-child),.gx-sov[hidden],.gx-sov [hidden]{display:none!important}
+.gx-sov{position:absolute;right:10px;top:60px;z-index:10;display:grid;gap:7px;padding:10px;width:min(290px,calc(100% - 20px));max-height:calc(100% - 72px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:9px;font:12px var(--body);box-shadow:0 6px 24px #0007}
+.gx-sov .sov-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.gx-sov select{width:100%;min-width:0;padding:5px;font-size:12px}
+.gx-sov label{display:flex;gap:5px;align-items:center}
+.gx-sov input[type=range]{width:118px}
+.gx-sov input[type=color]{height:24px;width:34px;padding:0}
+.gx-sov small{font-size:11px;color:var(--dim);line-height:1.35}
+.gx-sov a,.gx-sov strong{color:var(--accent)}
+</style></head>
 <body>
 <script>try{ if (window.top !== window.self) document.documentElement.classList.add('embed'); }catch(e){ document.documentElement.classList.add('embed'); }</script>
 <header id="top">
-  <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span><span class="ver">v1.0</span></div>
+  <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span><span class="ver">v1.1</span></div>
   <span class="tag">Live 3D fleet map · EVE Online</span>
   <span class="grow"></span>
   <div class="row" id="pilotActions"><button id="btnLogin" class="primary" type="button">Log in with EVE</button>
+    <button type="button" class="primary" id="btnLogout" hidden title="Disconnect this character from Roamer">Log out in EVE</button>
     <button type="button" id="btnAddPlayer" hidden>Add player</button></div>
   <a class="hb" href="/roamer/tutorial/">📖 Tutorial</a>
   <a class="hb" href="/roamer/video/">▶ Video</a>
@@ -413,7 +425,7 @@ html.embed #adBox{display:none}
     <button class="fold-side" type="button" id="fold-right" data-noi18n hidden>▶</button>
     <div id="dockRail" hidden></div>
     <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl">Advertisement</span><div class="ad-in"></div></aside>
-    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a column on the left, or free them again">⊣ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
+    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="gxSov" type="button" aria-pressed="false" title="Sovereignty and coalitions">SOV</button><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a column on the left, or free them again">⊣ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
     <div id="cMenu" hidden role="menu" aria-label="Orders on this system"></div>
     <div id="pilotW" class="fw" aria-label="Character">
@@ -424,7 +436,6 @@ html.embed #adBox{display:none}
         <label for="who">Character</label>
         <select id="who"></select>
         <div class="row">
-          <button type="button" id="btnLogout" hidden>Log out of Roamer</button>
           <button type="button" id="btnFleetPerm" hidden>Give the fleet permission</button>
         </div>
         <div class="row"><a href="?sample" style="align-self:center;font-size:13px">See a sample fleet</a></div>
@@ -636,7 +647,8 @@ html.embed #adBox{display:none}
 </script>
 <script src="/wh-effects.js?v=1"></script>
 <script src="wh-statics.js?v=1"></script>
-<script src="roam.js?v=80"></script>
+<script src="/v3/galaxy-sov.js?v=3"></script>
+<script src="roam.js?v=81"></script>
 <script src="/visit.js?v=4" data-app="roamer"></script>
 </body>
 </html>
