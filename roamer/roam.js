@@ -1556,6 +1556,21 @@ function whIndex(){
   for (const w of WHX.list){ const a = IDX.get(w.a), b = IDX.get(w.b); (WHA.get(a) || WHA.set(a, []).get(a)).push(b); (WHA.get(b) || WHA.set(b, []).get(b)).push(a); }
 }
 const saveWh = () => store.set('roam.wh', WHX);
+const effectBoxes = [], effectCache = new Map();
+function systemEffect(i){
+  if (is3d() || !isWh(i) || typeof AnoikisEffects === 'undefined') return null;
+  if (!effectCache.has(i)){
+    const cls = ({A:'C1',B:'C2',C:'C3',D:'C4',E:'C5',F:'C6',H:'C13',K:'DRIFT'})[regName(i)[0]];
+    effectCache.set(i,AnoikisEffects.info(AnoikisEffects.lookup(IDS[i]),cls));
+  }
+  return effectCache.get(i);
+}
+function effectTip(i){
+  const fx = systemEffect(i);
+  if (!fx) return '';
+  return '<div data-noi18n style="margin:5px 0;color:'+fx.color+'">'+esc(fx.heading)+'</div>'+
+    fx.rows.map(([label,value,bad])=>'<div data-noi18n style="display:flex;justify-content:space-between;gap:12px"><span>'+esc(label)+'</span><strong style="color:'+(bad?'#ff958d':'#62e5bc')+'">'+value+'</strong></div>').join('');
+}
 let WH_HIT = [];   // pastilles « WH » dessinées (clic droit = menu du passage)
 /* retire un passage par wormhole (menu du clic droit) ; il revient si un perso de la fleet le reprend */
 function whDel(A, B){ WHX.list = WHX.list.filter(o => !((o.a === A && o.b === B) || (o.a === B && o.b === A))); whIndex(); saveWh(); needList = true; toast(L('Wormhole removed.')); }
@@ -2307,15 +2322,26 @@ function frame(now){
     ctx.textAlign = 'center'; }
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
   const prio = i => pins.has(i) || occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
+  effectBoxes.length = 0;
   const lab = ids.filter(i => pins.has(i) || cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
   for (const i of lab){
     const p = pp(i), r = sysR(i, p), here = occ.get(i), pr = prio(i);
     ctx.font = (here ? '600 12px ' : '11px ') + '"IBM Plex Sans",system-ui,sans-serif';
-    const v = cfg.color === 'act' ? statOf(i) : 0, txt = v > 0 ? NAMES[i] + ' · ' + v : NAMES[i];
+    const v = cfg.color === 'act' ? statOf(i) : 0, fx = systemEffect(i);
+    const txt = NAMES[i] + (v > 0 ? ' · ' + v : '') + (fx ? '  ·  ' + fx.heading : '');
     const w = ctx.measureText(txt).width, y = p.y - r - (here ? 12 : 5), bx = [p.x - w / 2 - 2, y - 11, p.x + w / 2 + 2, y + 3];
     if (pr > 1 && boxes.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) continue;
     boxes.push(bx);
     ctx.fillStyle = here ? '#ffe2b8' : 'rgba(205,215,235,' + (VIS.get(i) === cfg.jumps ? .55 : .8) + ')';
+    if (fx){
+      ctx.fillStyle = '#091425';
+      ctx.fillRect(bx[0]-2,y-13,w+8,18);
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx[0]-2,y-13,w+8,18);
+      effectBoxes.push({i,left:bx[0]-2,right:bx[2]+2,top:y-13,bottom:y+5});
+      ctx.fillStyle = fx.color;
+    }
     ctx.fillText(txt, p.x, y);
     if (here){ const bw = 18; ctx.fillStyle = '#f2a74b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x + r + 6, p.y - 8, bw, 16, 7) : ctx.rect(p.x + r + 6, p.y - 8, bw, 16); ctx.fill();
       ctx.font = '700 11px "IBM Plex Mono",monospace'; ctx.fillStyle = '#1a1004'; ctx.fillText(String(here.length), p.x + r + 6 + bw / 2, p.y + 4); boxes.push([p.x + r + 4, p.y - 9, p.x + r + 26, p.y + 9]); }
@@ -2355,6 +2381,10 @@ const clampZoom = z => Math.max(GS * 0.6 / Math.max(cam.s, 1e-6), Math.min(40, z
 function pick(x, y){
   let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } }
   if (best != null) return best;
+  if (!is3d()) for (let j=effectBoxes.length-1;j>=0;j--){
+    const b=effectBoxes[j];
+    if (x>=b.left && x<=b.right && y>=b.top && y<=b.bottom) return b.i;
+  }
   bd = 7 * 7; for (const i of KSPACE){ if (!BOK[i]) continue; const d = (BX[i] - x) ** 2 + (BY[i] - y) ** 2; if (d < bd){ bd = d; best = i; } }
   return best;
 }
@@ -2370,6 +2400,7 @@ function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
+    effectTip(i) +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
     (dsOf(i) ? `<div class="dst">📡 <span>D-scan:</span> ${dsShips(dsOf(i))} <span>ships</span> · <span data-noi18n>${esc(dsOf(i).by ? nm(dsOf(i).by) : '')} · ${ageTxt(Date.now() - dsOf(i).t)}</span></div>` : '') +
@@ -2379,7 +2410,7 @@ function tip(i, x, y){
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
   const r = cv.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-  el.style.left = Math.min(r.width - w - 6, x + 14) + 'px'; el.style.top = Math.min(r.height - h - 6, y + 14) + 'px';
+  el.style.left = Math.min(r.width - w - 6, x + 14) + 'px'; el.style.top = Math.max(4, Math.min(r.height - h - 6, y + 14)) + 'px';
 }
 /* menu du clic droit sur un système : ordres du FC (MARK_K), destination, centrer */
 let menuSys = null, focusSysFn = null;
