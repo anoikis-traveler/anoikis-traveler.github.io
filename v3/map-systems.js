@@ -37,16 +37,31 @@ const isAbyss = id => Number(id) >= 32000000 && Number(id) < 33000000;
 /* =========================================================
    ESI
    ========================================================= */
+// Public universe data only. Private character responses are never shared or cached.
+const publicEsiPending = new Map();
 async function esi(path, auth){
-  const key = auth ? null : path;
-  if (key && cache.has(key)) return cache.get(key);
+  if (auth) return fetchMapEsi(path,true);
+  if (cache.has(path)){
+    const value=cache.get(path);
+    cache.delete(path); cache.set(path,value);
+    return value;
+  }
+  if (publicEsiPending.has(path)) return publicEsiPending.get(path);
+  const request=fetchMapEsi(path,false);
+  publicEsiPending.set(path,request);
+  try{
+    const value=await request;
+    if (cache.size>=1024) cache.delete(cache.keys().next().value);
+    cache.set(path,value);
+    return value;
+  }finally{ publicEsiPending.delete(path); }
+}
+async function fetchMapEsi(path,auth){
   const headers = { 'Accept':'application/json' };
   if (auth){ await ensureToken(); headers.Authorization = 'Bearer ' + tok.access_token; }
   const r = await fetch(ESI + path, { headers, cache: auth ? 'no-store' : 'default' });
   if (!r.ok) throw new Error('ESI ' + r.status + ' on ' + path);
-  const j = await r.json();
-  if (key) cache.set(key, j);
-  return j;
+  return r.json();
 }
 async function systemInfo(id){
   if (demoMode && DEMO_SYS[id]) return { ...DEMO_SYS[id], id, stargates:[] };

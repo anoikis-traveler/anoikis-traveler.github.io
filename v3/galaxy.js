@@ -1631,7 +1631,7 @@
     wrap.style.setProperty('--rt-h', (trk.offsetHeight + 8) + 'px'); wrap.style.setProperty('--rt-l', left + 'px');   // légende de la galaxie : juste au-dessus
   }
   new ResizeObserver(() => placeTrack()).observe(wrap);
-  setInterval(placeTrack, 2000);   // la publicité et les boutons du bas peuvent apparaître après coup
+  setInterval(() => { if (!document.hidden) placeTrack(); }, 2000);   // la publicité et les boutons du bas peuvent apparaître après coup
   setTrackMin(!!store.get().rtMin);
   trk.hidden = !!store.get().rtHide;
   renderTrack();
@@ -2247,12 +2247,17 @@
     if (on){
       if (SHOW_NEBULA && !neb) buildNebula();
       readOverlay(); readJb(); resize(); kick();
-      poll = setInterval(() => { if (readOverlay()) kick(); }, 1500);
+      poll = setInterval(() => { if (!document.hidden && readOverlay()) kick(); }, 1500);
     } else if (!quiet){ const b = B(); if (b) b.render(); }
     if (!on){ cancelAnimationFrame(raf); raf = 0; }
   }
   btn.addEventListener('click', () => setOn(!on));
-  document.addEventListener('visibilitychange', kick);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (on) readOverlay();
+    placeTrack();
+    kick();
+  });
   document.addEventListener('keydown', e => { if (on && e.key === 'Escape' && expandKey && document.activeElement !== cv){ setExpand(null); } });
   // Lecture seule pour les autres widgets (WH Residents) : système sélectionné dans la galaxie, vue active
   window.AnoikisGalaxy = Object.freeze({

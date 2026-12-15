@@ -8,6 +8,8 @@
 /* =========================================================
    Suivi du personnage
    ========================================================= */
+// One poll per tracking session. A late reply cannot update a new character.
+let trackingSession=0, pendingTick=null;
 function startTracking(){
   stopTracking();
   if (me.current != null) followTo(me.current);
@@ -15,46 +17,65 @@ function startTracking(){
   pollTimer = setInterval(tick, (cfg.poll || 5) * 1000);
   $('#pTrack').textContent = `Active, every ${cfg.poll || 5} s`;
 }
-function stopTracking(){ clearInterval(pollTimer); pollTimer = null; if (!demoMode) $('#pTrack').textContent = 'Stopped'; }
-async function tick(){
+function stopTracking(){ trackingSession++; pendingTick=null; clearInterval(pollTimer); pollTimer = null; if (!demoMode) $('#pTrack').textContent = 'Stopped'; }
+function tick(){
   if (!tok || demoMode) return;
-  const character = tabChar;
+  if (pendingTick) return pendingTick;
+  const session=trackingSession, character=tabChar, id=tok.charId;
+  const current=()=>session===trackingSession && character===tabChar && tok?.charId===id && !demoMode;
+  const task=pollCharacters(current).finally(()=>{ if(pendingTick===task) pendingTick=null; });
+  pendingTick=task;
+  return task;
+}
+async function pollCharacters(current){
   try{
     const now = Date.now();
-    if (now - lastOnlineCheck > 60000){ lastOnlineCheck = now; const o = await esi(`/characters/${tok.charId}/online/`, true); pilot.online = !!o.online; }
+    if (now - lastOnlineCheck > 60000){ const o = await esi(`/characters/${tok.charId}/online/`, true); if(!current()) return; lastOnlineCheck=now; pilot.online = !!o.online; }
     const loc = await esi(`/characters/${tok.charId}/location/`, true);
+    if(!current()) return;
     if (now - lastShipCheck > 15000){
-      lastShipCheck = now;
       const sh = await esi(`/characters/${tok.charId}/ship/`, true);
+      if (!current()) return;
       let typeName = ''; try{ typeName = (await esi(`/universe/types/${sh.ship_type_id}/`)).name; }catch(e){}
       // ESI renvoie parfois le nom du vaisseau sous une forme brute (u'\xb2…') : on l'ignore dans ce cas
       let sn = String(sh.ship_name || '').trim();
       if (/^u['"]|\\x[0-9a-f]{2}/i.test(sn)) sn = '';
+      if(!current()) return;
+      lastShipCheck=now;
       pilot.ship = sn ? `${sn} (${typeName})` : typeName; pilot.shipType = typeName; pilot.shipTypeId = Number(sh.ship_type_id) || 0;
     }
-    if (character !== tabChar || demoMode) return;
+    if (!current()) return;
     await arriveAt(loc.solar_system_id);
-    await tickAlts();
+    if (!current()) return;
+    await tickAlts(current);
+    if (!current()) return;
     publishPilot();
     renderPilot(); renderPilots();
   }catch(e){
+    if (!current()) return;
     if (/Login refused/.test(e.message)){ logout(); toast('Session expired, log in again.', true); }
     else toast(e.message, true);
   }
 }
-async function tickAlts(){
+async function tickAlts(current=()=>!!tok && !demoMode){
   if (!alts.length || !canMulti()) return;
   const now = Date.now();
   for (const a of alts.slice()){
+    if (!current()) return;
+    const valid=()=>current() && alts.some(x=>x.charId===a.charId);
+    if (!valid()) continue;
     const st = altState[a.charId] = altState[a.charId] || { current:me.alts[a.charId] ?? null, online:false, ship:'', shipType:'', lastOnline:0, lastShip:0 };
     try{
-      if (now - st.lastOnline > 60000){ st.lastOnline = now; st.online = !!(await esiAs(a, `/characters/${a.charId}/online/`)).online; }
+      if (now - st.lastOnline > 60000){ const online = !!(await esiAs(a, `/characters/${a.charId}/online/`)).online; if(!valid()) continue; st.lastOnline=now; st.online=online; }
       const loc = await esiAs(a, `/characters/${a.charId}/location/`);
+      if (!valid()) continue;
       if (now - st.lastShip > 15000){
-        st.lastShip = now;
         const sh = await esiAs(a, `/characters/${a.charId}/ship/`);
+        if (!valid()) continue;
         let typeName = ''; try{ typeName = (await esi(`/universe/types/${sh.ship_type_id}/`)).name; }catch(e){}
         let sn = String(sh.ship_name || '').trim(); if (/^u['"]|\\x[0-9a-f]{2}/i.test(sn)) sn = '';
+        if (!valid()) continue;
+        st.lastShip=now;
         st.ship = sn ? `${sn} (${typeName})` : typeName; st.shipType = typeName;
       }
       const id = isAbyss(loc.solar_system_id) ? null : loc.solar_system_id;
@@ -62,10 +83,12 @@ async function tickAlts(){
         // same rule as arriveAt(): a position not seen during the last minutes (stored from an earlier visit) is not a jump origin
         const prev = st.seen && now - st.seen < LOC_STALE ? st.current : null;
         await moveChar(prev, id, null, a.charName);
+        if (!valid()) continue;
         st.current = id; me.alts[a.charId] = id; saveMe();
       }
       if (id != null) st.seen = now;
     }catch(e){
+      if (!valid()) continue;
       if (/Login refused/.test(e.message)){ alts = alts.filter(x => x.charId !== a.charId); saveAlts(); toast(`${a.charName}'s session expired: add this character again.`, true); }
     }
   }
