@@ -252,6 +252,7 @@ $('#btnEnter').addEventListener('click', () => clickMark('enter'));
 $('#btnEnterSet').addEventListener('click', () => markHere('enter'));
 $('#btnTurnur').addEventListener('click', () => gotoHub('turnur'));
 document.querySelectorAll('#hubCard [data-htab]').forEach(b => b.addEventListener('click', () => { hubTab = b.dataset.htab; hubOpen = null; renderHubCard(); }));
+$('#btnArrange').addEventListener('click',arrangeChain);
 $('#btnCenter').addEventListener('click', () => { if (cfg.view === 'vol'){ vcam = { yaw:-0.5, pitch:0.95, k:1, px:0, py:0 }; renderVolume(); } else center(); });
 $('#btnView').addEventListener('click', () => { cfg.view = cfg.view === 'vol' ? 'flat' : 'vol'; saveCfg(); render(); if (cfg.view !== 'vol') center(); });
 $('#zin').addEventListener('click', () => { if (cfg.view === 'vol'){ vcam.k = Math.min(3, vcam.k * 1.2); renderVolume(); return; } const r = svg.getBoundingClientRect(); zoomAt(1.2, r.width / 2, r.height / 2); });

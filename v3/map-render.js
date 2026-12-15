@@ -174,6 +174,65 @@ function whoSpans(textEl, items, prefix){
   });
 }
 function renderAll(){ renderPostits(); renderNav(); render(); renderLog(); renderProbers(); if ($('#access').classList.contains('open')) renderDelLog(); renderPilot(); renderPilots(); renderExits(); renderKillAlarms(); renderHubCard(); clearTimeout(hubSyncT); hubSyncT = setTimeout(syncHubLinks, 1500); }
+// Breadth-first spanning forest. Count leaf slots bottom-up so cousins never share a row.
+function chainLayout(ids,links,root){
+  const adj=new Map(ids.map(id=>[id,[]])), visited=new Set(), result=new Map();
+  for(const l of links){
+    const a=String(l.a), b=String(l.b);
+    if(adj.has(a)&&adj.has(b)){ adj.get(a).push(b); adj.get(b).push(a); }
+  }
+  let row=0;
+  for(const id of [String(root),...ids]){
+    if(!adj.has(id)||visited.has(id)) continue;
+    const queue=[{id,depth:0,children:[],row}];
+    visited.add(id);
+    for(const node of queue){
+      for(const next of adj.get(node.id)){
+        if(visited.has(next)) continue;
+        visited.add(next);
+        const child={id:next,depth:node.depth+1,children:[]};
+        node.children.push(child); queue.push(child);
+      }
+    }
+    for(let i=queue.length-1;i>=0;i--){
+      const node=queue[i];
+      node.slots=node.children.reduce((sum,c)=>sum+c.slots,0)||1;
+    }
+    for(const node of queue){
+      let start=node.row;
+      for(const child of node.children){child.row=start; start+=child.slots;}
+      result.set(node.id,{x:node.depth*(NW+148),y:(node.row+(node.slots-1)/2)*(NH+76)});
+    }
+    row+=queue[0].slots+1;
+  }
+  return result;
+}
+function arrangeChain(){
+  if(cfg.view==='vol'||!svg.getBoundingClientRect().width||overview) return toast('Open the 2D chain map to arrange systems.');
+  if(!canEdit()) return readOnlyToast();
+  const hidden=hubHidden(), ids=Object.keys(map.nodes).filter(id=>map.nodes[id]&&!hidden.has(id));
+  if(ids.length<2) return toast('Add at least two systems to the map.');
+  const root=sel?.kind==='node'?sel.id:me.current;
+  const positions=chainLayout(ids,linksArr(),root);
+  const changes=[...positions].filter(([id,p])=>map.nodes[id].x!==p.x||map.nodes[id].y!==p.y);
+  if(changes.length && shared() && !confirm('Rearrange '+changes.length+' systems for everyone on this shared map?')) return;
+  for(const [id,p] of changes) patch('nodes/'+id,p);
+  render(); fitRoute({ids});
+}
+function cardStatics(parent,subtitle){
+  const text=el('text',{x:14,y:66,class:'sub'},parent);
+  const tokens=subtitle.split(/\b(HS|LS|NS|C13|C[1-6]|Thera|Drifter)\b/g);
+  tokens.forEach((value,i)=>{
+    if(!value) return;
+    if(i%2===0) text.appendChild(document.createTextNode(value));
+    else {
+      const color=({HS:'#53e58c',LS:'#ffa247',NS:'#ff5656'})[value] || CLASS[value.toUpperCase()]?.color || 'var(--text)';
+      const part=el('tspan',{fill:color},text);
+      part.textContent=value==='NS'?'0.0':value;
+    }
+  });
+  if(subtitle.length>30){ text.setAttribute('textLength',NW-28); text.setAttribute('lengthAdjust','spacingAndGlyphs'); }
+}
 // Keep SVG groups by stable ID. A removed system or connection releases its listeners.
 const flatNodes = new Map(), flatLinks = new Map();
 function finishFlatLayer(cache, seen, parents){
@@ -219,9 +278,12 @@ function render(){
     const cls = 'link ' + (l.type === 'gate' ? 'gate' : (l.eol ? 'eol ' : '') + l.mass) + (expired ? ' expired' : '') + (isSel ? ' sel' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : '') + linkSec(l);
     // trou de ver direct entre deux systèmes k-space (ex. HS → HS) : liaison en courbe
     const kk = l.type !== 'gate' && l.src !== 'eve-scout' && !isJ(a.cls) && !isJ(b.cls);
-    const cx = (x1 + x2) / 2 - (y2 - y1) * 0.22, cy = (y1 + y2) / 2 + (x2 - x1) * 0.22;
-    const mx = kk ? 0.25 * x1 + 0.5 * cx + 0.25 * x2 : (x1 + x2) / 2, my = kk ? 0.25 * y1 + 0.5 * cy + 0.25 * y2 : (y1 + y2) / 2;
-    const shape = (attrs, parent) => kk ? el('path', { d:`M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`, ...attrs }, parent) : el('line', { x1, y1, x2, y2, ...attrs }, parent);
+    const mx=(x1+x2)/2, my=(y1+y2)/2;
+    const wide=Math.abs(x2-x1)>=NW+40 || Math.abs(y2-y1)<NH+30;
+    const sx=x1+(wide?Math.sign(x2-x1)*NW/2:0), ex=x2-(wide?Math.sign(x2-x1)*NW/2:0);
+    const sy=y1+(wide?0:Math.sign(y2-y1)*NH/2), ey=y2-(wide?0:Math.sign(y2-y1)*NH/2);
+    const d=wide?`M${sx} ${sy} C${mx} ${sy} ${mx} ${ey} ${ex} ${ey}`:`M${sx} ${sy} C${sx} ${my} ${ex} ${my} ${ex} ${ey}`;
+    const shape=(attrs,parent)=>el('path',{d,...attrs},parent);
     const scoutQuiet = l.src === 'eve-scout' && !isSel && !onr && !pl && !focusIds.has(String(l.a)) && !focusIds.has(String(l.b));
     const li = l.type !== 'gate' || l.src === 'eve-scout' ? lifeInfo(l) : null;
     const title = l.src === 'eve-scout' ? [nm(l.a) + ' ↔ ' + nm(l.b), l.wh, l.size, li && li.label, l.sigs].filter(Boolean).join(' · ') : '';
@@ -229,13 +291,13 @@ function render(){
     if (l.type !== 'gate' && !scoutQuiet){
       const l1 = [], l2 = [];
       if (pairCount[pk] > 1) l1.push('×' + pairCount[pk]);
-      if (l.wh) l1.push(l.wh);
+
       if (l.size && l.size !== '?') l1.push(l.size);
       if (li && (li.eol || li.remain != null)) l1.push(li.label);
       const me_ = massEstimate(l); if (me_ && me_.used) l2.push('reste ≈' + fmtMkg((me_.lo + me_.hi) / 2));
       lines = [l1.join(' · '), l2.join(' · ')].filter(Boolean);
     }
-    const key=JSON.stringify([x1,y1,x2,y2,cls,kk,scoutQuiet,title,lines,l.src,l.a,l.eol]);
+    const key=JSON.stringify([x1,y1,x2,y2,cls,l.wh,l.mass,kk,scoutQuiet,title,lines,l.src,l.a,l.eol]);
     seenLinks.add(l.id);
     const old=flatLinks.get(l.id);
     if (old && old.key===key && old.groups[0].parentNode===gl) continue;
@@ -248,17 +310,21 @@ function render(){
     hit.dataset.link = l.id;
     hit.addEventListener('contextmenu', ev => { ev.preventDefault(); ev.stopPropagation(); linkMenu(l.id, ev.clientX, ev.clientY); });   // clic droit : menu de la connexion
     if (title) el('title', {}, hit).textContent=title;
-    // trou de ver : gros repère (tourbillon « WH ») au milieu de la connexion
+    // The connection code also opens link details.
     if (l.type !== 'gate' && !scoutQuiet){
       const wg = el('g', { class:'whmark' + (expired ? ' expired' : l.eol ? ' eol' : '') + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), transform:`translate(${mx} ${my})` }, labels);
-      el('circle', { r:15, class:'whm-glow' }, wg); el('circle', { r:11, class:'whm-ring' }, wg); el('circle', { r:6, class:'whm-core' }, wg);
-      const wt = el('text', { y:3.5, 'text-anchor':'middle', class:'whm-t' }, wg); wt.textContent = 'WH';
+      const code=l.wh||'WH', width=Math.max(48,code.length*8+16);
+      const color=expired?'var(--lk-expired)':l.eol?'var(--eol)':l.mass==='reduced'?'#ffb258':l.mass==='critical'?'var(--lk-critical)':'#8fb0d8';
+      const badge=el('rect',{x:-width/2,y:-11,width,height:22,rx:6,fill:'#121e2c',stroke:color,'pointer-events':'all'},wg);
+      badge.dataset.link=l.id;
+      badge.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();linkMenu(l.id,ev.clientX,ev.clientY);});
+      const wt=el('text',{y:4,'text-anchor':'middle',fill:color,'font-size':12,'font-family':'var(--mono)','pointer-events':'none'},wg);
+      wt.textContent=code;
     }
     if (l.type !== 'gate' && !scoutQuiet){
 
       lines.forEach((txt, i) => {
-        const f = l.src === 'eve-scout' ? (HUB_IDS.includes(Number(l.a)) ? 0.7 : 0.3) : 0.5;
-        const t = el('text', { x:f === 0.5 ? mx : x1 + (x2 - x1) * f, y:(f === 0.5 ? my - 20 : y1 + (y2 - y1) * f - 8) - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:expired ? 'var(--lk-expired)' : l.eol ? 'var(--eol)' : '#a9c1e0' }, labels);
+        const t = el('text', { x:mx, y:my-17 - (lines.length - 1 - i) * 12, 'text-anchor':'middle', class:'lt' + (pl ? ' pairlink' : '') + (onr ? ' onroute' : ''), fill:expired ? 'var(--lk-expired)' : l.eol ? 'var(--eol)' : '#a9c1e0' }, labels);
         t.textContent = txt;
       });
     }
@@ -279,10 +345,11 @@ function render(){
     let subtitle;
     if (HUB_IDS.includes(Number(n.id))) subtitle = `${hubConns(Number(n.id)).length} connections`;
     else if (isJ(n.cls) && ws && ws.st.length) subtitle = ws.st.map(s => `${s}→${destTxt(typeInfo(s))}`).join(' ');
-    else subtitle = isJ(n.cls) ? n.region : `${n.region} ${displaySecurity(n.sec).toFixed(1)}`;
+    else subtitle = isJ(n.cls) ? n.region : `Security ${displaySecurity(n.sec).toFixed(1)}`;
     const line3 = [];
     const sigs = n.sigs || [];
     if (sigs.length){ const w = sigs.filter(s => /wormhole|trou de ver/i.test(s.group + ' ' + s.type)).length; line3.push(`${sigs.length} sig${w ? ` (${w} WH)` : ''}`); }
+    else line3.push('0 sig');
     const k = activity.kills[n.id];
     const effect2D = ws ? ws.eff : typeof AnoikisEffects !== 'undefined' && AnoikisEffects.lookup(n.id);
     const key=JSON.stringify([n.id,n.name,n.cls,c.color,c.label,ksF,assets.map(a=>[a.name,a.n]),
@@ -301,10 +368,10 @@ function render(){
     flatNodes.set(id,{key,groups:[g]});
     if (ksF) el('rect', { x:-9, y:-9, width:NW + 18, height:NH + 18, rx:11, class:'killaura ' + ksF }, g);
     if (here) el('rect', { x:-4, y:-4, width:NW + 8, height:NH + 8, rx:7, class:'halo' }, g);
-    el('rect', { width:NW, height:NH, rx:4, class:'box' }, g);
+    el('rect', { width:NW, height:NH, rx:8, class:'box' }, g);
     el('rect', { width:5, height:NH, rx:2, fill:c.color }, g);
-    const nm = el('text', { x:14, y:22, class:'nm' }, g); nm.textContent = n.name;
-    const cl = el('text', { x:NW - 10, y:19, 'text-anchor':'end', class:'cls', fill:c.color }, g); cl.textContent = c.label;
+    const nm = el('text', { x:14, y:24, class:'nm' }, g); nm.textContent = n.name;
+    const cl = el('text', { x:NW - 14, y:24, 'text-anchor':'end', class:'cls', fill:c.color }, g); cl.textContent = n.cls==='NS'?'0.0':c.label;
     { const as = assets; if (as.length){ const tot = as.reduce((s, a) => s + a.n, 0); const lbl = '📦 ' + tot; const w = 14 + lbl.length * 6.6;
         const ag = el('g', { class:'assetbadge', transform:`translate(${NW - w + 6} -11)` }, g); const tt0 = el('title', {}, ag); tt0.textContent = 'Your assets here: ' + as.map(a => `${a.name} (${a.n})`).join(', ');
         el('rect', { width:w, height:17, rx:8 }, ag); const at = el('text', { x:w / 2, y:12.5, 'text-anchor':'middle' }, ag); at.textContent = lbl; } }
@@ -315,10 +382,14 @@ function render(){
       const bt = el('text', { y:4, 'text-anchor':'middle', class:'whm-t' }, wb); bt.textContent = 'WH';
     }
     { let tx = NW - 4; for (const kind of ['exit', 'enter']) if (isMark(kind, n.id)){ const w = kind === 'enter' ? 54 : 46; tx -= w + 14; const tp = el('g', { transform:`translate(${tx} ${NH - 6})` }, g); const tg = el('g', { class:'exittag mkpulse ' + kind }, tp); el('rect', { width:w, height:18, rx:4 }, tg); const tt = el('text', { x:w / 2, y:13, 'text-anchor':'middle' }, tg); tt.textContent = MARKS[kind].label; } }
-    el('text', { x:14, y:39, class:'sub' }, g).textContent=subtitle;
-    const t3 = el('text', { x:14, y:54, class:'sub' }, g); t3.textContent = line3.join(' · ');
+    cardStatics(g,subtitle);
+    el('line',{x1:14,x2:NW-14,y1:76,y2:76,stroke:'var(--line)'},g);
+    const t3 = el('text', { x:14, y:94, class:'sub' }, g); t3.textContent = line3.join(' · ');
     if (effect2D && typeof AnoikisEffects !== 'undefined') whCard2D(g,n,effect2D,t3);
-    else if (k && (k.ship_kills || k.pod_kills)){ const e = el('text', { x:NW - 10, y:54, 'text-anchor':'end', class:'act' }, g); e.textContent = `☠ ${k.ship_kills + k.pod_kills}/h`; }
+    else el('text',{x:14,y:46,class:'sub'},g).textContent=isJ(n.cls)?(ws?'No effect':'—'):(n.region||'');
+    if (k && (k.ship_kills || k.pod_kills)){ const e = el('text', { x:NW - 14, y:46, 'text-anchor':'end', class:'act' }, g); e.textContent = `☠ ${k.ship_kills + k.pod_kills}/h`; }
+    const pilotCount=mine.length+(pilotsBySys[n.id]?.length||0);
+    if(pilotCount) el('text',{x:NW-14,y:94,'text-anchor':'end',class:'crew'},g).textContent='● '+pilotCount+(pilotCount===1?' pilot':' pilots');
     let labelY = -10;
     if (here){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, mine, '▼ '); labelY -= 18; }
     if (pilotsBySys[n.id]){ const w = el('text', { x:NW/2, y:labelY, 'text-anchor':'middle', class:'who' }, g); whoSpans(w, pilotsBySys[n.id]); }
@@ -707,20 +778,12 @@ const whCard2D = (() => {
   }
   return function(g,n,eff,t3){
     const data=AnoikisEffects.info(eff,n.cls);
-    const label=el('text',{x:NW-10,y:54,'text-anchor':'end',class:'eff'},g);
-    label.textContent=data?data.name.replace(' Variable',''):eff;
+    const label=el('text',{x:14,y:46,class:'eff'},g);
+    label.textContent=data?data.name:eff;
     if(!data) return;
     const {color,rows}=data;
     label.style.fill=color;
     label.style.fontWeight='bold';
-    if(t3.textContent){
-      const available=NW-30-label.getComputedTextLength();
-      if(t3.getComputedTextLength()>available) t3.textContent=t3.textContent.replace(' sig (',' / ').replace(')','');
-      if(available>0 && t3.getComputedTextLength()>available){
-        t3.setAttribute('textLength',available);
-        t3.setAttribute('lengthAdjust','spacingAndGlyphs');
-      }
-    }
     const heading=n.name+' · '+data.heading;
     g.setAttribute('aria-label',heading+', '+rows.map(r=>r[0]+' '+r[1]).join(', '));
     const open=()=>show(g,heading,color,rows);

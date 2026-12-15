@@ -136,9 +136,12 @@ function freeSpot(nearId){
     while (taken(x, y)) y += NH + 30;
     return { x, y };
   }
-  const offs = [[320,0],[320,110],[320,-110],[0,125],[0,-125],[320,220],[320,-220],[-320,0],[-320,110],[-320,-110],[640,0]];
+  const dx=NW+148, dy=NH+76;
+  const offs=[[dx,0],[dx,dy],[dx,-dy],[0,dy],[0,-dy],[dx,2*dy],[dx,-2*dy],[-dx,0],[-dx,dy],[-dx,-dy],[2*dx,0]];
   for (const [dx, dy] of offs){ if (!taken(base.x + dx, base.y + dy)) return { x:base.x + dx, y:base.y + dy }; }
-  return { x:base.x + 320, y:base.y + 330 };
+  let y=base.y+3*dy;
+  while(taken(base.x+dx,y)) y+=dy;
+  return {x:base.x+dx,y};
 }
 const linksArr = () => Object.values(map.links).filter(Boolean);
 const linkBetween = (a, b) => linksArr().find(l => (l.a == a && l.b == b) || (l.a == b && l.b == a));
