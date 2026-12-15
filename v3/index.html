@@ -1150,8 +1150,12 @@ input,select{accent-color:var(--accent)}
 #stage :is(#dockLeft,#dockRight){background:#10151b;border-color:#29323d}
 #toolsToggle,#infoToggle{min-height:34px;background:#171f27;color:#bce1ff;border:0;border-bottom:1px solid var(--line);border-radius:0;font:600 12px var(--body)}
 #toolMenu,#infoMenu{padding:7px}
-#toolMenu button,#infoMenu button{border:1px solid transparent;background:transparent;color:#c6d1dc;font-size:12px;padding:6px;border-radius:6px}
-#toolMenu button:hover,#infoMenu button:hover{background:#19232e;color:white}
+#toolMenu .tool-group{gap:5px;margin-bottom:12px}
+#toolMenu button{border:1px solid var(--line);background:#192129;color:var(--text);font-size:12px;padding:6px 8px;border-radius:6px}
+#toolMenu button:hover:where(:enabled){background:#243444;border-color:#58758b;box-shadow:none}
+#toolMenu button:focus-visible{outline:2px solid var(--hud);outline-offset:1px}
+#infoMenu button{border:1px solid transparent;background:transparent;color:#c6d1dc;font-size:12px;padding:6px;border-radius:6px}
+#infoMenu button:hover{background:#19232e;color:white}
 #toolMenu button[aria-expanded=true],#infoMenu button[aria-expanded=true],#mapwrap .gx-3d[aria-pressed=true],header.hud #btnGalaxy[aria-pressed=true]{color:#bce1ff;background:#203648;border-color:#36566d;box-shadow:none}
 #infoMenu button{text-align:left}
 #widgetWindows>.window-open,.fsw,.hm-pop,.modal .mbox,.gx-card,.gx-tip,.gx-legend,.hudctl,.gx-top,.gx-route,.hint{
@@ -1719,7 +1723,7 @@ header.hud .login{gap:8px;flex-wrap:wrap;max-width:100%}
   </div>
 </div>
 
-<script src="map-util.js?v=61"></script>
+<script src="map-util.js?v=62"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=3"></script>
 <script src="map-auth.js?v=2"></script>
