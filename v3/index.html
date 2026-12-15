@@ -1100,6 +1100,10 @@ body::after{bottom:var(--ads-clearance,0px)}
 </style>
 
 <script src="interface-colour.js?v=1"></script>
+<style>#gxLens{position:absolute;left:0;top:0;z-index:2;pointer-events:none;border-radius:50%;background:var(--bg);box-shadow:0 0 0 2px var(--accent),0 0 0 5px #07111bbb,0 8px 26px #0009}
+#gxLens[hidden],#mapwrap:not(.galaxy-on) #gxLens{display:none}
+#gxLensToggle{display:inline-flex;width:52px;padding:4px;justify-content:center;align-items:center;gap:4px;white-space:nowrap}
+</style>
 </head>
 <body>
 <style>
@@ -1780,7 +1784,7 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
   </div>
 </div>
 
-<script src="map-util.js?v=67"></script>
+<script src="map-util.js?v=68"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=4"></script>
 <script src="map-auth.js?v=2"></script>
@@ -2211,7 +2215,7 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
   apply();
 })();
 </script>
-<script src="galaxy.js?v=64"></script>
+<script src="galaxy.js?v=65"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
