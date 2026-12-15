@@ -1557,6 +1557,24 @@ function whIndex(){
 }
 const saveWh = () => store.set('roam.wh', WHX);
 const effectBoxes = [], effectCache = new Map();
+const whDestColors = {
+  HS:'#53e58c', LS:'#ffa247', '0.0':'#ff5656',
+  C1:'#52b6e8', C2:'#4f8de8', C3:'#7c74e8', C4:'#b06ce0', C5:'#e06cb8', C6:'#e85a6c',
+  C13:'#9aa6b8', Thera:'#e8d25a', Drifter:'#5ad6c6'
+};
+const whRunCache = new Map();
+function whRuns(links){
+  if (!whRunCache.has(links)){
+    const parts = links.replace(/→NS\b/g,'→0.0').split(/((?:HS|LS|0\.0|C13|C[1-6])\b)/g);
+    whRunCache.set(links,parts.filter(Boolean).map(text=>({text,color:whDestColors[text] || '#c1d1e8'})));
+  }
+  return whRunCache.get(links);
+}
+function whSummary(i){
+  const {cls,links}=whDetails(i);
+  const runs=[{text:cls,color:whDestColors[cls] || '#b8cbff'},...whRuns(' · '+links)];
+  return '<div data-noi18n style="white-space:pre-wrap">'+runs.map(r=>'<span style="color:'+r.color+'">'+esc(r.text)+'</span>').join('')+'</div>';
+}
 const whCardAnchors = new Map();
 function whDetails(i){
   const cls = ({A:'C1',B:'C2',C:'C3',D:'C4',E:'C5',F:'C6',G:'Thera',H:'C13',K:'Drifter'})[regName(i)[0]] || 'WH';
@@ -1603,12 +1621,21 @@ function drawWhCard(i,p,here,boxes){
   ctx.fillStyle='#f1f7ff'; ctx.font='700 14px "IBM Plex Mono",monospace';
   ctx.fillText(NAMES[i],11,19,w-85);
   ctx.textAlign='right'; ctx.font='700 12px "IBM Plex Mono",monospace';
-  ctx.fillStyle='#b8cbff'; ctx.fillText(cls,w-10,19);
+  ctx.fillStyle=whDestColors[cls] || '#b8cbff'; ctx.fillText(cls,w-10,19);
   ctx.textAlign='left'; ctx.fillStyle=color; ctx.font='600 12px "IBM Plex Sans",sans-serif';
   ctx.fillText(effect,11,39,w-(here?58:21));
   if(here){ ctx.textAlign='right'; ctx.fillStyle='#ffd38d'; ctx.fillText('● '+here.length,w-10,39,39); }
   ctx.textAlign='left'; ctx.fillStyle='#c1d1e8'; ctx.font='11px "IBM Plex Mono",monospace';
-  ctx.fillText(links,11,57,w-20);
+  const runs=whRuns(links);
+  const width=runs.reduce((sum,r)=>sum+ctx.measureText(r.text).width,0);
+  ctx.translate(11,57);
+  ctx.scale(Math.min(1,(w-20)/Math.max(1,width)),1);
+  let offset=0;
+  for(const run of runs){
+    ctx.fillStyle=run.color;
+    ctx.fillText(run.text,offset,0);
+    offset+=ctx.measureText(run.text).width;
+  }
   ctx.restore();
 }
 function systemEffect(i){
@@ -2454,7 +2481,7 @@ function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
-    (!is3d() && isWh(i) ? '<div data-noi18n>'+esc(whDetails(i).cls+' · '+whDetails(i).links)+'</div>' : '') +
+    (!is3d() && isWh(i) ? whSummary(i) : '') +
     effectTip(i) +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
