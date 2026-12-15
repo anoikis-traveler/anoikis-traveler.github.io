@@ -97,6 +97,7 @@
     <div class="gx-top">
       <form class="gx-find" autocomplete="off"><input id="gxFind" placeholder="Find a system…" aria-label="Find a system in New Eden" list="gxList"><button type="submit">Go</button><datalist id="gxList"></datalist></form>
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
+      <button type="button" id="gxSov" hidden class="gx-3d" title="Sovereignty volumes and estimated coalitions" aria-pressed="false">SOV</button>
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
       <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide region and system names of the map (your chains, routes, kills and pilots stay)">Aa</button>
@@ -247,7 +248,7 @@
     anim = null; draw();
   }
   function setMode(d3, ms){
-    mode3d = d3; store.set({ d3 });
+    mode3d = d3; sov?.set3d(d3); store.set({ d3 });
     const b = hud.querySelector('#gx3d'); b.setAttribute('aria-pressed', String(d3)); b.textContent = d3 ? '2D' : '3D';
     b.title = d3 ? 'Back to the flat map' : 'Show New Eden in relief (real system heights)';
     legend.querySelector('#gxHelp').textContent = d3 ? 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom' : 'Drag: pan · Wheel: zoom';
@@ -462,6 +463,14 @@
   const SX = new Float32Array(N), SY = new Float32Array(N), SF = new Float32Array(N), VIS = new Uint8Array(N);
   const font = (w, s) => `${w} ${s}px "Saira Condensed","Arial Narrow",sans-serif`;
   const mono = s => `500 ${s}px "IBM Plex Mono",ui-monospace,monospace`;
+  const sov=window.createGalaxySov?.({hud,G,redraw:kick,dist:DIST,vex:VEX,
+    focus(ids){
+      if(!ids.length)return;
+      const coords=[X,Y,HH].map(a=>ids.map(i=>a[i]));
+      const [x,y,h]=coords.map(a=>(Math.min(...a)+Math.max(...a))/2);
+      const radius=Math.max(300,...ids.map(i=>Math.hypot(X[i]-x,Y[i]-y,HH[i]-h)))+175;
+      flyTo({x,y,h,k:clampK(Math.min(W,H)*.39/radius),ps:1});
+    }});
   function kick(){ if (!raf && on) raf = requestAnimationFrame(frame); }
   function frame(now){
     raf = 0;
@@ -500,6 +509,7 @@
     const room = (x, y, w, h, force) => { if (!force) for (const q of placed) if (x < q[0] + q[2] && x + w > q[0] && y < q[1] + q[3] && y + h > q[1]) return false; placed.push([x, y, w, h]); return true; };
 
     const FC = focusChain(), DIM = FC ? 0.09 : 1;   // chaîne sélectionnée : le reste de la carte est très estompé
+    const sovOn=mode3d && sov?.visible();
     // 1. nébuleuse (vue plate) / plan galactique (relief)
     if (SHOW_NEBULA && neb && T < 0.98){
       const s = k / neb.sc, a = Math.max(0.25, Math.min(1, 1.6 - z * 0.08)) * (1 - T) * DIM;
@@ -518,6 +528,10 @@
       ctx.stroke(); ctx.restore();
     }
     ctx.globalAlpha = DIM * kDim;   // curseur ☀ : k-space estompé (portails, systèmes, noms), les WH gardent leur éclat
+    if(sovOn){
+      sov.draw(ctx,cam,W,H,DPR);
+      ctx.globalAlpha*=.28;
+    }
     // 3. portails
     ctx.lineWidth = Math.max(0.5, Math.min(2.2, 0.35 * z));
     const g = G.g, cross = [];
@@ -570,7 +584,7 @@
     const rad = i => T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
     const buckets = new Map();
     ctx.globalAlpha = DIM * kDim;
-    for (let i = 0; i < N; i++){ if (!VIS[i] || isHubSys(i)) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
+    for (let i = 0; i < N; i++){ if (!VIS[i] || isHubSys(i)) continue; const color=sovOn?sov.color(i):COL[i]; (buckets.get(color) || buckets.set(color, []).get(color)).push(i); }
     for (const [c, list] of buckets){
       ctx.fillStyle = c; ctx.beginPath();
       for (const i of list){ const ri = rad(i); ctx.moveTo(SX[i] + ri, SY[i]); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); }
@@ -594,7 +608,8 @@
     setLS(ctx, '0px');
     // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
     const ra = Math.max(0, Math.min(1, 1.5 - z * 0.12));
-    if (ra > 0.02 && !noText){   // Aa : noms des régions masqués
+    if(sovOn && !noText)sov.names(ctx,SX,SY,VIS,room,z);
+    if (!sovOn && ra > 0.02 && !noText){   // Aa : noms des régions masqués
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const R of REG_ORDER){
         if (R.wh) continue;
@@ -1871,6 +1886,12 @@
     if (i >= 0){
       const R = REGIONS[REG[i]];
       tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + killsHtml(i, 6);
+      if(mode3d && sov?.visible()){
+        const description=sov.describe(i);
+        if(description){
+          const line=document.createElement('div');line.textContent=description;line.style.color=sov.color(i);tip.appendChild(line);
+        }
+      }
       tip.style.left = (e.offsetX + 14) + 'px'; tip.style.top = (e.offsetY + 14) + 'px'; tip.hidden = false; cv.style.cursor = 'pointer';
     } else { tip.hidden = true; cv.style.cursor = ''; }
   });
@@ -2284,5 +2305,6 @@
     routeSt = { path:r.path, wh:r.wh || r.path.map(() => 0), jb:r.jb || r.path.map(() => 0), wps:r.wps || [r.path[r.path.length - 1]], start:r.path[0] };
     renderRouteCard(); draw(); }, 2500);
   if (saved.d3){ mode3d = true; const b3 = hud.querySelector('#gx3d'); b3.setAttribute('aria-pressed', 'true'); b3.textContent = '2D'; legend.querySelector('#gxHelp').textContent = 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom'; }
+  sov?.set3d(mode3d);
   setOn(true);
 })();

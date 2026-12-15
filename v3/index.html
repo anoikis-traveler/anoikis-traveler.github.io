@@ -1100,6 +1100,18 @@ body::after{bottom:var(--ads-clearance,0px)}
 </style>
 
 <script src="interface-colour.js?v=1"></script>
+<style>#gxSov[hidden],.gx-sov[hidden],.gx-hud.expanded .gx-sov,.gx-sov [hidden]{display:none!important}
+.gx-sov{display:grid;min-width:0;gap:7px;padding:10px;background:var(--panel-solid);border:1px solid var(--line);border-radius:8px;color:var(--text);font:12px var(--body)}
+.gx-sov .sov-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.gx-sov select{width:100%;min-width:0;font:12px var(--body);padding:5px}
+.gx-sov label{display:flex;gap:6px;align-items:center}
+.gx-sov input[type=range]{width:118px}
+.gx-sov input[type=color]{height:24px;width:34px;padding:0}
+.gx-sov small{font-size:11px;color:var(--dim);line-height:1.35;overflow-wrap:anywhere}
+.gx-sov a,.gx-sov strong{color:var(--accent)}
+.gx-sov .sov-close{padding:1px 7px;font-size:16px}
+#gxSov{padding-inline:4px}
+</style>
 </head>
 <body>
 <style>
@@ -1780,7 +1792,7 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
   </div>
 </div>
 
-<script src="map-util.js?v=69"></script>
+<script src="map-util.js?v=70"></script>
 <script src="map-sync.js?v=3"></script>
 <script src="map-systems.js?v=4"></script>
 <script src="map-auth.js?v=2"></script>
@@ -2211,7 +2223,8 @@ body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #
   apply();
 })();
 </script>
-<script src="galaxy.js?v=66"></script>
+<script src="galaxy-sov.js?v=1"></script>
+<script src="galaxy.js?v=67"></script>
 <script src="residents-widget.js?v=5"></script>
 <script src="activity-widget.js?v=2"></script>
 <script src="intel-widget.js?v=9"></script>
