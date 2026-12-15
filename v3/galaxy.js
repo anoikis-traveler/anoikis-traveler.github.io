@@ -608,7 +608,7 @@
     setLS(ctx, '0px');
     // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
     const ra = Math.max(0, Math.min(1, 1.5 - z * 0.12));
-    if(sovOn && !noText)sov.names(ctx,SX,SY,VIS,room,z);
+    if(sovOn)sov.names(ctx,SX,SY,VIS,room,z,W,H,activeRect());
     if (!sovOn && ra > 0.02 && !noText){   // Aa : noms des régions masqués
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const R of REG_ORDER){
@@ -1781,7 +1781,7 @@
     noText = !!on;
     const b = hud.querySelector('#gxTxt'); b.setAttribute('aria-pressed', String(!noText));
     b.style.textDecoration = noText ? 'line-through' : '';
-    b.title = noText ? 'Text hidden (only player names shown): click to show all text' : 'Hide all text on the map except player names';
+    b.title = noText ? 'Region and system names hidden. Click to show them' : 'Hide all text on the map except player names';
     store.set({ noText }); kick(); draw();
   }
   hud.querySelector('#gxTxt').addEventListener('click', () => setNoText(!noText));

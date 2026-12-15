@@ -209,16 +209,36 @@ window.createGalaxySov = function({hud,G,redraw,dist,vex,focus}){
       const g=bySystem.get(i);
       return g ? g.name+' · '+g.points.length+' systems · '+(g.bloc||'Unknown coalition') : '';
     },
-    names(ctx,x,y,vis,room,z){
+    names(ctx,x,y,vis,room,z,width,height,panelRect){
       if(!labels.checked)return;
-      ctx.save();ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=1;
+      ctx.save();
+      ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=1;
+      const [px,py,pw,ph]=panelRect;
+      const hudBox=hud.getBoundingClientRect(),canvasBox=ctx.canvas.getBoundingClientRect();
+      let count=0;
+      const limit=Math.max(12,Math.ceil(z*12));
       for(const g of groups){
-        if(!g.show || (!owner.value&&!bloc.value&&g.points.length<40/z))continue;
-        const i=g.anchor;if(!vis[i])continue;
-        const w=ctx.measureText(g.name).width+14, left=x[i]-w/2, top=y[i]-26;
-        if(!room(left,top,w,21))continue;
-        ctx.fillStyle='#06101ee6';ctx.fillRect(left,top,w,21);ctx.fillStyle=g.color;ctx.fillRect(left,top,3,21);
-        ctx.fillStyle='#edf6ff';ctx.fillText(g.name,x[i]+1,top+10);
+        if(!g.show)continue;
+        if(!bloc.value&&!owner.value&&count>=limit)break;
+        const w=ctx.measureText(g.name).width+14;
+        // Prefer the main pocket, then try another visible system when zoomed or crowded.
+        const place=i=>{
+          if(!vis[i]||x[i]<0||y[i]<0||x[i]>width||y[i]>height)return false;
+          const left=Math.max(4,Math.min(x[i]-w/2,width-w-4));
+          for(const top of [y[i]-26,y[i]+6]){
+            if(top<3||top+21>height-4)continue;
+            if(pw>0 && left<px+pw && left+w>px && top<py+ph && top+21>py)continue;
+            const sx=left+canvasBox.left,sy=top+canvasBox.top;
+            if(sx<hudBox.right && sx+w>hudBox.left && sy<hudBox.bottom && sy+21>hudBox.top)continue;
+            if(!room(left-3,top-2,w+6,25))continue;
+            ctx.fillStyle='#06101ef2';ctx.fillRect(left,top,w,21);
+            ctx.fillStyle=g.color;ctx.fillRect(left,top,3,21);
+            ctx.fillStyle='#edf6ff';ctx.fillText(g.name,left+w/2+1,top+10);
+            return true;
+          }
+          return false;
+        };
+        if(place(g.anchor)||g.points.some(i=>i!==g.anchor&&place(i)))count++;
       }
       ctx.restore();
     }
