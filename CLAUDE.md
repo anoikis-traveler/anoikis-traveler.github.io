@@ -459,7 +459,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.93 du 16/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.94 du 16/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
@@ -501,6 +501,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   2D/3D : `linkSec()` (`map-render.js`, classes `s-hs/s-ls/s-ns`), variables `--lk-hs/--lk-ls/--lk-ns` (modifiables dans Legend ⚙) ; galaxie : `secLk()` dans `galaxy.js`
   (cases du panneau, courbes des sorties, anneaux des sorties, courbe d'un trou k-space → k-space, sorties de Thera / Turnur). Les liaisons W-space ↔ W-space
   gardent leurs couleurs de masse : réduite cyan, critique rose, EOL violet, expirée blanche (`--lk-expired`).
+- Cartes des systèmes W-space du panneau de la galaxie (16/12/2026, `CW` × `CH` = 128 × 60) : nom et classe, **statics** (code → destination en couleur), **effet** du système (nom en couleur, « No effect »), puis pilotes / sortie / signatures.
+  Données par le pont `AnoikisBridge.whInfo(id)` (`whData` de `v3/wh-data.json`, effet aussi par `AnoikisEffects.lookup`, `/wh-effects.js`) ; la bulle de la galaxie (`whHtml()`) ajoute les **bonus** de l'effet selon la classe (`AnoikisEffects.info`), comme la carte de chaîne 2D.
 - Bouton Aa de la galaxie (`noText`) : masque seulement les noms de régions, de systèmes et de hubs de commerce de la carte de fond ; chaînes, sorties, routes, kills, pilotes, Thera / Turnur et panneaux restent.
 - Curseur ☀ de la galaxie (`kDim`, `anoikis.galaxy.v1`) : estompe le k-space (portails, systèmes, noms, kills zKillboard) ; WH, chaînes, Thera et routes gardent leur éclat.
 - Widget de route (`renderTrack()` dans `v3/galaxy.js`) : toujours affiché en bas de la carte (vide : « No route »), repliable (`rtMin`), fermable par ✕ (`rtHide`, la route reste ; il se rouvre à la prochaine destination ou avec ⤢ Fit), se déplie quand une route est définie ;

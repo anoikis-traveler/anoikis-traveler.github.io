@@ -496,6 +496,9 @@ window.AnoikisBridge = Object.freeze({
   selected: () => (sel && sel.kind === 'node' && map.nodes[sel.id]) ? { id:String(sel.id), name:map.nodes[sel.id].name, cls:map.nodes[sel.id].cls } : null,
   current: () => (me.current && map.nodes[me.current]) ? { id:String(me.current), name:map.nodes[me.current].name, cls:map.nodes[me.current].cls } : null,
   chainNames: () => map.chainNames || null,
+  // statics (code, destination) et effet d'un système W-space (cartes du panneau W-space et bulle de la galaxie)
+  whInfo: id => { const ws = whData.systems[id], eff = (ws && ws.eff) || (typeof AnoikisEffects !== 'undefined' && AnoikisEffects.lookup(id)) || null;
+    return ws || eff ? { st:((ws && ws.st) || []).map(s => [s, destTxt(typeInfo(s))]), eff } : null; },
   // clic droit dans la vue galaxie : mêmes menus que la carte de chaîne
   nodeMenu: (id, x, y, name) => nodeMenu(id, x, y, name), linkMenu: (id, x, y) => linkMenu(id, x, y),
   linkExpired: l => !!linkExpired(l),

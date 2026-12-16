@@ -776,7 +776,7 @@
   }
   /* Vue propre à chaque chaîne du panneau : zoom (k) et décalage (x, y), indépendants de la galaxie */
   const caseView = {};
-  const CW = 128, CH = 48;   // carte d'un système dans le panneau (avant zoom)
+  const CW = 128, CH = 60;   // carte d'un système dans le panneau (avant zoom) ; W-space : nom, statics, effet, pilotes / signatures
   // Disposition propre à chaque utilisateur : { chaîne: { système: [x, y] } }, gardée dans ce navigateur
   let layoutCache = store.get().layout || {};
   const layoutOv = key => layoutCache[key] || {};
@@ -1220,10 +1220,23 @@
         const clW = ctx.measureText(cl).width;
         ctx.textAlign = 'left'; ctx.font = `700 ${11 * zf}px "IBM Plex Mono",ui-monospace,monospace`; ctx.fillStyle = me ? '#38c8ff' : '#eaf2ff';
         ctx.fillText(fit(n.name, inW - clW - 6 * zf), rx + pad, ry + 11 * zf);
-        // ligne 2 : région (W-space) ou région + sécurité (k-space)
+        // ligne 2 : W-space = statics (code → destination, en couleur), ligne 3 = effet du système ; k-space = région + sécurité
         ctx.font = mono(8.5 * zf); ctx.fillStyle = 'rgba(125,140,166,1)';
-        const l2 = isJn(n) ? (n.region || '') : `${n.region || ''} ${n.sec != null ? (Math.round(n.sec * 10) / 10).toFixed(1) : ''}`.trim();
-        ctx.fillText(fit(l2, inW), rx + pad, ry + 24 * zf);
+        const wi = isJn(n) && !hub ? whInfoOf(q.id) : null; let yl3 = 40;
+        if (isJn(n) && !hub){
+          if (wi && wi.st.length){ let tx = rx + pad; const mx = rx + cw - 6 * zf;
+            for (const [code, dest] of wi.st){ if (tx >= mx) break;
+              const a = code + '→'; ctx.fillStyle = 'rgba(169,193,224,.95)'; ctx.fillText(a, tx, ry + 24 * zf); tx += ctx.measureText(a).width;
+              ctx.fillStyle = destCol(dest); ctx.fillText(dest, tx, ry + 24 * zf); tx += ctx.measureText(dest + ' ').width; } }
+          else ctx.fillText(fit(n.region || '', inW), rx + pad, ry + 24 * zf);
+          const ei = wi && wi.eff ? (typeof AnoikisEffects !== 'undefined' && AnoikisEffects.info(wi.eff, n.cls)) : null;
+          ctx.font = (wi && wi.eff ? '700 ' : '500 ') + `${8.5 * zf}px "IBM Plex Mono",ui-monospace,monospace`;
+          ctx.fillStyle = ei ? ei.color : wi && wi.eff ? '#e3edff' : 'rgba(125,140,166,.8)';
+          ctx.fillText(fit(ei ? ei.name : wi && wi.eff ? wi.eff : 'No effect', inW), rx + pad, ry + 36 * zf); yl3 = 49;
+        } else {
+          const l2 = isJn(n) ? (n.region || '') : `${n.region || ''} ${n.sec != null ? (Math.round(n.sec * 10) / 10).toFixed(1) : ''}`.trim();
+          ctx.fillText(fit(l2, inW), rx + pad, ry + 24 * zf);
+        }
         // ligne 3 : vous / pilotes / liaison Thera-Turnur / signatures
         const pil = overlay.pilots.filter(pp => pp[2] === q.id).map(pp => pp[1]);
         const tags = (c.hubTags[q.id] || []).map(h => '⇄ ' + h).join(' ');
@@ -1236,7 +1249,7 @@
         else if (sigs){ l3 = sigs + ' sig'; c3 = 'rgba(169,193,224,.9)'; }
         if (me && tags) l3 += '  ' + tags;
         // joueurs : plus gros et plus vifs
-        if (l3){ ctx.font = (me || pil.length) ? `700 ${10 * zf}px "IBM Plex Mono",ui-monospace,monospace` : mono(8.5 * zf); ctx.fillStyle = (!me && pil.length) ? '#5affe0' : c3; const t3 = fit(l3, inW); ctx.fillText(t3, rx + pad, ry + 37 * zf); }
+        if (l3){ ctx.font = (me || pil.length) ? `700 ${10 * zf}px "IBM Plex Mono",ui-monospace,monospace` : mono(8.5 * zf); ctx.fillStyle = (!me && pil.length) ? '#5affe0' : c3; const t3 = fit(l3, inW); ctx.fillText(t3, rx + pad, ry + yl3 * zf); }
         if (nodeIn(L, q.id)) boxHits.push({ x, y, w:cw, h:chh, i:chainIndex(n, q.id), key:c.key, id:q.id, ux:q.x, uy:q.y });
       }
       if (c.parts) for (const p of c.parts){
@@ -1890,7 +1903,7 @@
     if (i !== hover){ hover = i; draw(); }
     if (i >= 0){
       const R = REGIONS[REG[i]];
-      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + heavyHtml(i) + campHtml(i) + killsHtml(i, 6);
+      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + whHtml(i) + heavyHtml(i) + campHtml(i) + killsHtml(i, 6);
       if(mode3d && sov?.visible()){
         const description=sov.describe(i);
         if(description){
@@ -2149,6 +2162,19 @@
     return `<div class="gx-hv"><em>⚠ Cyno ship with ${ks.every(k => kind(k) === 'Black ops') ? 'black ops' : 'black ops / capitals'} on ${ks.length} kill${ks.length > 1 ? 's' : ''} (last hour)</em>` +
       ks.slice(0, 4).map(k => `<div><b>${fmtAgo(now - k.t)}</b> · ${nm(k.ty)} · <i>${kind(k)}: ${k.hv.map(nm).join(', ')}</i></div>` +
         ((k.cy || []).length ? `<div class="cy">Cyno: ${k.cy.map(([c, t]) => `<b>${nm(c)}</b> <i>(${nm(t)})</i>`).join(', ')}</div>` : '')).join('') + '</div>';
+  }
+  /* Statics et effet d'un système W-space (pont de la carte, whInfo) ; couleur d'une destination de static */
+  const whInfoOf = id => { const b = B(); try{ return b && b.whInfo ? b.whInfo(String(id)) : null; }catch(e){ return null; } };
+  const destCol = d => ({ HS:'#53e58c', LS:'#ffa247', NS:'#ff5656' })[d] || CLS_COL[String(d).toUpperCase()] || '#e3edff';
+  /* bulle : statics, effet et ses bonus (même tableau que la carte de chaîne 2D) */
+  function whHtml(i){
+    const id = IDS[i], wi = whInfoOf(id); if (!wi) return '';
+    const b = B(), n = b && b.chain && (b.chain() || {})[id], cls = n && n.cls;
+    const ei = wi.eff && typeof AnoikisEffects !== 'undefined' ? AnoikisEffects.info(wi.eff, cls) : null;
+    const st = wi.st.length ? `<div>Statics: ${wi.st.map(([c, d]) => `<b>${lkEsc(c)}</b>→<b style="color:${destCol(d)}">${lkEsc(d)}</b>`).join(' ')}</div>` : '';
+    const ef = ei ? `<div><b style="color:${ei.color}">${lkEsc(ei.heading)}</b></div>` + ei.rows.map(([l, v, bad]) => `<div class="gx-er"><span>${lkEsc(l)}</span><b style="color:${bad ? '#ff958d' : '#62e5bc'}">${v}</b></div>`).join('')
+      : wi.eff ? `<div><b>${lkEsc(wi.eff)}</b></div>` : '<div><i>No effect</i></div>';
+    return `<div class="gx-wh">${st}${ef}</div>`;
   }
   /* Camps de gate probables (16/12/2026) : note de confiance commune avec Anoikis Roamer (/gate-camps.js) d'après les kills sur une porte
      (mêmes attaquants d'une victime à l'autre, victimes sans lien, durée, proies de voyage, capsules, bulles ; un combat de flotte n'en est pas un).
