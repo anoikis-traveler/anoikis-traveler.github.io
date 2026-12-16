@@ -146,6 +146,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   prix payé > 150 % du prix habituel (appât, −40), > 115 % (−15) ; moins de 1 vente par jour (−25), moins de 5 (−15) ; meilleur ordre d'achat changé il y a moins d'1 h avec 5 sauts ou plus (−20) ;
   ordre de vente bon marché posé il y a moins d'1 h (−10) ; plus de 95 % des ordres d'achat atteignables à prendre (−30), plus de 80 % (−15) ; plus de 35 sauts (−25), plus de 20 (−15) ; pas d'historique (−15).
   Raison principale sous la note, toutes dans la bulle avec le prix habituel, le volume par jour et l'âge des ordres. Voyage = moyenne pondérée par le gain (`tripRel()`).
+- **Risque du trajet** (16/12/2026, colonne Route risk, triable, `riskOf()`, `riskCell()`) : High ≥ 50, Medium ≥ 20, Low. Route = `pathOf()` (plus court chemin par les systèmes autorisés).
+  Soute (valeur à la revente) ≥ 2 B (+50, cible de ganks), ≥ 500 M (+30), ≥ 150 M (+10) ; systèmes null-sec (+40) et low-sec (+25, +35 au-delà de 3) traversés ;
+  kills de la dernière heure (ESI `/universe/system_kills/`, 10 min) : un système chaud (≥ 10 kills en high-sec, ≥ 5 ailleurs : +20 si la soute vaut ≥ 150 M, +10 si ≥ 50 M, sinon +5)
+  et ≥ 25 kills sur la route (+10 si soute ≥ 50 M). Un hub a toujours quelques kills : seuls les systèmes chauds comptent.
+  Les ordres d'achat des régions d'achat sont lus en parallèle avec les autres (`jobs`), sinon la recherche prenait plus d'une minute.
 - Onglets Items (meilleur couple de stations par objet) et Trips (même station d'achat et de vente, soute remplie par les meilleurs gains au m³).
 - Au-dessus du tableau, listes « Buy in » / « Sell in » (`FLT`, remis à zéro à chaque recherche) : filtrent les deux onglets par système d'achat et de vente ;
   chaque liste ne propose que les systèmes qui ont un résultat avec l'autre choix (nombre d'objets), ⇄ échange les deux, Clear les retire. En Items, le meilleur couple est recalculé dans le filtre.
@@ -442,7 +447,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.88 du 16/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.89 du 16/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
