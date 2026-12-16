@@ -477,7 +477,7 @@
     if (anim) anim(now);
     draw(now);
     // animation continue uniquement si besoin (vol de caméra, pulsation de « vous »)
-    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || overlay.kwh.length || ALERTS.size || lkFresh() || focusChain() || (overlay.entrances.size || shownChains().some(c => c.exits.length || c.links.some(l => l && l.eol)))) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
+    if (on && (anim || (!reduced && (routeSt || overlay.me >= 0 || overlay.kwh.length || ALERTS.size || lkFresh() || lkHeavy().length || focusChain() || (overlay.entrances.size || shownChains().some(c => c.exits.length || c.links.some(l => l && l.eol)))) && document.visibilityState === 'visible'))) raf = requestAnimationFrame(frame);
   }
   function setLS(c, v){ if ('letterSpacing' in c) c.letterSpacing = v; }
   function draw(now = performance.now()){
@@ -666,6 +666,8 @@
     }
     // 10a. kills en direct (zKillboard), sous les noms des joueurs
     drawKills(now, underPanel, rad);
+    // 10a ter. kills avec black ops ou capitaux : panneau danger qui pulse une heure
+    drawHeavy(now, underPanel, rad);
     // 10a bis. alarmes intel : gros halo rouge clignotant sur le système annoncé
     drawAlerts(now, underPanel, rad);
     if (!SHOWN.length) drawChainEntrances(now, underPanel, rad);
@@ -1881,11 +1883,11 @@
       draw(); tip.hidden = true; return;
     }
     // survol
-    const i = pick(e.offsetX, e.offsetY, 12);
+    let i = pick(e.offsetX, e.offsetY, 12); if (i < 0) i = hvHit(e.offsetX, e.offsetY);
     if (i !== hover){ hover = i; draw(); }
     if (i >= 0){
       const R = REGIONS[REG[i]];
-      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + killsHtml(i, 6);
+      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + heavyHtml(i) + killsHtml(i, 6);
       if(mode3d && sov?.visible()){
         const description=sov.describe(i);
         if(description){
@@ -2005,7 +2007,13 @@
   const lkCfg = Object.assign({ on:true, range:'5', chain:true, npc:false, win:10 }, store.get().lk || {});
   const lkWin = () => Math.max(1, Math.min(120, Math.round(Number(lkCfg.win) || 10))) * 60000;   // durée de prise en compte d'un kill (10 min par défaut)
   const lkSave = () => store.set({ lk:lkCfg });
-  let LK = [];                                   // { id, sys, i, t, ty, v, npc }
+  let LK = [];                                   // { id, sys, i, t, ty, v, npc, hv, cy }
+  /* Kills avec black ops ou capitaux (16/12/2026) : panneau danger qui pulse une heure sur le système, partout sur la carte ;
+     au survol, les pilotes des vaisseaux à cyno identifiables (force recon, frégate d'expédition) parmi les attaquants.
+     Classes des vaisseaux : /roamer/ship-classes.json (T titan, S super, C carrier, D dread, F FAX, B black ops, R force recon, E expédition). */
+  const SCLS = new Map(), HV_WIN = 3600000, HV_CLS = /[BCDFST]/, CY_CLS = /[RE]/;
+  const SC_READY = fetch('/roamer/ship-classes.json?v=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.c) for (const [c, ids] of Object.entries(j.c)) for (const id of ids) SCLS.set(id, c); }).catch(() => {});
+  let HV_HIT = [];
   const lkSeen = new Set(), typeName = {};
   let lkSeq = 0, lkT = 0, lkRun = false, lkErr = '', lkSteps = 0, tnBusy = false;
   const lkEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
@@ -2052,6 +2060,7 @@
         if (generation !== lkGeneration) return;
         if (r.ok){
           const kill = await r.json();
+          await SC_READY;
           if (generation !== lkGeneration) return;
           lkAdd(kill);
           lkSeq++;
@@ -2082,6 +2091,12 @@
     if (!(now - t < LK_KEEP)) return;               // kill ancien publié en retard : ignoré
     const i = byId.get(String(e.solar_system_id));
     const k = { id:j.killmail_id, sys:String(e.solar_system_id), i:i == null ? -1 : i, t, ty:e.victim ? e.victim.ship_type_id : 0, v:(j.zkb && j.zkb.totalValue) || 0, npc:!!(j.zkb && j.zkb.npc) };
+    // black ops / capitaux parmi les attaquants (types uniques) et pilotes des vaisseaux à cyno
+    const hv = new Set(), cy = [];
+    for (const a of e.attackers || []){ const c = SCLS.get(a.ship_type_id); if (!c) continue;
+      if (HV_CLS.test(c)) hv.add(a.ship_type_id);
+      else if (CY_CLS.test(c) && a.character_id && cy.length < 8) cy.push([a.character_id, a.ship_type_id]); }
+    if (hv.size && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; lkNames([k.ty, ...k.hv, ...cy.flat()]); }
     LK.push(k);
     if (LK.length > 8000 || lkSteps % 50 === 0) LK = LK.filter(x => now - x.t < LK_KEEP).slice(-8000);
     if (lkSeen.size > 20000) lkSeen.clear();
@@ -2158,6 +2173,42 @@
     }
     ctx.restore();
   }
+  /* kills avec black ops ou capitaux de moins d'une heure (sans tenir compte de la portée ni de la durée des kills) */
+  const lkHeavy = () => { if (!lkCfg.on) return []; const now = Date.now(); return LK.filter(k => k.hv && k.i >= 0 && now - k.t < HV_WIN); };
+  function drawHeavy(now, underPanel, rad){
+    HV_HIT = [];
+    const by = new Map(); for (const k of lkHeavy()){ const i = k.i; if (!VIS[i] || !SF[i] || underPanel(i)) continue; const o = by.get(i) || { n:0, t:0 }; o.n++; o.t = Math.max(o.t, k.t); by.set(i, o); }
+    if (!by.size) return;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const far = cam.k / kFit < 4;
+    for (const [i, o] of by){
+      const sx = SX[i], sy = SY[i], r = far ? 3 : rad(i), beat = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 220 + i);
+      const s = (far ? 9 : 12) * (1 + 0.14 * beat), cx = sx, cy = sy - r - s * 0.9 - 4;
+      dangerSign(cx, cy, s, beat, o.n);
+      HV_HIT.push({ x:cx, y:cy, r:s + 3, i });
+    }
+    ctx.restore();
+  }
+  /* panneau danger : triangle jaune bordé de rouge, « ! » noir, halo rouge qui pulse ; nombre de kills s'il y en a plusieurs */
+  function dangerSign(x, y, s, beat, n){
+    const h = s * 1.73;
+    ctx.beginPath(); ctx.arc(x, y + h * 0.12, s * (1.3 + 0.5 * beat), 0, 6.2832); ctx.fillStyle = `rgba(255,40,30,${0.18 + 0.22 * beat})`; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x, y - h * 0.55); ctx.lineTo(x + s, y + h * 0.45); ctx.lineTo(x - s, y + h * 0.45); ctx.closePath();
+    ctx.fillStyle = '#ffd21f'; ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.5, s * 0.2); ctx.strokeStyle = `rgba(255,${40 + 60 * (1 - beat)},30,1)`; ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.font = mono(Math.round(s * 1.05)); ctx.fillText('!', x, y + h * 0.12);
+    if (n > 1){ ctx.font = mono(10.5); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#ffd21f'; ctx.textAlign = 'left'; ctx.strokeText('×' + n, x + s + 3, y); ctx.fillText('×' + n, x + s + 3, y); ctx.textAlign = 'center'; }
+  }
+  const hvHit = (x, y) => { for (let k = HV_HIT.length - 1; k >= 0; k--){ const h = HV_HIT[k]; if (Math.hypot(x - h.x, y - h.y) <= h.r) return h.i; } return -1; };
+  /* survol : kills avec black ops ou capitaux du système, vaisseaux lourds, pilotes à cyno identifiables */
+  function heavyHtml(i){
+    const ks = lkHeavy().filter(k => k.i === i).sort((a, b) => b.t - a.t); if (!ks.length) return '';
+    const now = Date.now(), nm = id => lkEsc(typeName[id] || '…');
+    lkNames(ks.flatMap(k => [k.ty, ...k.hv, ...(k.cy || []).flat()]));
+    const kind = k => { const b = k.hv.some(t => SCLS.get(t) === 'B'), c = k.hv.some(t => SCLS.get(t) !== 'B'); return b && c ? 'Black ops + capitals' : b ? 'Black ops' : 'Capitals'; };
+    return `<div class="gx-hv"><em>⚠ ${kind(ks[0]) === 'Black ops' && ks.every(k => kind(k) === 'Black ops') ? 'Black ops' : 'Black ops / capitals'} on ${ks.length} kill${ks.length > 1 ? 's' : ''} (last hour)</em>` +
+      ks.slice(0, 4).map(k => `<div><b>${fmtAgo(now - k.t)}</b> · ${nm(k.ty)} · <i>${kind(k)}: ${k.hv.map(nm).join(', ')}</i></div>` +
+        ((k.cy || []).length ? `<div class="cy">Cyno: ${k.cy.map(([c, t]) => `<b>${nm(c)}</b> <i>(${nm(t)})</i>`).join(', ')}</div>` : '')).join('') + '</div>';
+  }
   /* Kills d'un système (survol et fiche) : vaisseau, valeur, ancienneté ; liens zKillboard dans la fiche */
   function killsHtml(i, max, links){
     if (!lkCfg.on) return '';
@@ -2173,12 +2224,14 @@
   hud.querySelector('#gxKRange').innerHTML = LK_RANGES.map(([v, l]) => `<button type="button" data-r="${v}" aria-pressed="false" title="${v === 'all' ? 'Every kill in New Eden' : v === 'reg' ? 'Kills in your region' : v === '0' ? 'Kills in your system only' : 'Kills up to ' + v + ' jumps from you'}">${l}</button>`).join('');
   const fmtIsk = v => v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + 'b' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e8 ? 0 : 1) + 'm' : Math.round(v / 1e3) + 'k';
   const fmtAgo = ms => { const m = Math.floor(ms / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h'; };
+  const tnWant = new Set();
   async function lkNames(ids){
-    const need = [...new Set(ids)].filter(t => t && !(t in typeName)).slice(0, 500);
-    if (!need.length || tnBusy) return; tnBusy = true; need.forEach(t => typeName[t] = '');
+    for (const t of ids) if (t && !(t in typeName)) tnWant.add(t);
+    if (!tnWant.size || tnBusy) return; tnBusy = true;
+    const need = [...tnWant].slice(0, 500); need.forEach(t => { tnWant.delete(t); typeName[t] = ''; });
     try{ const r = await fetch('https://esi.evetech.net/latest/universe/names/', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(need) });
       if (r.ok) for (const o of await r.json()) typeName[o.id] = o.name; }catch(e){}
-    tnBusy = false; renderLk();
+    tnBusy = false; renderLk(); if (tnWant.size) setTimeout(() => lkNames([]), 500);
   }
   function renderLk(){
     hud.querySelector('#gxKOn').checked = lkCfg.on;

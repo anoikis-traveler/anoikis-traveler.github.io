@@ -201,8 +201,14 @@ function lkAdd(j){
   // attaquants (pour les camps de gate et les droppers) : paires uniques [vaisseau, alliance ou corporation], 12 au plus
   const a = [], ak = new Set();
   for (const x of e.attackers || []){ if (!x.ship_type_id) continue; const g = x.alliance_id || x.corporation_id || 0, key = x.ship_type_id + ':' + g; if (!ak.has(key) && a.length < 12){ ak.add(key); a.push([x.ship_type_id, g]); } }
-  LK.push({ id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:z.totalValue || 0, npc:!!z.npc, loc:z.locationID || 0,
-    n:(e.attackers || []).length, a, pod:v.ship_type_id === 670 || v.ship_type_id === 33328, seen:performance.now() });
+  // black ops / capitaux parmi les attaquants (types uniques) et pilotes des vaisseaux à cyno identifiables (force recon, frégate d'expédition)
+  const hv = new Set(), cy = [];
+  for (const x of e.attackers || []){ const c = SC.get(x.ship_type_id); if (!c) continue;
+    if (HV_CLS.test(c)) hv.add(x.ship_type_id); else if (CY_CLS.test(c) && x.character_id && cy.length < 8) cy.push([x.character_id, x.ship_type_id]); }
+  const k = { id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:z.totalValue || 0, npc:!!z.npc, loc:z.locationID || 0,
+    n:(e.attackers || []).length, a, pod:v.ship_type_id === 670 || v.ship_type_id === 33328, seen:performance.now() };
+  if (hv.size && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; names([k.ty, ...k.hv, ...cy.flat()]).then(() => { needList = true; }); }
+  LK.push(k);
   if (LK.length > 6000) LK = LK.filter(k => Date.now() - k.t < LK_KEEP).slice(-6000);
   lkDirty = true; needList = true;
   clearTimeout(lkSaveT); lkSaveT = setTimeout(() => store.set('roam.kills', LK.filter(k => Date.now() - k.t < LK_KEEP).map(k => ({ ...k, seen:0 }))), 3000);
@@ -216,6 +222,7 @@ async function lkStep(){
   if (lkBusy) return; lkBusy = true;
   let wait = 30000;
   try{
+    await SC_READY;
     if (!lkSeq){ lkLatest = await lkSeqNow(); lkChecked = Date.now(); lkSeq = Math.max(1, lkLatest - 80); wait = 400; }
     else {
       let r, k = 0;
@@ -252,8 +259,37 @@ const iskTxt = v => v >= 1e9 ? (v / 1e9).toFixed(1) + ' B' : v >= 1e6 ? Math.rou
    si le kill est dans la zone affichée. Classes des vaisseaux : ship-classes.json (copié de appraisal/data/types.json). */
 const CAMP_WIN = 20 * 60e3, DROP_WIN = 60 * 60e3, DROP_ALERT = 30 * 60e3, THR_REALERT = 30 * 60e3;
 const SC = new Map();                                                     // id du vaisseau → classe (T titan, S super, C carrier, D dread, F FAX, B black ops, R force recon, E expédition, I interdictor, H HIC)
-fetch('ship-classes.json?v=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.c) for (const [c, ids] of Object.entries(j.c)) for (const id of ids) SC.set(id, c); needList = true; }).catch(() => {});
+const SC_READY = fetch('ship-classes.json?v=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.c) for (const [c, ids] of Object.entries(j.c)) for (const id of ids) SC.set(id, c); needList = true; }).catch(() => {});
 const DROP_RANGE = { B:8, C:7, D:7, F:7, S:6, T:6 };
+/* Kills avec black ops ou capitaux (16/12/2026) : panneau danger qui pulse une heure (HV_WIN) sur le système, dans la zone et sur le fond de New Eden ;
+   au survol, les pilotes des vaisseaux à cyno identifiables parmi les attaquants (k.cy). Kills relus du stockage sans k.hv : d'après k.a. */
+const HV_WIN = 3600e3, HV_CLS = /[BCDFST]/, CY_CLS = /[RE]/;
+let HV_HIT = [];
+const HV_ASK = new Set();   // noms déjà demandés
+const hvOf = k => k.hv || (k.a ? [...new Set(k.a.map(x => x[0]).filter(t => HV_CLS.test(SC.get(t) || '')))] : []);
+function heavyKills(){
+  const by = new Map(), now = Date.now();
+  for (const k of LK){ if (k.npc || now - k.t >= HV_WIN || !hvOf(k).length) continue; const i = IDX.get(k.sys); if (i == null) continue; (by.get(i) || by.set(i, []).get(i)).push(k); }
+  return by;
+}
+function heavyTip(i){
+  const ks = (heavyKills().get(i) || []).sort((a, b) => b.t - a.t); if (!ks.length) return '';
+  const need = ks.flatMap(k => [k.ty, ...hvOf(k), ...(k.cy || []).flat()]).filter(x => x && !NAMEC[x] && !HV_ASK.has(x)); need.forEach(x => HV_ASK.add(x)); if (need.length) names(need).then(() => { if (hover === i) tip(i, tipXY.x, tipXY.y); });
+  const kind = k => { const h = hvOf(k), b = h.some(t => SC.get(t) === 'B'), c = h.some(t => SC.get(t) !== 'B'); return b && c ? 'Black ops + capitals' : b ? 'Black ops' : 'Capitals'; };
+  return `<div class="hvt"><div class="hvh">⚠ <span>Black ops or capitals on a kill in the last hour</span> (${ks.length})</div>` +
+    ks.slice(0, 4).map(k => `<div><span class="kt">✖ ${ageTxt(killAge(k))}</span> <span data-noi18n>${esc(k.ty ? nm(k.ty) : '?')}</span> · <span class="dim"><span>${kind(k)}</span>: <span data-noi18n>${hvOf(k).map(t => esc(nm(t))).join(', ')}</span></span></div>` +
+      ((k.cy || []).length ? `<div class="cy"><span>Cyno:</span> <span data-noi18n>${k.cy.map(([c, t]) => `<b>${esc(nm(c))}</b> <i>(${esc(nm(t))})</i>`).join(', ')}</span></div>` : '')).join('') + '</div>';
+}
+/* panneau danger : triangle jaune bordé de rouge, « ! » noir, halo rouge qui pulse */
+function dangerSign(x, y, s, beat, n){
+  const h = s * 1.73;
+  ctx.beginPath(); ctx.arc(x, y + h * 0.12, s * (1.3 + 0.5 * beat), 0, 7); ctx.fillStyle = `rgba(255,40,30,${0.18 + 0.22 * beat})`; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x, y - h * 0.55); ctx.lineTo(x + s, y + h * 0.45); ctx.lineTo(x - s, y + h * 0.45); ctx.closePath();
+  ctx.fillStyle = '#ffd21f'; ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.5, s * 0.2); ctx.strokeStyle = `rgb(255,${Math.round(40 + 60 * (1 - beat))},30)`; ctx.stroke(); ctx.lineJoin = 'miter';
+  ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${Math.round(s * 1.1)}px "IBM Plex Mono",monospace`; ctx.fillText('!', x, y + h * 0.14);
+  if (n > 1){ ctx.font = '700 10px "IBM Plex Mono",monospace'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText('×' + n, x + s + 3, y); ctx.fillStyle = '#ffd21f'; ctx.fillText('×' + n, x + s + 3, y); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+}
 const SG = store.get('roam.sg', {});                                      // porte → système d'arrivée
 let sgAsk = new Set(), thrNames = new Set();
 const isGate = loc => loc >= 50000000 && loc < 60000000;
@@ -2406,6 +2442,13 @@ function frame(now){
       ctx.strokeStyle = '#3cdcc8'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#bff7ef'; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 5, by + 12);
       ctx.globalAlpha = 1; DS_HIT.push({ x:bx - 3, y:by - 3, w:w + 6, h:22, i });
     } }
+  // kills avec black ops ou capitaux (moins d'une heure) : panneau danger qui pulse au-dessus du système (au-dessus de l'ordre du FC s'il y en a un)
+  { HV_HIT = [];
+    for (const [i, ks] of heavyKills()){
+      let x, y, r, inZ = P.has(i); if (inZ){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
+      const beat = 0.5 + 0.5 * Math.sin(now / 220 + i), s = (inZ ? 10 : 7) * (1 + 0.14 * beat), cy = y - r - s * 0.9 - 4 - (inZ && markOf(i) ? 26 : 0);
+      dangerSign(x, cy, s, beat, ks.length); HV_HIT.push({ x, y:cy, r:s + 3, i });
+    } }
   // camps de gate : trait rouge épais sur la liaison vers le système d'arrivée de la porte, ⚠ qui pulse ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
   { const q = (now % 1600) / 1600;
     for (const c of CAMPS){
@@ -2492,6 +2535,7 @@ let GS = 0.01;   // échelle qui montre tout New Eden
 function galaxyScale(){ const save = { tcx:cam.tcx, tcy:cam.tcy, tcz:cam.tcz, ts:cam.ts }; fit(false, KFIT); GS = cam.ts; Object.assign(cam, save); }
 const clampZoom = z => Math.max(GS * 0.6 / Math.max(cam.s, 1e-6), Math.min(40, z));
 function pick(x, y){
+  for (let k = HV_HIT.length - 1; k >= 0; k--){ const h = HV_HIT[k]; if (Math.hypot(x - h.x, y - h.y) <= h.r) return h.i; }
   if (!is3d()) for (let j=effectBoxes.length-1;j>=0;j--){
     const b=effectBoxes[j];
     if (x>=b.left && x<=b.right && y>=b.top && y<=b.bottom) return b.i;
@@ -2509,8 +2553,9 @@ function hookTip(i){
   const hs = (hooksBy().get(i) || []).sort((a, b) => a.start - b.start), now = Date.now(); if (!hs.length) return '';
   return `<div class="hkt">${hs.map(h => { const k = hookKind(h); const L = hookLoot(h); return `<div><b style="color:${k[2]}">◆</b> <span data-noi18n>${esc(hookPlanet(h))}</span> · <span>${k[1]}</span> · ${hookWhen(h, now)}</div>` + (L ? `<div class="lt"><span data-noi18n>${hookEstText()[0]}</span> <span data-noi18n>${lootTxt(L)} · ${m3Txt(L.m3)} m³ · ${L.rate}/h</span></div>` : ''); }).join('')}${hookOwner(hs[0]) ? `<div class="dim" data-noi18n>${esc(hookOwner(hs[0]))}</div>` : ''}</div>`;
 }
+const tipXY = { x:0, y:0 };
 function tip(i, x, y){
-  const el = $('#tip'); if (i == null){ el.hidden = true; return; }
+  const el = $('#tip'); tipXY.x = x; tipXY.y = y; if (i == null){ el.hidden = true; return; }
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
     (!is3d() && isWh(i) ? whSummary(i) : '') +
@@ -2520,7 +2565,7 @@ function tip(i, x, y){
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
     (dsOf(i) ? `<div class="dst">📡 <span>D-scan:</span> ${dsShips(dsOf(i))} <span>ships</span> · <span data-noi18n>${esc(dsOf(i).by ? nm(dsOf(i).by) : '')} · ${ageTxt(Date.now() - dsOf(i).t)}</span></div>` : '') +
     [...(jbLinks.get(i)?.keys() || [])].map(j => `<div style="color:#42e5c4" data-noi18n>JB → ${esc(NAMES[j])}</div>`).join('') +
-    thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
+    heavyTip(i) + thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
