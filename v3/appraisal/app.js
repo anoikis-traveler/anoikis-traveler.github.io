@@ -1360,9 +1360,9 @@ function tabBuyRep(box){
             const used = batches * por, paid = cost * used / units;
             let mvol = 0; const outQ = MATS[id].map(([m, qn]) => { const q = batches * Math.floor(qn * y); mvol += q * volOf(m); return [m, q]; });
             const per = dests.map(d => { let gross = 0; for (const [m, q] of outQ) gross += sellAt(m, q, d.loc, d.sy);
-              const net = gross * (keepRate - BR.rtax / 100); return { net, gain:net - paid, profit:(net - paid) / paid * 100 }; });
+              const net = gross * (keepRate - BR.rtax / 100); return { gross, net, gain:net - paid, profit:(net - paid) / paid * 100 }; });
             const bestD = per.reduce((x, z) => z.gain > x.gain ? z : x);
-            if (bestD.profit >= BR.min && (!top || bestD.gain > top.gain)) top = { units:used, paid, gain:bestD.gain, profit:bestD.profit, per, mvol, ivol:used * volOf(id), loc, outQ };
+            if (bestD.profit >= BR.min && (!top || bestD.gain > top.gain)) top = { units:used, paid, gain:bestD.gain, profit:bestD.profit, per, mvol, ivol:used * volOf(id), loc, outQ, y, por };
             if (bestD.profit < BR.min && top) break;
           }
           if (top && (top.gain / top.units + top.paid / top.units - p) / p * 100 < BR.min) break;
@@ -1370,7 +1370,7 @@ function tabBuyRep(box){
         }
         if (top){ alts.push(top); if (!best || top.gain > best.gain) best = top; }
       }
-      if (best) found.push({ id, it, price:best.paid / best.units, profit:best.profit, units:best.units, gain:best.gain, per:best.per, mvol:best.mvol, ivol:best.ivol, loc:best.loc, outQ:best.outQ, paid:best.paid, alts });
+      if (best) found.push({ id, it, price:best.paid / best.units, profit:best.profit, units:best.units, gain:best.gain, per:best.per, mvol:best.mvol, ivol:best.ivol, loc:best.loc, outQ:best.outQ, paid:best.paid, y:best.y, por:best.por, alts });
     }, (d, n) => { if (run === brRun) $('#brSt').textContent = `${d} / ${n} checked · ${found.length} found`; });
     if (run !== brRun) return;
     found.sort((a, b) => b.gain - a.gain);
@@ -1454,7 +1454,20 @@ function tabBuyRep(box){
         <details style="margin-top:6px;font-size:12.5px"><summary class="dim" style="cursor:pointer">Minerals obtained</summary><p style="margin:4px 0 0;line-height:1.7">${mlist}</p></details></div>`;
       wireWp(box); };
     run.open = run.open || new Set();
-    const itemRow = (f, gi) => `<tr data-id="${f.id}"${gi != null ? ` class="brSub${f === GRP[gi].items[GRP[gi].items.length - 1] ? ' last' : ''}" data-grp="${gi}"${run.open.has(gi) ? '' : ' hidden'}` : ''} data-loc="${f.loc || ''}" data-sys="${locSys[f.loc] || ''}"><td style="padding-right:0"><input type="checkbox" data-pick="${f.id}" title="Count this line in Where to sell the minerals" aria-label="Count ${esc(f.it.name)} in Where to sell the minerals"></td><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}${gi == null && scopeOf(hub) !== 'station' && locName[f.loc] ? ` · buy in <b>${esc(locName[f.loc])}</b>` : ''}</small>${gi != null ? `<span class="brBuy">🛒 <span>Buy</span> <b class="num">${fmt(f.units)}</b> × <span class="num">${fmtU(f.price)}</span> ISK <span>at</span> <b>${esc(locName[f.loc] || 'station')}</b></span>` : ''}${(gi != null || scopeOf(hub) !== 'station') && f.loc ? `<span style="display:block;margin-top:3px">${wpBtns(f.loc, locName[f.loc] || 'station')}</span>` : ''}</span></div></td>
+    // détail du calcul d'un objet (16/12/2026) : achat → recyclage → vente du minerai → taxes → gain, au meilleur endroit
+    const calc = f => { if (!f.outQ) return '';
+      const w = f.bestAt && f.bestAt.gain > Math.max(...f.per.map(x => x.gain)) ? { nm:NM[f.bestAt.loc] || 'station ' + f.bestAt.loc, x:f.bestAt }
+        : (() => { const i = f.per.indexOf(f.per.reduce((a, z) => z.gain > a.gain ? z : a)); return { nm:i ? DEST[i].full || DEST[i].name : (locName[f.loc] || 'On site'), x:f.per[i] }; })();
+      const gross = w.x.gross, stax = gross * (BR.tax + (BR.sellTo === 'sell' ? BR.broker : 0)) / 100, rtax = gross * BR.rtax / 100;
+      const mats = f.outQ.filter(([, q]) => q).sort((a, b) => b[1] - a[1]).map(([m, q]) => `${fmt(q)} ${esc((T.byId.get(m) || {}).name || m)}`).join(', ');
+      const nb = Math.round(f.units / (f.por || 1));
+      return `<details class="brCalc"><summary>How this gain is found</summary><ol>
+        <li><b>Buy</b> ${fmt(f.units)} × ${fmtU(f.price)} ISK = <b>${fmt(f.paid)} ISK</b> <span class="dim">(cheapest sell orders first)</span></li>
+        <li><b>Reprocess</b> ${fmt(nb)} <span>${nb > 1 ? 'batches of' : 'batch of'}</span> ${fmt(f.por || 1)} <span>at</span> ${((f.y || 0) * 100).toFixed(1)} % <span>yield</span>: ${mats || '—'}</li>
+        <li><b>Sell the minerals</b> <span>${BR.sellTo === 'sell' ? 'with sell orders' : 'at once, to buy orders'}</span> <span>at</span> <b>${esc(w.nm)}</b>: <b>${fmt(gross)} ISK</b></li>
+        <li><b>Taxes</b> <span>sales</span> ${BR.tax} %${BR.sellTo === 'sell' ? ` + <span>broker</span> ${BR.broker} %` : ''}: −${fmt(stax)} · <span>reprocessing</span> ${BR.rtax} %: −${fmt(rtax)} ISK</li>
+        <li><b>Gain</b> ${fmt(gross)} − ${fmt(stax + rtax)} − ${fmt(f.paid)} = <b style="color:${w.x.gain >= 0 ? 'var(--ok)' : 'var(--bad)'}">${fmt(w.x.gain)} ISK</b> (${w.x.profit.toFixed(1)} %)</li></ol></details>`; };
+    const itemRow = (f, gi) => `<tr data-id="${f.id}"${gi != null ? ` class="brSub${f === GRP[gi].items[GRP[gi].items.length - 1] ? ' last' : ''}" data-grp="${gi}"${run.open.has(gi) ? '' : ' hidden'}` : ''} data-loc="${f.loc || ''}" data-sys="${locSys[f.loc] || ''}"><td style="padding-right:0"><input type="checkbox" data-pick="${f.id}" title="Count this line in Where to sell the minerals" aria-label="Count ${esc(f.it.name)} in Where to sell the minerals"></td><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}${gi == null && scopeOf(hub) !== 'station' && locName[f.loc] ? ` · buy in <b>${esc(locName[f.loc])}</b>` : ''}</small>${gi != null ? `<span class="brBuy">🛒 <span>Buy</span> <b class="num">${fmt(f.units)}</b> × <span class="num">${fmtU(f.price)}</span> ISK <span>at</span> <b>${esc(locName[f.loc] || 'station')}</b></span>` : ''}${(gi != null || scopeOf(hub) !== 'station') && f.loc ? `<span style="display:block;margin-top:3px">${wpBtns(f.loc, locName[f.loc] || 'station')}</span>` : ''}${calc(f)}</span></div></td>
         <td class="r num">${fmt(f.units)}</td><td class="r num">${fmtU(f.price)}</td>
         <td class="r num" title="Items: ${fmtM3(f.ivol)} m³ · minerals: ${fmtM3(f.mvol)} m³">${fmtM3(f.mvol)} m³<small style="display:block;color:var(--dim)">items ${fmtM3(f.ivol)} m³</small></td>
         ${DIRECT ? bestCell(f) : ''}${DEST.map((d, i) => cell(f, i)).join('')}</tr>`;
@@ -1469,7 +1482,7 @@ function tabBuyRep(box){
           <div class="brStSum"><span>${fs.length} item${fs.length > 1 ? 's' : ''} to buy</span> · <span>cost</span> <b class="num">${fmt(cost)} ISK</b> · <span>items</span> <b class="num">${fmtM3(iv)} m³</b> · <span>minerals</span> <b class="num">${fmtM3(mv)} m³</b> · <span>gain</span> ${gc(gn)}</div>
           <div class="brStBtns">${wpBtns(loc, nm)} <button type="button" class="small" data-mbtxt="${esc(fs.map(f => `${f.it.name} ${f.units}`).join('\n'))}" title="Item names and units, to paste in EVE's multibuy">Copy multibuy</button></div>
           <table class="brDetT"><thead><tr><th>Item to buy</th><th class="r">Units</th><th class="r">Average price</th><th class="r">Cost</th><th class="r">Minerals</th><th>Sell the minerals at</th><th class="r">Gain</th></tr></thead><tbody>
-          ${fs.map(f => { const w = whereOf(f); return `<tr><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}</small></span></div></td>
+          ${fs.map(f => { const w = whereOf(f); return `<tr><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}</small>${calc(f)}</span></div></td>
               <td class="r num"><b>${fmt(f.units)}</b></td><td class="r num">${fmtU(f.price)}</td><td class="r num">${fmt(f.paid)}</td><td class="r num">${fmtM3(f.mvol)} m³</td>
               <td title="${esc(w.full || '')}"><span>${esc(w.nm)}</span>${w.loc ? ` <button type="button" class="small" data-wpset="${w.loc}" data-wpl="${esc(w.full || w.nm)}" title="Set destination in EVE: ${esc(w.full || w.nm)}" style="padding:0 5px">⤳</button>` : ''}</td><td class="r">${gc(gainOf(f))}</td></tr>`; }).join('')}</tbody></table></div>`; }).join('');
       // the minerals of the whole system, sold together

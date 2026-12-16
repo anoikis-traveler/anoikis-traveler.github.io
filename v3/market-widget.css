@@ -100,3 +100,10 @@
 .mm-rk-l{color:var(--dim);border-color:var(--line-hi,#354251)}
 .mm-rk-m{color:#f2c14b;border-color:#f2c14b66;background:#f2c14b14}
 .mm-rk-h{color:#ef5a5a;border-color:#ef5a5a66;background:#ef5a5a14}
+/* détail du calcul d'une ligne (16/12/2026) */
+.mm-calc{margin:2px 0 2px 18px;padding:0;font-size:11px;line-height:1.55}
+.mm-calc li{margin:3px 0}
+.mm-ct{margin:2px 0 4px;border-collapse:collapse;font-size:10.5px}
+.mm-ct td{padding:0 8px 0 0;border:0;background:none!important}
+.mm-cd summary{cursor:pointer;font-size:10px;color:var(--dim)}
+.mm-cd[open] summary{color:var(--accent,#38c8ff)}
