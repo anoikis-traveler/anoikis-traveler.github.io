@@ -2012,79 +2012,19 @@
   /* Kills avec un vaisseau à cyno ET des black ops ou capitaux parmi les attaquants (16/12/2026) : panneau danger qui pulse une heure sur le système, partout sur la carte ;
      au survol, les pilotes des vaisseaux à cyno identifiables (force recon, frégate d'expédition) parmi les attaquants.
      Classes des vaisseaux : /roamer/ship-classes.json (T titan, S super, C carrier, D dread, F FAX, B black ops, R force recon, E expédition). */
-  const SCLS = new Map(), HV_WIN = 3600000, HV_CLS = /[BCDFST]/, CY_CLS = /[RE]/;
-  const SC_READY = fetch('/roamer/ship-classes.json?v=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.c) for (const [c, ids] of Object.entries(j.c)) for (const id of ids) SCLS.set(id, c); }).catch(() => {});
+  const HV_WIN = 3600000, ZK = window.AtZkill;   // flux et classes des vaisseaux : /zkill-feed.js (commun avec Anoikis Roamer)
   let HV_HIT = [];
   const lkSeen = new Set(), typeName = {};
-  let lkSeq = 0, lkT = 0, lkRun = false, lkErr = '', lkSteps = 0, tnBusy = false;
+  let lkRun = false, lkErr = '', lkSteps = 0, tnBusy = false, lkUnsub = null, lkUnstat = null;
   const lkEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-  const LK_IDLE = 30000, LK_CATCHUP = 1000, LK_SEQUENCE_CHECK = 120000;
-  let lkGeneration = 0, lkLatest = 0, lkSequenceChecked = 0, lkRetryAt = 0;
-  async function seqNow(){
-    const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' });
-    if (!r.ok) throw r;
-    return (await r.json()).sequence | 0;
-  }
-  function lkBackoff(error){
-    const header = error?.headers?.get('Retry-After');
-    const retry = !header ? 0 : /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
-    const limited = error?.status === 429 || error?.status === 403;
-    const wait = Math.max(limited ? 120000 : LK_IDLE, retry || 0);
-    lkRetryAt = Date.now() + wait;
-    lkErr = limited ? 'zKillboard is limiting requests, retrying later…' : 'zKillboard unreachable, retrying…';
-    renderLk();
-    return wait;
-  }
+  /* lecture : /zkill-feed.js (un seul onglet du site lit le flux et le partage aux autres) */
   function lkStart(){
-    if (lkRun) return;
+    if (lkRun || !ZK) return;
     lkRun = true;
-    const generation = ++lkGeneration;
-    lkSeq = 0;
-    lkSequenceChecked = 0;
-    if (lkRetryAt > Date.now()) lkT = setTimeout(() => lkStep(generation), lkRetryAt - Date.now());
-    else lkStep(generation);
+    lkUnsub = ZK.subscribe(lkAdd);
+    lkUnstat = ZK.onStatus(e => { if (e !== lkErr){ lkErr = e; renderLk(); } });
   }
-  function lkStop(){ lkRun = false; lkGeneration++; clearTimeout(lkT); }
-  async function lkStep(generation){
-    if (generation !== lkGeneration) return;
-    let wait = LK_IDLE;
-    try{
-      if (!lkSeq){
-        const latest = await seqNow();
-        if (generation !== lkGeneration) return;
-        lkLatest = latest;
-        lkSequenceChecked = Date.now();
-        lkSeq = Math.max(1, latest - 60);
-        wait = LK_CATCHUP;
-      } else {
-        const r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' });
-        if (generation !== lkGeneration) return;
-        if (r.ok){
-          const kill = await r.json();
-          await SC_READY;
-          if (generation !== lkGeneration) return;
-          lkAdd(kill);
-          lkSeq++;
-          lkSteps++;
-          wait = LK_CATCHUP;
-        } else if (r.status === 404){
-          if (Date.now() - lkSequenceChecked >= LK_SEQUENCE_CHECK){
-            const latest = await seqNow();
-            if (generation !== lkGeneration) return;
-            lkLatest = latest;
-            lkSequenceChecked = Date.now();
-          }
-          if (lkLatest - lkSeq > 1500) lkSeq = lkLatest - 60;
-          else if (lkLatest > lkSeq) lkSeq++;
-        } else throw r;
-      }
-      if (lkErr){ lkErr = ''; renderLk(); }
-    } catch (error){
-      if (generation !== lkGeneration) return;
-      wait = lkBackoff(error);
-    }
-    lkT = setTimeout(() => lkStep(generation), wait);
-  }
+  function lkStop(){ lkRun = false; if (lkUnsub) lkUnsub(); if (lkUnstat) lkUnstat(); lkUnsub = lkUnstat = null; }
   function lkAdd(j){
     const e = j && j.esi; if (!e || !j.killmail_id || lkSeen.has(j.killmail_id)) return;
     lkSeen.add(j.killmail_id);
@@ -2093,12 +2033,9 @@
     const i = byId.get(String(e.solar_system_id));
     const k = { id:j.killmail_id, sys:String(e.solar_system_id), i:i == null ? -1 : i, t, ty:e.victim ? e.victim.ship_type_id : 0, v:(j.zkb && j.zkb.totalValue) || 0, npc:!!(j.zkb && j.zkb.npc) };
     // black ops / capitaux parmi les attaquants (types uniques) et pilotes des vaisseaux à cyno
-    const hv = new Set(), cy = [];
-    for (const a of e.attackers || []){ const c = SCLS.get(a.ship_type_id); if (!c) continue;
-      if (HV_CLS.test(c)) hv.add(a.ship_type_id);
-      else if (CY_CLS.test(c) && a.character_id && cy.length < 8) cy.push([a.character_id, a.ship_type_id]); }
-    if (hv.size && cy.length && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; lkNames([k.ty, ...k.hv, ...cy.flat()]); }
-    LK.push(k);
+    // vaisseau à cyno ET black ops / capitaux parmi les attaquants (classement de /zkill-feed.js)
+    const h = !k.npc && ZK.heavy(e); if (h){ k.hv = h.hv; k.cy = h.cy; lkNames([k.ty, ...k.hv, ...k.cy.flat()]); }
+    LK.push(k); lkSteps++;
     if (LK.length > 8000 || lkSteps % 50 === 0) LK = LK.filter(x => now - x.t < LK_KEEP).slice(-8000);
     if (lkSeen.size > 20000) lkSeen.clear();
     // kill dans un système de la carte de chaîne : la carte de chaîne l'affiche aussi (lueur, alarme)
@@ -2205,7 +2142,7 @@
     const ks = lkHeavy().filter(k => k.i === i).sort((a, b) => b.t - a.t); if (!ks.length) return '';
     const now = Date.now(), nm = id => lkEsc(typeName[id] || '…');
     lkNames(ks.flatMap(k => [k.ty, ...k.hv, ...(k.cy || []).flat()]));
-    const kind = k => { const b = k.hv.some(t => SCLS.get(t) === 'B'), c = k.hv.some(t => SCLS.get(t) !== 'B'); return b && c ? 'Black ops + capitals' : b ? 'Black ops' : 'Capitals'; };
+    const kind = k => { const b = k.hv.some(t => ZK.cls(t) === 'B'), c = k.hv.some(t => ZK.cls(t) !== 'B'); return b && c ? 'Black ops + capitals' : b ? 'Black ops' : 'Capitals'; };
     return `<div class="gx-hv"><em>⚠ Cyno ship with ${ks.every(k => kind(k) === 'Black ops') ? 'black ops' : 'black ops / capitals'} on ${ks.length} kill${ks.length > 1 ? 's' : ''} (last hour)</em>` +
       ks.slice(0, 4).map(k => `<div><b>${fmtAgo(now - k.t)}</b> · ${nm(k.ty)} · <i>${kind(k)}: ${k.hv.map(nm).join(', ')}</i></div>` +
         ((k.cy || []).length ? `<div class="cy">Cyno: ${k.cy.map(([c, t]) => `<b>${nm(c)}</b> <i>(${nm(t)})</i>`).join(', ')}</div>` : '')).join('') + '</div>';

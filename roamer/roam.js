@@ -186,10 +186,10 @@ const GMAX = {};   // maximum de chaque statistique dans tout New Eden (fond de 
 /* ---------- Kills en direct : flux temps réel de zKillboard (R2Z2), comme la galaxie de la v3 ----------
    Chaque kill publié est lu une fois (fichiers numérotés) ; gardés 2 h dans ce navigateur (roam.kills) ;
    la carte montre ceux de moins de cfg.liveMin minutes dans les systèmes affichés. */
-const LK_URL = 'https://r2z2.zkillboard.com/ephemeral/', LK_KEEP = 2 * 3600e3;
+const LK_KEEP = 2 * 3600e3;
 let LK = (store.get('roam.kills', []) || []).filter(k => Date.now() - k.t < LK_KEEP);
 const lkSeen = new Set(LK.map(k => k.id));
-let lkSeq = 0, lkLatest = 0, lkChecked = 0, lkErr = '', lkSaveT = 0, lkDirty = false;
+let lkErr = '', lkSaveT = 0, lkSaveAt = 0, lkDirty = false;
 const liveMs = () => Math.max(1, Math.min(120, Math.round(Number(cfg.liveMin) || 15))) * 60000;
 const killAge = k => Math.max(0, Date.now() - k.t);
 const ageTxt = ms => { const m = Math.floor(ms / 60000); return m < 1 ? '<1 min' : m + ' min'; };
@@ -202,43 +202,23 @@ function lkAdd(j){
   const a = [], ak = new Set();
   for (const x of e.attackers || []){ if (!x.ship_type_id) continue; const g = x.alliance_id || x.corporation_id || 0, key = x.ship_type_id + ':' + g; if (!ak.has(key) && a.length < 12){ ak.add(key); a.push([x.ship_type_id, g]); } }
   // black ops / capitaux parmi les attaquants (types uniques) et pilotes des vaisseaux à cyno identifiables (force recon, frégate d'expédition)
-  const hv = new Set(), cy = [];
-  for (const x of e.attackers || []){ const c = SC.get(x.ship_type_id); if (!c) continue;
-    if (HV_CLS.test(c)) hv.add(x.ship_type_id); else if (CY_CLS.test(c) && x.character_id && cy.length < 8) cy.push([x.character_id, x.ship_type_id]); }
   const k = { id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:z.totalValue || 0, npc:!!z.npc, loc:z.locationID || 0,
     n:(e.attackers || []).length, a, pod:v.ship_type_id === 670 || v.ship_type_id === 33328, seen:performance.now() };
-  if (hv.size && cy.length && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; names([k.ty, ...k.hv, ...cy.flat()]).then(() => { needList = true; }); }
+  const h = !k.npc && ZK && ZK.heavy(e);   // vaisseau à cyno ET black ops / capitaux parmi les attaquants (classement de /zkill-feed.js)
+  if (h){ k.hv = h.hv; k.cy = h.cy; names([k.ty, ...k.hv, ...k.cy.flat()]).then(() => { needList = true; }); }
   LK.push(k);
   if (LK.length > 6000) LK = LK.filter(k => Date.now() - k.t < LK_KEEP).slice(-6000);
   lkDirty = true; needList = true;
-  clearTimeout(lkSaveT); lkSaveT = setTimeout(() => store.set('roam.kills', LK.filter(k => Date.now() - k.t < LK_KEEP).map(k => ({ ...k, seen:0 }))), 3000);
+  clearTimeout(lkSaveT); if (!lkSaveAt) lkSaveAt = Date.now();
+  lkSaveT = setTimeout(lkSave, Date.now() - lkSaveAt > 30000 ? 0 : 3000);   // pendant la relecture du flux (un kill toutes les 0,4 s), la sauvegarde part quand même toutes les 30 s
 }
-async function lkSeqNow(){ const r = await fetch(LK_URL + 'sequence.json', { cache:'no-store' }); if (!r.ok) throw r; return (await r.json()).sequence | 0; }
-/* page cachée (le joueur est dans EVE) : le navigateur ralentit les minuteurs ; l'horloge du Worker (startTicker) relance alors la lecture,
-   plusieurs kills à la fois, pour que les alertes (camps, droppers) restent à jour */
-let lkBusy = false, lkNext = 0;
-function lkPump(){ if (!lkBusy && Date.now() >= lkNext) lkStep(); }
-async function lkStep(){
-  if (lkBusy) return; lkBusy = true;
-  let wait = 30000;
-  try{
-    await SC_READY;
-    if (!lkSeq){ lkLatest = await lkSeqNow(); lkChecked = Date.now(); lkSeq = Math.max(1, lkLatest - 80); wait = 400; }
-    else {
-      let r, k = 0;
-      do { r = await fetch(LK_URL + lkSeq + '.json', { cache:'no-store' }); if (r.ok){ lkAdd(await r.json()); lkSeq++; } } while (r.ok && document.hidden && ++k < 10);
-      if (r.ok) wait = 400;
-      else if (r.status === 404){
-        if (Date.now() - lkChecked > 120000){ lkLatest = await lkSeqNow(); lkChecked = Date.now(); }
-        if (lkLatest - lkSeq > 1500) lkSeq = lkLatest - 80; else if (lkLatest > lkSeq) lkSeq++;
-        wait = 3000;
-      } else throw r;
-    }
-    lkErr = '';
-  }catch(err){ const lim = err && (err.status === 429 || err.status === 403); wait = lim ? 120000 : 30000; lkErr = lim ? 'zKillboard is limiting requests, retrying later…' : 'zKillboard unreachable, retrying…'; }
-  lkBusy = false; lkNext = Date.now() + wait;
-  setTimeout(lkPump, wait);
-}
+/* lecture : /zkill-feed.js, commun avec la galaxie de la v3 (un seul onglet du site lit le flux et le partage aux autres) ;
+   page cachée : l'horloge du Worker (startTicker) appelle lkPump() pour que les alertes (camps, droppers) restent à jour */
+const ZK = window.AtZkill;
+function lkPump(){ if (ZK) ZK.pump(); }
+function lkStep(){ if (!ZK) return; ZK.subscribe(lkAdd); ZK.onStatus(e => { lkErr = e; needList = true; }); }
+function lkSave(){ clearTimeout(lkSaveT); lkSaveAt = 0; store.set('roam.kills', LK.filter(k => Date.now() - k.t < LK_KEEP).map(k => ({ ...k, seen:0 }))); }
+addEventListener('pagehide', () => { if (lkSaveAt) lkSave(); });
 /* kills récents (moins de cfg.liveMin minutes) dans les systèmes affichés, par système */
 function liveKills(){
   const by = new Map(); if (!cfg.live) return by;
