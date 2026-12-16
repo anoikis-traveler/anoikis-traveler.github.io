@@ -90,6 +90,10 @@ async function fbReq(method, path, body){
 }
 /* ---------- Live server (Cloudflare Durable Object): one WebSocket per tab, replaces Firebase ---------- */
 const live = { ws:null, ready:null, uid:'', name:'', seq:0, wait:new Map(), sub:null, onEv:null, backoff:1000, byUs:false, pingT:null };
+window.addEventListener('at-entry', () => {
+  const ws = live.ws, visit = window.atVisit?.();
+  if (visit && ws?.readyState === 1) liveSend({ op:'visit', from:'traveler', visit }, ws).catch(() => {});
+});
 function liveOpen(){
   if (live.ready) return live.ready;
   live.ready = new Promise(async (res, rej) => {
@@ -100,7 +104,7 @@ function liveOpen(){
     ws.onopen = async () => {
       opened = true;
       try{
-        const a = await liveSend({ op:'auth', token:tok.access_token }, ws);
+        const a = await liveSend({ op:'auth', visit:window.atVisit?.(), token:tok.access_token }, ws);
         live.uid = a.uid; live.name = a.name; live.backoff = 1000;
         clearInterval(live.pingT);
         let lastAffiliation = Date.now();

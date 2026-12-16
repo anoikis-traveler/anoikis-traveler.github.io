@@ -259,7 +259,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Ancrage à gauche (`DOCKABLE`, ordre dans `roam.dock`, `layoutDock()`) : une fenêtre lâchée à moins de `DOCK_SNAP` (30 px) du bord gauche (bande `#dockZone` allumée pendant le déplacement)
   s'empile en colonne de haut en bas, au-dessus de la publicité et de la légende (colonne suivante si plus de place ; repliées, même largeur 210 px), la tirer vers la droite la décroche ;
   bouton « ⊣ Dock » `#bDock` = tout ancrer / tout libérer ; les fenêtres non ancrées de gauche s'empilent à droite de la colonne (`dockRight`).
-  Sur `test`, chaque fenêtre ancrée peut être escamotée (◂) et rouverte depuis le bord gauche (▸). L’ancrage, l’ordre et l’état escamoté (`roam.dockStowed`) sont conservés.
+  Chaque fenêtre ancrée peut être escamotée (◂) et rouverte depuis le bord gauche (▸). L’ancrage, l’ordre et l’état escamoté (`roam.dockStowed`) sont conservés.
   Le bandeau autonome se masque avec ▴ et revient avec ▾ en haut à droite (`roam.topStowed`). Ces commandes sont masquées dans le cadre de la v3.
   Les commandes et indications d’estimation de Roamer suivent la langue choisie par `window.I18N.lang`.
   Titres courts : Pilot, View, Colours, Kills, Destination, Fleet, Legend.
@@ -520,12 +520,12 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 13/12/2026 : Roamer : arcs et entrées Thera en bleu / Turnur en vert, bouton 👁 par hub, bouton « Dissoudre la fleet » du FC (3.0.64) sur `test` et `main` ; serveur `anoikis-live` 33d5300 (`roamDissolve`) poussé sur `main` avec l'accord du propriétaire, déploiement non vérifié.
 - 13/12/2026 : zoom à la molette (et au pincement) vers le pointeur : Roamer (`zoomAt()`, décalage `cam.px/py`), galaxie 3D de la v3 (`zoomAround()` fait glisser le pivot dans le plan face à la caméra), carte de chaîne 3D (`vcam.px/py`) ; la 2D le faisait déjà (3.0.65).
 
-- 13/12/2026 : sur `test`, le butin Skyhook utilise le dernier pillage détecté ou 72 h de production et le carnet d’achat ESI de Jita.
+- 13/12/2026 : sur `test` et `main`, le butin Skyhook utilise le dernier pillage détecté ou 72 h de production et le carnet d’achat ESI de Jita.
 
 ## Reprise du développement (13/12/2026)
 
 - Site statique en HTML et JavaScript sans build. Développer sur `test`, vérifier sur `test.anoikistraveler.com`, et garder Corp Finder sur cette branche. Le site officiel est publié par `main`.
 - Worker privé partagé `anoikis-live` : le Raid log Skyhooks est en ligne. Le relevé du 13/12 à 20 h (Paris) a lu 218 fenêtres et le journal a affiché le pillage détecté à U-W436 IV. Tout nouveau push sur le `main` du Worker exige l’accord explicite du propriétaire.
-- Côté Roamer, `test` contient l’estimation du butin depuis le dernier pillage détecté, le repli à 72 h, la vente estimée via le carnet d’achat de Jita et les commandes de repli des fenêtres ancrées et du bandeau. Pour les vérifications, ouvrir `/roamer/?sample` puis Skyhooks → Suivi, et tester les flèches d’ancrage et du bandeau.
+- Côté Roamer, `test` et `main` contiennent l’estimation du butin depuis le dernier pillage détecté, le repli à 72 h, la vente estimée via le carnet d’achat de Jita et les commandes de repli des fenêtres ancrées et du bandeau. Pour les vérifications, ouvrir `/roamer/?sample` puis Skyhooks → Suivi, et tester les flèches d’ancrage et du bandeau.
 
 _Tenir ce fichier à jour à chaque changement de règle, de commande ou de structure._

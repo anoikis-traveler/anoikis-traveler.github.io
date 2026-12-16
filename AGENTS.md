@@ -131,8 +131,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Worker `petit-poucet-dons` (`config.json`) : endpoints `/stats`, `/subs`, `/donations`, `/check`, `/test`, `/register`, `/subscribe`, `/vapid`, `/decide`.
   Clé du téléphone : `localStorage` `dons.dev` (ne pas renommer). Onglets Aperçu · Dons · Cartes · Demandes · Visites.
 - Onglet « Demandes » : les demandes de carte envoyées depuis la v3 (« Request a map »), à accepter ou refuser ; notifications via `dons/map-request-push.js`.
-- Visites : beacon `/hit` (`{lang, isNew}`, une fois par navigateur et par jour, clé `at.counted` ; `at.nocount` exclut le téléphone du propriétaire),
-  envoyé par `/visit.js` (accueil, guide, v3, PI planner).
+- Visites : /visit.js envoie /visit à anoikis-live pour chaque nouvelle entrée dans Traveler ou Roamer. at.counted indique seulement si le navigateur est déjà venu. at.nocount exclut le téléphone du propriétaire.
+  Une entrée conserve son identifiant au rechargement et lors de la navigation interne. Le serveur rattache chaque entrée au premier personnage authentifié, sans doubler les connexions uniques par jour.
 - Appli Android (TWA, projet `Desktop\Android studio\DonsISK` sur le PC du propriétaire) : `/.well-known/assetlinks.json` déclare la clé de signature ;
   `_config.yml` (`include: [".well-known"]`) fait publier ce dossier.
 

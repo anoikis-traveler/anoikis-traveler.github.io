@@ -132,6 +132,13 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 .stack div i{display:block;width:100%}
 .ring{display:flex;align-items:center;gap:10px}
 .ring svg{width:54px;height:54px;flex:none}
+#pilotVisits{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+#pilotVisits table{width:100%;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+#pilotVisits th,#pilotVisits td{text-align:right;padding:8px 6px}
+#pilotVisits th:first-child{text-align:left}
+#pilotVisits thead th{position:sticky;top:0;background:#101626;font-size:12px}
+#pilotVisits tbody th{font-weight:500;max-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+#pilotVisits tbody tr+tr>*{border-top:1px solid var(--line)}
 .who{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.who:first-child{border-top:0}
 .who small{color:var(--dim)}
 .tag2{display:inline-block;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;margin:2px 4px 0 0}
@@ -142,6 +149,12 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 :root{--tc:#f2a74b;--rc:#6ec8ff}
 [hidden]{display:none!important}
 @media (max-width:380px){.kpis.k4{grid-template-columns:repeat(2,1fr)}.tabs button{font-size:12px}}
+.ytCard a{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;margin-bottom:10px}
+.ytCard img{width:30%;max-width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:7px}
+.ytCard small{display:block;color:#ff9090;font-size:12px;margin-bottom:4px}
+.ytStatus{font-size:11px;color:var(--dim);margin:8px 0 0}
+.ytStats .kpi{padding:9px 2px}
+.ytStats .kpi span{font-size:clamp(9px,2.7vw,12px)}
 </style>
 </head>
 <body>
@@ -187,7 +200,24 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <button role="tab" data-tab="dash" aria-selected="true">Tableau de bord</button>
       <button role="tab" data-tab="maps" aria-selected="false">Cartes</button>
     </nav>
-    <section data-panel="dash"><div id="dash"><p class="note">Chargement…</p></div></section>
+    <section data-panel="dash">
+    <div class="card ytCard" data-video="t1exODORdMc">
+      <a href="https://youtu.be/t1exODORdMc" target="_blank" rel="noopener noreferrer">
+        <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/t1exODORdMc/hqdefault.jpg" alt="">
+        <span><small>YouTube · Cloporte</small><b>Anoikis Traveler ↗</b></span>
+      </a>
+      <div class="kpis k3 ytStats"></div>
+      <p class="ytStatus" role="status"></p>
+    </div>
+    <div class="card ytCard" data-video="Z6Bq7AOrJK8">
+      <a href="https://youtu.be/Z6Bq7AOrJK8" target="_blank" rel="noopener noreferrer">
+        <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/Z6Bq7AOrJK8/hqdefault.jpg" alt="">
+        <span><small>YouTube · Cloporte</small><b>Roamer SOV Alliances ↗</b></span>
+      </a>
+      <div class="kpis k3 ytStats"></div>
+      <p class="ytStatus" role="status"></p>
+    </div>
+    <div id="dash"><p class="note">Chargement…</p></div></section>
     <section data-panel="maps" hidden><div id="maps"><p class="note">Chargement…</p></div></section>
   </div>
   <p class="note bad" id="err"></p>
@@ -347,6 +377,50 @@ async function resolveNames(){
   }
   if (ids.length){ store.set('dons.names', NAMES); render(); }
 }
+function videoCounter(card){
+  const ytId = card.dataset.video, ytKey = 'dons.youtube.' + ytId;
+  const ytInterval = 15 * 60000;
+  let ytHistory = store.get(ytKey, []);
+  if (!Array.isArray(ytHistory)) ytHistory = [];
+  const validCount = n => Number.isSafeInteger(n) && n >= 0;
+  ytHistory = ytHistory.filter(x => x && validCount(x.views) && validCount(x.at) && x.at <= Date.now());
+  let ytBusy = false, ytFailed = false, ytAttempt = 0;
+  function renderVideo(){
+    if (!dev) return;
+    const last = ytHistory[ytHistory.length-1], dash = card.querySelector('.ytStats');
+    const shown = n => validCount(n) ? num(n) : '—';
+    const base = last && ytHistory.slice().reverse().find(x => x.at <= last.at - DAY);
+    const delta = base && last.at - base.at <= DAY + ytInterval ? last.views - base.views : null;
+    const variation = delta == null ? '' : '<i>' + (delta > 0 ? '+' : '') + num(delta) + ' en 24 h</i>';
+    dash.innerHTML = kpi(shown(last?.views),last?.views === 1 ? 'vue' : 'vues',variation)
+      + kpi(shown(last?.likes),'J’aime') + kpi(shown(last?.comments),'Commentaires');
+    const date = last ? new Date(last.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    card.querySelector('.ytStatus').textContent = ytFailed ? (last ? 'Dernier relevé le ' + date + ' · hors ligne ou service indisponible' : 'Compteur temporairement indisponible')
+      : last ? 'Relevé le ' + date + ' · SocialCounts' : 'Chargement du compteur…';
+  }
+  async function refreshVideo(force=false){
+    if (!dev || document.hidden || ytBusy) return;
+    const now = Date.now(), last = ytHistory[ytHistory.length-1];
+    if (now - ytAttempt < 30000 || (!force && (now - ytAttempt < (ytFailed ? 300000 : ytInterval) || (last && now-last.at < ytInterval)))) return;
+    ytBusy = true; ytAttempt = now;
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(),10000);
+    try{
+      const r = await fetch('https://api.socialcounts.org/youtube-video-live-view-count/' + ytId,
+        {signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+      if (!r.ok) throw Error();
+      const counts = (await r.json())?.counters?.api;
+      if (!validCount(counts?.viewCount)) throw Error();
+      const at = Date.now();
+      ytHistory = ytHistory.filter(x => at-x.at <= DAY + ytInterval);
+      ytHistory.push({at,views:counts.viewCount,likes:counts.likeCount,comments:counts.commentCount});
+      store.set(ytKey,ytHistory); ytFailed = false;
+    }catch{ ytFailed = true; }
+    finally{ clearTimeout(timer); ytBusy = false; renderVideo(); }
+  }
+  return { renderVideo, refreshVideo };
+}
+const videoCounters = Array.from(document.querySelectorAll('.ytCard'), videoCounter);
+
 async function refreshDash(force){
   if (!dev || (!force && Date.now() - dashAt < 30000)) return;
   dashAt = Date.now();
@@ -399,8 +473,30 @@ function render(){
   if (n != null) $('#heroSum').innerHTML = `<b>${num(n)} cartes</b>${num(D.maps.filter(m => m.created > Date.now() - 7 * DAY).length)} cette semaine`;
   const ago = D ? Math.round((Date.now() - (D.now || 0)) / 60000) : null;
   $('#status').innerHTML = `${ago == null ? 'Chargement…' : ago < 1 ? 'À jour' : `Mis à jour il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`} · <span class="pill${Notification.permission === 'granted' ? '' : ' off'}">${Notification.permission === 'granted' ? 'notifications actives' : 'notifications coupées'}</span>${dashErr ? `<br><span class="bad">${esc(dashErr)}</span>` : ''}${data && data.lastError ? `<br><span class="bad">${esc(data.lastError)}</span>` : ''}`;
+  for (const video of videoCounters){ video.renderVideo(); video.refreshVideo(); }
   renderDash(); renderMaps();
   showTab(TAB);
+}
+let pilotSearch = '';
+function renderPersonal(){
+  const list = $('#pilotVisits');
+  if (!list) return;
+  const query = pilotSearch.trim().toLowerCase();
+  const grouped = new Map();
+  for (const p of D.personal){
+    const id = idOf(p.uid);
+    if (!grouped.has(id)) grouped.set(id, { uid:p.uid, name:p.name, apps:{} });
+    const pilot = grouped.get(id);
+    if (isId(pilot.name) && !isId(p.name)) pilot.name = p.name;
+    pilot.apps[p.app] = p;
+  }
+  const rows = Array.from(grouped.values()).map(p => {
+    const name = nameOf(p.name,p.uid);
+    const active = Object.keys(p.apps).map(a => APPS[a].n).join(' ');
+    if (!(name+' '+active).toLowerCase().includes(query)) return '';
+    return `<tr><th scope="row" title="${esc(name)}">${esc(name)}</th><td>${num(p.apps.roamer?.n || 0)}</td><td>${num(p.apps.traveler?.n || 0)}</td></tr>`;
+  }).join('');
+  list.innerHTML = rows ? `<table><thead><tr><th scope="col">Personnage</th><th scope="col" style="color:var(--rc)">Roamer</th><th scope="col" style="color:var(--tc)">Traveler</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">Aucun personnage trouvé.</p>';
 }
 function renderDash(){
   const box = $('#dash');
@@ -426,17 +522,31 @@ function renderDash(){
     <div class="two" style="margin-top:10px">${appCard('traveler')}${appCard('roamer')}</div>
     <div class="card"><h3>📊 Visites par jour <span class="r">30 jours</span></h3>${stackHtml(days, vg)}
       <div class="legend" style="margin-top:6px"><span style="--c:var(--tc)">Traveler</span><span style="--c:var(--rc)">Roamer</span></div></div>
+    ${Array.isArray(D.personal) ? `<div class="card"><h3>Visites par personnage <span class="r">Cumul</span></h3>
+      <input id="pilotSearch" type="search" aria-label="Chercher un personnage ou une appli" placeholder="Personnage, Traveler ou Roamer…">
+      <div id="pilotVisits"></div>
+      <p class="note">Une visite est attribuée au premier personnage connecté dans l’appli. Historique inclus à raison d’une visite par jour de présence enregistré avant le suivi individuel.</p></div>` : ''}
     <div class="card"><h3>🆕 Nouveaux connectés par jour <span class="r">30 jours</span></h3>${stackHtml(days, (k, a) => cg(k, a, 'nw'))}
       ${D.newest && D.newest.length ? `<h3 style="margin-top:12px">Derniers nouveaux <span class="r">7 jours</span></h3>` + D.newest.slice(0, 12).map(x => `<div class="who"><span>${esc(nameOf(x.name, x.uid))} <span class="tag2 ${APPS[x.app].k}">${APPS[x.app].n}</span></span><small>${lab(x.day)}</small></div>`).join('') : ''}</div>
+    <div class="card"><h3>✦ Traveler en direct <span class="r">${D.travelerLive ? when(D.now) : ''}</span></h3>
+      ${D.travelerLive ? `<div class="kpis k3">${kpi(num(D.travelerLive.open), 'pages ouvertes')}${kpi(num(D.travelerLive.maps), 'cartes actives')}${kpi(num(D.travelerLive.pilots), 'pilotes distincts')}</div>` : '<p class="note">En attente du prochain relevé…</p>'}
+    </div>
     <div class="card"><h3>✦ Roamer en direct</h3><div class="kpis k3">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres')}</div></div>
     <div class="card"><h3>💰 Dons <span class="r">30 jours</span></h3><div style="font:700 22px var(--mono);color:var(--gold)">${isk(s30)} ISK</div>
       ${lastDon ? `<p class="note" style="margin:4px 0 0">Dernier : <b>${esc(lastDon.from || 'Pilote')}</b> +${isk(Number(lastDon.amount) || 0)} ISK · ${when(lastDon.date)}</p>` : '<p class="note" style="margin:4px 0 0">Aucun don pour l\'instant.</p>'}</div>
-    <p class="note">Chaque nouvelle entrée dans une appli compte, même le même jour. Les rechargements et la navigation interne ne comptent pas. Ce navigateur est exclu. Connecté = un perso qui se connecte avec EVE, une fois par jour. Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
+    <p class="note">Chaque nouvelle entrée dans une appli compte, même le même jour. Les rechargements et la navigation interne ne comptent pas. Ce navigateur est exclu. Un personnage qui revient ajoute une visite, mais compte une seule fois dans « Connectés auj. ». Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
+  const search = $('#pilotSearch');
+  if (search){
+    search.value = pilotSearch;
+    search.oninput = () => { pilotSearch = search.value; renderPersonal(); };
+    renderPersonal();
+  }
 }
 function renderMaps(){
   const box = $('#maps');
   if (!D){ box.innerHTML = `<p class="note">${dashErr ? esc(dashErr) : 'Chargement…'}</p>`; return; }
   const types = { character:'Personnage', corporation:'Corporation', alliance:'Alliance' };
+  const personal = new Map((D.personal || []).filter(p => p.app === 'traveler').map(p => [p.uid,p.n]));
   const kind = m => m.odays >= 2 ? 'back' : m.days > 0 ? 'once' : 'never';
   const M = D.maps, cnt = k => M.filter(m => kind(m) === k).length, q = MAPQ.toLowerCase();
   const shown = M.filter(m => (MAPF === 'all' || kind(m) === MAPF) && (!q || `${nameOf(m.name, m.owner)} ${m.entity} ${m.title}`.toLowerCase().includes(q)));
@@ -453,7 +563,7 @@ function renderMaps(){
       return `<div class="mp"><div class="nm">${esc(nameOf(m.name, m.owner))}</div>
         <div class="co">${esc(types[m.type] || 'Carte')}${m.entity && m.entity !== m.name ? ' · ' + esc(m.entity) : ''}${m.title ? ' · « ' + esc(m.title) + ' »' : ''}</div>
         <div class="co">${m.created ? 'Prise le ' + when(m.created) : 'Carte ancienne'}${m.olast ? ' · joueur vu le ' + lab(m.olast) : ''}${m.last && m.last !== m.olast ? ' · carte utilisée le ' + lab(m.last) : ''}</div>
-        <div><span class="tag2 ${k}">${k === 'back' ? `Revient · ${m.odays} jours` : k === 'once' ? 'Ouverte un seul jour' : 'Jamais ouverte'}</span>${m.days ? `<span class="tag2 gst">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag2 gst">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}</div></div>`; }).join('')
+        <div><span class="tag2 ${k}">${k === 'back' ? `Revient · ${m.odays} jours` : k === 'once' ? 'Ouverte un seul jour' : 'Jamais ouverte'}</span>${personal.has(m.owner) ? `<span class="tag2 gst">Visites Traveler du joueur · ${num(personal.get(m.owner))}</span>` : ''}${m.days ? `<span class="tag2 gst">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag2 gst">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}</div></div>`; }).join('')
       + (shown.length > 150 ? `<p class="note">… et ${shown.length - 150} autre(s) : affinez la recherche.</p>` : '')
       : '<p class="note">Aucune carte ne correspond.</p>'}</div>`;
   box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { MAPF = b.dataset.f; renderMaps(); });
@@ -471,7 +581,7 @@ $('#btnInstall').addEventListener('click', async () => { if (!installEvt) return
 $('#btnLogin').addEventListener('click', () => login());
 $('#btnNotif').addEventListener('click', enableNotif);
 $('#btnResub').addEventListener('click', enableNotif);
-$('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
+$('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); for (const video of videoCounters) video.refreshVideo(true); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
 $('#btnTest').addEventListener('click', async () => { err(''); try{ const r = await api('/test', { appKey:dev.appKey }); if (!r.sent) err('Aucun téléphone abonné : touchez 📲 pour réactiver les notifications.'); }catch(e){ err(e.message); } });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#maps' || location.hash === '#demandes'){ showTab('maps'); refreshDash(true).then(render); }

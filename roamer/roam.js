@@ -76,8 +76,10 @@ const jwt = t => { try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+'
 const scopesOf = t => { const s = jwt((t && t.access_token) || '').scp || []; return Array.isArray(s) ? s : [s]; };
 let CID = null;
 async function clientId(){ if (CID) return CID; try{ const r = await fetch('/site.json', { cache:'no-store' }); if (r.ok){ const j = await r.json(); CID = j.clientId; } }catch(e){} return CID; }
-const chars = () => { const o = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId) o.push(t); } } }catch(e){} return o.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); };
-const tokOf = id => id ? store.get('whmap.tok.' + id, null) : null;
+// Roamer sign-out leaves the shared Traveler credentials untouched.
+const signedOut = new Set(cfg.signedOut || []);
+const chars = () => { const o = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('whmap.tok.')){ const t = store.get(k, null); if (t && t.charId && !signedOut.has(String(t.charId))) o.push(t); } } }catch(e){} return o.sort((a, b) => String(a.charName).localeCompare(String(b.charName))); };
+const tokOf = id => id && !signedOut.has(String(id)) ? store.get('whmap.tok.' + id, null) : null;
 /* délai maximal d'une requête : sans lui, une requête d'ESI ou d'EVE qui ne répond jamais bloquait la relecture de la fleet */
 const tmo = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 async function fresh(t){
@@ -93,11 +95,11 @@ const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, 
 /* permissions que l'appli EVE du site n'offre pas (connexion jamais revenue) ; oublié après 12 h pour réessayer si l'appli a été corrigée */
 const noApp = () => { const v = store.get('roam.noApp', null); return v && Array.isArray(v.s) && Date.now() - v.t < 12 * 3600e3 ? v.s : []; };
 const setNoApp = list => store.set('roam.noApp', { s:list, t:Date.now() });
-async function login(t){
+async function login(t, keepPilot = false, askJB = false){
   const cid = await clientId(); if (!cid){ toast('No EVE application set for the site', true); return; }
   const verifier = b64(crypto.getRandomValues(new Uint8Array(32))), challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = 'rm' + b64(crypto.getRandomValues(new Uint8Array(12)));          // "rm" : la racine du site renvoie la réponse ici
-  sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state }));
+  sessionStorage.setItem('roam.pkce', JSON.stringify({ verifier, state, keepWho:keepPilot ? cfg.who : '' }));
   // permissions en option (fleet, destinations) : si l'appli EVE du site ne les a pas, EVE affiche une page d'erreur et ne revient jamais ici.
   // Une connexion qui n'est pas revenue (moins de 30 min) : la suivante se fait sans la dernière permission en option demandée (comme la carte v3).
   let opt = [FLEET_SCOPE, WP_SCOPE];
@@ -108,7 +110,7 @@ async function login(t){
   const dropped = [FLEET_SCOPE, WP_SCOPE].filter(x => !opt.includes(x));
   if (dropped.length){ setNoApp(dropped); toast(dropped.includes(FLEET_SCOPE) ? 'Logging in without the fleet permission: the site\'s EVE application does not offer it yet.' : 'Logging in without the optional permissions: the site\'s EVE application does not offer them yet.', true); }
   store.set('roam.loginOpt', { t:Date.now(), opt });
-  const scope = [...new Set([...(t ? scopesOf(t).filter(x => !dropped.includes(x)) : []), ...MAP_SCOPES, ...opt])].join(' ');
+  const scope = [...new Set([...(t ? scopesOf(t).filter(x => !dropped.includes(x)) : []), ...MAP_SCOPES, ...opt, ...(askJB ? JB_SCOPES : [])])].join(' ');
   const url = `${SSO}/authorize/?` + new URLSearchParams({ response_type:'code', redirect_uri:location.origin + '/', client_id:cid, scope, code_challenge:challenge, code_challenge_method:'S256', state });
   // dans le cadre plein écran de la carte v3 : la page de connexion d'EVE refuse les cadres, tout l'onglet part et revient sur la carte, fenêtre ouverte
   let top = null; try{ if (window.top !== window.self && window.top.location.origin === location.origin) top = window.top; }catch(e){}
@@ -128,9 +130,12 @@ async function callback(){
   if (!saved || saved.state !== q.get('state')) return;
   try{ const r = await fetch(`${SSO}/token`, { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, body:new URLSearchParams({ grant_type:'authorization_code', code:q.get('code'), client_id:await clientId(), code_verifier:saved.verifier }) });
     if (!r.ok) throw new Error(); const j = await r.json(), c = jwt(j.access_token), id = Number(String(c.sub || '').split(':').pop());
-    const old = tokOf(id) || {};
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error();
+    const old = store.get('whmap.tok.' + id, {}) || {};
+    signedOut.delete(String(id));
+    cfg.signedOut = [...signedOut];
     store.set('whmap.tok.' + id, { ...old, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000, charId:id, charName:c.name || old.charName || '' });
-    cfg.who = String(id); saveCfg(); toast('Logged in: ' + (c.name || id));
+    cfg.awaitPilot = false; cfg.who = tokOf(saved.keepWho) ? saved.keepWho : String(id); saveCfg(); toast('Logged in: ' + (c.name || id));
     const back = sessionStorage.getItem('roam.back'); sessionStorage.removeItem('roam.back');
     if (back && /^\/[\w\/.-]*\?open=roam$/.test(back)){ location.replace(back); return 'gone'; }
   }catch(e){ toast('EVE refused the login', true); }
@@ -149,7 +154,7 @@ async function esi(path, tok, opt){
     if (r.status === 429) esiWait = Date.now() + 1000 * (Number(r.headers.get('retry-after')) || 10);   // limite de requêtes d'EVE : on attend ce qu'EVE demande
     if (r.status === 420 || (r.headers.has('x-esi-error-limit-remain') && rem < 15)) esiWait = Date.now() + 1000 * (Number(r.headers.get('x-esi-error-limit-reset')) || 60);
     const ex = Date.parse(r.headers.get('expires') || '');
-    return { status:r.status, data:r.ok ? await r.json() : null, exp:isFinite(ex) ? ex : 0 };
+    return { status:r.status, data:r.ok && r.status !== 204 ? await r.json() : null, exp:isFinite(ex) ? ex : 0 };
   }catch(e){ return { status:0 }; }
 }
 /* prochaine relecture : juste après la fin du cache d'EVE (5 s pour la fleet et la position), entre 1 et 6 s */
@@ -588,6 +593,16 @@ function hkBuild(){
   hkRoute = { s, steps, skipped:list.filter((h, q) => !order.includes(q)), jumps, back, end:best.end, isk:best.vv };
 }
 async function hkWp(ids, clear){
+  if (clear && !SAMPLE && tokOf(cfg.who)){
+    let a = sysOf(cfg.who);
+    const enabled = await chooseRoute(ids,'shorter',a);
+    if (enabled == null) return;
+    if (enabled) ids = ids.flatMap(id => {
+      const path = gatePath(a,IDX.get(id),'shorter',true);
+      a = IDX.get(id);
+      return path ? routeWaypoints(path,'shorter',true) : [id];
+    });
+  }
   const t = await fresh(tokOf(cfg.who));
   if (!t){ toast(L('Log in with EVE to send destinations to your game.'), true); return; }
   if (!scopesOf(t).includes(WP_SCOPE)){ toast(L('This character has not given the permission to set destinations yet.'), true); return; }
@@ -776,6 +791,10 @@ function lvSend(o, ws){
     try{ ws.send(JSON.stringify({ id, ...o })); }catch(e){ LV.wait.delete(id); rej(e); }
   });
 }
+window.addEventListener('at-entry', () => {
+  const ws = LV.ws, visit = window.atVisit?.();
+  if (visit && ws?.readyState === 1) lvSend({ op:'visit', from:'roamer', visit }, ws).catch(() => {});
+});
 function lvOpen(tok){
   if (LV.ready && LV.who === String(tok.charId) && Date.now() < LV.exp - 30000) return LV.ready;
   try{ if (LV.ws) LV.ws.close(); }catch(e){}
@@ -787,7 +806,7 @@ function lvOpen(tok){
     ws.onclose = () => { if (LV.ws === ws){ LV.ws = null; LV.ready = null; } };
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('Live server unreachable'));
       setTimeout(() => { if (ws.readyState !== 1){ try{ ws.close(); }catch(e){} rej(new Error('Live server unreachable')); } }, 8000); });   // connexion qui ne s'ouvre jamais
-    await lvSend({ op:'auth', token:tok.access_token, from:'roamer' }, ws);   // from : le serveur compte les connexions de Roamer à part
+    await lvSend({ op:'auth', visit:window.atVisit?.(), token:tok.access_token, from:'roamer' }, ws);   // from : le serveur compte les connexions de Roamer à part
     return ws;
   })();
   p.catch(() => { if (LV.ready === p) LV.ready = null; });
@@ -1037,15 +1056,16 @@ function compactWaypoints(path, rmode){
 async function wpSend(tok, sysId, rmode, fromIdx){
   const nmS = IDX.has(sysId) ? NAMES[IDX.get(sysId)] : String(sysId);
   if (!tok || !scopesOf(tok).includes(WP_SCOPE)){ destMsg = 'This character has not given the permission to set destinations yet.'; destBad = true; return false; }
-  const path = fromIdx != null && IDX.has(sysId) && rmode === 'safer' ? gatePath(fromIdx, IDX.get(sysId), 'safer') : null;
-  const wps = path ? compactWaypoints(path, 'safer').map(i => IDS[i]) : [sysId];
+  if ($('#jbRoute').checked && jbPending) await jbPending;
+  const path = fromIdx != null && IDX.has(sysId) && (rmode === 'safer' || useJB()) ? gatePath(fromIdx, IDX.get(sysId), rmode) : null;
+  const wps = path ? routeWaypoints(path,rmode) : [sysId];
   let r = null;
   for (let k = 0; k < wps.length; k++){
     r = await esi(`/ui/autopilot/waypoint/?add_to_beginning=false&clear_other_waypoints=${k === 0}&destination_id=${wps[k]}`, tok, { method:'POST' });
     if (!(r.status === 204 || r.status === 200)) break;
   }
   const ok = r.status === 204 || r.status === 200;
-  destMsg = ok ? 'Destination set in game: ' + nmS + (wps.length > 1 ? ` · ${wps.length - 1} waypoints for the safer route` : '')
+  destMsg = ok ? 'Destination set in game: ' + nmS + (path?.some((v,k) => k && bridgeAt(path[k-1],v)) ? ' · JB' : wps.length > 1 ? ` · ${wps.length - 1} waypoints for the safer route` : '')
     : r.status === 401 || r.status === 403 ? 'EVE refused the destination: log in again with EVE and accept the permission to set destinations.'
     : r.status === 0 ? 'EVE could not be reached: check your connection.'
     : r.status === 420 ? 'Too many errors with EVE: wait a minute.'
@@ -1067,8 +1087,14 @@ async function destFollow(me, d, kind){
   if (cfg.destMode === 'auto') destTick();
 }
 /* le membre accepte (ou le délai passe en mode auto) / refuse la destination en attente */
-async function destAccept(){
-  const p = destPend; if (!p) return; destPend = null;
+async function destAccept(manual=false){
+  const p = destPend; if (!p || $('#sendRoute').open) return;
+  if (manual){
+    const enabled = await chooseRoute([p.d.sys],p.d.mode,sysOf(p.charId));
+    if (enabled == null || destPend !== p) return;
+    selectRouteJB(enabled);
+  }
+  destPend = null;
   destDone[doneKey(p.charId, p.kind)] = p.d.t; store.set('roam.destDone', destDone);
   await wpSend(await fresh(tokOf(p.charId)), p.d.sys, p.d.mode, sysOf(p.charId)); needList = true;
 }
@@ -1085,7 +1111,67 @@ function destTick(){
   if (destPend){ const left = Math.max(0, Math.ceil((destPend.at - Date.now()) / 1000)); $('#dWaitT').textContent = destPend.kind === 's' ? 'Your scout destination: set it in your game?' : cfg.destMode === 'auto' ? `Set in your game in ${left} s` : 'Set it in your game?'; }
 }
 /* FC : choisit la destination de la fleet */
+// A route decision belongs to this pilot. Fleet orders carry the destination only.
+async function chooseRoute(ids, modeName, start){
+  const dlg = $('#sendRoute');
+  if (dlg.open) return null;
+  const [without,withJB,empty,loading,unknown] = ({
+    fr:['Sans JB','Avec JB','Aucun JB détecté pour ce pilote','Recherche des JB…','Position du pilote inconnue'],
+    de:['Ohne Sprungbrücken','Mit Sprungbrücken','Keine Sprungbrücken gefunden','Suche nach Sprungbrücken…','Position unbekannt'],
+    es:['Sin puentes','Con puentes','No se encontraron puentes','Buscando puentes…','Posición desconocida']
+  })[window.I18N?.lang] || ['Without JB','With JB','No jump bridges found for this pilot','Loading jump bridges…','Pilot position unknown'];
+  const check = $('#jbRoute'), yes = $('#sendWith'), no = $('#sendWithout'), note = $('#sendNote');
+  const label = id => IDX.has(id) ? NAMES[IDX.get(id)] : String(id);
+  $('#sendName').textContent = ids.map(label).join(' → ');
+  $('#sendMode').textContent = [tokOf(cfg.who)?.charName,L(modeName === 'safer' ? 'Safer' : 'Shorter')].filter(Boolean).join(' · ');
+  function summary(enabled){
+    let a = start, jumps = 0, count = 0;
+    for (const id of ids){
+      const path = gatePath(a,IDX.get(id),modeName,enabled);
+      if (!path) return '—';
+      jumps += path.length-1;
+      if (enabled) count += path.filter((v,k) => k && bridgeAt(path[k-1],v,true)).length;
+      a = IDX.get(id);
+    }
+    return L(jumps === 1 ? '1 jump' : jumps+' jumps') + (enabled ? ' · '+count+' JB' : '');
+  }
+  no.querySelector('b').textContent = without;
+  yes.querySelector('b').textContent = withJB;
+  no.querySelector('small').textContent = summary(false);
+  yes.querySelector('small').textContent = '—';
+  yes.disabled = true;
+  $('#sendAllow').hidden = !check.disabled;
+  note.textContent = check.disabled ? L('Allow jump bridges') : loading;
+  dlg.returnValue = '';
+  const choice = new Promise(resolve => dlg.addEventListener('close',()=>resolve(dlg.returnValue),{once:true}));
+  dlg.showModal();
+  if (!check.disabled){
+    const show = () => {
+      if (!dlg.open || dlg._choice !== choice) return;
+      const stats = summary(true);
+      yes.disabled = !jbLinks.size || stats === '—';
+      yes.querySelector('small').textContent = jbLinks.size ? stats : '—';
+      note.textContent = start == null ? unknown : !jbLinks.size ? ($('#jbCount').textContent.includes('⚠') ? L('Could not load jump bridges') : empty) : '';
+    };
+    dlg._choice = choice;
+    Promise.resolve(jbPending).then(show);
+  }
+  const action = await choice;
+  if (action === 'allow') $('#jbAllow').click();
+  if (action !== 'with' && action !== 'without') return null;
+  return action === 'with';
+}
+function selectRouteJB(enabled){
+  $('#jbRoute').checked = enabled;
+  updateRoutes();
+}
+
 async function destSet(sysIdx, rmode){
+  if (sysIdx != null && !(mode === 'fleet' && cfg.destTo !== 'fleet' && canScout())){
+    const enabled = await chooseRoute([IDS[sysIdx]],rmode,sysOf(cfg.who) ?? destFrom());
+    if (enabled == null) return;
+    selectRouteJB(enabled);
+  }
   const me = await fresh(tokOf(cfg.who)); if (!me) return;
   const tg = destTargets();
   if (mode === 'fleet' && cfg.destTo !== 'fleet' && canScout()){                 // FC : destination d'un scout ou de tous les scouts (pas dans son propre jeu)
@@ -1114,13 +1200,116 @@ async function destSet(sysIdx, rmode){
   needList = true;
 }
 /* trajet par les portes (le plus court) d'un système à un autre, pour le dessin et le nombre de sauts */
+const JB_SCOPES = ['esi-search.search_structures.v1', 'esi-universe.read_structures.v1'];
+// Directed links: visibility of one Ansiblex does not grant use of the other endpoint.
+const bridges = new Map(), jbLinks = new Map();
+let jbPending = null;
+const useJB = () => $('#jbRoute').checked && jbLinks.size > 0;
+const routeEdges = (u,enabled) => enabled && jbLinks.has(u) ? ADJ[u].concat([...jbLinks.get(u).keys()]) : ADJ[u];
+const bridgeAt = (a,b,enabled=useJB()) => enabled && !ADJ[a].includes(b) && jbLinks.get(a)?.get(b);
+function updateRoutes(){
+  PATHS.clear(); RT.t = null; rtKey = ''; needList = true;
+  $('#dIn').dispatchEvent(new Event('input'));
+  routeUI();
+}
+function showBridges(list){
+  bridges.clear(); jbLinks.clear();
+  for (const {a,b,id} of list){
+    const u = IDX.get(a), v = IDX.get(b);
+    if (u == null || v == null || u === v || !Number.isSafeInteger(id)) continue;
+    if (!jbLinks.has(u)) jbLinks.set(u,new Map());
+    jbLinks.get(u).set(v,id);
+    bridges.set(Math.min(u,v)+':'+Math.max(u,v),[u,v]);
+  }
+  $('#jbCount').textContent = String(bridges.size);
+  updateRoutes();
+}
+async function scanBridges(force){
+  const key = 'roam.bridges.' + cfg.who, cached = store.get(key,null);
+  if (!force && cached && Date.now()-cached.time < 3600000){ showBridges(cached.list); return; }
+  $('#jbReload').disabled = true;
+  $('#jbCount').textContent = '…';
+  try {
+    const t = await fresh(tokOf(cfg.who));
+    if (!t) throw Error();
+    const q = new URLSearchParams({categories:'structure',search:' » ',strict:'false'});
+    const r = await esi('/characters/'+t.charId+'/search/?'+q,t);
+    if (r.status !== 200 || !r.data) throw Error();
+    const ids = (r.data.structure || []).slice(0,3000), list = [];
+    let incomplete = false;
+    async function worker(){
+      while (ids.length && Date.now() >= esiWait){
+        const id = Number(ids.pop());
+        const res = await esi('/universe/structures/'+id+'/',t);
+        if (res.status !== 200){ if (![403,404].includes(res.status)) incomplete = true; continue; }
+        const s = res.data;
+        if (Number(s?.type_id) !== 35841) continue;
+        const m = /^(.+?)\s+»\s+(.+?)(?:\s+-\s+.*)?$/.exec(String(s.name).trim());
+        if (!m) continue;
+        const a = Number(s.solar_system_id), b = BYNAME.get(m[2].trim().toLowerCase());
+        if (IDX.has(a) && b != null && a !== IDS[b]) list.push({a,b:IDS[b],id});
+      }
+    }
+    await Promise.all(Array.from({length:5},worker));
+    showBridges(list);
+    if (!incomplete && !ids.length) store.set(key,{time:Date.now(),list});
+    else $('#jbCount').textContent += ' ⚠';
+  }catch(e){ showBridges([]); $('#jbCount').textContent = '⚠'; toast(L('Could not load jump bridges'),true); }
+  finally { $('#jbReload').disabled = false; }
+}
+function initBridges(){
+  const t = tokOf(cfg.who);
+  if (!t || SAMPLE) return;
+  $('#jbPanel').hidden = false;
+  const allowed = JB_SCOPES.every(s => scopesOf(t).includes(s));
+  $('#jbAllow').hidden = allowed;
+  $('#jbReload').hidden = !allowed;
+  $('#jbAllow').onclick = () => login(t,false,true);
+  const check = $('#jbRoute'), pref = 'roam.routeJB.'+cfg.who;
+  check.disabled = !allowed;
+  check.checked = allowed && !!store.get(pref,false);
+  check.onchange = () => { store.set(pref,check.checked); updateRoutes(); };
+  if (!allowed) return;
+  const load = force => { if (!$('#jbReload').disabled) jbPending = scanBridges(force); };
+  $('#jbReload').onclick = () => load(true);
+  load(false);
+  setInterval(() => { if (!document.hidden) load(false); },3600000);
+}
+function routeWaypoints(path,mode,enabled=useJB()){
+  const out = [];
+  let start = 0;
+  for (let k=1; k<path.length; k++){
+    const id = bridgeAt(path[k-1],path[k],enabled);
+    if (!id) continue;
+    if (k-1 > start) out.push(...compactWaypoints(path.slice(start,k),mode).slice(0,-1).map(i=>IDS[i]));
+    out.push(id,IDS[path[k]]);
+    start = k;
+  }
+  if (start < path.length-1 || !out.length) out.push(...compactWaypoints(path.slice(start),mode).map(i=>IDS[i]));
+  return out;
+}
+function drawBridges(pp){
+  ctx.save(); ctx.strokeStyle = '#42e5c4'; ctx.fillStyle = '#42e5c4'; ctx.lineWidth = 1.8;
+  ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+  for (const [a,b] of bridges.values()){
+    if (!galaxyView && !VIS.has(a) && !VIS.has(b) && !(useJB() && RT.path?.includes(a) && RT.path.includes(b))) continue;
+    const p = pp(a), q = pp(b), dx=q.x-p.x, dy=q.y-p.y, d=Math.hypot(dx,dy);
+    if (d<3) continue;
+    const bend=Math.min(60,d*.28)/d, x=(p.x+q.x)/2, y=(p.y+q.y)/2;
+    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.quadraticCurveTo(x-dy*bend,y+dx*bend,q.x,q.y); ctx.stroke();
+    if (d>55) ctx.fillText('JB',x-dy*bend/2,y+dx*bend/2-4);
+    for (const point of [p,q]){ ctx.beginPath(); ctx.arc(point.x,point.y,7,0,Math.PI*2); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
 const PATHS = new Map();
 const isSafe = i => !isWh(i) && regName(i) !== 'Pochven' && secRound(SEC[i]) >= 0.5;
-function gatePath(a, z, rmode){
+function gatePath(a, z, rmode, enabled=useJB()){
   if (a == null || z == null) return null;
-  const safer = rmode === 'safer', key = a + '>' + z + (safer ? 's' : ''); if (PATHS.has(key)) return PATHS.get(key);
+  const safer = rmode === 'safer', key = a + '>' + z + (safer ? 's' : '') + (enabled ? 'j' : ''); if (PATHS.has(key)) return PATHS.get(key);
   const par = new Int32Array(N).fill(-1); par[a] = a;
-  if (!safer){ const q = [a]; for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of ADJ[u]) if (par[v] < 0){ par[v] = u; q.push(v); } } }
+  if (!safer){ const q = [a]; for (let h = 0; h < q.length && par[z] < 0; h++){ const u = q[h]; for (const v of routeEdges(u,enabled)) if (par[v] < 0){ par[v] = u; q.push(v); } } }
   else {
     // safer (comme EVE) : un système low-sec, null-sec, Pochven ou W-space compte comme 1000 sauts (Dijkstra, tas binaire)
     const dist = new Float64Array(N).fill(Infinity); dist[a] = 0; const heap = [[0, a]];
@@ -1128,7 +1317,7 @@ function gatePath(a, z, rmode){
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length){ heap[0] = last; let i = 0; for (;;){ const l = 2 * i + 1, r = l + 1; let m = i;
       if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     while (heap.length){ const [d, u] = pop(); if (d > dist[u]) continue; if (u === z) break;
-      for (const v of ADJ[u]){ const nd = d + (isSafe(v) ? 1 : 1000); if (nd < dist[v]){ dist[v] = nd; par[v] = u; push([nd, v]); } } }
+      for (const v of routeEdges(u,enabled)){ const nd = d + (isSafe(v) ? 1 : 1000); if (nd < dist[v]){ dist[v] = nd; par[v] = u; push([nd, v]); } } }
   }
   let out = null; if (par[z] >= 0){ out = [z]; let c = z; while (c !== a){ c = par[c]; out.push(c); } out.reverse(); }
   if (PATHS.size > 200) PATHS.clear(); PATHS.set(key, out); return out;
@@ -1163,7 +1352,7 @@ function routeUI(){
   $('#rtSum').innerHTML = sum;
   $('#rtMin').textContent = rtMin ? '▴' : '▾'; $('#rtMin').title = rtMin ? 'Unfold' : 'Fold';
   // systèmes déjà passés : retirés de la liste (elle commence au système du pilote suivi)
-  $('#rtList').innerHTML = !path ? '' : path.map((i, k) => k < idx ? '' : (k > Math.max(0, idx) ? '<span class="ar">›</span>' : '') +
+  $('#rtList').innerHTML = !path ? '' : path.map((i, k) => k < idx ? '' : (k > Math.max(0, idx) ? (bridgeAt(path[k-1],i) ? '<span style="color:#42e5c4">JB ↝</span>' : '<span class="ar">›</span>') : '') +
     `<button type="button" class="rs${k < idx ? ' done' : ''}${k === idx ? ' cur' : ''}${i === RD.sys ? ' dst' : ''}" data-sys="${i}" title="${esc(NAMES[i])} · ${esc(regName(i))}">` +
     (k === idx ? `<em>${tag}</em>` : k < idx ? '<em class="ck">✓</em>' : '') + `<span class="sec ${secClass(i)}">${secTxt(i)}</span> <span data-noi18n>${esc(NAMES[i])}</span>${i === RD.sys ? ' <b class="fl">⚑</b>' : ''}${CAMP_SYS.has(i) && k >= idx ? ' <b class="cp" title="Gate camp">⚠</b>' : ''}</button>`).join('');
   const c = $('#rtList .cur'); if (c) c.scrollIntoView({ block:'nearest', inline:'center' });
@@ -1171,10 +1360,35 @@ function routeUI(){
 }
 /* fenêtres pas encore déplacées : empilées en colonne, à gauche et à droite de la carte, dans cet ordre */
 /* ancrage à gauche : les fenêtres posées dans la bande de gauche s'empilent en colonne (ordre gardé dans roam.dock) */
-const DOCKABLE = ['pilotW', 'viewW', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dsW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
+const DOCKABLE = ['pilotW', 'viewW', 'personalMap', 'colW', 'killW', 'hookW', 'thrW', 'ttW', 'dsW', 'dCard', 'fleetW'], FW = {}, DOCK_SNAP = 30;
 let DOCK = (store.get('roam.dock', []) || []).filter(id => DOCKABLE.includes(id)), dockRight = 0;
 const DOCK_STOWED = new Set((store.get('roam.dockStowed', []) || []).filter(id => DOCK.includes(id)));
+// Add the new tab once without resetting existing window positions.
+if (!store.get('roam.personalDockV1', false) && !DOCK.includes('personalMap')){
+  DOCK.splice(DOCK.indexOf('viewW') + 1, 0, 'personalMap');
+  DOCK_STOWED.add('personalMap');
+  store.set('roam.dock', DOCK);
+  store.set('roam.dockStowed', [...DOCK_STOWED]);
+  store.set('roam.personalDockV1', true);
+}
 const DOCK_TABS = new Map();
+const foldedSides = new Set(store.get('roam.foldedSides',[]));
+function sideOf(id){
+  if (DOCK.includes(id)) return 'left';
+  if ($('#'+id).classList.contains('moved')) return null;
+  return STACKS.find(s=>s.ids.includes(id))?.side;
+}
+function syncSides(){
+  for (const {side} of STACKS){
+    const button = $('#fold-'+side), folded = foldedSides.has(side);
+    button.hidden = !DOCKABLE.some(id => sideOf(id) === side && !$('#'+id).hidden);
+    button.setAttribute('aria-expanded',String(!folded));
+    button.title = L(folded ? 'Expand dock' : 'Collapse dock')+' · '+L(side === 'left' ? 'Left' : 'Right');
+    button.setAttribute('aria-label',button.title);
+    const arrow = (side === 'left') === folded ? '▶' : '◀';
+    if (button.textContent !== arrow) button.textContent = arrow;
+  }
+}
 const DOCK_T = {
   en:['Stow window','Show window','Hide top bar','Show top bar'],
   fr:['Escamoter la fenêtre','Afficher la fenêtre','Masquer le bandeau','Afficher le bandeau'],
@@ -1184,6 +1398,13 @@ const DOCK_T = {
 const saveStowed = () => store.set('roam.dockStowed', [...DOCK_STOWED]);
 const saveDock = () => store.set('roam.dock', DOCK);
 function initEdgeControls(){
+  for (const {side} of STACKS){
+    $('#fold-'+side).onclick = () => {
+      if (foldedSides.has(side)) foldedSides.delete(side); else foldedSides.add(side);
+      store.set('roam.foldedSides',[...foldedSides]);
+      layoutDock(); stackW();
+    };
+  }
   const [hideWindow, showWindow, hideTop, showTop] = DOCK_T[window.I18N?.lang] || DOCK_T.en;
   for (const id of DOCKABLE){
     const w = $('#' + id), head = w.querySelector('.wh'), hide = document.createElement('button'), tab = document.createElement('button');
@@ -1222,8 +1443,9 @@ function layoutDock(){
   let visibleTabs = 0;
   for (const [id, {tab, showWindow}] of DOCK_TABS){
     const w = $('#' + id), stowed = DOCK_STOWED.has(id) && DOCK.includes(id);
-    w.classList.toggle('dock-stowed', stowed);
-    tab.hidden = !stowed || w.hidden;
+    const folded = foldedSides.has(sideOf(id));
+    w.classList.toggle('dock-stowed', stowed || folded);
+    tab.hidden = folded || !stowed || w.hidden;
     if (tab.hidden) continue;
     const name = w.getAttribute('aria-label') || w.querySelector('.wh b')?.textContent || '';
     const label = '▸ ' + name;
@@ -1232,12 +1454,13 @@ function layoutDock(){
     tab.setAttribute('aria-label', tab.title);
     visibleTabs++;
   }
+  syncSides();
   rail.hidden = !visibleTabs;
   rail.style.maxHeight = Math.max(26, Math.min(H, ad ? ad.t : H) - 16) + 'px';
   let x = Math.max(10, rail.offsetWidth + 6), y = 6, wide = 0;
   dockRight = visibleTabs ? rail.offsetWidth : 0;
   for (const id of DOCK){ const w = $('#' + id); if (!w || w.hidden) continue;
-    if (DOCK_STOWED.has(id)) continue;
+    if (foldedSides.has('left') || DOCK_STOWED.has(id)) continue;
     const hh = w.querySelector('.wh').offsetHeight || 24, end = () => (ad && x < ad.r ? ad.t : H) - 8;
     if (y > 6 && end() - y - hh < 70){ x += wide + 6; y = 6; wide = 0; }
     w.classList.add('moved', 'docked'); w.style.right = w.style.bottom = 'auto'; w.style.left = x + 'px'; w.style.top = y + 'px';
@@ -1248,6 +1471,7 @@ function layoutDock(){
 }
 function undock(id){ DOCK = DOCK.filter(d => d !== id); DOCK_STOWED.delete(id); saveStowed(); saveDock(); const w = $('#' + id); if (w) w.classList.remove('docked'); layoutDock(); }
 function dockAt(id, cy){
+  foldedSides.delete('left'); store.set('roam.foldedSides',[...foldedSides]);
   DOCK = DOCK.filter(d => d !== id);
   let i = DOCK.findIndex(d => { const e = $('#' + d); return e && !e.hidden && e.offsetLeft < 40 && e.offsetTop + e.offsetHeight / 2 > cy; });
   if (i < 0) i = DOCK.length; DOCK.splice(i, 0, id); saveDock(); layoutDock();
@@ -1261,11 +1485,11 @@ function dockAll(){
   for (const id of DOCKABLE) if (!DOCK.includes(id)) DOCK.push(id);
   saveDock(); layoutDock(); stackW();
 }
-const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['dsW', 'thrW', 'ttW', 'dCard', 'fleetW'] }];
+const STACKS = [{ side:'left', ids:['pilotW', 'viewW', 'personalMap', 'colW', 'killW', 'hookW'] }, { side:'right', ids:['dsW', 'thrW', 'ttW', 'dCard', 'fleetW'] }];
 function stackW(){
   const view = $('#view'), top = ($('#tools').offsetHeight || 30) + 18, lg = $('#legend'), bottom = lg && !lg.classList.contains('moved') ? lg.offsetTop - 8 : view.clientHeight - 10;   // sous la barre d'outils, au-dessus de la légende
   const ad = adRect();
-  for (const s of STACKS){ let y = top, x = s.side === 'left' && dockRight ? dockRight + 8 : 10, wide = 0;   // à gauche : à droite de la colonne ancrée
+  for (const s of STACKS){ if (foldedSides.has(s.side)) continue; let y = top, x = s.side === 'left' && dockRight ? dockRight + 8 : 10, wide = 0;   // à gauche : à droite de la colonne ancrée
     const end = s.side === 'left' && ad ? ad.t - 8 : bottom;   // à gauche : au-dessus de la publicité
     for (const id of s.ids){ const w = $('#' + id); if (!w || w.hidden || w.classList.contains('moved')) continue;
       const wb = w.querySelector('.wb'), hh = w.querySelector('.wh').offsetHeight || 24;
@@ -1336,6 +1560,102 @@ function whIndex(){
   for (const w of WHX.list){ const a = IDX.get(w.a), b = IDX.get(w.b); (WHA.get(a) || WHA.set(a, []).get(a)).push(b); (WHA.get(b) || WHA.set(b, []).get(b)).push(a); }
 }
 const saveWh = () => store.set('roam.wh', WHX);
+const effectBoxes = [], effectCache = new Map();
+const whDestColors = {
+  HS:'#53e58c', LS:'#ffa247', '0.0':'#ff5656',
+  C1:'#52b6e8', C2:'#4f8de8', C3:'#7c74e8', C4:'#b06ce0', C5:'#e06cb8', C6:'#e85a6c',
+  C13:'#9aa6b8', Thera:'#e8d25a', Drifter:'#5ad6c6'
+};
+const whRunCache = new Map();
+function whRuns(links){
+  if (!whRunCache.has(links)){
+    const parts = links.replace(/→NS\b/g,'→0.0').split(/((?:HS|LS|0\.0|C13|C[1-6])\b)/g);
+    whRunCache.set(links,parts.filter(Boolean).map(text=>({text,color:whDestColors[text] || '#c1d1e8'})));
+  }
+  return whRunCache.get(links);
+}
+function whSummary(i){
+  const {cls,links}=whDetails(i);
+  const runs=[{text:cls,color:whDestColors[cls] || '#b8cbff'},...whRuns(' · '+links)];
+  return '<div data-noi18n style="white-space:pre-wrap">'+runs.map(r=>'<span style="color:'+r.color+'">'+esc(r.text)+'</span>').join('')+'</div>';
+}
+const whCardAnchors = new Map();
+function whDetails(i){
+  const cls = ({A:'C1',B:'C2',C:'C3',D:'C4',E:'C5',F:'C6',G:'Thera',H:'C13',K:'Drifter'})[regName(i)[0]] || 'WH';
+  const fx = systemEffect(i);
+  const links = typeof RoamerStatics === 'undefined' ? '' : RoamerStatics.get(IDS[i]);
+  const lang = document.documentElement.lang;
+  const none = ({fr:'Sans effet',de:'Kein Effekt',es:'Sin efecto'})[lang] || 'No effect';
+  return {cls,links:links || regName(i),effect:fx ? fx.name : typeof AnoikisEffects === 'undefined' ? '—' : none,color:fx ? fx.color : '#a9bcdc'};
+}
+function drawWhCard(i,p,here,boxes){
+  const {cls,links,effect,color} = whDetails(i);
+  const w = links.length>17 ? 202 : 178, h = 68;
+  if (p.x < -w/2 || p.x > W+w/2 || p.y < -h/2 || p.y > H+h/2) return;
+  const x = Math.round(Math.max(4,Math.min(W-w-4,p.x-w/2)));
+  const start = Math.round(p.y-h/2);
+  let y = start;
+  // Keep the system anchor fixed when separating nearby cards.
+  const marked = markOf(i) || dsOf(i);
+  for (let k=marked ? 1 : 0;k<16;k++){
+    const top=start+(k%2?1:-1)*Math.ceil(k/2)*(h+12);
+    if(top<3 || top+h>H-4) continue;
+    if(!effectBoxes.some(b=>x<b.right+5 && x+w>b.left-5 && top<b.bottom+9 && top+h>b.top-9)){ y=top; break; }
+  }
+  y=Math.max(3,Math.min(H-h-4,y));
+  effectBoxes.push({i,left:x,right:x+w,top:y,bottom:y+h});
+  whCardAnchors.set(i,{x:x+w/2,y:y+h,w});
+  boxes.push([x-3,y-3,x+w+3,y+h+4]);
+  ctx.save();
+  ctx.globalAlpha=1;
+  if(y!==start){
+    ctx.strokeStyle='#879ec4'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(x+w/2,y+h/2); ctx.stroke();
+  }
+  ctx.translate(x,y);
+  const active=i===hover || i===selSys;
+  ctx.fillStyle=active?'#142942':'#0b172a';
+  ctx.strokeStyle=active?'#fff':here?'#f2a74b':pins.has(i)?'#50e3d3':'#506889';
+  ctx.lineWidth=active || here ? 2 : 1;
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(0,0,w,h,7); else ctx.rect(0,0,w,h);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle=color; ctx.fillRect(0,7,3,h-14);
+  ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillStyle='#f1f7ff'; ctx.font='700 14px "IBM Plex Mono",monospace';
+  ctx.fillText(NAMES[i],11,19,w-85);
+  ctx.textAlign='right'; ctx.font='700 12px "IBM Plex Mono",monospace';
+  ctx.fillStyle=whDestColors[cls] || '#b8cbff'; ctx.fillText(cls,w-10,19);
+  ctx.textAlign='left'; ctx.fillStyle=color; ctx.font='600 12px "IBM Plex Sans",sans-serif';
+  ctx.fillText(effect,11,39,w-(here?58:21));
+  if(here){ ctx.textAlign='right'; ctx.fillStyle='#ffd38d'; ctx.fillText('● '+here.length,w-10,39,39); }
+  ctx.textAlign='left'; ctx.fillStyle='#c1d1e8'; ctx.font='11px "IBM Plex Mono",monospace';
+  const runs=whRuns(links);
+  const width=runs.reduce((sum,r)=>sum+ctx.measureText(r.text).width,0);
+  ctx.translate(11,57);
+  ctx.scale(Math.min(1,(w-20)/Math.max(1,width)),1);
+  let offset=0;
+  for(const run of runs){
+    ctx.fillStyle=run.color;
+    ctx.fillText(run.text,offset,0);
+    offset+=ctx.measureText(run.text).width;
+  }
+  ctx.restore();
+}
+function systemEffect(i){
+  if (is3d() || !isWh(i) || typeof AnoikisEffects === 'undefined') return null;
+  if (!effectCache.has(i)){
+    const cls = ({A:'C1',B:'C2',C:'C3',D:'C4',E:'C5',F:'C6',H:'C13',K:'DRIFT'})[regName(i)[0]];
+    effectCache.set(i,AnoikisEffects.info(AnoikisEffects.lookup(IDS[i]),cls));
+  }
+  return effectCache.get(i);
+}
+function effectTip(i){
+  const fx = systemEffect(i);
+  if (!fx) return '';
+  return '<div data-noi18n style="margin:5px 0;color:'+fx.color+'">'+esc(fx.heading)+'</div>'+
+    fx.rows.map(([label,value,bad])=>'<div data-noi18n style="display:flex;justify-content:space-between;gap:12px"><span>'+esc(label)+'</span><strong style="color:'+(bad?'#ff958d':'#62e5bc')+'">'+value+'</strong></div>').join('');
+}
 let WH_HIT = [];   // pastilles « WH » dessinées (clic droit = menu du passage)
 /* retire un passage par wormhole (menu du clic droit) ; il revient si un perso de la fleet le reprend */
 function whDel(A, B){ WHX.list = WHX.list.filter(o => !((o.a === A && o.b === B) || (o.a === B && o.b === A))); whIndex(); saveWh(); needList = true; toast(L('Wormhole removed.')); }
@@ -1343,7 +1663,7 @@ whIndex();
 function whFleet(key){ if (key == null || String(key) === String(WHX.fleet)) return; WHX.fleet = String(key); WHX.list = []; whIndex(); saveWh(); }   // nouvelle fleet : on repart de zéro
 const lyDist = (a, b) => Math.hypot(G.x[a] - G.x[b], G.y[a] - G.y[b], G.h[a] - G.h[b]) / 94.607;   // positions des données : 1 unité = 1e14 m (1 al = 94,607 unités)
 function whNote(a, b, x){
-  if (a == null || b == null || a === b || ADJ[a].includes(b)) return;                         // une porte : pas un trou
+  if (a == null || b == null || a === b || ADJ[a].includes(b) || jbLinks.get(a)?.has(b)) return;                         // une porte : pas un trou
   if (!isWh(a) && !isWh(b) && SEC[a] <= 0 && SEC[b] <= 0 && lyDist(a, b) <= 5) return;          // deux null-sec proches : jump bridge probable
   if (CAPS.has(x.ship) && x.station) return;                                                    // capsule en station : mort ou jump clone
   const A = IDS[a], B = IDS[b], w = WHX.list.find(o => (o.a === A && o.b === B) || (o.a === B && o.b === A));
@@ -1408,8 +1728,8 @@ async function readLoc(t){
 const charRows = l => l.map(({ t, v }) => { NAMEC[t.charId] = t.charName; return { id:t.charId, sysId:v.sys, ship:v.ship, station:v.station, role:'' }; });
 async function pollEve(){
   const all = chars();
-  const me = await fresh(tokOf(cfg.who) || all[0] || null);
-  if (!me){ mode = 'none'; why = all.length ? 'The EVE login of this character has expired: log in again.' : ''; M.clear(); return 15000; }
+  const me = await fresh(tokOf(cfg.who) || (!cfg.awaitPilot && all[0]) || null);
+  if (!me){ mode = 'none'; why = all.length && !cfg.awaitPilot ? 'The EVE login of this character has expired: log in again.' : ''; M.clear(); return 15000; }
   if (cfg.who !== String(me.charId)){ cfg.who = String(me.charId); saveCfg(); }
   // en même temps : la position de mes persos lue directement chez EVE (sans attendre le serveur ni la page du boss)
   const locP = Promise.all(all.slice(0, 12).map(async t0 => {
@@ -1516,39 +1836,57 @@ for (const pair of Array.isArray(savedMap.links) ? savedMap.links : []){
   if (a !== b && pins.has(a) && pins.has(b)) links.push([a,b]);
 }
 const personalText = (en,fr) => document.documentElement.lang === 'fr' ? fr : en;
+// Display coordinates only. The galaxy data used for routes and distances stays unchanged.
+const whPositions = new Map();
+for (const [id,xyz] of Object.entries(savedMap.positions || {})){
+  const i = IDX.get(Number(id));
+  if (pins.has(i) && isWh(i) && Array.isArray(xyz) && xyz.length === 3 && xyz.every(Number.isFinite))
+    whPositions.set(i,xyz);
+}
+const mapX = i => whPositions.get(i)?.[0] ?? G.x[i];
+const mapZ = i => whPositions.get(i)?.[1] ?? G.y[i];
 function savePersonal(){
-  store.set(personalKey,{systems:[...pins].map(i => IDS[i]),links:links.map(pair => pair.map(i => IDS[i]))});
+  const positions = Object.fromEntries([...whPositions].map(([i,xyz]) => [IDS[i],xyz]));
+  store.set(personalKey,{positions,systems:[...pins].map(i => IDS[i]),links:links.map(pair => pair.map(i => IDS[i]))});
 }
 function focusPersonal(points){
-  $('#personalMap').close();
+
   galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0;
   fit(false,points);
+}
+function removePersonal(i,j){
+  if (j == null){
+    const count = links.filter(pair => pair.includes(i)).length;
+    if (count && !confirm(personalText('Remove this system and its links?', 'Retirer ce système et ses liens ?') + ' ' + NAMES[i] + ' (' + count + ')')) return;
+    whPositions.delete(i); pins.delete(i);
+  }
+  links = links.filter(pair => !(pair.includes(i) && (j == null || pair.includes(j))));
+  savePersonal();
 }
 function personalRows(){
   const list = $('#personalList');
   list.replaceChildren();
-  function row(points,remove){
+  function row(points){
     const line = document.createElement('div'), view = document.createElement('button'), del = document.createElement('button');
     view.textContent = points.map(i => NAMES[i]).join(' ↔ ');
     view.onclick = () => focusPersonal(points);
-    del.textContent = '×';
+    del.textContent = points.length === 2 ? personalText('Remove link','Retirer le lien') : personalText('Remove system','Retirer le système');
+    del.style.color = '#ffa7a7';
     del.title = personalText('Remove','Retirer') + ' ' + view.textContent;
-    del.onclick = () => { remove(); savePersonal(); personalRows(); };
+    del.onclick = () => { removePersonal(...points); personalRows(); };
     line.append(view,del); list.append(line);
   }
-  for (const pair of links) row(pair,() => { links = links.filter(p => p !== pair); });
-  for (const i of pins) row([i],() => {
-    if (links.some(p => p.includes(i)) && !confirm(personalText('Remove this system and its links?','Retirer ce système et ses liens ?'))) return;
-    pins.delete(i); links = links.filter(p => !p.includes(i));
-  });
+  for (const pair of links) row(pair);
+  for (const i of pins) row([i]);
 }
 function openPersonal(i){
   const dialog = $('#personalMap'), a = $('#personalA'), b = $('#personalB'), error = $('#personalError'), tr = personalText;
-  $('#personalTitle').textContent = tr('Systems & links','Systèmes et liens');
-  $('#personalHelp').textContent = tr('Saved in this browser only. Dashed links do not change routes. Select a saved item to centre the map.','Enregistrés dans ce navigateur uniquement. Les liens en pointillés ne modifient pas les itinéraires. Cliquez sur un élément pour le centrer.');
+  dialog.setAttribute('aria-label', tr('＋ Systems & links','＋ Systèmes et liens'));
+  $('#personalTitle').textContent = dialog.getAttribute('aria-label');
+  $('#personalHelp').textContent = tr('Saved in this browser only. Dashed links do not change routes. Drag an added WH to move it. Right-click to reset its position.','Enregistrés dans ce navigateur uniquement. Les liens en pointillés ne modifient pas les itinéraires. Faites glisser un WH ajouté pour le déplacer. Clic droit pour rétablir sa position.');
   $('#personalOrigin').textContent = tr('System','Système');
   $('#personalTarget').textContent = tr('Connect to (optional)','Relier à (facultatif)');
-  $('#personalClose').onclick = () => dialog.close();
+
   a.value = NAMES[i] || ''; b.value = error.textContent = '';
   function suggest(input){
     const query = input.value.trim().toLowerCase();
@@ -1568,10 +1906,16 @@ function openPersonal(i){
     else {
       points.forEach(j => pins.add(j));
       if (y != null) links.push(points);
-      savePersonal(); focusPersonal([...pins]);
+      savePersonal(); personalRows(); focusPersonal([...pins]);
+      a.value = b.value = ''; suggest(a);
     }
   };
-  personalRows(); dialog.showModal();
+  personalRows(); layoutDock(); stackW();
+  if (i == null){ suggest(a); return; }
+  const side = sideOf(dialog.id);
+  if (foldedSides.has(side)) $('#fold-' + side).click();
+  if (DOCK_STOWED.has(dialog.id)) DOCK_TABS.get(dialog.id).tab.click();
+  if (dialog.classList.contains('min')) dialog.querySelector('.wm').click();
   const input = i == null ? a : b;
   input.focus(); suggest(input);
 }
@@ -1610,7 +1954,7 @@ function status(){
     (cfg.share ? (shareOk ? '<br><span class="dim">Fleet members can follow it on this page too.</span>' : shareMsg ? `<br><span class="warn">${esc(shareMsg)}</span>` : '') : '');
   else if (mode === 'shared') h = `<span class="ok">● Live fleet</span> <span>Shared by the fleet boss:</span> <b data-noi18n>${esc(nm(bossId))}</b>`;
   else if (mode === 'chars') h = '<span class="ok">● Live</span> <span>Your characters logged in on this site</span>';
-  else h = chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
+  else h = !cfg.awaitPilot && chars().length ? '<span class="dim">Reading EVE…</span>' : '<span>Log in with EVE to see your fleet.</span>';
   const W = { nofleet:'This character is not in a fleet.', notboss:'Only the fleet boss can read where every member is (EVE\'s rule). Take the boss role, or ask your FC to open this page.', noscope:noApp().includes(FLEET_SCOPE) ? 'The site\'s EVE application does not offer the fleet permission yet: only your own characters are shown.' : 'This character has not given the fleet permission yet: use “Log in with EVE” again.' };
   $('#bDissolve').hidden = !canDissolve();
   if ((mode === 'chars' || mode === 'none') && ENDED_AT && Date.now() - ENDED_AT < 600000) h += '<br><span class="warn">The FC dissolved the shared fleet: the fleet view is closed and the server erased the fleet\'s data.</span>';
@@ -1726,10 +2070,16 @@ function ttTip(i){
 function whoList(){
   const cs = chars(), sel = $('#who');
   sel.innerHTML = cs.length ? cs.map(t => `<option value="${t.charId}" data-noi18n>${esc(t.charName)}${scopesOf(t).includes(FLEET_SCOPE) ? '' : ' ⚠'}</option>`).join('') : '<option value="">(no character)</option>';
-  if (cs.some(t => String(t.charId) === cfg.who)) sel.value = cfg.who; else if (cs.length) cfg.who = String(cs[0].charId);
+  if (cfg.awaitPilot && cs.length) sel.prepend(new Option('(no character)', ''));
+  if (!cs.some(t => String(t.charId) === cfg.who)) cfg.who = !cfg.awaitPilot && cs.length ? String(cs[0].charId) : '';
+  sel.value = cfg.who;
+  sel.disabled = !cs.length;
   const t = tokOf(cfg.who);
   const noFleetApp = noApp().includes(FLEET_SCOPE), askFleet = t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp;
-  $('#btnLogin').textContent = !cs.length ? 'Log in with EVE' : askFleet ? 'Give the fleet permission' : 'Add a character';
+  $('#btnAddPlayer').hidden = !t;
+  $('#btnLogin').hidden = !!t;
+  $('#btnLogout').hidden = !t;
+  $('#btnFleetPerm').hidden = !askFleet;
   $('#perm').hidden = !askFleet;
 }
 
@@ -1740,25 +2090,25 @@ const cam = { yaw:0.35, pitch:0.95, cx:0, cy:0, cz:0, s:0.05, tcx:0, tcy:0, tcz:
 function size(){ const r = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
 /* 2D : la vue de dessus à plat (hauteur ignorée), comme la galaxie de la v3 ; 3D : la vraie hauteur des systèmes */
 const is3d = () => cfg.view !== '2d';
-const hOf = i => is3d() ? G.h[i] * VEX : 0;
+const hOf = i => is3d() ? (whPositions.get(i)?.[2] ?? G.h[i] * VEX) : 0;
 const KSPACE = []; for (let i = 0; i < N; i++) if (!isWh(i)) KSPACE.push(i);       // New Eden sans le W-space (rangé à part dans les données)
 const KFIT = KSPACE.filter(i => ADJ[i].length);                                    // cadrage de New Eden : systèmes reliés par des portes (pas les systèmes isolés)
 let galaxyView = false;                                                          // vue d'ensemble demandée (bouton New Eden)
 function fit(instant, list){
   const pts = list || [...VIS.keys(), ...pins]; if (!pts.length) return;
   const mm = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
-  for (const i of pts){ const a = G.x[i], b = hOf(i), c = G.y[i]; if (a < mm[0]) mm[0] = a; if (a > mm[1]) mm[1] = a; if (b < mm[2]) mm[2] = b; if (b > mm[3]) mm[3] = b; if (c < mm[4]) mm[4] = c; if (c > mm[5]) mm[5] = c; }
+  for (const i of pts){ const a = mapX(i), b = hOf(i), c = mapZ(i); if (a < mm[0]) mm[0] = a; if (a > mm[1]) mm[1] = a; if (b < mm[2]) mm[2] = b; if (b > mm[3]) mm[3] = b; if (c < mm[4]) mm[4] = c; if (c > mm[5]) mm[5] = c; }
   const x = (mm[0] + mm[1]) / 2, y = (mm[2] + mm[3]) / 2, z = (mm[4] + mm[5]) / 2;
   // échelle : l'étendue des systèmes vue sous l'angle actuel de la caméra (sans perspective) remplit l'écran, marges comprises
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   let ex = 0, ey = 0;
-  for (const i of pts){ const dx = G.x[i] - x, up = hOf(i) - y, dz = G.y[i] - z, z1 = dx * sy + dz * cy;
+  for (const i of pts){ const dx = mapX(i) - x, up = hOf(i) - y, dz = mapZ(i) - z, z1 = dx * sy + dz * cy;
     ex = Math.max(ex, Math.abs(dx * cy - dz * sy)); ey = Math.max(ey, Math.abs(z1 * sp - up * cp)); }
   const ts = Math.min((W / 2 - 50) / Math.max(ex, 12), (H / 2 - 60) / Math.max(ey, 12));
   // centré sur le perso suivi (un seul système de départ) plutôt que sur le milieu de la zone ; l'échelle est élargie d'autant
   let c = [x, y, z], k = 0.92;
-  if (!list && ANCHOR.length === 1){ const a = ANCHOR[0], ax = G.x[a], ay = hOf(a), az = G.y[a];
-    let fx = 0, fy = 0; for (const i of pts){ const dx = G.x[i] - ax, up = hOf(i) - ay, dz = G.y[i] - az, z1 = dx * sy + dz * cy;
+  if (!list && ANCHOR.length === 1){ const a = ANCHOR[0], ax = mapX(a), ay = hOf(a), az = mapZ(a);
+    let fx = 0, fy = 0; for (const i of pts){ const dx = mapX(i) - ax, up = hOf(i) - ay, dz = mapZ(i) - az, z1 = dx * sy + dz * cy;
       fx = Math.max(fx, Math.abs(dx * cy - dz * sy)); fy = Math.max(fy, Math.abs(z1 * sp - up * cp)); }
     c = [ax, ay, az]; k = 0.92 * Math.min((W / 2 - 50) / Math.max(fx, 12), (H / 2 - 60) / Math.max(fy, 12)) / ts; }
   Object.assign(cam, { tcx:c[0], tcy:c[1], tcz:c[2], ts:Math.max(0.0005, ts * k) });
@@ -1766,7 +2116,7 @@ function fit(instant, list){
 }
 /* monde : x à droite, y (données) vers le bas de la vue de dessus, h vers le haut ; pitch = π/2 : vue de dessus comme la galaxie */
 function proj(i){
-  const dx = G.x[i] - cam.cx, up = hOf(i) - cam.cy, dz = G.y[i] - cam.cz;
+  const dx = mapX(i) - cam.cx, up = hOf(i) - cam.cy, dz = mapZ(i) - cam.cz;
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy;
   const sx = x1, syv = z1 * sp - up * cp, d = z1 * cp + up * sp;
@@ -1781,6 +2131,23 @@ function regionCenters(){
   for (const i of KSPACE){ const a = acc[REG[i]]; a[0] += G.x[i]; a[1] += G.y[i]; a[2] += G.h[i] * VEX; a[3]++; }
   return acc.map((a, k) => a[3] ? { k, x:a[0] / a[3], y:a[1] / a[3], h:a[2] / a[3], n:a[3] } : null).filter(Boolean);
 }
+const territory=window.createGalaxySov({
+  hud:$('#tools'),G,vex:VEX,dist:1,redraw(){ /* continuous animation loop */ },
+  focus(points){
+    if(!points.length)return;
+    galaxyView=true;cam.zoom=1;cam.px=cam.py=0;fit(false,points);
+  }
+});
+const sovPanel=$('.gx-sov'),collapse=document.createElement('button');
+collapse.type='button';collapse.textContent='−';collapse.title='Collapse or expand sovereignty';
+collapse.setAttribute('aria-expanded','true');
+collapse.onclick=()=>{
+  const mini=sovPanel.classList.toggle('compact');
+  collapse.textContent=mini?'+':'−';
+  collapse.setAttribute('aria-expanded',String(!mini));
+};
+sovPanel.querySelector('.sov-close').before(collapse);
+const showSov=()=>is3d() && territory.visible();
 function drawGalaxy(){
   const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), ox = W / 2 + cam.px, oy = H / 2 + cam.py, flat = !is3d();
@@ -1790,18 +2157,20 @@ function drawGalaxy(){
     const x = ox + x1 * s * f, y = oy + (z1 * sp - up * cp) * s * f;
     BX[i] = x; BY[i] = y; BOK[i] = x > -40 && x < W + 40 && y > -40 && y < H + 40 ? 1 : 0;
   }
+  const sovereign=showSov();
+  if(sovereign)territory.draw(ctx,{x:cam.cx,y:cam.cz,h:cam.cy,k:s,ps:s/D,minW:0.25,yaw:cam.yaw,pitch:cam.pitch,px:cam.px,py:cam.py},W,H,DPR);
   // portes : un seul tracé
   ctx.beginPath();
   for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; if (!(BOK[a] || BOK[b]) || isWh(a) || (VIS.has(a) && VIS.has(b))) continue; ctx.moveTo(BX[a], BY[a]); ctx.lineTo(BX[b], BY[b]); }
   ctx.strokeStyle = 'rgba(120,140,185,.07)'; ctx.lineWidth = 1; ctx.stroke();
   // systèmes : un tracé par couleur de sécurité
   const byCol = new Map();
-  for (const i of KSPACE){ if (!BOK[i] || VIS.has(i)) continue; const c = sysColor(i, GMAX[cfg.stat]); (byCol.get(c) || byCol.set(c, []).get(c)).push(i); }
-  ctx.globalAlpha = 0.16;
+  for (const i of KSPACE){ if (!BOK[i] || VIS.has(i)) continue; const c = sovereign ? territory.color(i) : sysColor(i, GMAX[cfg.stat]); (byCol.get(c) || byCol.set(c, []).get(c)).push(i); }
+  ctx.globalAlpha = sovereign ? 0.85 : 0.16;
   for (const [c, list] of byCol){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) ctx.rect(BX[i] - 1, BY[i] - 1, 2, 2); ctx.fill(); }
   ctx.globalAlpha = 1;
   // noms des régions quand on voit loin
-  if (s < 0.12){
+  if (!sovereign && s < 0.12){
     REG_C = REG_C || regionCenters();
     ctx.font = '600 12px "Saira Condensed","Arial Narrow",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(170,185,215,' + Math.min(0.4, (0.12 - s) * 6) + ')';
     for (const r of REG_C){
@@ -1868,7 +2237,7 @@ let P = new Map();
 function frame(now){
   requestAnimationFrame(frame);
   if (document.hidden) return;
-  const k = 0.12; cam.cx += (cam.tcx - cam.cx) * k; cam.cy += (cam.tcy - cam.cy) * k; cam.cz += (cam.tcz - cam.cz) * k; cam.s += (cam.ts - cam.s) * k;
+  const k = drag?.wh != null ? 0 : 0.12; cam.cx += (cam.tcx - cam.cx) * k; cam.cy += (cam.tcy - cam.cy) * k; cam.cz += (cam.tcz - cam.cz) * k; cam.s += (cam.ts - cam.s) * k;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
   P = new Map(); const pp = i => { let p = P.get(i); if (!p){ p = proj(i); P.set(i, p); } return p; };
   const vis = [...VIS.keys()];
@@ -1881,6 +2250,7 @@ function frame(now){
     ctx.strokeStyle = regName(a) !== regName(b) ? 'rgba(190,140,255,.35)' : 'rgba(140,170,220,' + (edge ? .18 : .32) + ')';
     ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
   }
+  drawBridges(pp);
   // portes vers l'extérieur (amorces)
   ctx.strokeStyle = 'rgba(140,170,220,.12)';
   for (const a of vis) if (VIS.get(a) === cfg.jumps) for (const b of ADJ[a]) if (!VIS.has(b)){ const pa = pp(a), pb = pp(b); ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pa.x + (pb.x - pa.x) * 0.25, pa.y + (pb.y - pa.y) * 0.25); ctx.stroke(); }
@@ -1931,9 +2301,8 @@ function frame(now){
     for (const i of ends){ const p = pp(i), r = sysR(i, p); ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 7); ctx.stroke(); }
     ctx.setLineDash([]); ctx.lineDashOffset = 0;
   }
-  // portée de saut : MON perso dans un vaisseau à jump drive (capital, JF, Rorqual, black ops) → sphère à l'échelle réelle (hauteur accentuée comme la carte)
-  // et anneau sur chaque système à portée où un cyno peut s'ouvrir (jump-range.js)
-  jumpSphere(now);
+  // Anneau sur chaque système à portée où un cyno peut s'ouvrir (jump-range.js)
+  drawCynoHalos();
   // systèmes, du plus loin au plus près
   const occ = new Map(); for (const m of M.values()) if (m.sys != null) (occ.get(m.sys) || occ.set(m.sys, []).get(m.sys)).push(m);
   const ids = [...new Set([...vis, ...pins, ...occ.keys(), ...WHA.keys(), ...[hover, selSys].filter(i => i != null)])].sort((a, b) => pp(a).d - pp(b).d);
@@ -1941,6 +2310,7 @@ function frame(now){
   if (cfg.color === 'act'){ let m = 1; for (const i of ids) m = Math.max(m, statOf(i)); visMax = m; }
   ctx.textAlign = 'center';
   for (const i of ids){
+    if (!is3d() && isWh(i)) continue;
     const p = pp(i), r = sysR(i, p), inVis = VIS.has(i) || pins.has(i);
     if (pins.has(i)){
       ctx.strokeStyle = '#50e3d3'; ctx.lineWidth = 2;
@@ -1948,7 +2318,7 @@ function frame(now){
     }
     if (cfg.kills){ const a = ACT.get(IDS[i]); if (a && a.ship + a.pod > 0){ const rr = r + 4 + 3 * Math.log2(1 + a.ship + a.pod) + 1.5 * Math.sin(t * 3); ctx.fillStyle = 'rgba(239,70,70,.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, 7); ctx.fill(); } }
     ctx.globalAlpha = inVis ? 1 : 0.45;
-    ctx.fillStyle = sysColor(i, visMax); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = showSov() && !isWh(i) ? territory.color(i) : sysColor(i, visMax); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
     if (i === selSys || i === hover){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, 7); ctx.stroke(); }
     const here = occ.get(i);
     if (here){
@@ -2058,11 +2428,16 @@ function frame(now){
     ctx.textAlign = 'center'; }
   // noms : d'abord les systèmes de la fleet, le survolé, le choisi, puis du plus proche de la fleet au plus loin ; un nom qui en chevauche un autre est sauté
   const prio = i => pins.has(i) || occ.has(i) ? 0 : (i === hover || i === selSys) ? 1 : 2 + (VIS.get(i) ?? 99);
+  effectBoxes.length = 0;
+  whCardAnchors.clear();
   const lab = ids.filter(i => pins.has(i) || cfg.names || occ.has(i) || i === hover || i === selSys).sort((a, b) => prio(a) - prio(b)), boxes = [];
+  if (!is3d()) for (const i of ids) if (isWh(i)) drawWhCard(i,pp(i),occ.get(i),boxes);
   for (const i of lab){
+    if (!is3d() && isWh(i)) continue;
     const p = pp(i), r = sysR(i, p), here = occ.get(i), pr = prio(i);
     ctx.font = (here ? '600 12px ' : '11px ') + '"IBM Plex Sans",system-ui,sans-serif';
-    const v = cfg.color === 'act' ? statOf(i) : 0, txt = v > 0 ? NAMES[i] + ' · ' + v : NAMES[i];
+    const v = cfg.color === 'act' ? statOf(i) : 0;
+    const txt = NAMES[i] + (v > 0 ? ' · ' + v : '');
     const w = ctx.measureText(txt).width, y = p.y - r - (here ? 12 : 5), bx = [p.x - w / 2 - 2, y - 11, p.x + w / 2 + 2, y + 3];
     if (pr > 1 && boxes.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1])) continue;
     boxes.push(bx);
@@ -2071,11 +2446,24 @@ function frame(now){
     if (here){ const bw = 18; ctx.fillStyle = '#f2a74b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x + r + 6, p.y - 8, bw, 16, 7) : ctx.rect(p.x + r + 6, p.y - 8, bw, 16); ctx.fill();
       ctx.font = '700 11px "IBM Plex Mono",monospace'; ctx.fillStyle = '#1a1004'; ctx.fillText(String(here.length), p.x + r + 6 + bw / 2, p.y + 4); boxes.push([p.x + r + 4, p.y - 9, p.x + r + 26, p.y + 9]); }
   }
+  if(showSov()){
+    const panel=sovPanel;
+    const room=(x,y,w,h)=>{
+      if(boxes.some(b=>x<b[2]&&x+w>b[0]&&y<b[3]&&y+h>b[1]))return false;
+      boxes.push([x,y,x+w,y+h]);return true;
+    };
+    territory.names(ctx,BX,BY,BOK,room,cam.zoom,W,H,[panel.offsetLeft,panel.offsetTop,panel.offsetWidth,panel.offsetHeight]);
+  }
   // pilotes : petits points autour de leur système, glissent d'un système à l'autre après un saut
   for (const [i, here] of occ){
     here.forEach((m, n) => {
       const p = pp(i), a = (n / here.length) * Math.PI * 2 + t * 0.35, rad = sysR(i, p) + 7;
       let x = p.x + Math.cos(a) * rad, y = p.y + Math.sin(a) * rad;
+      const card = whCardAnchors.get(i);
+      if (card){
+        x = card.x + (n-(here.length-1)/2)*Math.min(16,(card.w-20)/Math.max(1,here.length-1));
+        y = card.y+2;
+      }
       if (m.from != null && now - m.moveT < 800){ const q = pp(m.from), e = ease((now - m.moveT) / 800); x = q.x + (x - q.x) * e; y = q.y + (y - q.y) * e; }
       const self = (mode === 'shared' || mode === 'fleet') && m.id === Number(cfg.who);
       ctx.fillStyle = m.boss ? '#ffd84a' : self ? '#5ad6ff' : '#fff'; ctx.beginPath(); ctx.arc(x, y, m.boss || self ? 3.6 : 2.6, 0, 7); ctx.fill();
@@ -2088,22 +2476,15 @@ function frame(now){
   if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); legCol(); }
 }
 
-/* sphère de portée de saut autour de MON perso (cfg.who) s'il est dans un vaisseau à jump drive (pas en W-space ni dans la fleet d'exemple) */
-function jumpSphere(now){
+function drawCynoHalos(){
   const J = window.AtJump; if (!J || mode === 'sample') return;
   const me = M.get(Number(cfg.who)); const ty = Number(me && me.ship); if (!me || me.sys == null || isWh(me.sys) || !(ty > 0)) return;
   const ly = J.range(ty); if (!ly) return;
-  const c = me.sys, tr = s => window.I18N ? window.I18N.t(s) : s;
+  const c = me.sys;
   const near = J.inRange(G, c, ly, cynoOk);
   ctx.save(); ctx.strokeStyle = 'rgba(120,170,255,.75)'; ctx.lineWidth = 1.2; ctx.beginPath();
   for (const i of near){ const p = proj(i); if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue; const r = sysR(i, p) + 3; ctx.moveTo(p.x + r, p.y); ctx.arc(p.x, p.y, r, 0, 7); }
   ctx.stroke(); ctx.restore();
-  const s = cam.s * cam.zoom, D = 2.2 * Math.max(W, H), cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  const hc = G.h[c];   // vraie sphère : seul son centre suit le relief accentué (×VEX) de la carte
-  const P = (x, y, h) => { const dx = x - cam.cx, up = (is3d() ? hc * VEX + (h - hc) : 0) - cam.cy, dz = y - cam.cz, x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp;
-    const f = D / Math.max(D * 0.25, D - d * s); return [W / 2 + cam.px + x1 * s * f, H / 2 + cam.py + (z1 * sp - up * cp) * s * f, D - d * s > D * 0.25]; };
-  J.draw(ctx, { P, x:G.x[c], y:G.y[c], h:G.h[c], ly, flat:!is3d(), pulse:0.5 + 0.5 * Math.sin(now / 700),
-    lines:[tr('Jump range') + ' ' + ly.toFixed(1) + ' ly', [NAMEC[ty], 'JDC ' + J.roman(J.jdc()), near.length + ' ' + tr('cyno systems')].filter(Boolean).join(' · ')] });
 }
 
 /* ---------- souris / doigts ---------- */
@@ -2111,6 +2492,10 @@ let GS = 0.01;   // échelle qui montre tout New Eden
 function galaxyScale(){ const save = { tcx:cam.tcx, tcy:cam.tcy, tcz:cam.tcz, ts:cam.ts }; fit(false, KFIT); GS = cam.ts; Object.assign(cam, save); }
 const clampZoom = z => Math.max(GS * 0.6 / Math.max(cam.s, 1e-6), Math.min(40, z));
 function pick(x, y){
+  if (!is3d()) for (let j=effectBoxes.length-1;j>=0;j--){
+    const b=effectBoxes[j];
+    if (x>=b.left && x<=b.right && y>=b.top && y<=b.bottom) return b.i;
+  }
   let best = null, bd = 14 * 14; for (const [i, p] of P){ const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd){ bd = d; best = i; } }
   if (best != null) return best;
   bd = 7 * 7; for (const i of KSPACE){ if (!BOK[i]) continue; const d = (BX[i] - x) ** 2 + (BY[i] - y) ** 2; if (d < bd){ bd = d; best = i; } }
@@ -2128,15 +2513,19 @@ function tip(i, x, y){
   const el = $('#tip'); if (i == null){ el.hidden = true; return; }
   const here = [...M.values()].filter(m => m.sys === i), a = ACT.get(IDS[i]), d = FROM_BOSS.get(i);
   el.innerHTML = `<b data-noi18n>${esc(NAMES[i])}</b> <span class="sec ${secClass(i)}">${secTxt(i)}</span> <span class="dim" data-noi18n>${esc(regName(i))}</span>` +
+    (!is3d() && isWh(i) ? whSummary(i) : '') +
+    (showSov() && territory.describe(i) ? '<div data-noi18n>'+esc(territory.describe(i))+'</div>' : '') +
+    effectTip(i) +
     (d != null ? `<div><span>Jumps from the fleet boss:</span> ${d}</div>` : '') +
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
     (dsOf(i) ? `<div class="dst">📡 <span>D-scan:</span> ${dsShips(dsOf(i))} <span>ships</span> · <span data-noi18n>${esc(dsOf(i).by ? nm(dsOf(i).by) : '')} · ${ageTxt(Date.now() - dsOf(i).t)}</span></div>` : '') +
+    [...(jbLinks.get(i)?.keys() || [])].map(j => `<div style="color:#42e5c4" data-noi18n>JB → ${esc(NAMES[j])}</div>`).join('') +
     thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
   const r = cv.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
-  el.style.left = Math.min(r.width - w - 6, x + 14) + 'px'; el.style.top = Math.min(r.height - h - 6, y + 14) + 'px';
+  el.style.left = Math.min(r.width - w - 6, x + 14) + 'px'; el.style.top = Math.max(4, Math.min(r.height - h - 6, y + 14)) + 'px';
 }
 /* menu du clic droit sur un système : ordres du FC (MARK_K), destination, centrer */
 let menuSys = null, focusSysFn = null;
@@ -2159,6 +2548,15 @@ function openMenu(i, x, y, sub){
   else if (sub === 'note') h += `<div class="ml">Note for the fleet</div><div class="mn"><input id="cmNote" maxlength="60" placeholder="Short text…" value="${esc(cur && cur.k === 'note' ? cur.txt : '')}"><button type="button" data-a="noteOk" class="primary">OK</button></div>` + b('back', '‹', 'Back');
   else {
     h += b('personal','＋',personalText('System or link…','Système ou liaison…'),'#50e3d3');
+    if (pins.has(i)){
+      if (whPositions.has(i)) h += b('resetWH','↺',personalText('Reset WH position','Rétablir la position du WH'),'#50e3d3');
+      h += b('unpin','×',personalText('Remove system','Retirer le système'),'#ffa7a7');
+      for (const pair of links){
+        if (!pair.includes(i)) continue;
+        const j = pair.find(k => k !== i);
+        h += b('unlink','×',personalText('Remove link to ','Retirer le lien vers ') + esc(NAMES[j]),'#ffa7a7',' data-to="' + j + '"');
+      }
+    }
     if (edit){
       h += `<div class="ml">${marksShared() || mode === 'sample' ? 'Order for the fleet' : 'Mark for me only'}</div>`;
       for (const k of ['regroup', 'gate', 'hold', 'hostile', 'avoid', 'fight', 'note']){ const d = MARK_K[k]; h += b(k === 'gate' || k === 'note' ? 'sub:' + k : 'k:' + k, d.ic, d.lbl + (k === 'gate' || k === 'note' ? ' …' : ''), d.col); }
@@ -2181,6 +2579,14 @@ function openMenu(i, x, y, sub){
 function menuAct(e){
   const btn = e.target.closest('button[data-a]'), m = $('#cMenu'); if (!btn || menuSys == null) return;
   const i = menuSys, a = btn.dataset.a, x = Number(m.dataset.x), y = Number(m.dataset.y);
+  if (a === 'resetWH'){
+    closeMenu(); whPositions.delete(i); savePersonal(); focusPersonal([...pins]); return;
+  }
+  if (a === 'unpin' || a === 'unlink'){
+    closeMenu();
+    removePersonal(i, a === 'unlink' ? Number(btn.dataset.to) : null); personalRows();
+    return;
+  }
   if (a === 'personal'){ closeMenu(); openPersonal(i); return; }
   if (a.startsWith('sub:')) return openMenu(i, x, y, a.slice(4));
   if (a === 'back') return openMenu(i, x, y);
@@ -2200,17 +2606,39 @@ const ptrs = new Map(); let drag = null, pinch = 0;
 cv.addEventListener('pointerdown', e => {
   closeMenu();
   cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
-  drag = { x:e.offsetX, y:e.offsetY, moved:false, pan:e.button === 2 || e.shiftKey || !is3d() };
+  if (drag?.wh != null && drag.moved) savePersonal();
+  const i = ptrs.size === 1 && e.button === 0 && !e.shiftKey ? pick(e.offsetX,e.offsetY) : null;
+  drag = { x:e.offsetX, y:e.offsetY, moved:ptrs.size > 1, pan:e.button === 2 || e.shiftKey || !is3d() };
+  if (pins.has(i) && isWh(i)){
+    drag.wh = i; drag.before = whPositions.get(i);
+    cv.style.cursor = 'grabbing'; tip(null);
+  }
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
 });
 cv.addEventListener('pointermove', e => {
   if (!drag){ const onDs = DS_HIT.some(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h);
     hover = pick(e.offsetX, e.offsetY); tip(onDs ? null : hover, e.offsetX, e.offsetY); const onWh = WH_HIT.some(h => Math.hypot(e.offsetX - h.x, e.offsetY - h.y) <= 12);
     if (onWh && hover == null){ cv.title = L('Right-click: remove this wormhole'); } else if (cv.title) cv.title = '';
+    if (pins.has(hover) && isWh(hover)){
+      cv.title = personalText('Drag to move this WH','Faire glisser pour déplacer ce WH');
+      cv.style.cursor = 'move'; return;
+    }
     cv.style.cursor = hover != null || onDs || onWh ? 'pointer' : 'grab'; return; }
   const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, { x:e.offsetX, y:e.offsetY });
   if (ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomAt(cam.zoom * d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; drag.moved = true; return; }
   const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  if (drag.wh != null){
+    if (!drag.moved) return;
+    // Invert the camera rotation at constant depth so the node tracks the pointer.
+    const i = drag.wh, scale = cam.s * cam.zoom * proj(i).f;
+    const u = dx / scale, v = dy / scale, forward = v * Math.sin(cam.pitch);
+    const c = Math.cos(cam.yaw), sn = Math.sin(cam.yaw);
+    const height = whPositions.get(i)?.[2] ?? G.h[i] * VEX;
+    whPositions.set(i,[mapX(i) + u*c + forward*sn, mapZ(i) - u*sn + forward*c,
+      is3d() ? height - v*Math.cos(cam.pitch) : height]);
+    drag.x = e.offsetX; drag.y = e.offsetY;
+    return;
+  }
   if (drag.pan){ cam.px += dx; cam.py += dy; }
   else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.05, Math.min(Math.PI / 2, cam.pitch + dy * 0.006)); }
   drag.x = e.offsetX; drag.y = e.offsetY; tip(null);
@@ -2218,6 +2646,14 @@ cv.addEventListener('pointermove', e => {
 });
 let rMoved = false;   // clic droit glissé = déplacement de la vue, pas de menu
 const up = e => {
+  if (drag?.wh != null){
+    cv.style.cursor = 'move';
+    if (e.type === 'pointercancel'){
+      if (drag.before) whPositions.set(drag.wh,drag.before);
+      else whPositions.delete(drag.wh);
+      drag.moved = true;
+    } else if (drag.moved) savePersonal();
+  }
   if (e.button === 2) rMoved = !!(drag && drag.moved);
   ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0;
   if (drag && !drag.moved && ptrs.size === 0 && e.button !== 2){ const hd = DS_HIT.find(h => e.offsetX >= h.x && e.offsetX <= h.x + h.w && e.offsetY >= h.y && e.offsetY <= h.y + h.h); if (hd){ dsShow(hd.i); drag = null; return; } }
@@ -2292,7 +2728,7 @@ function colWidget(){
 /* ---------- réglages ---------- */
 function wire(){
   colWidget(); floatW($('#fleetW'), 'roam.fleetW'); floatW($('#killW'), 'roam.killW'); floatW($('#hookW'), 'roam.hookW'); floatW($('#thrW'), 'roam.thrW'); floatW($('#ttW'), 'roam.ttW'); floatW($('#dsW'), 'roam.dsW'); $('#dsX').onclick = () => { $('#dsW').hidden = true; dsOpen = null; stackW(); };
-  floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#dCard'), 'roam.destW');
+  floatW($('#pilotW'), 'roam.pilotW'); floatW($('#viewW'), 'roam.viewW'); floatW($('#personalMap'), 'roam.personalMap'); floatW($('#dCard'), 'roam.destW');
   initEdgeControls(); layoutDock(); stackW(); window.addEventListener('resize', () => { layoutDock(); stackW(); }); $('#bDock').onclick = dockAll;
   if (window.ResizeObserver){ const ro = new ResizeObserver(() => { layoutDock(); stackW(); PLACES.forEach(f => f()); }); for (const s of STACKS) for (const id of s.ids) ro.observe($('#' + id)); ro.observe($('#adBox')); }
   LEG_PLACE = floatW($('#legend'), 'roam.legW'); if (window.ResizeObserver) new ResizeObserver(() => stackW()).observe($('#legend')); RT_PLACE = floatW($('#route'), 'roam.routeW', null, '.rh');
@@ -2313,7 +2749,7 @@ function wire(){
   $('#hooks').addEventListener('mouseleave', () => { hover = null; });
   const focusSys = i => {
     if (cfg.follow){ cfg.follow = false; saveCfg(); $('#cFollow').checked = false; toast('Following paused: ◎ Recenter follows the fleet again.'); }   // sinon la carte revient sur la fleet
-    galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
+    galaxyView = false; selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:mapX(i), tcy:hOf(i), tcz:mapZ(i) }); };
   $('#hooks').onclick = e => { const b = e.target.closest('.hk'); if (b) focusSys(Number(b.dataset.sys)); };
   focusSysFn = focusSys; hkInit(); $('#cMenu').onclick = menuAct;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
@@ -2353,7 +2789,8 @@ function wire(){
       const p = z != null && a != null ? gatePath(a, z, b.dataset.rm) : null, sm = b.querySelector('small');
       if (!p){ sm.textContent = ''; continue; }
       const low = p.slice(1).filter(i => !isSafe(i)).length;
-      sm.textContent = `${p.length - 1} j` + (low ? ` · ${low} LS/NS` : ' · HS');
+      const jb = p.filter((v,k) => k && bridgeAt(p[k-1],v)).length;
+      sm.textContent = `${p.length - 1} j` + (jb ? ' · '+jb+' JB' : '') + (low ? ` · ${low} LS/NS` : ' · HS');
     }
   };
   for (const b of document.querySelectorAll('#dRm button')) b.onclick = () => { cfg.routeMode = b.dataset.rm; saveCfg(); rmPrev(); };
@@ -2364,24 +2801,38 @@ function wire(){
   $('#dIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dSet').click(); });
   $('#rtMin').onclick = () => { rtMin = !rtMin; store.set('roam.rtMin', rtMin); rtKey = ''; routeUI(); };
   $('#rtList').onclick = e => { const b = e.target.closest('.rs'); if (!b) return; const i = Number(b.dataset.sys);
-    selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:G.x[i], tcy:hOf(i), tcz:G.y[i] }); };
+    selSys = i; needList = true; cam.px = 0; cam.py = 0; Object.assign(cam, { tcx:mapX(i), tcy:hOf(i), tcz:mapZ(i) }); };
   $('#dClr').onclick = () => { if (mode === 'sample'){ const tg = cfg.destTo !== 'fleet' ? destTargets() : null; if (tg) tg.forEach(id => SDESTS.delete(id)); else setDestLocal(null); needList = true; destMsg = ''; destUI(); return; } destSet(null).then(destUI); };
   $('#dPermBtn').onclick = () => login(tokOf(cfg.who));
   $('#dMode').onchange = e => { cfg.destMode = e.target.value; saveCfg(); if (cfg.destMode === 'never') destRefuse(); else if (destPend && cfg.destMode === 'auto') destPend.at = Date.now() + DEST_WAIT; destTick(); };
-  $('#dYes').onclick = () => destAccept(); $('#dNo').onclick = () => destRefuse();
+  $('#dYes').onclick = () => destAccept(true); $('#dNo').onclick = () => destRefuse();
   $('#around').onchange = e => { cfg.around = e.target.value; saveCfg(); cam.px = cam.py = 0; lastKey = ''; render(); };
-  $('#who').onchange = e => { cfg.who = e.target.value; saveCfg(); fleetId = null; fleetAt = 0; M.clear(); lastKey = ''; whoList(); poll(); };
-  $('#btnLogin').onclick = () => { const t = tokOf(cfg.who), noFleetApp = noApp().includes(FLEET_SCOPE); login(t && !scopesOf(t).includes(FLEET_SCOPE) && !noFleetApp ? t : null); };
+  // A new document cancels old pilot polling and clears fleet-specific state.
+  function switchPilot(id){
+    cfg.who = id;
+    cfg.awaitPilot = !id;
+    cfg.signedOut = [...signedOut];
+    saveCfg();
+    location.reload();
+  }
+  $('#who').onchange = e => switchPilot(e.target.value);
+  $('#btnLogout').onclick = () => {
+    if (!cfg.who) return;
+    signedOut.add(String(cfg.who));
+    try{ localStorage.removeItem('roam.bridges.' + cfg.who); }catch(e){}
+    switchPilot('');
+  };
+  $('#btnFleetPerm').onclick = () => login(tokOf(cfg.who));
+  $('#btnAddPlayer').onclick = () => login(null, true);
+  $('#btnLogin').onclick = () => login(null);
   // Recentrer : revient sur l'utilisateur et le suit de nouveau (après un déplacement, un zoom, la vue New Eden ou un autre centrage)
   $('#bMe').onclick = () => { cfg.around = 'self'; cfg.follow = true; saveCfg(); $('#cFollow').checked = true; galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; lastKey = ''; render(); fit(false); };
-  const labelPersonal = () => $('#bPersonal').textContent = personalText('＋ Systems & links','＋ Systèmes et liens');
-  labelPersonal();
-  new MutationObserver(labelPersonal).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  $('#bPersonal').onclick = () => openPersonal();
+  openPersonal();
+  new MutationObserver(() => openPersonal()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   $('#bFit').onclick = () => { galaxyView = false; cam.zoom = 1; cam.px = cam.py = 0; fit(false); };
   $('#bTop').onclick = () => { const top = cam.pitch > 1.5; cam.pitch = top ? 0.95 : Math.PI / 2; if (!top) cam.yaw = 0; };
   $('#bGal').onclick = () => { galaxyView = true; cam.zoom = 1; cam.px = cam.py = 0; fit(false, KFIT); };
-  const setView = v => { cfg.view = v; saveCfg(); $('#b2d').setAttribute('aria-pressed', String(v === '2d')); $('#b3d').setAttribute('aria-pressed', String(v !== '2d')); $('#bTop').hidden = v === '2d';
+  const setView = v => { territory.set3d(v !== "2d"); cfg.view = v; saveCfg(); $('#b2d').setAttribute('aria-pressed', String(v === '2d')); $('#b3d').setAttribute('aria-pressed', String(v !== '2d')); $('#bTop').hidden = v === '2d';
     if (v === '2d'){ cam.yaw = 0; cam.pitch = Math.PI / 2; } else if (cam.pitch > 1.5) cam.pitch = 0.95;
     REG_C = null; galaxyScale(); cam.px = cam.py = 0; galaxyView ? fit(false, KFIT) : fit(false); };
   $('#b2d').onclick = () => setView('2d'); $('#b3d').onclick = () => setView('3d');
@@ -2402,7 +2853,7 @@ function wire(){
   if (!SAMPLE && await callback() === 'gone') return;
   whoList();
   if (SAMPLE){ $('#login').hidden = true; }
-  galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); loadTT(); setInterval(() => { if (!document.hidden){ loadHooks(); loadTT(); } }, 60000);
+  initBridges(); galaxyScale(); await poll(); fit(true); lkStep(); startTicker(); loadHooks(); loadTT(); setInterval(() => { if (!document.hidden){ loadHooks(); loadTT(); } }, 60000);
   requestAnimationFrame(frame);
 })();
 })();

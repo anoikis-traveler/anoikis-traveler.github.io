@@ -142,7 +142,7 @@ function render(){
     ${route && jc(route) > 0 ? `<label>Show <select id="vMode"><option value="auto">the whole route</option><option value="focus">the range around one stop (click a row)</option></select></label>` : ''}
     <button type="button" class="small" id="vTop">Top view</button><button type="button" class="small" id="vReset">Reset view</button></div>
     <canvas id="cv"></canvas><div id="hov" hidden></div><div class="legend" id="legend"></div></div>
-    <p class="hint">Drag to rotate · wheel to zoom · click a system to look at the range around it. The ring is the jump range.</p>`;
+    <p class="hint">Drag to rotate · wheel to zoom · click a system to look at the range around it. Blue halos mark systems within jump range where a cyno can be lit.</p>`;
   out.innerHTML = html;
   const vm = $('#vMode'); if (vm){ vm.value = viewMode === 'focus' ? 'focus' : 'auto'; vm.onchange = e => { viewMode = e.target.value; buildPts(); draw(); }; }
   $('#colBy').value = colorBy; $('#showAll').checked = showAll;
@@ -217,16 +217,17 @@ function draw(){
   const S = Math.min(w, h) * 0.44 / span * view.zoom, cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
   // x east, z north, y up: yaw turns around the vertical axis, pitch tilts the view
   const P3 = i => { const x = X[i] - fx, y = Y[i] - fy, z = Z[i] - fz, rx = x * cy - z * sy, rz = x * sy + z * cy; return { x:w / 2 + rx * S, y:h / 2 - (y * cp + rz * sp) * S, d:rz * cp - y * sp }; };
-  // the jump range: a sphere; seen from any side it is a circle
   const fq = P3(focus);
-  g.strokeStyle = 'rgba(143,176,216,.35)'; g.lineWidth = 1; g.setLineDash([5, 5]); g.beginPath(); g.arc(fq.x, fq.y, pr.range * S, 0, 7); g.stroke(); g.setLineDash([]);
-  g.strokeStyle = 'rgba(143,176,216,.12)'; g.beginPath(); g.ellipse(fq.x, fq.y, pr.range * S, Math.abs(pr.range * S * sp), 0, 0, 7); g.stroke();
   const list = inRange.map(p => ({ i:p.i, ok:p.ok, ...P3(p.i) })).sort((a, b) => b.d - a.d);   // far first
   pts = [];
   for (const q of list){
     const near = 0.55 + 0.45 * (1 - (q.d / span + 1) / 2), r = (q.ok ? 3.2 : 2) * near * Math.min(2, Math.max(0.8, view.zoom ** 0.4));
     g.globalAlpha = q.ok ? 0.5 + 0.5 * near : 0.35; g.fillStyle = q.ok ? (colorBy === 'sec' ? secCol(SEC[q.i]) : regCol(REG[q.i])) : '#6b7385';
     g.beginPath(); g.arc(q.x, q.y, q.i === hover ? r + 2.5 : r, 0, 7); g.fill(); pts.push(q);
+    if (q.ok){
+      g.strokeStyle = 'rgba(120,170,255,.8)'; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(q.x, q.y, r + 3, 0, 7); g.stroke();
+    }
     if (q.i === hover){ g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
   }
   g.globalAlpha = 1;

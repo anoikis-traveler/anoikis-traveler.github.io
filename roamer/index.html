@@ -176,7 +176,13 @@ details p{margin:6px 0}
 #dockZone{display:none;position:absolute;left:0;top:0;bottom:0;width:30px;z-index:1;pointer-events:none;border-right:2px dashed rgba(240,160,60,.4);background:rgba(240,160,60,.05);font-size:11px;color:var(--dim);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;line-height:28px}
 #view.dragging #dockZone{display:block}
 .fw.docked.min{width:210px!important}
-.fw.dock-stowed{display:none}
+.fw.dock-stowed{display:none!important}
+.fold-side{position:absolute;top:50%;transform:translateY(-50%);z-index:85;padding:12px 3px;color:#76dcff;background:#0a1a2e;border:1px solid #33749a}
+#fold-left{left:0;border-radius:0 6px 6px 0}
+#fold-right{right:0;border-radius:6px 0 0 6px}
+#jbPanel{margin:6px 0;border-top:1px solid #29405d;padding-top:5px}
+#jbPanel b{color:#42e5c4}
+#jbPanel .row{align-items:center}
 .fw .dock-stow{display:none;padding:0 5px}
 .fw.docked .dock-stow{display:block}
 #dockRail{position:absolute;left:0;top:8px;z-index:55;display:flex;flex-direction:column;gap:4px;max-width:min(36vw,135px);overflow:auto}
@@ -310,10 +316,70 @@ html.embed #adBox{display:none}
 #endBox .eb{max-width:460px;background:#111a2c;border:1px solid #8a2d35;border-radius:8px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #endBox h2{margin:0 0 10px;font-size:17px;color:#ffc2c7} #endBox p{margin:0 0 9px;font-size:13px;line-height:1.45} #endBox button{float:right;padding:5px 18px}
 @media (max-width:860px){ .card.grow{min-height:0} #fleetW #list{max-height:30vh} }
+/* Roamer · Graphite */
+:root{--bg:#090d12;--panel:#13191f;--panel2:#0e141b;--line:#29323d;--text:#e0e6ed;--dim:#99a7b6;--accent:#95c7eb;--ok:#70cfab;--display:var(--body)}
+#view{background:radial-gradient(ellipse at 48% 42%,#121d28,#090d12 75%)}
+#top #pilotActions{margin:0}
+#pilotActions button[hidden],#pilotActions[hidden]{display:none}
+#top{flex-wrap:wrap;padding:10px 18px;background:#10151b;border-color:#26303b;gap:12px}
+#top .brand{font:600 17px var(--body);letter-spacing:-.03em;text-transform:none;gap:6px}
+#top .brand b,a{color:var(--accent)}
+#top .logo{background:none;border:1px solid #759ab6;color:#add2ef;box-shadow:none;width:26px;height:26px;font-size:13px;margin-right:5px}
+#top .ver,.langs button[aria-pressed=true],#tools button[aria-pressed=true],.rm button[aria-pressed=true]{color:#bce1ff;background:#203648;border-color:#36566d}
+#top .ver{font:11px var(--mono);padding:3px 6px}
+#top .hb,button,#tools button,.fw button:not(.primary,.wm,.dock-stow,.rs,.mx){background:#192129;border-color:var(--line);border-radius:6px;color:#c6d1dc;font-weight:500}
+#tools{gap:4px;padding:4px;background:#11171eef;border:1px solid var(--line);border-radius:9px}
+#tools button{background:transparent;border-color:transparent;font-size:12px}
+#top .hb:hover,button:hover,#tools button:hover,.fw button:hover{border-color:#58758b;color:white;background:#243444}
+#view .fw,#view #legend,#view #route,#cMenu,#tip,#top .donp{background:#12181ff7;border:1px solid #2a343e;box-shadow:0 6px 24px #0003;border-radius:9px}
+#view .fw .wh{background:#171f27;border-bottom:1px solid #27313b;padding:6px 10px;min-height:32px;color:#dfe7ef}
+#view .fw .wh b{font:600 13px var(--body);text-transform:none;letter-spacing:.01em;color:#e0e6ee}
+#view .fw .wh button{background:transparent;border:0;color:#9badbe}
+#view .fw .grip{color:#607282}
+#view .fw .wb{background:transparent;padding:9px 11px}
+#view .fw .wb :is(input:not([type=checkbox],[type=range]),select,textarea){background:#0b1117;border:1px solid #303c48;color:#d8e1ea;border-radius:5px}
+#view .fw button.primary{color:#0d1a26;background:#a0c9e8;border-color:transparent;font-weight:600}
+#view .fw button.primary:hover{background:#c3e3fa}
+#view .fw .wb label{color:#a7b5c3;font-weight:500}
+#view .fw .wb :is(input,select){accent-color:#95c7eb}
+#view .fw :is(.st,.note){background:#10171e;border-color:var(--line)}
+#view .fold-side{background:#141c25;color:#a6bacc;border-color:#2d3946}
+#view .fw .wh .wm:hover,#view .fw .wh .dock-stow:hover{color:white;background:#273746}
+:focus-visible{outline:2px solid #93c6ec;outline-offset:2px}
+*{scrollbar-color:#374652 transparent;scrollbar-width:thin}
+@media(min-width:1200px){
+  #view :is(#pilotW,#viewW,#personalMap,#colW,#killW,#hookW,#thrW,#ttW,#dsW,#dCard,#fleetW).fw:not(.moved){width:288px!important}
+}
+#view .fw.min .wh{border-bottom:0}
+#view .fw .wh .grip{opacity:.55}
+#view #legend .lgb{color:#bbcad6}
+@media(max-width:1000px){
+  #top{flex-wrap:wrap;gap:6px;padding:7px 10px}
+  #top .tag{display:none}
+}
+@media(max-width:700px){
+  #tools{left:10px;overflow-x:auto;white-space:nowrap;max-width:calc(100% - 20px)}
+  #tools button,#tools .seg{flex:none}
+  #view{overflow:hidden}
+  #view .fold-side{z-index:110}
+}
+#sendRoute{width:min(410px,94vw);background:var(--panel);color:var(--text);border:1px solid #405165;border-radius:12px;padding:20px;box-shadow:0 20px 70px #0009}
+#sendRoute::backdrop{background:#03070bbd}
+#sendName{font:600 19px var(--body);margin:4px 0;overflow-wrap:anywhere}
+#sendRoute .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 10px}
+#sendRoute .choices button{padding:14px 6px}
+#sendRoute small{display:block;color:var(--dim);margin-top:5px}
+#sendRoute button:disabled{opacity:.5;cursor:default}
+#sendWith:enabled{color:#71dfcc;border-color:#427f77}
+#sendRoute .row{justify-content:flex-end}
+#sendNote:empty{display:none}
 </style>
 <style>
-#personalMap{background:#121820;color:#edf4ff;border:1px solid #485663;border-radius:12px;width:min(380px,85vw);padding:18px;box-shadow:0 12px 60px #0009;font:14px system-ui}
-#personalMap::backdrop{background:#03091299}
+#dockRail button[aria-controls="personalMap"]{white-space:normal;font-size:12px}
+#personalMap{left:10px;width:min(315px,94vw)}
+#personalMap .wb{display:block;max-height:60vh;overflow:auto}
+#personalList button{white-space:normal;overflow-wrap:anywhere;font-size:12px}
+#personalMap #personalHelp{margin:6px 0;font-size:12px}
 #personalMap label,#personalMap input{display:block;width:100%;margin:8px 0}
 #personalMap input{box-sizing:border-box;padding:9px;background:#090e15;color:white;border:1px solid #556675;border-radius:5px}
 #personalMap p{color:#acbdcf;font-size:13px}
@@ -322,13 +388,27 @@ html.embed #adBox{display:none}
 #personalList div{display:flex;align-items:center;gap:8px;border-top:1px solid #34404a;padding:5px 0}
 #personalList button:first-child{flex:1;text-align:left;color:#68e4db}
 </style>
-</head>
+<style>
+#tools{z-index:3}
+.gx-sov.compact>:not(:first-child),.gx-sov[hidden],.gx-sov [hidden]{display:none!important}
+.gx-sov{position:absolute;right:10px;top:60px;z-index:10;display:grid;gap:7px;padding:10px;width:min(290px,calc(100% - 20px));max-height:calc(100% - 72px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:9px;font:12px var(--body);box-shadow:0 6px 24px #0007}
+.gx-sov .sov-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.gx-sov select{width:100%;min-width:0;padding:5px;font-size:12px}
+.gx-sov label{display:flex;gap:5px;align-items:center}
+.gx-sov input[type=range]{width:118px}
+.gx-sov input[type=color]{height:24px;width:34px;padding:0}
+.gx-sov small{font-size:11px;color:var(--dim);line-height:1.35}
+.gx-sov a,.gx-sov strong{color:var(--accent)}
+</style></head>
 <body>
 <script>try{ if (window.top !== window.self) document.documentElement.classList.add('embed'); }catch(e){ document.documentElement.classList.add('embed'); }</script>
 <header id="top">
-  <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span><span class="ver">v1.0</span></div>
+  <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span><span class="ver">v1.1</span></div>
   <span class="tag">Live 3D fleet map · EVE Online</span>
   <span class="grow"></span>
+  <div class="row" id="pilotActions"><button id="btnLogin" class="primary" type="button">Log in with EVE</button>
+    <button type="button" class="primary" id="btnLogout" hidden title="Disconnect this character from Roamer">Log out in EVE</button>
+    <button type="button" id="btnAddPlayer" hidden>Add player</button></div>
   <a class="hb" href="/roamer/tutorial/">📖 Tutorial</a>
   <a class="hb" href="/roamer/video/">▶ Video</a>
   <span class="don"><button type="button" class="hb" id="bDon" aria-expanded="false">☕ Donate ISK</button>
@@ -341,9 +421,11 @@ html.embed #adBox{display:none}
   <main id="view">
     <canvas id="cv" aria-label="3D map of the fleet"></canvas>
     <div id="dockZone" aria-hidden="true"><span>Drop here to dock the window on the left</span></div>
+    <button class="fold-side" type="button" id="fold-left" data-noi18n hidden>◀</button>
+    <button class="fold-side" type="button" id="fold-right" data-noi18n hidden>▶</button>
     <div id="dockRail" hidden></div>
     <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl">Advertisement</span><div class="ad-in"></div></aside>
-    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="bPersonal" type="button" data-noi18n>＋ Systems &amp; links</button><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a column on the left, or free them again">⊣ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
+    <div id="tools"><span class="seg"><button id="b2d" type="button" aria-pressed="false" title="Flat top view, like the galaxy map">2D</button><button id="b3d" type="button" aria-pressed="true" title="Real height of the systems">3D</button></span><button id="gxSov" type="button" aria-pressed="false" title="Sovereignty and coalitions">SOV</button><button id="bGal" type="button" title="See all of New Eden; the chosen area stays highlighted">New Eden</button><button id="bDock" type="button" aria-pressed="false" title="Dock all windows in a column on the left, or free them again">⊣ Dock</button><button id="bMe" type="button" title="Centre the map on you again and follow you">◎ Recenter</button><button id="bFit" type="button" title="Fit the view to the systems shown">⤢ Fit</button><button id="bTop" type="button" title="Top view, like the in-game map, or back to 3D">Top view</button></div>
     <div id="tip" hidden></div>
     <div id="cMenu" hidden role="menu" aria-label="Orders on this system"></div>
     <div id="pilotW" class="fw" aria-label="Character">
@@ -353,7 +435,10 @@ html.embed #adBox{display:none}
       <div id="login">
         <label for="who">Character</label>
         <select id="who"></select>
-        <div class="row"><button id="btnLogin" class="primary" type="button">Log in with EVE</button><a href="?sample" style="align-self:center;font-size:13px">See a sample fleet</a></div>
+        <div class="row">
+          <button type="button" id="btnFleetPerm" hidden>Give the fleet permission</button>
+        </div>
+        <div class="row"><a href="?sample" style="align-self:center;font-size:13px">See a sample fleet</a></div>
         <p id="perm" class="warn" style="font-size:13px" hidden>This character has not given the fleet permission yet.</p>
         <label class="shr"><input type="checkbox" id="cShare"> Fleet boss: let the fleet members follow the fleet on this page</label>
         <button id="bDissolve" type="button" hidden title="Close the fleet view for every member and erase the fleet's data on the server">⛔ Dissolve the fleet</button>
@@ -373,6 +458,19 @@ html.embed #adBox{display:none}
       </details>
         </div>
     </div>
+    <div id="personalMap" class="fw" data-noi18n aria-label="＋ Systems &amp; links">
+      <div class="wh" title="Drag to move"><span class="grip">⠿</span><b id="personalTitle">＋ Systems &amp; links</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
+      <div class="wb">
+
+      <form id="personalForm">
+<label><span id="personalOrigin"></span><input id="personalA" list="personalOptions" autocomplete="off" required></label>
+<label><span id="personalTarget"></span><input id="personalB" list="personalOptions" autocomplete="off"></label>
+<datalist id="personalOptions"></datalist>
+<button class="primary" id="personalSave" type="submit"></button>
+<output id="personalError" role="status"></output>
+</form><div id="personalList"></div>
+<p id="personalHelp"></p></div>
+    </div>
     <div id="viewW" class="fw" aria-label="View">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>View</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
       <div class="wb">
@@ -386,7 +484,7 @@ html.embed #adBox{display:none}
         <label><input type="checkbox" id="cTrails"> Trails</label>
         <label><input type="checkbox" id="cFollow"> Follow the fleet</label>
       </div>
-      <label for="jdc" title="Shown when your character flies a ship with a jump drive (capital, jump freighter, Rorqual, black ops): a sphere at real scale around its system, and the systems where a cyno can be lit within range">Jump range sphere</label>
+      <label for="jdc" title="Blue halos mark systems within jump range where a cyno can be lit.">Jump range</label>
       <select id="jdc"><option value="off">Off</option><option value="5">Jump Drive Calibration V</option><option value="4">Jump Drive Calibration IV</option><option value="3">Jump Drive Calibration III</option><option value="2">Jump Drive Calibration II</option><option value="1">Jump Drive Calibration I</option><option value="0">Jump Drive Calibration 0</option></select>
       <div class="row"><button id="bClear" type="button" title="Also removes the wormhole passages (a filament jump, for example)">Clear trails and WH</button></div>
         </div>
@@ -400,6 +498,13 @@ html.embed #adBox{display:none}
         <input id="dIn" list="dList" autocomplete="off" placeholder="e.g. Tama">
         <datalist id="dList"></datalist>
         <div id="dToW" hidden><label for="dTo">Send to</label><select id="dTo"></select></div>
+        <div id="jbPanel" hidden>
+          <div class="row"><b>Jump bridges</b><span id="jbCount"></span>
+            <button type="button" id="jbReload" title="Refresh" hidden>↻</button>
+            <button type="button" id="jbAllow" hidden>Allow jump bridges</button>
+          </div>
+          <label class="shr"><input type="checkbox" id="jbRoute"> Use jump bridges for routes</label>
+        </div>
         <div id="dRm" class="rm" role="group" aria-label="Route"><button type="button" data-rm="shorter" aria-pressed="true" title="Fewest jumps">Shorter<small></small></button><button type="button" data-rm="safer" aria-pressed="false" title="Stays in high-sec as much as possible, like EVE's Safer route">Safer<small></small></button></div>
         <div class="row"><button id="dSet" class="primary" type="button">Set destination for the fleet</button><button id="dClr" type="button">Clear</button></div>
       </div>
@@ -518,20 +623,32 @@ html.embed #adBox{display:none}
   <p>Your EVE login stays in this browser: the server only checks it and never keeps it. You can keep using this page with your own characters.</p>
   <button id="endOk" type="button" class="primary">OK</button>
 </div></div>
-<script src="/v3/i18n.js?v=81"></script>
+<dialog id="sendRoute" aria-labelledby="sendName">
+  <form method="dialog">
+    <div class="dim" data-noi18n id="sendMode"></div>
+    <h2 id="sendName" data-noi18n></h2>
+    <div class="choices" data-noi18n>
+      <button value="without" id="sendWithout"><b></b><small></small></button>
+      <button value="with" id="sendWith"><b></b><small></small></button>
+    </div>
+    <div id="sendNote" class="dim" data-noi18n></div>
+    <div class="row"><button id="sendAllow" value="allow">Allow jump bridges</button><button autofocus value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+<script src="/v3/i18n.js?v=83"></script>
 <script src="/v3/galaxy-data.js"></script>
-<script src="/jump-range.js?v=3"></script>
-<dialog id="personalMap" data-noi18n aria-labelledby="personalTitle">
-<button type="button" style="float:right" id="personalClose">✕</button>
-<strong id="personalTitle"></strong><p id="personalHelp"></p>
-<form id="personalForm">
-<label><span id="personalOrigin"></span><input id="personalA" list="personalOptions" autocomplete="off" required></label>
-<label><span id="personalTarget"></span><input id="personalB" list="personalOptions" autocomplete="off"></label>
-<datalist id="personalOptions"></datalist>
-<button class="primary" id="personalSave"></button>
-<output id="personalError" role="status"></output>
-</form><div id="personalList"></div></dialog>
-<script src="roam.js?v=74"></script>
-<script src="/visit.js?v=4" data-app="roamer"></script>
+<script src="/jump-range.js?v=4"></script>
+<script>
+  // Embedded views have no header.
+  if (document.documentElement.classList.contains('embed'))
+    document.querySelector('#login .row').before(document.getElementById('pilotActions'));
+  if (new URLSearchParams(location.search).has('sample'))
+    document.getElementById('pilotActions').hidden = true;
+</script>
+<script src="/wh-effects.js?v=1"></script>
+<script src="wh-statics.js?v=1"></script>
+<script src="/v3/galaxy-sov.js?v=3"></script>
+<script src="roam.js?v=82"></script>
+<script src="/visit.js?v=5" data-app="roamer"></script>
 </body>
 </html>

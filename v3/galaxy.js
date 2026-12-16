@@ -44,21 +44,23 @@
   // liaison / sortie en fin de vie (EOL) : clignote (fixe à mi-éclat si l'animation est réduite)
   const eolBlink = () => reduced ? 0.55 : 0.15 + 0.85 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI));
   const exitLk = cls => secLk(cls, cls) || '#ffcf8a';   // couleur d'une sortie k-space
-  const WH_COL = { C1:'#52b6e8', C2:'#4f8de8', C3:'#7c74e8', C4:'#b06ce0', C5:'#e06cb8', C6:'#e85a6c', Thera:'#e8d25a', C13:'#9aa6b8', Drifter:'#5ad6c6' };
-  // Couleurs de sécurité façon EVE (1.0 bleu → 0.0 rouge)
-  const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
-  const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
+  // The SVG map reads these variables directly. Canvas needs their resolved colours.
+  const CLS_COL = {};
+  function readPalette(){
+    const css = getComputedStyle(document.documentElement);
+    for (const key of Object.keys(CLASS)){
+      if (key !== '?') CLS_COL[key] = css.getPropertyValue('--' + key.toLowerCase()).trim();
+    }
+  }
+  readPalette();
+  const secRound = displaySecurity;
   const whClass = i => { const m = /^([A-K])-R\d/.exec(REGIONS[REG[i]].name); return m ? WH_CLASS[m[1]] : null; };
   const isPoch = i => REGIONS[REG[i]].name === 'Pochven';
   /* Couleur des systèmes k-space : selon leur sécurité, ou gris pour tous (bouton SEC, gardé dans ce navigateur) */
   const GREY_K = '#7d8696';
   let greyK = false;
-  const colorOf = i => {
-    if (REGIONS[REG[i]].wh) return WH_COL[whClass(i)] || '#9aa6b8';
-    if (greyK) return GREY_K;
-    if (isPoch(i)) return '#d65a9a';
-    const s = secRound(SEC[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))];
-  };
+  const systemClass = Array.from({length:N}, (_,i) => classify(REGIONS[REG[i]].name,SEC[i]));
+  const colorOf = i => greyK && !REGIONS[REG[i]].wh ? GREY_K : (CLS_COL[systemClass[i]] || '#9aa6b8');
   const COL = new Array(N); for (let i = 0; i < N; i++) COL[i] = colorOf(i);
   const secLabel = i => REGIONS[REG[i]].wh ? whClass(i) : (isPoch(i) ? 'Pochven' : secRound(SEC[i]).toFixed(1));
   const HUBS = ['Jita','Amarr','Dodixie','Rens','Hek','Thera','Turnur'];
@@ -95,10 +97,11 @@
     <div class="gx-top">
       <form class="gx-find" autocomplete="off"><input id="gxFind" placeholder="Find a system…" aria-label="Find a system in New Eden" list="gxList"><button type="submit">Go</button><datalist id="gxList"></datalist></form>
       <button type="button" id="gx3d" class="gx-3d" aria-pressed="false" title="Show New Eden in relief (real system heights)">3D</button>
+      <button type="button" id="gxSov" hidden class="gx-3d" title="Sovereignty volumes and estimated coalitions" aria-pressed="false">SOV</button>
       <button type="button" id="gxSec" class="gx-3d" aria-pressed="true" title="K-space systems: coloured by security status, or all grey">SEC</button>
       <button type="button" id="btnJb" class="gx-jb" aria-pressed="false">🌉 JB</button>
       <button type="button" id="gxTxt" class="gx-3d" aria-pressed="true" title="Hide region and system names of the map (your chains, routes, kills and pilots stay)">Aa</button>
-      <label class="gx-kdim gx-jdc" id="gxJdcL" hidden title="Your ship has a jump drive: its jump range is drawn as a sphere at real scale around your system, with a ring on each system within range where a cyno can be lit. Choose your Jump Drive Calibration level, or Off.">◯ Jump<select id="gxJdc" aria-label="Jump range sphere"><option value="off">Off</option><option value="5">JDC V</option><option value="4">JDC IV</option><option value="3">JDC III</option><option value="2">JDC II</option><option value="1">JDC I</option><option value="0">JDC 0</option></select></label>
+      <label class="gx-kdim gx-jdc" id="gxJdcL" hidden title="Blue halos mark systems within jump range where a cyno can be lit. Choose your Jump Drive Calibration level, or Off.">◯ Jump<select id="gxJdc" aria-label="Jump range"><option value="off">Off</option><option value="5">JDC V</option><option value="4">JDC IV</option><option value="3">JDC III</option><option value="2">JDC II</option><option value="1">JDC I</option><option value="0">JDC 0</option></select></label>
       <label class="gx-kdim" title="Brightness of k-space systems, gates, names and kills. Wormholes, your chain, Thera and routes stay bright.">☀<input type="range" id="gxKDim" min="10" max="100" step="5" aria-label="Brightness of k-space systems"><output id="gxKDimV"></output></label>
     </div>
     <div class="gx-route" id="gxRoute" hidden>
@@ -126,7 +129,7 @@
   wrap.appendChild(hud);
   const legend = document.createElement('div');
   legend.className = 'gx-legend'; legend.hidden = true;
-  legend.innerHTML = `<span class="gx-sec">${SEC_COL.slice().reverse().map((c, i) => `<i style="background:${c}" title="${(1 - i / 10).toFixed(1)}"></i>`).join('')}</span><span class="gx-lbl"><b>1.0</b> security <b>0.0</b></span>
+  legend.innerHTML = `<span class="gx-sec"><i style="background:var(--hs)"></i><b>HS</b><i style="background:var(--ls)"></i><b>LS</b><i style="background:var(--ns)"></i><b>NS</b></span>
     <span class="gx-key"><i class="k-chain"></i>Your chain</span><span class="gx-key"><i class="k-me"></i>You</span>
     <span class="gx-key" id="gxJbKey" hidden><i class="k-jb"></i><span id="gxJbTxt">Jump bridges</span><button type="button" class="gx-jbr" id="gxJbReload" title="Read your jump bridges again from EVE" aria-label="Reload jump bridges">⟳</button></span>
     <span class="gx-help" id="gxHelp">Drag: pan · Wheel: zoom</span>`;
@@ -245,7 +248,7 @@
     anim = null; draw();
   }
   function setMode(d3, ms){
-    mode3d = d3; store.set({ d3 });
+    mode3d = d3; sov?.set3d(d3); store.set({ d3 });
     const b = hud.querySelector('#gx3d'); b.setAttribute('aria-pressed', String(d3)); b.textContent = d3 ? '2D' : '3D';
     b.title = d3 ? 'Back to the flat map' : 'Show New Eden in relief (real system heights)';
     legend.querySelector('#gxHelp').textContent = d3 ? 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom' : 'Drag: pan · Wheel: zoom';
@@ -274,9 +277,11 @@
   /* ---------- Superposition : chaîne et pilotes ---------- */
   let overlay = { kwh:[], chain:[], me:-1, meId:null, pilots:[], chains:[], entrances:new Map(), nodes:{}, sig:'' };
   const J_CLS = new Set(['C1','C2','C3','C4','C5','C6','THERA','C13','DRIFT']);
-  const CLS_COL = { C1:WH_COL.C1, C2:WH_COL.C2, C3:WH_COL.C3, C4:WH_COL.C4, C5:WH_COL.C5, C6:WH_COL.C6, THERA:WH_COL.Thera, C13:WH_COL.C13, DRIFT:WH_COL.Drifter, POCH:'#d65a9a', HS:'#4ecef8', LS:'#dc6d07', NS:'#bb1116' };
-  const CLS_DEF = Object.assign({}, CLS_COL);
-  addEventListener('anoikis:colors', e => { for (const k in LKC) delete LKC[k]; Object.assign(CLS_COL, CLS_DEF, e.detail || {}); kick(); });
+  addEventListener('anoikis:colors', () => {
+    for (const k in LKC) delete LKC[k];
+    readPalette();
+    refreshSystemColours();
+  });
   const CLS_LBL = { THERA:'Thera', DRIFT:'Drifter', POCH:'Pochven' };
   function chainIndex(node, id){
     if (byId.has(String(id))) return byId.get(String(id));
@@ -458,6 +463,14 @@
   const SX = new Float32Array(N), SY = new Float32Array(N), SF = new Float32Array(N), VIS = new Uint8Array(N);
   const font = (w, s) => `${w} ${s}px "Saira Condensed","Arial Narrow",sans-serif`;
   const mono = s => `500 ${s}px "IBM Plex Mono",ui-monospace,monospace`;
+  const sov=window.createGalaxySov?.({hud,G,redraw:kick,dist:DIST,vex:VEX,
+    focus(ids){
+      if(!ids.length)return;
+      const coords=[X,Y,HH].map(a=>ids.map(i=>a[i]));
+      const [x,y,h]=coords.map(a=>(Math.min(...a)+Math.max(...a))/2);
+      const radius=Math.max(300,...ids.map(i=>Math.hypot(X[i]-x,Y[i]-y,HH[i]-h)))+175;
+      flyTo({x,y,h,k:clampK(Math.min(W,H)*.39/radius),ps:1});
+    }});
   function kick(){ if (!raf && on) raf = requestAnimationFrame(frame); }
   function frame(now){
     raf = 0;
@@ -496,6 +509,7 @@
     const room = (x, y, w, h, force) => { if (!force) for (const q of placed) if (x < q[0] + q[2] && x + w > q[0] && y < q[1] + q[3] && y + h > q[1]) return false; placed.push([x, y, w, h]); return true; };
 
     const FC = focusChain(), DIM = FC ? 0.09 : 1;   // chaîne sélectionnée : le reste de la carte est très estompé
+    const sovOn=mode3d && sov?.visible();
     // 1. nébuleuse (vue plate) / plan galactique (relief)
     if (SHOW_NEBULA && neb && T < 0.98){
       const s = k / neb.sc, a = Math.max(0.25, Math.min(1, 1.6 - z * 0.08)) * (1 - T) * DIM;
@@ -514,6 +528,10 @@
       ctx.stroke(); ctx.restore();
     }
     ctx.globalAlpha = DIM * kDim;   // curseur ☀ : k-space estompé (portails, systèmes, noms), les WH gardent leur éclat
+    if(sovOn){
+      sov.draw(ctx,cam,W,H,DPR);
+      ctx.globalAlpha*=.28;
+    }
     // 3. portails
     ctx.lineWidth = Math.max(0.5, Math.min(2.2, 0.35 * z));
     const g = G.g, cross = [];
@@ -566,14 +584,14 @@
     const rad = i => T > 0 ? Math.max(0.7, Math.min(r * 2.2, r * (1 + (SF[i] - 1) * T))) : r;
     const buckets = new Map();
     ctx.globalAlpha = DIM * kDim;
-    for (let i = 0; i < N; i++){ if (!VIS[i] || isHubSys(i)) continue; (buckets.get(COL[i]) || buckets.set(COL[i], []).get(COL[i])).push(i); }
+    for (let i = 0; i < N; i++){ if (!VIS[i] || isHubSys(i)) continue; const color=sovOn?sov.color(i):COL[i]; (buckets.get(color) || buckets.set(color, []).get(color)).push(i); }
     for (const [c, list] of buckets){
       ctx.fillStyle = c; ctx.beginPath();
       for (const i of list){ const ri = rad(i); ctx.moveTo(SX[i] + ri, SY[i]); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); }
       ctx.fill();
     }
     if (theraIndex != null && VIS[theraIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[theraIndex]; ctx.beginPath(); ctx.arc(SX[theraIndex], SY[theraIndex], rad(theraIndex), 0, 6.2832); ctx.fill(); }   // Thera : W-space, jamais estompé
-    if (turnurIndex != null && VIS[turnurIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = theraIndex != null ? COL[theraIndex] : COL[turnurIndex]; ctx.beginPath(); ctx.arc(SX[turnurIndex], SY[turnurIndex], rad(turnurIndex), 0, 6.2832); ctx.fill(); }   // Turnur : même couleur que Thera, jamais estompé
+    if (turnurIndex != null && VIS[turnurIndex]){ ctx.globalAlpha = 1; ctx.fillStyle = COL[turnurIndex]; ctx.beginPath(); ctx.arc(SX[turnurIndex], SY[turnurIndex], rad(turnurIndex), 0, 6.2832); ctx.fill(); }   // Turnur : sécurité du système, icône de hub
 
     // 7. hubs commerciaux et Thera / Turnur (prioritaires pour la place)
     ctx.font = font(700, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; setLS(ctx, '.12em');
@@ -581,16 +599,17 @@
       if (!VIS[i]) continue;
       const sx = SX[i], sy = SY[i], ri = rad(i);
       ctx.globalAlpha = isHubSys(i) ? 1 : DIM * kDim;
-      ctx.strokeStyle = isHubSys(i) ? WH_COL.Thera : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isHubSys(i) ? COL[i] : 'rgba(242,167,75,.9)'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(sx, sy - ri - 5); ctx.lineTo(sx + ri + 5, sy); ctx.lineTo(sx, sy + ri + 5); ctx.lineTo(sx - ri - 5, sy); ctx.closePath(); ctx.stroke();
       const tw = ctx.measureText(NAMES[i]).width + 14;
-      if ((z <= 7 || isHubSys(i)) && !(noText && !isHubSys(i)) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = isHubSys(i) ? WH_COL.Thera : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
+      if ((z <= 7 || isHubSys(i)) && !(noText && !isHubSys(i)) && room(sx + ri + 7, sy - 8, tw, 16)){ ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i].toUpperCase(), sx + ri + 9, sy); ctx.fillStyle = isHubSys(i) ? COL[i] : '#ffcf8a'; ctx.fillText(NAMES[i].toUpperCase(), sx + ri + 9, sy); }
     }
     ctx.globalAlpha = DIM * kDim;
     setLS(ctx, '0px');
     // 8. noms des régions (s'effacent en zoomant ; les plus grandes d'abord)
     const ra = Math.max(0, Math.min(1, 1.5 - z * 0.12));
-    if (ra > 0.02 && !noText){   // Aa : noms des régions masqués
+    if(sovOn)sov.names(ctx,SX,SY,VIS,room,z,W,H,activeRect());
+    if (!sovOn && ra > 0.02 && !noText){   // Aa : noms des régions masqués
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const R of REG_ORDER){
         if (R.wh) continue;
@@ -629,7 +648,7 @@
 
     ctx.globalAlpha = 1;
     // 9 ter. portée de saut de votre vaisseau (capital, JF, Rorqual, black ops) : sphère à l'échelle réelle, anneau sur les systèmes à portée où un cyno peut s'ouvrir
-    drawJump(now, rad);
+    drawJump(rad);
     // 9 bis. route envoyée au jeu (Set dest. / Add waypoint), galaxie estompée ou non
     drawRoute(rad, room, z);
     if (!expandedChain()) drawKspaceWh(rad, now);
@@ -689,9 +708,9 @@
     }
   }
 
-  /* Sphère de portée de saut (jump-range.js) : perso de l'onglet en k-space dans un vaisseau à jump drive ; la hauteur est accentuée (VEX) comme la carte */
+  /* Eligible cyno systems for the current pilot. */
   const cynoOk = i => !ISWH[i] && !isPoch(i) && secRound(SEC[i]) < 0.5;
-  function drawJump(now, rad){
+  function drawJump(rad){
     const J = window.AtJump, b = B(), sh = b && b.myShip ? b.myShip() : null, el = hud.querySelector('#gxJdcL');
     const hasJd = !!(J && sh && sh.id && J.base(sh.id) > 0);
     if (el.hidden === hasJd){ el.hidden = !hasJd; if (hasJd) hud.querySelector('#gxJdc').value = String(J.jdc()); }
@@ -701,8 +720,6 @@
     ctx.save(); ctx.strokeStyle = 'rgba(120,170,255,.8)'; ctx.lineWidth = 1.2; ctx.beginPath();
     for (const i of near){ if (!VIS[i] || !SF[i]) continue; const r = rad(i) + 3; ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, 6.2832); }
     ctx.stroke(); ctx.restore();
-    J.draw(ctx, { P:(x, y, h) => { const hc = G.h ? G.h[c] : 0, p = proj(x, y, hc * VEX + (h - hc)); return [p[0], p[1], p[2] > 0]; }, x:X[c], y:Y[c], h:G.h ? G.h[c] : 0, ly, flat:t3() < 0.05,
-      pulse:reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 700), lines:['JUMP RANGE ' + ly.toFixed(1) + ' ly', [sh.name, 'JDC ' + J.roman(J.jdc()), near.length + ' cyno systems'].filter(Boolean).join(' · ')] });
   }
   if (window.AtJump) window.AtJump.onChange(() => kick());
   hud.querySelector('#gxJdc').addEventListener('change', e => { if (window.AtJump) window.AtJump.setJdc(e.target.value); });
@@ -1130,7 +1147,7 @@
       if (!L.visible) continue;
       const { c, box, inner, pos, pts, btns } = L, [bx, by, bw, bh] = box;
       const isF = FC === c, fade = FC && !isF ? 0.35 : 1;   // chaîne sélectionnée (Thera / Turnur aussi) : les cadres des autres s'estompent
-      const accent = c.hasMe ? '#38c8ff' : c.kind === 'hub' ? (c.key === 'THERA' ? WH_COL.Thera : '#dc6d07') : '#f2a74b';
+      const accent = c.hasMe ? '#38c8ff' : c.kind === 'hub' ? (c.key === 'THERA' ? CLS_COL.THERA : CLS_COL.LS) : '#f2a74b';
       ctx.save(); ctx.globalAlpha = fade;
       ctx.fillStyle = isF ? 'rgba(20,30,50,.96)' : 'rgba(10,17,30,.9)'; ctx.fillRect(bx, by, bw, bh);
       ctx.strokeStyle = isF ? accent : 'rgba(44,68,104,.9)'; ctx.lineWidth = isF ? 1.5 : 1; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
@@ -1584,7 +1601,7 @@
   document.head.appendChild(tst);
   let trkKey = '', trkAt = -1, trkOff = false;
   const secTxt = i => ISWH[i] ? (whClass(i) || 'W-space') : isPoch(i) ? 'Pochven' : secRound(SEC[i]).toFixed(1);
-  const secCol = i => ISWH[i] || isPoch(i) ? colorOf(i) : SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))];
+  const secCol = i => COL[i];
   function renderTrack(save){
     const bd = B();
     if (save && !(bd && bd.demo())) store.set({ route:routeSt ? { path:routeSt.path, wh:routeSt.wh, jb:routeSt.jb, wps:routeSt.wps, t:Date.now() } : null });   // gardée après un rechargement (pas en démo)
@@ -1629,7 +1646,7 @@
     wrap.style.setProperty('--rt-h', (trk.offsetHeight + 8) + 'px'); wrap.style.setProperty('--rt-l', left + 'px');   // légende de la galaxie : juste au-dessus
   }
   new ResizeObserver(() => placeTrack()).observe(wrap);
-  setInterval(placeTrack, 2000);   // la publicité et les boutons du bas peuvent apparaître après coup
+  setInterval(() => { if (!document.hidden) placeTrack(); }, 2000);   // la publicité et les boutons du bas peuvent apparaître après coup
   setTrackMin(!!store.get().rtMin);
   trk.hidden = !!store.get().rtHide;
   renderTrack();
@@ -1721,7 +1738,7 @@
       const i = P[k]; if (!onMap(i)) continue;
       const ri = Math.max(2.6, rad(i) + 1.6);
       ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 1.6, 0, 6.2832); ctx.fillStyle = 'rgba(2,4,8,.95)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); ctx.fillStyle = SEC_COL[Math.max(0, Math.min(10, Math.round(Math.max(0, secRound(SEC[i])) * 10)))] ; ctx.fill();
+      ctx.beginPath(); ctx.arc(SX[i], SY[i], ri, 0, 6.2832); ctx.fillStyle = COL[i]; ctx.fill();
       if (routeSt.wh[k]){ ctx.beginPath(); ctx.arc(SX[i], SY[i], ri + 6, 0, 6.2832); ctx.strokeStyle = '#c07cff'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); }
     }
     // départ, points de passage et destination : toujours nommés ; les autres systèmes si la place le permet
@@ -1744,12 +1761,19 @@
   hud.querySelector('#gxRtFit').addEventListener('click', () => { if (trk.hidden) setTrackHidden(false); fitRoute(); });
   hud.querySelector('#gxRtX').addEventListener('click', clearRoute);
   hud.querySelector('#gx3d').addEventListener('click', () => setMode(!mode3d));
+  function refreshSystemColours(){
+    for (let i = 0; i < N; i++) COL[i] = colorOf(i);
+    if (routeSt) renderRouteCard();
+    if (selected >= 0 && !card.hidden) showCard(selected);
+    tip.hidden = true;
+    kick();
+  }
   function setGrey(on){
-    greyK = !!on; for (let i = 0; i < N; i++) COL[i] = colorOf(i);
+    greyK = !!on;
     const b = hud.querySelector('#gxSec'); b.setAttribute('aria-pressed', String(!greyK)); b.textContent = greyK ? 'GREY' : 'SEC';
     b.title = greyK ? 'K-space systems are grey: click to colour them by security status' : 'K-space systems are coloured by security status: click to make them all grey';
-    legend.querySelector('.gx-sec').hidden = greyK; legend.querySelector('.gx-lbl').hidden = greyK;
-    store.set({ grey:greyK }); kick(); draw();
+    legend.querySelector('.gx-sec').hidden = greyK;
+    store.set({ grey:greyK }); refreshSystemColours();
   }
   hud.querySelector('#gxSec').addEventListener('click', () => setGrey(!greyK));
   if (store.get().grey) setGrey(true);
@@ -1757,7 +1781,7 @@
     noText = !!on;
     const b = hud.querySelector('#gxTxt'); b.setAttribute('aria-pressed', String(!noText));
     b.style.textDecoration = noText ? 'line-through' : '';
-    b.title = noText ? 'Text hidden (only player names shown): click to show all text' : 'Hide all text on the map except player names';
+    b.title = noText ? 'Region and system names hidden. Click to show them' : 'Hide all text on the map except player names';
     store.set({ noText }); kick(); draw();
   }
   hud.querySelector('#gxTxt').addEventListener('click', () => setNoText(!noText));
@@ -1862,6 +1886,12 @@
     if (i >= 0){
       const R = REGIONS[REG[i]];
       tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + killsHtml(i, 6);
+      if(mode3d && sov?.visible()){
+        const description=sov.describe(i);
+        if(description){
+          const line=document.createElement('div');line.textContent=description;line.style.color=sov.color(i);tip.appendChild(line);
+        }
+      }
       tip.style.left = (e.offsetX + 14) + 'px'; tip.style.top = (e.offsetY + 14) + 'px'; tip.hidden = false; cv.style.cursor = 'pointer';
     } else { tip.hidden = true; cv.style.cursor = ''; }
   });
@@ -2238,12 +2268,17 @@
     if (on){
       if (SHOW_NEBULA && !neb) buildNebula();
       readOverlay(); readJb(); resize(); kick();
-      poll = setInterval(() => { if (readOverlay()) kick(); }, 1500);
+      poll = setInterval(() => { if (!document.hidden && readOverlay()) kick(); }, 1500);
     } else if (!quiet){ const b = B(); if (b) b.render(); }
     if (!on){ cancelAnimationFrame(raf); raf = 0; }
   }
   btn.addEventListener('click', () => setOn(!on));
-  document.addEventListener('visibilitychange', kick);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (on) readOverlay();
+    placeTrack();
+    kick();
+  });
   document.addEventListener('keydown', e => { if (on && e.key === 'Escape' && expandKey && document.activeElement !== cv){ setExpand(null); } });
   // Lecture seule pour les autres widgets (WH Residents) : système sélectionné dans la galaxie, vue active
   window.AnoikisGalaxy = Object.freeze({
@@ -2270,5 +2305,6 @@
     routeSt = { path:r.path, wh:r.wh || r.path.map(() => 0), jb:r.jb || r.path.map(() => 0), wps:r.wps || [r.path[r.path.length - 1]], start:r.path[0] };
     renderRouteCard(); draw(); }, 2500);
   if (saved.d3){ mode3d = true; const b3 = hud.querySelector('#gx3d'); b3.setAttribute('aria-pressed', 'true'); b3.textContent = '2D'; legend.querySelector('#gxHelp').textContent = 'Drag: rotate · Shift or right-drag: pan · Wheel: zoom'; }
+  sov?.set3d(mode3d);
   setOn(true);
 })();
