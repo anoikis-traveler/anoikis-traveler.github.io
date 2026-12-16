@@ -954,7 +954,7 @@ function mgTree(el, ids, sel, onPick){
 }
 async function bulkPrices(hub, ids, onStep){
   if (hub.structure){ const by = await structBook(hub), out = {};
-    for (const id of ids){ const b = by.get(Number(id)); if (b) out[id] = { sell:b.sell.length ? b.sell[0][0] : 0, sellVol:b.sell.reduce((m, x) => m + x[1], 0), buy:b.buy.length ? b.buy[0][0] : 0 }; }
+    for (const id of ids){ const b = by.get(Number(id)); if (b) out[id] = { sell:b.sell.length ? b.sell[0][0] : 0, sellMin:b.sell.length ? b.sell[0][0] : 0, sellVol:b.sell.reduce((m, x) => m + x[1], 0), buy:b.buy.length ? b.buy[0][0] : 0 }; }
     if (onStep) onStep(ids.length, ids.length); return out; }
   // within n jumps: Fuzzwork knows only stations, systems and regions, so the shortlist uses the regions crossed (best price of each); the lots themselves use the real orders within range
   const sc = scopeOf(hub), out = {}, wheres = sc === 'jumps' ? (await nearOf(hub)).regions.map(g => `region=${g}`) : [sc === 'region' || !hub.station ? `region=${hub.region}` : sc === 'system' ? `system=${await systemOf(hub)}` : `station=${hub.station}`];
@@ -962,8 +962,8 @@ async function bulkPrices(hub, ids, onStep){
   for (const where of wheres) for (let i = 0; i < ids.length; i += 200){
     const r = await fetch(`https://market.fuzzwork.co.uk/aggregates/?${where}&types=${ids.slice(i, i + 200).join(',')}`);
     if (!r.ok) throw new Error('Fuzzwork ' + r.status);
-    const j = await r.json(); for (const k in j){ const x = { sell:Number(j[k].sell.percentile) || Number(j[k].sell.min) || 0, sellVol:Number(j[k].sell.volume) || 0, buy:Number(j[k].buy.percentile) || Number(j[k].buy.max) || 0 };   // percentile: the price of the first 5 % of the volume, not one odd order
-      const o = out[k]; if (!o) out[k] = x; else { if (x.sell && (!o.sell || x.sell < o.sell)) o.sell = x.sell; o.sellVol += x.sellVol; if (x.buy > o.buy) o.buy = x.buy; } }
+    const j = await r.json(); for (const k in j){ const x = { sell:Number(j[k].sell.percentile) || Number(j[k].sell.min) || 0, sellMin:Number(j[k].sell.orderCount) ? Number(j[k].sell.min) || 0 : 0, sellVol:Number(j[k].sell.volume) || 0, buy:Number(j[k].buy.percentile) || Number(j[k].buy.max) || 0 };   // percentile: the price of the first 5 % of the volume, not one odd order
+      const o = out[k]; if (!o) out[k] = x; else { if (x.sell && (!o.sell || x.sell < o.sell)) o.sell = x.sell; if (x.sellMin && (!o.sellMin || x.sellMin < o.sellMin)) o.sellMin = x.sellMin; o.sellVol += x.sellVol; if (x.buy > o.buy) o.buy = x.buy; } }
     if (onStep) onStep(Math.round(++step / steps * ids.length), ids.length);
   }
   return out;
@@ -979,11 +979,13 @@ async function bulkPreselect(hub, cand, say){
     const ip = await bulkPrices(hub, cand, (d, n) => say(`Whole market: ${d} / ${n} items priced`));
     const keepRate = 1 - BR.tax / 100 - (BR.sellTo === 'sell' ? BR.broker / 100 : 0);
     const rows = [];
-    for (const id of cand){ const p = ip[id]; if (!p || !p.sell) continue;
+    // the cheapest sell order, not the first 5 % of the volume: a good buy is precisely one small lot listed far below the rest,
+    // which the 5 % price hides; the real order book (next step) then tells how many units are worth buying
+    for (const id of cand){ const p = ip[id], ask = p && (p.sellMin || p.sell); if (!ask) continue;
       const it = T.byId.get(id), por = it.por || 1, y = yieldFor(id) / 100;
       let per = 0; for (const [m, qn] of MATS[id]){ const mm = mp[m] || {}; per += Math.floor(qn * y) * ((BR.sellTo === 'sell' ? mm.sell : mm.buy) || 0); }   // one batch (por units) gives qn of each material
-      const net = per / por * (keepRate - BR.rtax / 100), profit = (net - p.sell) / p.sell * 100;
-      if (profit >= BR.min) rows.push({ id, score:(net - p.sell) * Math.min(p.sellVol, 1e6) }); }
+      const net = per / por * (keepRate - BR.rtax / 100), profit = (net - ask) / ask * 100;
+      if (profit >= BR.min) rows.push({ id, score:(net - ask) / ask }); }
     return rows.sort((a, b) => b.score - a.score).map(x => x.id);
   }catch(e){ return null; }
 }
