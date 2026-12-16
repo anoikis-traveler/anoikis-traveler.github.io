@@ -55,14 +55,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=67">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=70">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=90`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=93`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
     le dictionnaire (table `D`, `X(en, fr, de, es)`, motifs `RX`) est dans `v3/i18n-dict.js` (300 Ko), chargé par `i18n.js` avec le même `?v=` **seulement si la langue n'est pas l'anglais**
     (`I18N.ready` = promesse). Une clé ajoutée va dans `i18n-dict.js`, puis on incrémente le `?v=` d'`i18n.js` (site-nav.js et roamer/index.html).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
@@ -205,6 +205,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   et le vendent ensemble (meilleur endroit, 5 hubs ; « sur place » = somme des objets). Sa flèche ▸ ouvre la fenêtre flottante `#brSysW` (`showSys()`, `run.sysHtml(gi)`, déplaçable) :
   par station « Buy at », coût, volumes, gain, destination, Copy multibuy, et chaque objet (unités, prix, coût, minerai, où vendre son minerai, gain) ; puis la vente de tout le minerai du système
   (meilleur endroit, sur place, 5 hubs, sauts depuis le système).
+- **Vente avec des ordres de vente** (« Minerals sold: with sell orders », 16/12/2026, `sellParts()`, `minHist()`, `SELL_DAYS` = 2) : on ne compte pas plus que 2 jours de ce que la région achète
+  (historique ESI sur 30 jours), au prix affiché le plus bas de la station plafonné à 125 % du prix moyen payé ; le reste part aux ordres d'achat qui atteignent la station, sinon « invendu ».
+  Avant, tout était compté au prix affiché : 10 000 Pure Improved Exile Booster (13 ventes par jour à Amarr) donnaient +9 milliards irréels. Ce qui sort du recyclage n'est pas toujours du minerai (boosters → Pure …).
+- Fenêtre d'un système : ligne « Best plan » (`.brPlan` : tout acheter, recycler, tout vendre au meilleur endroit) ; la colonne Gain des objets = l'objet seul à son meilleur endroit.
 - « How this gain is found » sous chaque objet (tableau et fenêtre d'un système, `calc()` dans `tabBuyRep()`, 16/12/2026) : achat, lots recyclés et rendement (`f.y`, `f.por`), minerai obtenu,
   vente au meilleur endroit (`gross` gardé dans `per`), taxes de vente (+ courtage) et de recyclage, gain. Textes découpés en `<span>`, traduits dans `i18n-dict.js` (après « Shared by Market margins… »).
 - Tableau resserré pour tenir en largeur (`.brTW`/`.brT` : gains abrégés, sauts sur une 3e ligne) ; s'il est encore trop large, il défile dans `.brTW`.
@@ -230,7 +234,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 90 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 93 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).

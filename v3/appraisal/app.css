@@ -281,3 +281,8 @@ body[data-page="maxbuy"] .left .opts>:not(:first-child),body[data-page="maxbuy"]
 .brCalc summary{cursor:pointer;color:var(--dim);font-size:10.5px}
 .brCalc[open] summary{color:var(--accent)}
 .brCalc ol{margin:3px 0 2px 16px;padding:0;line-height:1.5;max-width:520px}
+.brCalc .brHow{margin:2px 0 2px 14px;padding:0;list-style:disc}
+.brCalc .brHow li{margin:1px 0}
+.brPlan{margin:6px 0 8px;padding:6px 9px;border:1px solid rgba(95,214,138,.35);background:rgba(95,214,138,.07);border-radius:5px;font-size:12px;line-height:1.5}
+.brPlan.bad{border-color:rgba(239,90,90,.4);background:rgba(239,90,90,.07)}
+.brNote{font-size:11px;margin:0 0 4px}
