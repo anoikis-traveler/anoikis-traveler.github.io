@@ -376,8 +376,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   un système peut donc paraître dedans ou dehors en hauteur, les anneaux disent ce qui est vraiment à portée. Sphère dessinée 3 % plus grande que la portée (`PAD`) pour garder dedans un système en bordure.
   Anneau bleu sur chaque système à portée où un cyno peut s'ouvrir (low / null-sec, pas Pochven ni W-space), nombre dans l'étiquette. En 2D : disque seulement.
 
-## Kills avec black ops ou capitaux (16/12/2026, galaxie de la v3 et Anoikis Roamer)
-- Un kill de joueurs (pas NPC) où un attaquant vole un black ops ou un capital (classes `B C D F S T` de `roamer/ship-classes.json`) = **panneau danger** (triangle jaune bordé de rouge, « ! », halo rouge qui pulse)
+## Kills avec vaisseau à cyno et black ops ou capitaux (16/12/2026, galaxie de la v3 et Anoikis Roamer)
+- Un kill de joueurs (pas NPC) où, **parmi les attaquants**, il y a **à la fois** un vaisseau à cyno identifiable (force recon `R`, frégate d'expédition `E`) **et** un black ops ou un capital (classes `B C D F S T` de `roamer/ship-classes.json`) = **panneau danger** (choix du propriétaire : jamais un kill sans vaisseau à cyno parmi les attaquants, ni la simple perte d'un vaisseau à cyno) (triangle jaune bordé de rouge, « ! », halo rouge qui pulse)
   au-dessus du système **pendant une heure** (`HV_WIN`), partout sur la carte : sans tenir compte de la portée ni de la durée réglée pour les kills (dans la v3, seulement si les kills en direct sont allumés). « ×N » s'il y en a plusieurs.
 - Au survol (du système ou du panneau, `HV_HIT`) : âge, vaisseau détruit, black ops / capitaux présents et **pilotes des vaisseaux à cyno identifiables** (force recon `R`, frégate d'expédition `E`) parmi les attaquants (`k.cy` = [perso, vaisseau], 8 au plus).
 - Données ajoutées par `lkAdd()` (`k.hv` types lourds, `k.cy`), une fois les classes chargées (`SC_READY`) ; noms par `/universe/names/`. Roamer : `heavyKills()`, `heavyTip()`, `dangerSign()`, ligne de la légende ; v3 : `lkHeavy()`, `drawHeavy()`, `heavyHtml()` dans `galaxy.js` (anglais).
@@ -524,7 +524,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 12/12/2026 : Roamer : D-scans des scouts et Thera / Turnur comme dans Traveler, sur `test` et `main` ; serveur `anoikis-live` 1710f82 (`roamDscan`) poussé sur `main` avec l'accord du propriétaire.
 
 - 13/12/2026 : Roamer : arcs et entrées Thera en bleu / Turnur en vert, bouton 👁 par hub, bouton « Dissoudre la fleet » du FC (3.0.64) sur `test` et `main` ; serveur `anoikis-live` 33d5300 (`roamDissolve`) poussé sur `main` avec l'accord du propriétaire, déploiement non vérifié.
-- 16/12/2026 : panneau danger d'une heure sur les kills avec black ops ou capitaux, pilotes cyno au survol (galaxie v3 et Roamer, 3.0.84).
+- 16/12/2026 : panneau danger d'une heure sur les kills avec vaisseau à cyno ET black ops ou capitaux parmi les attaquants, pilotes cyno au survol (galaxie v3 et Roamer, 3.0.84-85).
 - 13/12/2026 : zoom à la molette (et au pincement) vers le pointeur : Roamer (`zoomAt()`, décalage `cam.px/py`), galaxie 3D de la v3 (`zoomAround()` fait glisser le pivot dans le plan face à la caméra), carte de chaîne 3D (`vcam.px/py`) ; la 2D le faisait déjà (3.0.65).
 
 - 13/12/2026 : sur `test` et `main`, le butin Skyhook utilise le dernier pillage détecté ou 72 h de production et le carnet d’achat ESI de Jita.

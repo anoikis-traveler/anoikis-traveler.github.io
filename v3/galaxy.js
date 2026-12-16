@@ -2008,7 +2008,7 @@
   const lkWin = () => Math.max(1, Math.min(120, Math.round(Number(lkCfg.win) || 10))) * 60000;   // durée de prise en compte d'un kill (10 min par défaut)
   const lkSave = () => store.set({ lk:lkCfg });
   let LK = [];                                   // { id, sys, i, t, ty, v, npc, hv, cy }
-  /* Kills avec black ops ou capitaux (16/12/2026) : panneau danger qui pulse une heure sur le système, partout sur la carte ;
+  /* Kills avec un vaisseau à cyno ET des black ops ou capitaux parmi les attaquants (16/12/2026) : panneau danger qui pulse une heure sur le système, partout sur la carte ;
      au survol, les pilotes des vaisseaux à cyno identifiables (force recon, frégate d'expédition) parmi les attaquants.
      Classes des vaisseaux : /roamer/ship-classes.json (T titan, S super, C carrier, D dread, F FAX, B black ops, R force recon, E expédition). */
   const SCLS = new Map(), HV_WIN = 3600000, HV_CLS = /[BCDFST]/, CY_CLS = /[RE]/;
@@ -2096,7 +2096,7 @@
     for (const a of e.attackers || []){ const c = SCLS.get(a.ship_type_id); if (!c) continue;
       if (HV_CLS.test(c)) hv.add(a.ship_type_id);
       else if (CY_CLS.test(c) && a.character_id && cy.length < 8) cy.push([a.character_id, a.ship_type_id]); }
-    if (hv.size && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; lkNames([k.ty, ...k.hv, ...cy.flat()]); }
+    if (hv.size && cy.length && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; lkNames([k.ty, ...k.hv, ...cy.flat()]); }
     LK.push(k);
     if (LK.length > 8000 || lkSteps % 50 === 0) LK = LK.filter(x => now - x.t < LK_KEEP).slice(-8000);
     if (lkSeen.size > 20000) lkSeen.clear();
@@ -2205,7 +2205,7 @@
     const now = Date.now(), nm = id => lkEsc(typeName[id] || '…');
     lkNames(ks.flatMap(k => [k.ty, ...k.hv, ...(k.cy || []).flat()]));
     const kind = k => { const b = k.hv.some(t => SCLS.get(t) === 'B'), c = k.hv.some(t => SCLS.get(t) !== 'B'); return b && c ? 'Black ops + capitals' : b ? 'Black ops' : 'Capitals'; };
-    return `<div class="gx-hv"><em>⚠ ${kind(ks[0]) === 'Black ops' && ks.every(k => kind(k) === 'Black ops') ? 'Black ops' : 'Black ops / capitals'} on ${ks.length} kill${ks.length > 1 ? 's' : ''} (last hour)</em>` +
+    return `<div class="gx-hv"><em>⚠ Cyno ship with ${ks.every(k => kind(k) === 'Black ops') ? 'black ops' : 'black ops / capitals'} on ${ks.length} kill${ks.length > 1 ? 's' : ''} (last hour)</em>` +
       ks.slice(0, 4).map(k => `<div><b>${fmtAgo(now - k.t)}</b> · ${nm(k.ty)} · <i>${kind(k)}: ${k.hv.map(nm).join(', ')}</i></div>` +
         ((k.cy || []).length ? `<div class="cy">Cyno: ${k.cy.map(([c, t]) => `<b>${nm(c)}</b> <i>(${nm(t)})</i>`).join(', ')}</div>` : '')).join('') + '</div>';
   }
