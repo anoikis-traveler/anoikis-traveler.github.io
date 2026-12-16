@@ -32,9 +32,9 @@
     JSON.parse(localStorage.getItem('fit.chars') || '[]').forEach(function (t) { if (OWNERS.indexOf(t.charName) >= 0) OWN = true; });
   } catch (e) {}
   if (!OWN) LINKS = LINKS.filter(function (l) { return l.k !== 'wallet'; });
-  /* pages ouvertes par le menu Pages de la carte (16/12/2026) : en-tête comme celui de la carte (thème Graphite, /v3/graphite.css),
+  /* pages outils (menu Pages de la carte et outils du dock, 16/12/2026) : en-tête comme celui de la carte (thème Graphite, /v3/graphite.css),
      sans les menus Marché / Outils de l'ancienne bannière commune : retour à la carte, menu Pages (mêmes liens que la carte), Anoikis Roamer, Guide */
-  var PAGE = /^\/(v3\/(appraisal|buy-to-reprocess|max-buy|pi-planner)|mail)\/$/.test(P);
+  var PAGE = /^\/(v3\/(appraisal|buy-to-reprocess|max-buy|pi-planner|jump-planner|trade-routes|contracts|asset-route|wh-residents|wallet)|mail|fitting)\/$/.test(P);   // pages outils au thème Graphite (/v3/graphite.css)
   if (PAGE) LINKS = [
     { k: 'map',     t: '← Map',            h: '/v3/', on: /^$/ },
     { k: 'margins', t: 'Market margins',   h: '/v3/?open=margins', on: /^$/, g: 'Pages' },
