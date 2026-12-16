@@ -544,6 +544,15 @@ async function minBook(region, id){
   for (const o of orders) if (!o.is_buy_order){ const p = mb.sellAt.get(o.location_id); if (!p || o.price < p) mb.sellAt.set(o.location_id, o.price); }
   minBooks.set(key, mb); return mb;
 }
+// historique des 30 derniers jours d'un minerai (ou de tout ce qui sort du recyclage) dans une région : prix moyen, volume par jour (16/12/2026)
+const minHists = new Map();
+async function minHist(region, id){
+  const key = region + ':' + id, c = minHists.get(key); if (c && Date.now() - c.t < 6 * 3600e3) return c;
+  let avg = 0, vol = 0;
+  try{ const r = await fetch(`${ESI}/markets/${region}/history/?datasource=tranquility&type_id=${id}`);
+    if (r.ok){ const h = (await r.json()).slice(-30); const v = h.reduce((m, x) => m + x.volume, 0); vol = v / 30; avg = v ? h.reduce((m, x) => m + x.average * x.volume, 0) / v : 0; } }catch(e){}
+  const o = { t:Date.now(), avg, vol }; minHists.set(key, o); return o;
+}
 function reachOf(mb, id, loc, sy){   // buy levels [[price, volume]] that can buy at station loc (system sy)
   if (mb.reach.has(loc)) return mb.reach.get(loc);
   const dist = distFrom(sy), lv = [];
@@ -1334,11 +1343,24 @@ function tabBuyRep(box){
     $('#brSt').textContent = 'Mineral prices…';
     await pool([...regs].flatMap(g => mins.map(m => [g, m])), 16, ([g, m]) => minBook(g, m), (d, n) => { if (run === brRun) $('#brSt').textContent = `Mineral prices: ${d} / ${n}`; });
     if (run !== brRun) return;
+    if (BR.sellTo === 'sell'){ $('#brSt').textContent = 'Price history…';
+      await pool([...regs].flatMap(g => mins.map(m => [g, m])), 16, ([g, m]) => minHist(g, m), (d, n) => { if (run === brRun) $('#brSt').textContent = `Price history: ${d} / ${n}`; });
+      if (run !== brRun) return; }
     const keepRate = 1 - BR.tax / 100 - (BR.sellTo === 'sell' ? BR.broker / 100 : 0);
     // minerals sold for real at a station: the buy orders whose range reaches it, walked for the whole quantity (or the lowest sell there when you list them)
-    const sellAt = (m, q, loc, sy) => { if (!q || !sy || !GATES[sy]) return 0; const mb = minBooks.get(GATES[sy][0] + ':' + m); if (!mb) return 0;
-      if (BR.sellTo === 'sell'){ const p = mb.sellAt.get(loc); return (p || 0) * q; }
-      return walk(reachOf(mb, m, loc, sy), q).total; };
+    // Avec des ordres de vente (16/12/2026) : on ne compte pas plus que ce que la région achète en 2 jours (historique ESI, 30 jours : on ne prend pas tout le marché),
+    // au prix le plus bas affiché dans la station mais jamais plus de 125 % du prix moyen payé (une vieille annonce trop chère n'est pas un prix) ;
+    // le reste part aux ordres d'achat qui atteignent la station. Avant, tout était compté au prix affiché, même 10 000 unités d'un produit qui se vend 13 fois par jour.
+    const SELL_DAYS = 2;
+    const sellParts = (m, q, loc, sy) => { const out = { val:0, parts:[] }; if (!q || !sy || !GATES[sy]) return out; const g = GATES[sy][0], mb = minBooks.get(g + ':' + m); if (!mb) return out;
+      let left = q;
+      if (BR.sellTo === 'sell'){ const h = minHists.get(g + ':' + m) || { avg:0, vol:0 }, lo = mb.sellAt.get(loc);
+        const p = lo ? (h.avg ? Math.min(lo, h.avg * 1.25) : lo) : h.avg, k = Math.min(left, Math.floor(h.vol * SELL_DAYS));
+        if (k > 0 && p > 0){ out.val += k * p; out.parts.push({ k:'sell', n:k, p, lo, avg:h.avg, vol:h.vol }); left -= k; }
+        else out.parts.push({ k:'thin', vol:h.vol }); }
+      if (left > 0){ const w = walk(reachOf(mb, m, loc, sy), left); if (w.filled){ out.val += w.total; out.parts.push({ k:'buy', n:w.filled, p:w.total / w.filled }); } if (w.filled < left) out.parts.push({ k:'none', n:left - w.filled }); }
+      return out; };
+    const sellAt = (m, q, loc, sy) => sellParts(m, q, loc, sy).val;
     const volOf = id => (T.byId.get(id) || {}).vol || 0;
     const found = [];
     await pool(cand, 8, async id => {
@@ -1456,15 +1478,18 @@ function tabBuyRep(box){
     run.open = run.open || new Set();
     // détail du calcul d'un objet (16/12/2026) : achat → recyclage → vente du minerai → taxes → gain, au meilleur endroit
     const calc = f => { if (!f.outQ) return '';
-      const w = f.bestAt && f.bestAt.gain > Math.max(...f.per.map(x => x.gain)) ? { nm:NM[f.bestAt.loc] || 'station ' + f.bestAt.loc, x:f.bestAt }
-        : (() => { const i = f.per.indexOf(f.per.reduce((a, z) => z.gain > a.gain ? z : a)); return { nm:i ? DEST[i].full || DEST[i].name : (locName[f.loc] || 'On site'), x:f.per[i] }; })();
+      const w = f.bestAt && f.bestAt.gain > Math.max(...f.per.map(x => x.gain)) ? { nm:NM[f.bestAt.loc] || 'station ' + f.bestAt.loc, x:f.bestAt, loc:f.bestAt.loc, sy:f.bestAt.sy }
+        : (() => { const i = f.per.indexOf(f.per.reduce((a, z) => z.gain > a.gain ? z : a)); return { nm:i ? DEST[i].full || DEST[i].name : (locName[f.loc] || 'On site'), x:f.per[i], loc:i ? DEST[i].loc : f.loc, sy:i ? DEST[i].sys : sites.get(f.loc) }; })();
+      const how = f.outQ.filter(([, q]) => q).sort((a, b) => b[1] - a[1]).map(([m, q]) => { const r = sellParts(m, q, w.loc, w.sy), nm = esc((T.byId.get(m) || {}).name || m);
+        return `<li>${fmt(q)} ${nm} → <b>${fmt(r.val)} ISK</b><br><span class="dim">${r.parts.map(x => x.k === 'sell' ? `${fmt(x.n)} <span>sold with sell orders at</span> ${fmtU(x.p)}${x.lo && x.p < x.lo ? ` <span>(cheapest listing</span> ${fmtU(x.lo)}<span>, above the usual price)</span>` : ''} · <span>the region buys about</span> ${fmt(Math.round(x.vol))} <span>a day: at most 2 days of it are counted</span>`
+          : x.k === 'buy' ? `${fmt(x.n)} <span>to buy orders at</span> ${fmtU(x.p)}` : x.k === 'thin' ? `<span>hardly traded in this region: nothing counted with sell orders</span>` : `<b class="bad">${fmt(x.n)} <span>unsold: no buyer</span></b>`).join(' · ')}</span></li>`; }).join('');
       const gross = w.x.gross, stax = gross * (BR.tax + (BR.sellTo === 'sell' ? BR.broker : 0)) / 100, rtax = gross * BR.rtax / 100;
       const mats = f.outQ.filter(([, q]) => q).sort((a, b) => b[1] - a[1]).map(([m, q]) => `${fmt(q)} ${esc((T.byId.get(m) || {}).name || m)}`).join(', ');
       const nb = Math.round(f.units / (f.por || 1));
       return `<details class="brCalc"><summary>How this gain is found</summary><ol>
         <li><b>Buy</b> ${fmt(f.units)} × ${fmtU(f.price)} ISK = <b>${fmt(f.paid)} ISK</b> <span class="dim">(cheapest sell orders first)</span></li>
         <li><b>Reprocess</b> ${fmt(nb)} <span>${nb > 1 ? 'batches of' : 'batch of'}</span> ${fmt(f.por || 1)} <span>at</span> ${((f.y || 0) * 100).toFixed(1)} % <span>yield</span>: ${mats || '—'}</li>
-        <li><b>Sell the minerals</b> <span>${BR.sellTo === 'sell' ? 'with sell orders' : 'at once, to buy orders'}</span> <span>at</span> <b>${esc(w.nm)}</b>: <b>${fmt(gross)} ISK</b></li>
+        <li><b>Sell the minerals</b> <span>${BR.sellTo === 'sell' ? 'with sell orders' : 'at once, to buy orders'}</span> <span>at</span> <b>${esc(w.nm)}</b>: <b>${fmt(gross)} ISK</b><ul class="brHow">${how}</ul></li>
         <li><b>Taxes</b> <span>sales</span> ${BR.tax} %${BR.sellTo === 'sell' ? ` + <span>broker</span> ${BR.broker} %` : ''}: −${fmt(stax)} · <span>reprocessing</span> ${BR.rtax} %: −${fmt(rtax)} ISK</li>
         <li><b>Gain</b> ${fmt(gross)} − ${fmt(stax + rtax)} − ${fmt(f.paid)} = <b style="color:${w.x.gain >= 0 ? 'var(--ok)' : 'var(--bad)'}">${fmt(w.x.gain)} ISK</b> (${w.x.profit.toFixed(1)} %)</li></ol></details>`; };
     const itemRow = (f, gi) => `<tr data-id="${f.id}"${gi != null ? ` class="brSub${f === GRP[gi].items[GRP[gi].items.length - 1] ? ' last' : ''}" data-grp="${gi}"${run.open.has(gi) ? '' : ' hidden'}` : ''} data-loc="${f.loc || ''}" data-sys="${locSys[f.loc] || ''}"><td style="padding-right:0"><input type="checkbox" data-pick="${f.id}" title="Count this line in Where to sell the minerals" aria-label="Count ${esc(f.it.name)} in Where to sell the minerals"></td><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}${gi == null && scopeOf(hub) !== 'station' && locName[f.loc] ? ` · buy in <b>${esc(locName[f.loc])}</b>` : ''}</small>${gi != null ? `<span class="brBuy">🛒 <span>Buy</span> <b class="num">${fmt(f.units)}</b> × <span class="num">${fmtU(f.price)}</span> ISK <span>at</span> <b>${esc(locName[f.loc] || 'station')}</b></span>` : ''}${(gi != null || scopeOf(hub) !== 'station') && f.loc ? `<span style="display:block;margin-top:3px">${wpBtns(f.loc, locName[f.loc] || 'station')}</span>` : ''}${calc(f)}</span></div></td>
@@ -1481,7 +1506,7 @@ function tabBuyRep(box){
         return `<div class="brSt"><div class="brStHead">🛒 <span>Buy at</span> <b>${esc(nm)}</b></div>
           <div class="brStSum"><span>${fs.length} item${fs.length > 1 ? 's' : ''} to buy</span> · <span>cost</span> <b class="num">${fmt(cost)} ISK</b> · <span>items</span> <b class="num">${fmtM3(iv)} m³</b> · <span>minerals</span> <b class="num">${fmtM3(mv)} m³</b> · <span>gain</span> ${gc(gn)}</div>
           <div class="brStBtns">${wpBtns(loc, nm)} <button type="button" class="small" data-mbtxt="${esc(fs.map(f => `${f.it.name} ${f.units}`).join('\n'))}" title="Item names and units, to paste in EVE's multibuy">Copy multibuy</button></div>
-          <table class="brDetT"><thead><tr><th>Item to buy</th><th class="r">Units</th><th class="r">Average price</th><th class="r">Cost</th><th class="r">Minerals</th><th>Sell the minerals at</th><th class="r">Gain</th></tr></thead><tbody>
+          <table class="brDetT"><thead><tr><th>Item to buy</th><th class="r">Units</th><th class="r">Average price</th><th class="r">Cost</th><th class="r">Minerals</th><th title="Best place to sell what comes out of this item, the item alone">Sell the minerals at</th><th class="r" title="Gain of this item alone, sold at its best place">Gain</th></tr></thead><tbody>
           ${fs.map(f => { const w = whereOf(f); return `<tr><td><div class="it"><img loading="lazy" alt="" src="https://images.evetech.net/types/${f.id}/icon?size=32"><span>${esc(f.it.name)}${cpBtn(f.it.name)}<small>${esc(grpOf(f.it))}</small>${calc(f)}</span></div></td>
               <td class="r num"><b>${fmt(f.units)}</b></td><td class="r num">${fmtU(f.price)}</td><td class="r num">${fmt(f.paid)}</td><td class="r num">${fmtM3(f.mvol)} m³</td>
               <td title="${esc(w.full || '')}"><span>${esc(w.nm)}</span>${w.loc ? ` <button type="button" class="small" data-wpset="${w.loc}" data-wpl="${esc(w.full || w.nm)}" title="Set destination in EVE: ${esc(w.full || w.nm)}" style="padding:0 5px">⤳</button>` : ''}</td><td class="r">${gc(gainOf(f))}</td></tr>`; }).join('')}</tbody></table></div>`; }).join('');
@@ -1494,8 +1519,12 @@ function tabBuyRep(box){
       BR_HUBS.forEach((h, i) => rows.push(sr(`<span>${esc(h.name)}</span>`, g.per[i + 1], h.sys, h.loc, h.full, (!g.bestAt || g.bestAt.gain < bestH.gain) && g.per[i + 1] === bestH)));
       return `<h3 title="Drag to move">🌐 ${esc(NM[g.sy] || sysNm(g.sy))}${jumpTxt(g.sy) ? `<span class="dim" style="text-transform:none">${esc(jumpTxt(g.sy))}</span>` : ''}</h3>
         <div class="brStSum"><span>${g.items.length} items to buy in this system</span> · <span>cost</span> <b class="num">${fmt(g.paid)} ISK</b> · <span>minerals</span> <b class="num">${fmtM3(g.mvol)} m³</b></div>
+        ${(() => { const opts = [...(g.bestAt ? [{ nm:NM[g.bestAt.loc] || 'station ' + g.bestAt.loc, sy:g.bestAt.sy, x:g.bestAt }] : []), { nm:'On site', sy:null, x:g.per[0] }, ...BR_HUBS.map((h, i) => ({ nm:h.name, sy:h.sys, x:g.per[i + 1] }))];
+          const b = opts.reduce((a, z) => z.x.gain > a.x.gain ? z : a);
+          return b.x.gain > 0 ? `<div class="brPlan">✔ <b>Best plan</b>: <span>buy all these items for</span> <b class="num">${fmt(g.paid)} ISK</b>, <span>reprocess them, then sell everything that comes out at</span> <b>${esc(b.nm)}</b>${b.sy ? ` (${jumpsTo(g.sy, b.sy) || '0 j'})` : ''}: <span>gain</span> <b class="num" style="color:var(--ok)">+${fmt(b.x.gain)} ISK</b> (${b.x.profit.toFixed(1)} %). <span class="dim">Each line below also gives the best place for that item alone; open “How this gain is found” to see what each output sells for.</span></div>`
+            : `<div class="brPlan bad">✖ <span>Selling all of it in one place loses money everywhere: buy only the items whose own line is green.</span></div>`; })()}
         ${st}
-        <div class="brSt"><div class="brStHead">💰 <span>Sell all the minerals of this system together</span></div>
+        <div class="brSt"><div class="brStHead">💰 <span>Sell all the minerals of this system together</span></div><div class="dim brNote">What comes out of all these items, added up and sold in one place. Red: you get back less than you paid for the items.</div>
           <table class="brDetT"><thead><tr><th>Sold at</th><th class="r" title="Jumps from this system">Jumps</th><th class="r">Gain</th><th class="r">Margin</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`; };
     const grpRow = (g, gi) => { const nm = NM[g.sy] || sysNm(g.sy), open = false;
       const nSt = new Set(g.items.map(f => f.loc)).size;
