@@ -557,7 +557,7 @@ async function minHist(region, id){
   const key = region + ':' + id, c = minHists.get(key); if (c && Date.now() - c.t < 6 * 3600e3) return c;
   let avg = 0, vol = 0;
   try{ const r = await fetch(`${ESI}/markets/${region}/history/?datasource=tranquility&type_id=${id}`);
-    if (r.ok){ const h = (await r.json()).slice(-30); const v = h.reduce((m, x) => m + x.volume, 0); vol = v / 30; avg = v ? h.reduce((m, x) => m + x.average * x.volume, 0) / v : 0; } }catch(e){}
+    if (r.ok){ const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), h = (await r.json()).filter(d => d.date >= since); /* ESI ne donne que les jours avec des ventes */ const v = h.reduce((m, x) => m + x.volume, 0); vol = v / 30; avg = v ? h.reduce((m, x) => m + x.average * x.volume, 0) / v : 0; } }catch(e){}
   const o = { t:Date.now(), avg, vol }; minHists.set(key, o); return o;
 }
 function reachOf(mb, id, loc, sy){   // buy levels [[price, volume]] that can buy at station loc (system sy)
@@ -712,7 +712,7 @@ async function getHistory(hub, id){
   const key = hub.region + ':' + id; if (histCache.has(key)) return histCache.get(key);
   const r = await fetch(`${ESI}/markets/${hub.region}/history/?datasource=tranquility&type_id=${id}`);
   const j = r.ok ? await r.json() : [];
-  const last = j.slice(-30); histCache.set(key, last); return last;
+  const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), last = j.filter(d => d.date >= since); histCache.set(key, last); return last;   // les 30 derniers jours, pas les 30 dernières lignes
 }
 function histSvg(h){
   const W = 260, H = 64; if (!h.length) return '';
@@ -830,7 +830,7 @@ function tabItems(box){
       <tbody>${rows.map(r => { const it = T.byId.get(r.id), tot = basisU(r) * r.q;
         const share = base > 0 && !r.off ? Math.max(0.5, tot / base * 100) : 0;
         const h = histCache.get(hub.region + ':' + r.id);
-        const avgVol = h && h.length ? h.reduce((m, d) => m + d.volume, 0) / h.length : null;
+        const avgVol = h && h.length ? h.reduce((m, d) => m + d.volume, 0) / 30 : null;   /* par jour sur 30 jours, jours sans vente compris */
         const flag = avgVol != null && r.q > avgVol ? `<span class="flag" title="More than the average daily volume traded in the region">thin market</span>` : '';
         return `<tr class="${r.off ? 'off' : ''}" data-id="${r.id}">
           <td><input type="checkbox" aria-label="Count ${esc(it.name)}" ${r.off ? '' : 'checked'}></td>
