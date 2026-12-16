@@ -33,7 +33,7 @@
   } catch (e) {}
   if (!OWN) LINKS = LINKS.filter(function (l) { return l.k !== 'wallet'; });
   /* pages outils (menu Pages de la carte et outils du dock, 16/12/2026) : en-tête comme celui de la carte (thème Graphite, /v3/graphite.css),
-     sans les menus Marché / Outils de l'ancienne bannière commune : retour à la carte, menu Pages (mêmes liens que la carte), Anoikis Roamer, Guide */
+     sans les menus Marché / Outils de l'ancienne bannière commune : retour à la carte, menu Pages (mêmes liens que la carte), Anoikis Roamer (plus de Guide depuis le 16/12/2026) */
   var PAGE = /^\/(v3\/(appraisal|buy-to-reprocess|max-buy|pi-planner|jump-planner|trade-routes|contracts|asset-route|wh-residents|wallet)|mail|fitting)\/$/.test(P);   // pages outils au thème Graphite (/v3/graphite.css)
   if (PAGE) LINKS = [
     { k: 'map',     t: '← Map',            h: '/v3/', on: /^$/ },
@@ -43,8 +43,7 @@
     { k: 'appr',    t: 'Appraisal',        h: '/v3/appraisal/',       on: /^\/v3\/appraisal\/$/, g: 'Pages' },
     { k: 'pi',      t: 'PI planner',       h: '/v3/pi-planner/',      on: /^\/v3\/pi-planner\//, g: 'Pages' },
     { k: 'mail',    t: 'EVE mail',         h: '/mail/',               on: /^\/mail\//, g: 'Pages' },
-    { k: 'roam',    t: 'Anoikis Roamer ↗', h: '/roamer/',             on: /^$/ },
-    { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// }
+    { k: 'roam',    t: 'Anoikis Roamer ↗', h: '/roamer/',             on: /^$/ }   // plus de lien Guide dans l'en-tête des pages outils (choix du propriétaire, 16/12/2026)
   ];
 
   var css = '' +
