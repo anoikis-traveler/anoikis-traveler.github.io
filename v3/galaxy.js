@@ -1812,6 +1812,7 @@
       const d = segDist(x, y, s); if (d < bd){ bd = d; best = s; }
     }
     // la courbe finit sur l'étoile du système k-space : tout près du trait, la connexion ; sinon l'étoile la plus proche
+    const hv = hvHit(x, y); if (hv >= 0){ b.nodeMenu(String(IDS[hv]), e.clientX, e.clientY, NAMES[hv]); return; }   // panneau danger
     const star = inR(x, y, activeRect()) ? -1 : pick(x, y, 6);
     if (best && (bd <= 3 || star < 0)){ b.linkMenu(best.id, e.clientX, e.clientY); return; }
     if (star >= 0){ b.nodeMenu(String(IDS[star]), e.clientX, e.clientY, NAMES[star]); return; }
@@ -2341,6 +2342,9 @@
     nameOf: id => { const i = byId.get(String(id)); return i == null ? null : NAMES[i]; },
     regionOf: id => { const i = byId.get(String(id)); return i == null ? null : REGIONS[REG[i]].name; },
     route: setRoute, planDestination, clearRoute: () => clearRoute(),
+    // kills avec vaisseau à cyno et black ops / capitaux (panneau danger) d'un système, pour le menu du clic droit : { id, ago, victim, heavy }
+    heavyKills: id => { const i = byId.get(String(id)); if (i == null) return []; const now = Date.now();
+      return lkHeavy().filter(k => k.i === i).sort((a, b) => b.t - a.t).map(k => ({ id:k.id, ago:fmtAgo(now - k.t), victim:typeName[k.ty] || 'Ship', heavy:k.hv.map(t => typeName[t] || '…').join(', ') })); },
     // alarme intel : halo rouge clignotant sur le système (2 minutes par défaut)
     alert: (id, ms) => addAlert(id, ms),
     // kills reçus en direct de zKillboard depuis une date (widget Activity) : { sys, t, npc, pod }

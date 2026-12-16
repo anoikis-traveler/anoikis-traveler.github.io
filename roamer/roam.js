@@ -2592,6 +2592,10 @@ function openMenu(i, x, y, sub){
   else if (sub === 'dscan') h += `<div class="ml">${dsShared() ? 'D-scan for the fleet' : 'D-scan for me only'}</div><div class="md"><textarea id="cmDs" rows="5" placeholder="In the game: D-scan, Ctrl + A, Ctrl + C, then Ctrl + V here">${esc(dsDraft)}</textarea><button type="button" data-a="dsOk" class="primary">Post the D-scan</button></div>` + b('back', '‹', 'Back');
   else if (sub === 'note') h += `<div class="ml">Note for the fleet</div><div class="mn"><input id="cmNote" maxlength="60" placeholder="Short text…" value="${esc(cur && cur.k === 'note' ? cur.txt : '')}"><button type="button" data-a="noteOk" class="primary">OK</button></div>` + b('back', '‹', 'Back');
   else {
+    // kills avec vaisseau à cyno et black ops / capitaux (panneau danger) : chacun s'ouvre sur zKillboard
+    const hk = (heavyKills().get(i) || []).sort((a, c) => c.t - a.t);
+    if (hk.length) h += '<div class="ml" style="color:#ffd21f">⚠ <span>Kills with cyno + black ops / capitals</span></div>' + hk.slice(0, 8).map(k => b('hvKill', '↗',
+      `<span data-noi18n>${ageTxt(killAge(k))} · ${esc(k.ty ? nm(k.ty) : '?')} · ${hvOf(k).map(t => esc(nm(t))).join(', ')}</span>`, '#ffd21f', ` data-id="${k.id}"`)).join('') + '<div class="sep"></div>';
     h += b('personal','＋',personalText('System or link…','Système ou liaison…'),'#50e3d3');
     if (pins.has(i)){
       if (whPositions.has(i)) h += b('resetWH','↺',personalText('Reset WH position','Rétablir la position du WH'),'#50e3d3');
@@ -2633,6 +2637,7 @@ function menuAct(e){
     return;
   }
   if (a === 'personal'){ closeMenu(); openPersonal(i); return; }
+  if (a === 'hvKill'){ closeMenu(); window.open('https://zkillboard.com/kill/' + Number(btn.dataset.id) + '/', '_blank', 'noopener'); return; }
   if (a.startsWith('sub:')) return openMenu(i, x, y, a.slice(4));
   if (a === 'back') return openMenu(i, x, y);
   if (a.startsWith('k:')) putMark(i, a.slice(2));

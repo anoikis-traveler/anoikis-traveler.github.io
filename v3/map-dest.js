@@ -130,7 +130,10 @@ function nodeMenu(id, x, y, name){
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
   const m = nodeMenuEl = document.createElement('div'); m.className = 'node-menu'; m.setAttribute('role', 'menu');
   const modes = destModes(), cur = modes.some(d => d[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
+  // kills avec vaisseau à cyno et black ops / capitaux dans ce système (panneau danger de la galaxie) : chacun s'ouvre sur zKillboard
+  const hk = window.AnoikisGalaxy && window.AnoikisGalaxy.heavyKills ? window.AnoikisGalaxy.heavyKills(id).slice(0, 8) : [];
   m.innerHTML = `<div class="nm-h">${esc(n.name)}<small>Set destination</small></div>`
+    + (hk.length ? `<div class="nm-cap nm-hv">⚠ Kills with cyno + black ops / capitals</div>` + hk.map(k => `<button type="button" role="menuitem" class="nm-hvk" data-kill="${Number(k.id)}"><b>${esc(k.victim)} ↗</b><span>${esc(k.ago)} · ${esc(k.heavy)}</span></button>`).join('') + '<hr>' : '')
     + `<div class="nm-cap">Pick a route: it is sent to EVE at once</div>`
     + modes.map(([v, t, d]) => `<button type="button" role="menuitem" class="nm-mode${v === cur ? ' cur' : ''}${v === 'jb' ? ' nm-jb' : ''}" data-mode="${v}" title="${esc(d)}"><b>${v === 'jb' ? '🌉 ' : ''}${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
     + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`
@@ -141,11 +144,12 @@ function nodeMenu(id, x, y, name){
   m.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     closeNodeMenu();
+    if (b.hasAttribute('data-kill')){ window.open('https://zkillboard.com/kill/' + Number(b.dataset.kill) + '/', '_blank', 'noopener'); return; }
     if (b.hasAttribute('data-del')){ if (!canEdit() && overview && owner) openMapThen(owner, () => !!map.nodes[id], () => deleteNode(id)).catch(e => toast(e.message, true)); else deleteNode(id); }
     else if (b.hasAttribute('data-wp')) setDestination(id, true);
     else { cfg.routeMode = b.dataset.mode; saveCfg(); setDestination(id, false, b.dataset.mode); }
   });
-  m.querySelector('button.cur, button:not([data-del])')?.focus();   // jamais le focus sur « Delete system »
+  m.querySelector('button.cur, button:not([data-del]):not([data-kill])')?.focus();   // jamais le focus sur « Delete system »
   // aperçu : nombre de sauts et risque de chaque mode
   const seq = ++nodeMenuSeq;
   for (const [v] of modes){
