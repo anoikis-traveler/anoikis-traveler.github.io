@@ -140,6 +140,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   par recherche, arrêt si la limite d'erreurs d'ESI tombe sous 20. Pont de la carte : `AnoikisBridge.esiRaw(charId, path)` (réponse brute) et `chars()[].st`.
 - Clic droit sur une station : `AnoikisBridge.nodeMenu()` (menu Set destination de la carte, modes de route habituels, Add waypoint).
 
+## Pages du menu Pages de la v3 en Graphite (16/12/2026)
+- Appraisal, Buy to reprocess, Max buy price, PI planner et EVE mail chargent `/v3/graphite.css` (juste avant `</head>`, après leur propre style) et `/v3/interface-colour.js` :
+  même thème Graphite que la carte (fond uni, accent bleu clair, pas de capitales ni de police étroite, coins arrondis), bannière `site-nav.js` comprise, et la couleur d'interface
+  choisie dans la carte (`whmap.interfaceColor`, règles `:root[data-tint]` recopiées de `v3/index.html`). Un changement du thème de la carte = le reporter dans `graphite.css` (et incrémenter son `?v=`).
+
 ## Estimation (`v3/appraisal/`, mise en page du 12/12/2026)
 - Colonne de gauche étroite : liste collée, bouton Estimer juste dessous, perso, marché, ordres, base de prix ; le reste (station, région, ton prix, offre/buyback, prix demandé,
   profondeur du carnet, fusion) est replié dans « More options » (`#moreOpts`, ouvert si `appr.more` ou si une de ces options n'est pas à sa valeur par défaut). Le résultat prend la largeur à droite.
