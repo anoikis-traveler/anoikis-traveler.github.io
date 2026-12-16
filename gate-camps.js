@@ -62,7 +62,7 @@
       const fight = losses >= 1 && losses * 3 >= ks.length;
       if (fight){ const cut = Math.max(35, s - 20); s -= cut; why.push([-cut, `the attackers lost ${losses} ship${losses > 1 ? 's' : ''} here too: a fight rather than a camp`]); }
       s = Math.max(0, Math.min(100, s));
-      const lvl = s >= 55 ? 'camp' : s >= 25 ? 'maybe' : '';
+      const lvl = s >= 55 ? 'camp' : s >= 50 ? 'maybe' : '';   // rien sous 50 (choix du propriétaire)
       if (!lvl) continue;
       out.push({ loc, sys:ks[0].sys, score:s, lvl, fight, why, n, pods, ships:ks.filter(k => !k.pod).length, podKills:ks.filter(k => k.pod).length, first, last, att:Math.max(...ks.map(k => k.n || 0)),
         grp:topBy(allAtt.map(a => a[2]).filter(Boolean), 1)[0] || 0, types:topBy(allAtt.map(a => a[1]).filter(Boolean), 4), bub, kills:ks.map(k => k.id) });

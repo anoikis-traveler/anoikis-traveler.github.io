@@ -283,7 +283,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Un perso qui n'est plus scout perd sa destination. En `?sample`, tout reste dans la page.
 - **Menaces** (12/12/2026, fenêtre `#thrW` « Threats », pile de droite avant Destination, `roam.thrW`) : d'après les kills zKillboard en direct (`LK`), qui gardent maintenant
   le lieu exact (`loc` = `zkb.locationID`, 50 000 000 à 59 999 999 = une porte), le nombre d'attaquants (`n`), leurs paires [vaisseau, alliance ou corporation] (`a`, 12 au plus) et `pod`.
-  `thrCompute()` (appelé par `list()`) : **camp de gate** = note de confiance commune `/gate-camps.js` (voir « Camps de gate probables » plus bas), ≥ 55 Gate camp, ≥ 25 Possible camp, note et raisons dans la liste (`.cs`, `campWhy()`) et la bulle ;
+  `thrCompute()` (appelé par `list()`) : **camp de gate** = note de confiance commune `/gate-camps.js` (voir « Camps de gate probables » plus bas), ≥ 55 Gate camp, ≥ 50 Possible camp, **rien sous 50** (choix du propriétaire), **partout dans New Eden** sans tenir compte des sauts affichés (hors zone : ⚠, nom et note sur le fond), note et raisons dans la liste (`.cs`, `campWhy()`) et la bulle ;
   interdictor / HIC en null-sec = bulles probables ; système d'arrivée de la porte lu chez EVE (`/universe/stargates/`, cache `roam.sg`) ; montré si sur la route (`routeSys()` : destination de la fleet
   et des scouts), dans la zone affichée ou à 10 sauts de moi au plus ; trait rouge sur la carte et ⚠ dans le widget de route.
   **Dropper possible** = en `DROP_WIN` (60 min), black ops (8 al) ou capital (carrier / dread / FAX 7 al, super / titan 6 al) sur un kill hors high-sec, W-space et Pochven,
@@ -436,7 +436,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   +15 kills étalés sur 8 min ou plus, +15 mêmes pilotes sur plusieurs victimes, +10 victimes de 2 groupes sans lien ou plus, +10 surtout des proies de voyage (capsule, navette, frégate, intercepteur, covert ops, industriel, transport, barge…, groupes de `roamer/dscan-types.json`),
   +5 capsules, +10 interdictor / HIC en null-sec (bulles), +10 un seul kill par 3 attaquants ou plus ; **combat** (les attaquants perdent aussi des vaisseaux sur la porte) = ramené à 20 au plus (pas un camp) ;
   la note ne baisse pas avec le temps : un camp reste affiché **20 min après son dernier kill** (`SHOW`, demande du propriétaire), puis disparaît. Chaque raison porte ses points (`why`), leur somme = la note. Textes en anglais, traduits dans `i18n-dict.js` (bloc « Camps de gate »).
-- Galaxie v3 (`drawCamps()`, `campHtml()`, `cpHit()` dans `galaxy.js`, si les kills en direct sont allumés) : anneau et pastille « CAMP 82 » (rouge ≥ 55, orange « CAMP? » ≥ 25) sous le système ; bulle avec la porte (système d'arrivée, cache `roam.sg` commun avec Roamer), les raisons, le groupe et les vaisseaux.
+- Galaxie v3 (`drawCamps()`, `campHtml()`, `cpHit()` dans `galaxy.js`, si les kills en direct sont allumés) : anneau et pastille « CAMP 82 » (rouge ≥ 55, orange « CAMP? » de 50 à 54) sous le système ; bulle avec la porte (système d'arrivée, cache `roam.sg` commun avec Roamer), les raisons, le groupe et les vaisseaux.
 - Un camp qui n'a encore tué personne reste invisible. Ne pas remettre l'ancien bot des camps sur 30 jours.
 
 ## Pilote pris en compte dans le bandeau (16/12/2026)
