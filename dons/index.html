@@ -119,7 +119,12 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 .mapi .side{text-align:right;font-size:12px;color:var(--dim)}
 .mapi .side b{display:block;font:700 13px var(--mono);color:var(--ok)}
 .empty{color:var(--dim);font-size:13px;padding:6px 0}
-.tabs.t2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tabs.t2{grid-template-columns:1.45fr 1fr 1fr}
+#liveNames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px}
+#liveNames .card{margin:0;overflow-wrap:anywhere}
+#liveNames li{padding:9px 0;border-top:1px solid var(--line);list-style:none}
+#liveNames ul{margin:0;padding:0}
+#liveNames li::before{content:"●";color:#55dfae;margin-right:9px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .app{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
 .app h4{margin:0 0 6px;font:700 13px var(--display);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
@@ -199,7 +204,14 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
     <nav class="tabs t2" role="tablist" aria-label="Sections">
       <button role="tab" data-tab="dash" aria-selected="true">Tableau de bord</button>
       <button role="tab" data-tab="maps" aria-selected="false">Cartes</button>
+      <button role="tab" data-tab="live" aria-selected="false">En direct</button>
     </nav>
+    <section data-panel="live" hidden>
+      <h2>Pilotes connectés</h2>
+      <p class="note" id="liveTime" role="status"></p>
+      <div id="liveNames"></div>
+      <p class="note">Connexions aux applications, actualisées toutes les 10 secondes. Chaque personnage apparaît une fois par application, même avec plusieurs onglets ouverts.</p>
+    </section>
     <section data-panel="dash">
     <div class="card ytCard" data-video="t1exODORdMc">
       <a href="https://youtu.be/t1exODORdMc" target="_blank" rel="noopener noreferrer">
@@ -452,10 +464,38 @@ function ring(p, c){ const r = 22, L = 2 * Math.PI * r;
   return `<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" fill="none" stroke="rgba(154,166,189,.2)" stroke-width="6"/><circle cx="27" cy="27" r="${r}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${L * p / 100} ${L}" transform="rotate(-90 27 27)"/><text x="27" y="31" text-anchor="middle" font-family="IBM Plex Mono" font-size="12" font-weight="700" fill="#e2e8f3">${p}%</text></svg>`; }
 
 /* ---------- Écran ---------- */
-let TAB = ['dash', 'maps'].includes(location.hash.slice(1)) ? location.hash.slice(1) : (store.get('dons.tab2', 'dash')), MAPF = 'all', MAPQ = '';
+let liveBusy = false;
+async function refreshLive(){
+  if (TAB !== 'live' || !dev?.appKey || document.hidden || liveBusy) return;
+  liveBusy = true;
+  const time = $('#liveTime'), names = $('#liveNames'), key = dev.appKey;
+  if (!names.childElementCount) time.textContent = 'Chargement…';
+  try {
+    const data = await requestApi({action:'presence'});
+    if (TAB !== 'live' || dev?.appKey !== key) return;
+    if (!Array.isArray(data.roamer) || !Array.isArray(data.traveler)) throw Error();
+    names.innerHTML = ['roamer','traveler'].map(app => {
+      const list = data[app];
+      return '<div class="card"><h3>' + (app === 'roamer' ? 'Roamer' : 'Traveler') +
+        '<span class="r">' + list.length + '</span></h3>' +
+        (list.length ? '<ul>' + list.map(n => '<li>'+esc(n)+'</li>').join('') + '</ul>' :
+        '<p class="note">Aucun pilote connecté</p>') + '</div>';
+    }).join('');
+    time.textContent = 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR');
+  } catch {
+    names.replaceChildren();
+    time.textContent = 'Direct indisponible. Nouvelle tentative automatique.';
+  } finally { liveBusy = false; }
+}
+setInterval(refreshLive,10000);
+document.addEventListener('visibilitychange',refreshLive);
+let TAB = ['dash', 'maps','live'].includes(location.hash.slice(1)) ? location.hash.slice(1) : (store.get('dons.tab2', 'dash')), MAPF = 'all', MAPQ = '';
 function showTab(t){ TAB = t; store.set('dons.tab2', t);
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
-  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t); }
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t);
+  if (t === 'live') refreshLive();
+  else $('#liveNames').replaceChildren();
+}
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'maps') prepareRequestPush(); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
 
 function render(){
