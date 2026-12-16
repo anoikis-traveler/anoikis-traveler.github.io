@@ -207,7 +207,7 @@ function lkAdd(j){
     if (HV_CLS.test(c)) hv.add(x.ship_type_id); else if (CY_CLS.test(c) && x.character_id && cy.length < 8) cy.push([x.character_id, x.ship_type_id]); }
   const k = { id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:z.totalValue || 0, npc:!!z.npc, loc:z.locationID || 0,
     n:(e.attackers || []).length, a, pod:v.ship_type_id === 670 || v.ship_type_id === 33328, seen:performance.now() };
-  if (hv.size && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; names([k.ty, ...k.hv, ...cy.flat()]).then(() => { needList = true; }); }
+  if (hv.size && cy.length && !k.npc){ k.hv = [...hv].slice(0, 6); k.cy = cy; names([k.ty, ...k.hv, ...cy.flat()]).then(() => { needList = true; }); }
   LK.push(k);
   if (LK.length > 6000) LK = LK.filter(k => Date.now() - k.t < LK_KEEP).slice(-6000);
   lkDirty = true; needList = true;
@@ -261,7 +261,7 @@ const CAMP_WIN = 20 * 60e3, DROP_WIN = 60 * 60e3, DROP_ALERT = 30 * 60e3, THR_RE
 const SC = new Map();                                                     // id du vaisseau → classe (T titan, S super, C carrier, D dread, F FAX, B black ops, R force recon, E expédition, I interdictor, H HIC)
 const SC_READY = fetch('ship-classes.json?v=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.c) for (const [c, ids] of Object.entries(j.c)) for (const id of ids) SC.set(id, c); needList = true; }).catch(() => {});
 const DROP_RANGE = { B:8, C:7, D:7, F:7, S:6, T:6 };
-/* Kills avec black ops ou capitaux (16/12/2026) : panneau danger qui pulse une heure (HV_WIN) sur le système, dans la zone et sur le fond de New Eden ;
+/* Kills avec un vaisseau à cyno ET des black ops ou capitaux parmi les attaquants (16/12/2026) : panneau danger qui pulse une heure (HV_WIN) sur le système, dans la zone et sur le fond de New Eden ;
    au survol, les pilotes des vaisseaux à cyno identifiables parmi les attaquants (k.cy). Kills relus du stockage sans k.hv : d'après k.a. */
 const HV_WIN = 3600e3, HV_CLS = /[BCDFST]/, CY_CLS = /[RE]/;
 let HV_HIT = [];
@@ -269,14 +269,14 @@ const HV_ASK = new Set();   // noms déjà demandés
 const hvOf = k => k.hv || (k.a ? [...new Set(k.a.map(x => x[0]).filter(t => HV_CLS.test(SC.get(t) || '')))] : []);
 function heavyKills(){
   const by = new Map(), now = Date.now();
-  for (const k of LK){ if (k.npc || now - k.t >= HV_WIN || !hvOf(k).length) continue; const i = IDX.get(k.sys); if (i == null) continue; (by.get(i) || by.set(i, []).get(i)).push(k); }
+  for (const k of LK){ if (k.npc || now - k.t >= HV_WIN || !(k.cy && k.cy.length) || !hvOf(k).length) continue;   const i = IDX.get(k.sys); if (i == null) continue; (by.get(i) || by.set(i, []).get(i)).push(k); }
   return by;
 }
 function heavyTip(i){
   const ks = (heavyKills().get(i) || []).sort((a, b) => b.t - a.t); if (!ks.length) return '';
   const need = ks.flatMap(k => [k.ty, ...hvOf(k), ...(k.cy || []).flat()]).filter(x => x && !NAMEC[x] && !HV_ASK.has(x)); need.forEach(x => HV_ASK.add(x)); if (need.length) names(need).then(() => { if (hover === i) tip(i, tipXY.x, tipXY.y); });
   const kind = k => { const h = hvOf(k), b = h.some(t => SC.get(t) === 'B'), c = h.some(t => SC.get(t) !== 'B'); return b && c ? 'Black ops + capitals' : b ? 'Black ops' : 'Capitals'; };
-  return `<div class="hvt"><div class="hvh">⚠ <span>Black ops or capitals on a kill in the last hour</span> (${ks.length})</div>` +
+  return `<div class="hvt"><div class="hvh">⚠ <span>Cyno ship with black ops or capitals on a kill in the last hour</span> (${ks.length})</div>` +
     ks.slice(0, 4).map(k => `<div><span class="kt">✖ ${ageTxt(killAge(k))}</span> <span data-noi18n>${esc(k.ty ? nm(k.ty) : '?')}</span> · <span class="dim"><span>${kind(k)}</span>: <span data-noi18n>${hvOf(k).map(t => esc(nm(t))).join(', ')}</span></span></div>` +
       ((k.cy || []).length ? `<div class="cy"><span>Cyno:</span> <span data-noi18n>${k.cy.map(([c, t]) => `<b>${esc(nm(c))}</b> <i>(${esc(nm(t))})</i>`).join(', ')}</span></div>` : '')).join('') + '</div>';
 }
