@@ -120,11 +120,12 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 .mapi .side b{display:block;font:700 13px var(--mono);color:var(--ok)}
 .empty{color:var(--dim);font-size:13px;padding:6px 0}
 .tabs.t2{grid-template-columns:1.45fr 1fr 1fr}
-#liveNames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px}
+#liveNames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:10px}
 #liveNames .card{margin:0;overflow-wrap:anywhere}
 #liveNames li{padding:9px 0;border-top:1px solid var(--line);list-style:none}
-#liveNames ul{margin:0;padding:0}
-#liveNames li::before{content:"●";color:#55dfae;margin-right:9px}
+#liveNames ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;margin:0;padding:0}
+#liveNames li{min-width:0;font-size:clamp(12px,3vw,14px);line-height:1.35}
+#liveNames li::before{content:"●";color:#55dfae;margin-right:4px;font-size:9px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .app{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
 .app h4{margin:0 0 6px;font:700 13px var(--display);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
