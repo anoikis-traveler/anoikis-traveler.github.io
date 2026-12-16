@@ -94,9 +94,9 @@
   let TYPES = null, PRICES = null;
   async function loadTypes(){
     if (TYPES) return TYPES; TYPES = new Map();
-    for (const u of ['/appraisal/data/types.json', '../appraisal/data/types.json', '../../appraisal/data/types.json']){
+    for (const u of ['/appraisal/data/types-lite.json', '../appraisal/data/types-lite.json', '../../appraisal/data/types-lite.json']){   // version allégée (tools/types-lite/build.py)
       try{ const r = await fetch(u); if (!r.ok) continue; const d = await r.json(), shipCat = Object.keys(d.c).find(k => d.c[k] === 'Ship');
-        for (const [id, name, , , vol, grp] of d.t){ const g = d.g[grp]; TYPES.set(id, [Number(vol) || 0, !!g && String(g[1]) === String(shipCat), name]); } break; }catch(e){} }
+        for (const [id, name, vol, grp] of d.t){ const g = d.g[grp]; TYPES.set(id, [Number(vol) || 0, !!g && String(g[1]) === String(shipCat), name]); } break; }catch(e){} }
     return TYPES;
   }
   async function loadPrices(){

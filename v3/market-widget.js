@@ -126,9 +126,9 @@
   const SKIP_CATS = new Set([9, 91, 16, 2118]);   // plans, SKINs, compétences, sequence binders
   async function loadTypes(){
     if (TYPES) return;
-    const r = await fetch('/appraisal/data/types.json'); if (!r.ok) throw new Error('Item data not found');
+    const r = await fetch('/appraisal/data/types-lite.json'); if (!r.ok) throw new Error('Item data not found');   // version allégée (tools/types-lite/build.py) : [id, nom, volume, groupe, groupe du marché]
     const t = await r.json(); TYPES = new Map();
-    for (const x of t.t) if (x[6] > 0 && t.g[x[5]] && !SKIP_CATS.has(t.g[x[5]][1])) TYPES.set(x[0], { name:x[1], vol:x[4] || 0.01, ship:t.g[x[5]][1] === 6 });
+    for (const x of t.t) if (x[4] > 0 && t.g[x[3]] && !SKIP_CATS.has(t.g[x[3]][1])) TYPES.set(x[0], { name:x[1], vol:x[2] || 0.01, ship:t.g[x[3]][1] === 6 });
   }
 
   /* ---------- 1. Agrégats par région (Fuzzwork) : deviner ---------- */
