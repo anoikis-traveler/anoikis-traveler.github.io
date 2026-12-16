@@ -470,6 +470,17 @@ function render(){
   renderDash(); renderMaps();
   showTab(TAB);
 }
+let pilotSearch = '';
+function renderPersonal(){
+  const list = $('#pilotVisits');
+  if (!list) return;
+  const query = pilotSearch.trim().toLowerCase();
+  const pilots = D.personal.filter(p => (nameOf(p.name,p.uid)+' '+APPS[p.app].n).toLowerCase().includes(query));
+  list.innerHTML = pilots.map(p => `<div class="who">
+    <span>${esc(nameOf(p.name,p.uid))}<br><span class="tag2" style="color:${APPS[p.app].c}">${APPS[p.app].n}</span></span>
+    <span style="text-align:right"><b>${num(p.today)} auj.</b><br>${num(p.monthly)} sur 30 j · ${num(p.n)} au total</span>
+  </div>`).join('') || '<p class="note">Aucun personnage trouvé.</p>';
+}
 function renderDash(){
   const box = $('#dash');
   if (!D){ box.innerHTML = `<p class="note${dashErr ? ' bad' : ''}">${dashErr ? esc(dashErr) : 'Chargement…'}</p>`; return; }
@@ -494,17 +505,28 @@ function renderDash(){
     <div class="two" style="margin-top:10px">${appCard('traveler')}${appCard('roamer')}</div>
     <div class="card"><h3>📊 Visites par jour <span class="r">30 jours</span></h3>${stackHtml(days, vg)}
       <div class="legend" style="margin-top:6px"><span style="--c:var(--tc)">Traveler</span><span style="--c:var(--rc)">Roamer</span></div></div>
+    ${Array.isArray(D.personal) ? `<div class="card"><h3>Visites par personnage</h3>
+      <input id="pilotSearch" type="search" aria-label="Chercher un personnage ou une appli" placeholder="Personnage, Traveler ou Roamer…">
+      <div id="pilotVisits" style="max-height:340px;overflow:auto"></div>
+      <p class="note">Une visite est attribuée au premier personnage connecté dans l’appli. Historique inclus à raison d’une visite par jour de présence enregistré avant le suivi individuel.</p></div>` : ''}
     <div class="card"><h3>🆕 Nouveaux connectés par jour <span class="r">30 jours</span></h3>${stackHtml(days, (k, a) => cg(k, a, 'nw'))}
       ${D.newest && D.newest.length ? `<h3 style="margin-top:12px">Derniers nouveaux <span class="r">7 jours</span></h3>` + D.newest.slice(0, 12).map(x => `<div class="who"><span>${esc(nameOf(x.name, x.uid))} <span class="tag2 ${APPS[x.app].k}">${APPS[x.app].n}</span></span><small>${lab(x.day)}</small></div>`).join('') : ''}</div>
     <div class="card"><h3>✦ Roamer en direct</h3><div class="kpis k3">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres')}</div></div>
     <div class="card"><h3>💰 Dons <span class="r">30 jours</span></h3><div style="font:700 22px var(--mono);color:var(--gold)">${isk(s30)} ISK</div>
       ${lastDon ? `<p class="note" style="margin:4px 0 0">Dernier : <b>${esc(lastDon.from || 'Pilote')}</b> +${isk(Number(lastDon.amount) || 0)} ISK · ${when(lastDon.date)}</p>` : '<p class="note" style="margin:4px 0 0">Aucun don pour l\'instant.</p>'}</div>
-    <p class="note">Chaque nouvelle entrée dans une appli compte, même le même jour. Les rechargements et la navigation interne ne comptent pas. Ce navigateur est exclu. Connecté = un perso qui se connecte avec EVE, une fois par jour. Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
+    <p class="note">Chaque nouvelle entrée dans une appli compte, même le même jour. Les rechargements et la navigation interne ne comptent pas. Ce navigateur est exclu. Un personnage qui revient ajoute une visite, mais compte une seule fois dans « Connectés auj. ». Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
+  const search = $('#pilotSearch');
+  if (search){
+    search.value = pilotSearch;
+    search.oninput = () => { pilotSearch = search.value; renderPersonal(); };
+    renderPersonal();
+  }
 }
 function renderMaps(){
   const box = $('#maps');
   if (!D){ box.innerHTML = `<p class="note">${dashErr ? esc(dashErr) : 'Chargement…'}</p>`; return; }
   const types = { character:'Personnage', corporation:'Corporation', alliance:'Alliance' };
+  const personal = new Map((D.personal || []).filter(p => p.app === 'traveler').map(p => [p.uid,p.n]));
   const kind = m => m.odays >= 2 ? 'back' : m.days > 0 ? 'once' : 'never';
   const M = D.maps, cnt = k => M.filter(m => kind(m) === k).length, q = MAPQ.toLowerCase();
   const shown = M.filter(m => (MAPF === 'all' || kind(m) === MAPF) && (!q || `${nameOf(m.name, m.owner)} ${m.entity} ${m.title}`.toLowerCase().includes(q)));
@@ -521,7 +543,7 @@ function renderMaps(){
       return `<div class="mp"><div class="nm">${esc(nameOf(m.name, m.owner))}</div>
         <div class="co">${esc(types[m.type] || 'Carte')}${m.entity && m.entity !== m.name ? ' · ' + esc(m.entity) : ''}${m.title ? ' · « ' + esc(m.title) + ' »' : ''}</div>
         <div class="co">${m.created ? 'Prise le ' + when(m.created) : 'Carte ancienne'}${m.olast ? ' · joueur vu le ' + lab(m.olast) : ''}${m.last && m.last !== m.olast ? ' · carte utilisée le ' + lab(m.last) : ''}</div>
-        <div><span class="tag2 ${k}">${k === 'back' ? `Revient · ${m.odays} jours` : k === 'once' ? 'Ouverte un seul jour' : 'Jamais ouverte'}</span>${m.days ? `<span class="tag2 gst">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag2 gst">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}</div></div>`; }).join('')
+        <div><span class="tag2 ${k}">${k === 'back' ? `Revient · ${m.odays} jours` : k === 'once' ? 'Ouverte un seul jour' : 'Jamais ouverte'}</span>${personal.has(m.owner) ? `<span class="tag2 gst">Visites Traveler du joueur · ${num(personal.get(m.owner))}</span>` : ''}${m.days ? `<span class="tag2 gst">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag2 gst">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}</div></div>`; }).join('')
       + (shown.length > 150 ? `<p class="note">… et ${shown.length - 150} autre(s) : affinez la recherche.</p>` : '')
       : '<p class="note">Aucune carte ne correspond.</p>'}</div>`;
   box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { MAPF = b.dataset.f; renderMaps(); });
