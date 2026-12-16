@@ -107,3 +107,8 @@
 .mm-ct td{padding:0 8px 0 0;border:0;background:none!important}
 .mm-cd summary{cursor:pointer;font-size:10px;color:var(--dim)}
 .mm-cd[open] summary{color:var(--accent,#38c8ff)}
+/* prix d'achat et de vente directe, autres lieux de vente (16/12/2026) */
+.mm-px{display:block;color:var(--dim);font-size:10.5px}
+.mm-alt{margin-top:3px;font-size:10.5px}
+.mm-alt > .dim{display:block}
+.mm-alt .mm-loc{display:block;max-width:220px}
