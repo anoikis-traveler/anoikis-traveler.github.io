@@ -41,8 +41,10 @@
   const HUB_REGIONS = [10000002, 10000043, 10000032, 10000030, 10000042];   // The Forge, Domain, Sinq Laison, Heimatar, Metropolis
 
   /* ---------- Réglages ---------- */
-  const CFG = Object.assign({ regs:HUB_REGIONS.slice(), sec:['hs'], minM:10, minU:50000, tax:3.37, cargo:30000, budget:500, maxJ:0, maxM:300, nameQ:'', st:false, ships:true, stChar:'', fromMe:false, sort:'gpj', tab:'items' }, store.get('anoikis.margins', {}));
+  const CFG = Object.assign({ regs:HUB_REGIONS.slice(), sec:['hs'], minM:10, minU:0, tax:3.37, cargo:30000, budget:500, maxJ:0, maxM:300, nameQ:'', st:false, ships:true, stChar:'', fromMe:false, sort:'gpj', tab:'items' }, store.get('anoikis.margins', {}));
   const saveCfg = () => store.set('anoikis.margins', CFG);
+  // 16/12/2026 : l'ancien minimum par défaut (50 000 ISK de gain par unité) écartait tous les objets bon marché, même avec 1 % de marge : remis à 0 une fois
+  if (!CFG.v2){ if (CFG.minU === 50000) CFG.minU = 0; CFG.v2 = 1; saveCfg(); }
   const allowedSec = sy => { const v = secOf(sy); if (v == null || sy >= 31000000 || regionOf(sy) === POCHVEN) return false; return CFG.sec.includes(secCls(v)); };
 
   /* ---------- Formulaire ---------- */

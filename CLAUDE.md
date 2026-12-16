@@ -128,7 +128,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Market margins (section ISK du dock de la v3, `v3/market-widget.js` + `v3/market-widget.css`, 10/12/2026)
 - Fenêtre `[data-wid="margins"]` de la carte (en anglais, pas de page à part). Réglages dans `localStorage` `anoikis.margins`.
 - Régions cochées (par défaut les 5 régions des hubs), sécurité des systèmes HS / LS / NS (cumulables ; W-space et Pochven toujours exclus),
-  marge minimale, gain minimal par unité, soute, budget, taxe de vente, sauts max, marge max (appâts), nom de l'objet.
+  marge minimale, gain minimal par unité (0 par défaut depuis le 16/12/2026 : l'ancien défaut de 50 000 ISK écartait tous les objets bon marché ; `CFG.v2` l'a remis à 0 une fois), soute, budget, taxe de vente, sauts max, marge max (appâts), nom de l'objet.
 - 1. agrégats Fuzzwork par région pour deviner (`candidates()`, 150 objets au plus), 2. carnets d'ordres ESI de ces objets, filtrés aux systèmes
   autorisés, `match()` unité par unité (comme les routes commerciales), quantité limitée par la soute et le budget (`fit()`).
   Sauts : par les portes des seuls systèmes autorisés (`galaxy-data.js`). Gain / saut = gain ÷ max(1, sauts) (+ sauts depuis le perso si coché).
@@ -172,6 +172,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Buy to reprocess (`v3/buy-to-reprocess/`, code dans `v3/appraisal/app.js` `tabBuyRep()`, 10/12/2026)
 - Aussi dans la section ISK du dock de la v3 : bouton plein écran `#btnBuyRep` → cadre `#fsBuyRep` (`buy-to-reprocess/?embed=1&v=`).
 - Rendement selon les compétences du perso choisi (lues via la connexion de la page Fitting), taxes de vente et de recyclage.
+- Présélection sur tout un groupe du marché (`bulkPreselect()`) : prix de l'**ordre de vente le moins cher** (`sellMin` de `bulkPrices()`), pas celui des 5 premiers % du volume (16/12/2026) ;
+  une bonne affaire est justement un petit lot très en dessous des autres, que le prix des 5 % cachait (presque rien ne sortait, même à 1 %). Le carnet d'ordres réel décide ensuite.
 - Minerai vendu : sur place, ou dans les 5 hubs (`BR_HUBS` : Jita, Amarr, Dodixie, Rens, Hek), et en vente directe (« at once, to buy orders ») au **meilleur endroit** :
   la station NPC dont les ordres d'achat (avec leur portée) paient le plus, cherchée dans les régions lues (la zone + les 5 hubs) ; présélection rapide (40 stations + 3 par minerai) puis vrai calcul.
   Colonne « Best place » par objet, et encadré « Where to sell the minerals » (`#brSum`, `run.sum()`) : **seulement les lignes cochées** (case au début de chaque ligne, `run.sel`, `wirePick()` ;
