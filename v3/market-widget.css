@@ -95,3 +95,8 @@
 .mm-rl-l{color:#ef5a5a;border-color:#ef5a5a66;background:#ef5a5a14}
 .mm-rw{display:block;font-size:10px;margin-top:2px;color:var(--dim)}
 .mm-rw.bad{color:#ef8a8a}
+/* risque du trajet (16/12/2026) : Low = peu de danger */
+.mm-rk{display:inline-block;font:600 10px var(--body);padding:1px 6px;border-radius:3px;border:1px solid;cursor:help}
+.mm-rk-l{color:var(--dim);border-color:var(--line-hi,#354251)}
+.mm-rk-m{color:#f2c14b;border-color:#f2c14b66;background:#f2c14b14}
+.mm-rk-h{color:#ef5a5a;border-color:#ef5a5a66;background:#ef5a5a14}
