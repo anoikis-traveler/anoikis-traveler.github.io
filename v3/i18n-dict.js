@@ -1195,7 +1195,7 @@ const RX = [
   X('travel ships and pods caught', 'vaisseaux de voyage et capsules pris', 'Reiseschiffe und Kapseln erwischt', 'naves de viaje y cápsulas atrapadas');
   R(/^(\d+) pods? killed too$/, '$1 capsule(s) tuée(s) aussi', 'auch $1 Kapsel(n) zerstört', '$1 cápsula(s) destruida(s) también');
   X('interdictor or HIC: bubbles likely', 'interdictor ou HIC : bulles probables', 'Interdictor oder HIC: Bubbles wahrscheinlich', 'interdictor o HIC: burbujas probables');
-  R(/^(\d+) attackers on one kill a few minutes ago$/, '$1 attaquants sur un kill il y a quelques minutes', '$1 Angreifer bei einem Kill vor wenigen Minuten', '$1 atacantes en una muerte hace unos minutos');
+  R(/^(\d+) attackers on one kill$/, '$1 attaquants sur un seul kill', '$1 Angreifer bei einem Kill', '$1 atacantes en una sola muerte');
   R(/^the attackers lost (\d+) ships? here too: a fight rather than a camp$/, 'les attaquants ont aussi perdu $1 vaisseau(x) ici : un combat plutôt qu\'un camp', 'die Angreifer haben hier auch $1 Schiff(e) verloren: eher ein Kampf als ein Camp', 'los atacantes también perdieron $1 nave(s) aquí: un combate más que un campeo');
   R(/^last kill (\d+) min ago$/, 'dernier kill il y a $1 min', 'letzter Kill vor $1 Min.', 'última muerte hace $1 min');
   X('No gate camp seen near the fleet.', 'Aucun camp de gate vu près de la fleet.', 'Kein Gate-Camp in Flottennähe gesehen.', 'Ningún campeo de puerta visto cerca de la flota.');

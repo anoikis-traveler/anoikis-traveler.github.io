@@ -7,12 +7,12 @@
    - proies typiques d'un camp : capsules, navettes, frégates, intercepteurs, covert ops, transporteurs, industriels, barges ;
    - interdictor ou HIC parmi les attaquants en null-sec : bulles probables ;
    - combat de flotte : les « campeurs » perdent aussi des vaisseaux sur cette porte → ce n'est pas un camp (note très réduite) ;
-   - fraîcheur : la note baisse avec l'âge du dernier kill (fenêtre WIN, 30 min).
+   - durée d'affichage : la note ne baisse pas avec le temps ; le camp reste affiché SHOW (20 min) après son dernier kill, puis disparaît.
    API window.AtCamps : rec(j) (données utiles d'un kill sur une porte, sinon null), find(recs, { now, sec(sysId) }) → [camp],
    WIN, ready (promesse : groupes des vaisseaux chargés, /roamer/dscan-types.json). Textes en anglais (Roamer les traduit avec i18n). */
 (function(){
   if (window.AtCamps) return;
-  const WIN = 30 * 60e3;
+  const WIN = 30 * 60e3, SHOW = 20 * 60e3;   // kills comptés sur 30 min ; camp affiché tel quel jusqu'à 20 min après son dernier kill, puis retiré
   const isGate = loc => loc >= 50000000 && loc < 60000000;
   // groupe d'un type de vaisseau (dscan-types.json : t type → groupe)
   let GRP = {};
@@ -40,6 +40,7 @@
       const ev = new Map(); for (const k of ks){ const key = k.vc || 'k' + k.id; const e = ev.get(key) || ev.set(key, { ks:[], vg:k.vg, pod:false, prey:false, att:new Set(), ag:new Set() }).get(key);
         e.ks.push(k); if (k.pod) e.pod = true; if (PREY.has(+GRP[k.vt]) || k.pod) e.prey = true; for (const a of k.att){ if (a[0]) e.att.add(a[0]); if (a[2]) e.ag.add(a[2]); } }
       const evs = [...ev.values()], n = evs.length, first = ks[0].t, last = ks[ks.length - 1].t, age = now - last;
+      if (age >= SHOW) continue;
       const allAtt = ks.flatMap(k => k.att), attG = new Set(allAtt.map(a => a[2]).filter(Boolean));
       // pilotes présents sur au moins 2 victimes différentes
       const cnt = new Map(); for (const e of evs) for (const c of e.att) cnt.set(c, (cnt.get(c) || 0) + 1);
@@ -57,11 +58,9 @@
       if (prey && prey * 2 >= n){ s += 10; why.push([10, 'travel ships and pods caught']); }
       if (pods){ s += 5; why.push([5, `${pods} pod${pods > 1 ? 's' : ''} killed too`]); }
       if (bub){ s += 10; why.push([10, 'interdictor or HIC: bubbles likely']); }
-      if (n === 1 && ks[0].n >= 3 && age < 10 * 60e3){ s += 10; why.push([10, `${ks[0].n} attackers on one kill a few minutes ago`]); }
+      if (n === 1 && ks[0].n >= 3){ s += 10; why.push([10, `${ks[0].n} attackers on one kill`]); }
       const fight = losses >= 1 && losses * 3 >= ks.length;
       if (fight){ const cut = Math.max(35, s - 20); s -= cut; why.push([-cut, `the attackers lost ${losses} ship${losses > 1 ? 's' : ''} here too: a fight rather than a camp`]); }
-      const fresh = age <= 10 * 60e3 ? 1 : age <= 20 * 60e3 ? 0.8 : 0.6;
-      if (fresh < 1 && s > 0){ const cut = s - Math.round(s * fresh); s -= cut; why.push([-cut, `last kill ${Math.round(age / 60e3)} min ago`]); }
       s = Math.max(0, Math.min(100, s));
       const lvl = s >= 55 ? 'camp' : s >= 25 ? 'maybe' : '';
       if (!lvl) continue;
@@ -70,5 +69,5 @@
     }
     return out.sort((a, b) => b.score - a.score || b.last - a.last);
   }
-  window.AtCamps = Object.freeze({ rec, find, WIN, ready, isGate });
+  window.AtCamps = Object.freeze({ rec, find, WIN, SHOW, ready, isGate });
 })();
