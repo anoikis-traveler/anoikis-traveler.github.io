@@ -232,7 +232,7 @@ const iskTxt = v => v >= 1e9 ? (v / 1e9).toFixed(1) + ' B' : v >= 1e6 ? Math.rou
 
 /* ---------- Menaces : camps de gate et droppers potentiels (12/12/2026) ----------
    D'après les kills zKillboard en direct (LK), lieu exact du kill (zkb.locationID : 50 000 000 à 59 999 999 = une porte) et vaisseaux des attaquants.
-   Camp de gate : note de confiance sur 100 (/gate-camps.js, commun avec la galaxie de la v3, 16/12/2026) : ≥ 55 = « Gate camp », ≥ 25 = « Possible camp »,
+   Camp de gate : note de confiance sur 100 (/gate-camps.js, commun avec la galaxie de la v3, 16/12/2026) : ≥ 55 = « Gate camp », ≥ 50 = « Possible camp », rien en dessous ; partout dans New Eden,
    raisons dans la bulle de la note. Interdictor ou HIC parmi les attaquants en null-sec = bulles probables. Porte → système d'arrivée lu chez EVE (/universe/stargates/, roam.sg).
    Dropper : en DROP_WIN (60 min), un kill hors high-sec, W-space et Pochven où un attaquant vole un black ops (portée 8 al) ou un capital
    (carrier, dread, FAX 7 al ; super, titan 6 al), groupé par alliance (ou corporation) ; « à portée » si un système de la fleet où l'on peut ouvrir
@@ -299,8 +299,7 @@ function thrCompute(){
     const i = IDX.get(f.sys); if (i == null) continue;
     const to = SG[f.loc] != null ? IDX.get(SG[f.loc]) : null, d = HOOK_D.get(i);
     const c = { ...f, i, to, n:f.ships, pods:f.podKills, route:RS.has(i), d };
-    if (!(c.route || VIS.has(i) || (d != null && d <= 10))) continue;
-    camps.push(c); if (!(f.loc in SG)) want.push(f.loc);
+    camps.push(c); if (!(f.loc in SG)) want.push(f.loc);   // tout New Eden, sans tenir compte des sauts affichés autour de soi
   }
   camps.sort((a, b) => (b.route - a.route) || ((a.d ?? 99) - (b.d ?? 99)) || (b.score - a.score) || (b.last - a.last));
   CAMPS = camps; CAMP_SYS = new Map(); for (const c of camps) if (!CAMP_SYS.has(c.i)) CAMP_SYS.set(c.i, c);
@@ -2457,6 +2456,7 @@ function frame(now){
         if (t){ ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (t.x - x) * 0.38, y + (t.y - y) * 0.38); ctx.stroke(); ctx.lineCap = 'butt'; } }
       ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.arc(x, y, r + 4 + q * 14, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
       ctx.font = '700 12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText('⚠', x - r - 9, y - r - 3);
+      if (!P.has(i)){ ctx.font = '600 10px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i] + ' ' + c.score, x + 5, y + 3); ctx.fillStyle = col; ctx.fillText(NAMES[i] + ' ' + c.score, x + 5, y + 3); ctx.textAlign = 'center'; }   // camp hors de la zone : nom et note
     }
     for (const d of DROPS){
       if (d.kind === 'cyno' && !P.has(d.i)) continue;
