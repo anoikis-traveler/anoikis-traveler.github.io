@@ -1203,6 +1203,11 @@ const RX = [
   // Anoikis Roamer: kills with black ops or capitals (danger sign, 16/12/2026)
   X('Cyno ship with black ops or capitals on a kill in the last hour', 'Vaisseau à cyno avec black ops ou capitaux sur un kill dans la dernière heure', 'Cyno-Schiff mit Black Ops oder Capitals bei einem Kill in der letzten Stunde', 'Nave de cyno con black ops o capitales en un kill en la última hora');
   X('Cyno:', 'Cyno :', 'Cyno:', 'Cyno:');
+  // bannière des pages du menu Pages (16/12/2026)
+  X('← Map', '← Carte', '← Karte', '← Mapa');
+  X('Pages', 'Pages', 'Seiten', 'Páginas');
+  X('Market margins', 'Marges du marché', 'Marktmargen', 'Márgenes del mercado');
+  X('Anoikis Roamer ↗', 'Anoikis Roamer ↗', 'Anoikis Roamer ↗', 'Anoikis Roamer ↗');
   X('Kills with cyno + black ops / capitals', 'Kills avec cyno + black ops / capitaux', 'Kills mit Cyno + Black Ops / Capitals', 'Kills con cyno + black ops / capitales');
   X('Danger: cyno ship with black ops or capitals on a kill (1 h)', 'Danger : vaisseau à cyno avec black ops ou capitaux sur un kill (1 h)', 'Gefahr: Cyno-Schiff mit Black Ops oder Capitals bei einem Kill (1 h)', 'Peligro: nave de cyno con black ops o capitales en un kill (1 h)');
   X('Last kill:', 'Dernier kill :', 'Letzter Kill:', 'Último kill:'); X('In jump range of the fleet', 'À portée de saut de la fleet', 'In Sprungreichweite der Flotte', 'A distancia de salto de la flota');
