@@ -20,6 +20,9 @@ a{color:#8fc3ff}
 #top .brand b{color:#c88cff;font-weight:inherit}
 #top .logo{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#c88cff 0%,#5b3a99 70%);color:#fff;font-size:16px;box-shadow:0 0 14px rgba(200,140,255,.5)}
 #top .tag{color:var(--dim);font:500 13px var(--body)}
+#topWho{display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 2px;border:1px solid var(--line, rgba(255,255,255,.12));border-radius:14px;font:500 12px var(--body);color:var(--dim);white-space:nowrap;cursor:pointer}
+#topWho[hidden]{display:none} #topWho img{border-radius:50%} #topWho b{color:#e8eefc;font-weight:600;max-width:16em;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){ #topWho>span{display:none} }
 #top .grow{flex:1}
 .langs{display:flex;gap:2px;border:1px solid var(--line);border-radius:4px;padding:2px;background:#070a12}
 .langs button{font:600 12px var(--mono);background:none;border:0;color:var(--dim);padding:4px 7px;border-radius:3px}
@@ -281,6 +284,7 @@ html.embed #adBox{display:none}
 
 #thrW .tr.dr .ti{color:#ff4dd2} #thrW .tr.dr.cyno .ti{color:#d59bff} #thrW .tr.dr.in{background:rgba(255,77,210,.09)}
 #thrW .tg{font:700 10px var(--mono);letter-spacing:.04em;color:#ff6b6b;border:1px solid currentColor;border-radius:3px;padding:0 3px} #thrW .tg.b{color:#7fe0ff} #thrW .dr .tg{color:#d59bff} #thrW .dr .tg.r{color:#ff4dd2}
+#thrW .cs{font:700 10px var(--mono);color:#ffb3b3;cursor:help;border-bottom:1px dotted currentColor} #thrW .tr.maybe .cs{color:#ffc48a}
 #thrW .hw{font:11px var(--mono);color:var(--dim);text-align:right;white-space:nowrap}
 #thrW .note{font-size:11px;margin:0} #thrW .note summary{cursor:pointer} #thrW .note p{margin:3px 0 0}
 #tip .tht{margin-top:4px;border-top:1px solid #5a2030;padding-top:3px;color:#ffb3b3}
@@ -408,6 +412,7 @@ html.embed #adBox{display:none}
   <div class="brand" data-noi18n><span class="logo" aria-hidden="true">✦</span><span>Anoikis <b>Roamer</b></span><span class="ver">v1.1</span></div>
   <span class="tag">Live 3D fleet map · EVE Online</span>
   <span class="grow"></span>
+  <span id="topWho" hidden title="Character used by this page (Pilot window to change it)"><img alt="" width="22" height="22"><span>Pilot:</span> <b data-noi18n></b></span>
   <div class="row" id="pilotActions"><button id="btnLogin" class="primary" type="button">Log in with EVE</button>
     <button type="button" class="primary" id="btnLogout" hidden title="Disconnect this character from Roamer">Log out in EVE</button>
     <button type="button" id="btnAddPlayer" hidden>Add player</button></div>
@@ -637,7 +642,7 @@ html.embed #adBox{display:none}
     <div class="row"><button id="sendAllow" value="allow">Allow jump bridges</button><button autofocus value="cancel">Cancel</button></div>
   </form>
 </dialog>
-<script src="/v3/i18n.js?v=94"></script>
+<script src="/v3/i18n.js?v=95"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=4"></script>
 <script>
@@ -651,7 +656,8 @@ html.embed #adBox{display:none}
 <script src="wh-statics.js?v=1"></script>
 <script src="/v3/galaxy-sov.js?v=3"></script>
 <script src="/zkill-feed.js?v=1"></script>
-<script src="roam.js?v=87"></script>
+<script src="/gate-camps.js?v=1"></script>
+<script src="roam.js?v=88"></script>
 <script src="/visit.js?v=5" data-app="roamer"></script>
 </body>
 </html>

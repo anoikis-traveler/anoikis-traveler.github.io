@@ -283,7 +283,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Un perso qui n'est plus scout perd sa destination. En `?sample`, tout reste dans la page.
 - **Menaces** (12/12/2026, fenêtre `#thrW` « Threats », pile de droite avant Destination, `roam.thrW`) : d'après les kills zKillboard en direct (`LK`), qui gardent maintenant
   le lieu exact (`loc` = `zkb.locationID`, 50 000 000 à 59 999 999 = une porte), le nombre d'attaquants (`n`), leurs paires [vaisseau, alliance ou corporation] (`a`, 12 au plus) et `pod`.
-  `thrCompute()` (appelé par `list()`) : **camp de gate** = 2 kills de joueurs ou plus sur la même porte en `CAMP_WIN` (20 min) ; 1 kill de moins de 10 min par 3 attaquants ou plus = camp possible ;
+  `thrCompute()` (appelé par `list()`) : **camp de gate** = note de confiance commune `/gate-camps.js` (voir « Camps de gate probables » plus bas), ≥ 55 Gate camp, ≥ 25 Possible camp, note et raisons dans la liste (`.cs`, `campWhy()`) et la bulle ;
   interdictor / HIC en null-sec = bulles probables ; système d'arrivée de la porte lu chez EVE (`/universe/stargates/`, cache `roam.sg`) ; montré si sur la route (`routeSys()` : destination de la fleet
   et des scouts), dans la zone affichée ou à 10 sauts de moi au plus ; trait rouge sur la carte et ⚠ dans le widget de route.
   **Dropper possible** = en `DROP_WIN` (60 min), black ops (8 al) ou capital (carrier / dread / FAX 7 al, super / titan 6 al) sur un kill hors high-sec, W-space et Pochven,
@@ -430,6 +430,19 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `heavy()` = classement commun : `{hv, cy}` seulement si un vaisseau à cyno (R, E) **et** un black ops / capital (B C D F S T) sont parmi les attaquants (`roamer/ship-classes.json`).
 - Chargé avant `galaxy.js` (v3/index.html) et `roam.js` (roamer/index.html). Roamer enregistre ses kills (`roam.kills`) au plus tard 30 s après le premier kill non enregistré, et à la fermeture de la page.
 
+## Camps de gate probables (`/gate-camps.js`, 16/12/2026, galaxie de la v3 et Anoikis Roamer)
+- `window.AtCamps` : `rec(j)` garde d'un kill de joueurs sur une porte (`zkb.locationID` 50 000 000-59 999 999) la victime (perso, groupe, vaisseau, capsule) et les attaquants [perso, vaisseau, groupe] ;
+  `find(recs, {now, sec})` note chaque porte sur 100 sur les 30 dernières minutes (`WIN`). Base selon le nombre de **victimes** (un pilote vaisseau + capsule = une) : 1 → 15, 2 → 40, 3 → 55, 4+ → 65-75 ;
+  +15 kills étalés sur 8 min ou plus, +15 mêmes pilotes sur plusieurs victimes, +10 victimes de 2 groupes sans lien ou plus, +10 surtout des proies de voyage (capsule, navette, frégate, intercepteur, covert ops, industriel, transport, barge…, groupes de `roamer/dscan-types.json`),
+  +5 capsules, +10 interdictor / HIC en null-sec (bulles), +10 un seul kill récent par 3 attaquants ou plus ; **combat** (les attaquants perdent aussi des vaisseaux sur la porte) = ramené à 20 au plus (pas un camp) ;
+  dernier kill de plus de 10 min : ×0,8, de plus de 20 min : ×0,6. Chaque raison porte ses points (`why`), leur somme = la note. Textes en anglais, traduits dans `i18n-dict.js` (bloc « Camps de gate »).
+- Galaxie v3 (`drawCamps()`, `campHtml()`, `cpHit()` dans `galaxy.js`, si les kills en direct sont allumés) : anneau et pastille « CAMP 82 » (rouge ≥ 55, orange « CAMP? » ≥ 25) sous le système ; bulle avec la porte (système d'arrivée, cache `roam.sg` commun avec Roamer), les raisons, le groupe et les vaisseaux.
+- Un camp qui n'a encore tué personne reste invisible. Ne pas remettre l'ancien bot des camps sur 30 jours.
+
+## Pilote pris en compte dans le bandeau (16/12/2026)
+- Roamer : `#topWho` dans `#top` (portrait, « Pilot: », nom du perso `cfg.who`), mis à jour par `whoList()` ; clic = déplie la fenêtre Pilot et donne le focus à `#who`. Caché sans perso (et en `?sample`).
+- Carte v3 : `#topPilot` dans `.login` (portrait et nom du perso de l'onglet, `tok`), mis à jour par `renderFollowCharacter()` (`map-tracking.js`) ; clic = ouvre la liste de « Follow me ». Caché sans perso et en démo.
+
 ## Kills avec vaisseau à cyno et black ops ou capitaux (16/12/2026, galaxie de la v3 et Anoikis Roamer)
 - Un kill de joueurs (pas NPC) où, **parmi les attaquants**, il y a **à la fois** un vaisseau à cyno identifiable (force recon `R`, frégate d'expédition `E`) **et** un black ops ou un capital (classes `B C D F S T` de `roamer/ship-classes.json`) = **panneau danger** (choix du propriétaire : jamais un kill sans vaisseau à cyno parmi les attaquants, ni la simple perte d'un vaisseau à cyno) (triangle jaune bordé de rouge, « ! », halo rouge qui pulse)
   au-dessus du système **pendant une heure** (`HV_WIN`), partout sur la carte : sans tenir compte de la portée ni de la durée réglée pour les kills (dans la v3, seulement si les kills en direct sont allumés). « ×N » s'il y en a plusieurs.
@@ -461,7 +474,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.91 du 16/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.92 du 16/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).

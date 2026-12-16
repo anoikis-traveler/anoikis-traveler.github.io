@@ -668,6 +668,8 @@
     drawKills(now, underPanel, rad);
     // 10a ter. kills avec black ops ou capitaux : panneau danger qui pulse une heure
     drawHeavy(now, underPanel, rad);
+    // 10a quater. camps de gate probables (note de confiance, /gate-camps.js)
+    drawCamps(now, underPanel, rad);
     // 10a bis. alarmes intel : gros halo rouge clignotant sur le système annoncé
     drawAlerts(now, underPanel, rad);
     if (!SHOWN.length) drawChainEntrances(now, underPanel, rad);
@@ -1884,11 +1886,11 @@
       draw(); tip.hidden = true; return;
     }
     // survol
-    let i = pick(e.offsetX, e.offsetY, 12); if (i < 0) i = hvHit(e.offsetX, e.offsetY);
+    let i = pick(e.offsetX, e.offsetY, 12); if (i < 0) i = hvHit(e.offsetX, e.offsetY); if (i < 0) i = cpHit(e.offsetX, e.offsetY);
     if (i !== hover){ hover = i; draw(); }
     if (i >= 0){
       const R = REGIONS[REG[i]];
-      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + heavyHtml(i) + killsHtml(i, 6);
+      tip.innerHTML = `<b>${NAMES[i]}</b> <span style="color:${COL[i]}">${secLabel(i)}</span><br><span>${R.name}</span>` + heavyHtml(i) + campHtml(i) + killsHtml(i, 6);
       if(mode3d && sov?.visible()){
         const description=sov.describe(i);
         if(description){
@@ -2035,6 +2037,7 @@
     // black ops / capitaux parmi les attaquants (types uniques) et pilotes des vaisseaux à cyno
     // vaisseau à cyno ET black ops / capitaux parmi les attaquants (classement de /zkill-feed.js)
     const h = !k.npc && ZK.heavy(e); if (h){ k.hv = h.hv; k.cy = h.cy; lkNames([k.ty, ...k.hv, ...k.cy.flat()]); }
+    const cp = window.AtCamps && AtCamps.rec(j); if (cp) k.cp = cp;   // kill sur une porte : note de camp (/gate-camps.js, commun avec Anoikis Roamer)
     LK.push(k); lkSteps++;
     if (LK.length > 8000 || lkSteps % 50 === 0) LK = LK.filter(x => now - x.t < LK_KEEP).slice(-8000);
     if (lkSeen.size > 20000) lkSeen.clear();
@@ -2146,6 +2149,49 @@
     return `<div class="gx-hv"><em>⚠ Cyno ship with ${ks.every(k => kind(k) === 'Black ops') ? 'black ops' : 'black ops / capitals'} on ${ks.length} kill${ks.length > 1 ? 's' : ''} (last hour)</em>` +
       ks.slice(0, 4).map(k => `<div><b>${fmtAgo(now - k.t)}</b> · ${nm(k.ty)} · <i>${kind(k)}: ${k.hv.map(nm).join(', ')}</i></div>` +
         ((k.cy || []).length ? `<div class="cy">Cyno: ${k.cy.map(([c, t]) => `<b>${nm(c)}</b> <i>(${nm(t)})</i>`).join(', ')}</div>` : '')).join('') + '</div>';
+  }
+  /* Camps de gate probables (16/12/2026) : note de confiance commune avec Anoikis Roamer (/gate-camps.js) d'après les kills sur une porte
+     (mêmes attaquants d'une victime à l'autre, victimes sans lien, durée, proies de voyage, capsules, bulles ; un combat de flotte n'en est pas un).
+     Pastille « CAMP » rouge (≥ 55) ou orange (≥ 25) sous le système, avec la note ; au survol, les raisons et la porte (système d'arrivée lu chez EVE). */
+  let CP = [], cpAt = 0, CP_HIT = [];
+  const SG = (() => { try{ return JSON.parse(localStorage.getItem('roam.sg')) || {}; }catch(e){ return {}; } })(), sgAsk = new Set();   // porte → système d'arrivée (même cache que Roamer)
+  function campsNow(){
+    if (!lkCfg.on || !window.AtCamps) return [];
+    const now = Date.now(); if (now - cpAt < 3000) return CP; cpAt = now;
+    CP = AtCamps.find(LK.filter(k => k.cp).map(k => k.cp), { now, sec:id => { const i = byId.get(String(id)); return i == null ? null : Math.round(SEC[i] * 10) / 10; } })
+      .map(c => ({ ...c, i:byId.get(String(c.sys)) })).filter(c => c.i != null);
+    const need = CP.map(c => c.loc).filter(l => !(l in SG) && !sgAsk.has(l)).slice(0, 8);
+    if (need.length){ need.forEach(l => sgAsk.add(l));
+      Promise.all(need.map(l => fetch(`https://esi.evetech.net/latest/universe/stargates/${l}/?datasource=tranquility`).then(r => r.ok ? r.json() : null).then(j => { if (j && j.destination) SG[l] = j.destination.system_id; }).catch(() => {})))
+        .then(() => { try{ localStorage.setItem('roam.sg', JSON.stringify(SG)); }catch(e){} }); }
+    const ids = CP.flatMap(c => [c.grp, ...c.types]).filter(x => x && !typeName[x]); if (ids.length) lkNames(ids);
+    return CP;
+  }
+  function drawCamps(now, underPanel, rad){
+    CP_HIT = [];
+    const by = new Map(); for (const c of campsNow()){ const i = c.i; if (!VIS[i] || !SF[i] || underPanel(i)) continue; if (!by.has(i) || by.get(i).score < c.score) by.set(i, c); }
+    if (!by.size) return;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const far = cam.k / kFit < 4;
+    for (const [i, c] of by){
+      const r = far ? 3 : rad(i), sx = SX[i], sy = SY[i] + r + (far ? 9 : 12), col = c.lvl === 'camp' ? '255,59,59' : '255,154,59';
+      const beat = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 300 + i), txt = (c.lvl === 'camp' ? 'CAMP ' : 'CAMP? ') + c.score;
+      ctx.font = mono(far ? 9.5 : 10.5); const w = ctx.measureText(txt).width + 10, h = far ? 13 : 15;
+      ctx.beginPath(); ctx.arc(SX[i], SY[i], r + 4 + 3 * beat, 0, 6.2832); ctx.strokeStyle = `rgba(${col},${0.5 + 0.4 * beat})`; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = `rgba(${col},.9)`; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(sx - w / 2, sy - h / 2, w, h, 3) : ctx.rect(sx - w / 2, sy - h / 2, w, h); ctx.fill();
+      ctx.fillStyle = '#100'; ctx.fillText(txt, sx, sy + 0.5);
+      CP_HIT.push({ x:sx, y:sy, w:w / 2 + 2, h:h / 2 + 2, i });
+    }
+    ctx.restore();
+  }
+  const cpHit = (x, y) => { for (let k = CP_HIT.length - 1; k >= 0; k--){ const h = CP_HIT[k]; if (Math.abs(x - h.x) <= h.w && Math.abs(y - h.y) <= h.h) return h.i; } return -1; };
+  function campHtml(i){
+    const cs = campsNow().filter(c => c.i === i); if (!cs.length) return '';
+    const now = Date.now(), nm = id => lkEsc(typeName[id] || '…');
+    return cs.slice(0, 3).map(c => { const to = SG[c.loc] != null ? byId.get(String(SG[c.loc])) : null;
+      return `<div class="gx-cp ${c.lvl}"><em>${c.lvl === 'camp' ? '⛔ Gate camp' : '⚠ Possible gate camp'} ${c.score}/100${to != null ? ' · gate to ' + NAMES[to] : ''} · ${fmtAgo(now - c.last)}${c.bub ? ' · bubbles likely' : ''}</em>` +
+        c.why.map(w => `<div>${w[0] ? (w[0] > 0 ? '+' : '') + w[0] + ' · ' : '• '}${lkEsc(w[1])}</div>`).join('') +
+        `<div><i>${c.grp ? nm(c.grp) + ' · ' : ''}${c.types.map(nm).join(', ')}</i></div></div>`; }).join('');
   }
   /* Kills d'un système (survol et fiche) : vaisseau, valeur, ancienneté ; liens zKillboard dans la fiche */
   function killsHtml(i, max, links){

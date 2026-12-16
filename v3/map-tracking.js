@@ -258,6 +258,10 @@ function renderFollowCharacter(characters){
   select.hidden = demoMode || !characters.length;
   name.hidden = !select.hidden;
   name.textContent = demoMode ? 'Demo pilot' : tok?.charName || 'No character';
+  // bandeau du haut : le perso pris en compte par cet onglet
+  const tp = $('#topPilot');
+  if (tp){ const on = !demoMode && !!tok?.charId; tp.hidden = !on;
+    if (on){ tp.querySelector('b').textContent = tok.charName || String(tok.charId); const im = tp.querySelector('img'), src = `https://images.evetech.net/characters/${tok.charId}/portrait?size=32`; if (im.getAttribute('src') !== src) im.src = src; } }
   if (select.hidden) return;
   const current = tok ? String(tok.charId) : '';
   const key = JSON.stringify([current, characters]);

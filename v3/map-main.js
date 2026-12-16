@@ -243,6 +243,7 @@ $('#btnFollow').addEventListener('change', event => {
   followTo(me.current);
 });
 $('#followCharSel').addEventListener('change', event => followChar(event.target.value));
+$('#topPilot').addEventListener('click', () => { const s = $('#followCharSel'); if (!s.hidden){ s.focus(); try{ s.showPicker(); }catch(e){} } });
 renderFollow();
 $('#btnHere').addEventListener('click', () => { if (me.current != null && map.nodes[me.current]) focusSystem(me.current); else toast('Your character\'s location is unknown: log in with EVE.', true); });
 $('#btnHome').addEventListener('click', () => { if (!cfg.home){ openSetup(); $('#homeName').focus(); toast('Enter your home system, then Save.'); return; } gotoSystem(cfg.home.id, cfg.home.name); });

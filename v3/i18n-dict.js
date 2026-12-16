@@ -1185,6 +1185,19 @@ const RX = [
   R(/^(\d+) ships$/, '$1 vaisseaux', '$1 Schiffe', '$1 naves'); R(/^(\d+) pods$/, '$1 capsules', '$1 Kapseln', '$1 cápsulas');
   R(/^(\d+) attackers$/, '$1 attaquants', '$1 Angreifer', '$1 atacantes'); R(/^(\d+) kills$/, '$1 kills', '$1 Kills', '$1 kills');
   X('Bubbles likely', 'Bulles probables', 'Bubbles wahrscheinlich', 'Burbujas probables');
+  X('Pilot:', 'Pilote :', 'Pilot:', 'Piloto:'); X('Character used by this page (Pilot window to change it)', 'Perso pris en compte par cette page (fenêtre Pilot pour en changer)', 'Von dieser Seite verwendeter Charakter (im Fenster Pilot ändern)', 'Personaje usado por esta página (ventana Pilot para cambiarlo)');
+  /* Camps de gate : raisons de la note (/gate-camps.js, 16/12/2026) */
+  R(/^(\d+) victims? on this gate in (\d+) min$/, '$1 victime(s) sur cette porte en $2 min', '$1 Opfer an diesem Gate in $2 Min.', '$1 víctima(s) en esta puerta en $2 min');
+  R(/^kills spread over (\d+) min: they stay on the gate$/, 'kills étalés sur $1 min : ils restent sur la porte', 'Kills über $1 Min. verteilt: sie bleiben am Gate', 'muertes repartidas en $1 min: se quedan en la puerta');
+  X('the same pilot is on several kills', 'le même pilote est sur plusieurs kills', 'derselbe Pilot ist an mehreren Kills beteiligt', 'el mismo piloto está en varias muertes');
+  R(/^the same (\d+) pilots are on several kills$/, 'les mêmes $1 pilotes sont sur plusieurs kills', 'dieselben $1 Piloten sind an mehreren Kills beteiligt', 'los mismos $1 pilotos están en varias muertes');
+  R(/^victims from (\d+) unrelated groups: passers-by$/, 'victimes de $1 groupes sans lien : des passants', 'Opfer aus $1 unabhängigen Gruppen: Durchreisende', 'víctimas de $1 grupos sin relación: viajeros');
+  X('travel ships and pods caught', 'vaisseaux de voyage et capsules pris', 'Reiseschiffe und Kapseln erwischt', 'naves de viaje y cápsulas atrapadas');
+  R(/^(\d+) pods? killed too$/, '$1 capsule(s) tuée(s) aussi', 'auch $1 Kapsel(n) zerstört', '$1 cápsula(s) destruida(s) también');
+  X('interdictor or HIC: bubbles likely', 'interdictor ou HIC : bulles probables', 'Interdictor oder HIC: Bubbles wahrscheinlich', 'interdictor o HIC: burbujas probables');
+  R(/^(\d+) attackers on one kill a few minutes ago$/, '$1 attaquants sur un kill il y a quelques minutes', '$1 Angreifer bei einem Kill vor wenigen Minuten', '$1 atacantes en una muerte hace unos minutos');
+  R(/^the attackers lost (\d+) ships? here too: a fight rather than a camp$/, 'les attaquants ont aussi perdu $1 vaisseau(x) ici : un combat plutôt qu\'un camp', 'die Angreifer haben hier auch $1 Schiff(e) verloren: eher ein Kampf als ein Camp', 'los atacantes también perdieron $1 nave(s) aquí: un combate más que un campeo');
+  R(/^last kill (\d+) min ago$/, 'dernier kill il y a $1 min', 'letzter Kill vor $1 Min.', 'última muerte hace $1 min');
   X('No gate camp seen near the fleet.', 'Aucun camp de gate vu près de la fleet.', 'Kein Gate-Camp in Flottennähe gesehen.', 'Ningún campeo de puerta visto cerca de la flota.');
   X('The fleet is in high-sec, W-space or Pochven: no cyno can be lit there.', 'La fleet est en high-sec, en W-space ou à Pochven : aucun cyno ne peut s\'y ouvrir.', 'Die Flotte ist in Highsec, W-Space oder Pochven: dort kann kein Cyno gezündet werden.', 'La flota está en high-sec, W-space o Pochven: allí no se puede abrir ningún cyno.');
   X('Black ops + capitals', 'Black ops + capitaux', 'Black Ops + Capitals', 'Black ops + capitales'); X('Black ops', 'Black ops', 'Black Ops', 'Black ops'); X('Capitals', 'Capitaux', 'Capitals', 'Capitales'); X('Cyno ship', 'Vaisseau à cyno', 'Cyno-Schiff', 'Nave de cyno');
