@@ -204,6 +204,7 @@ function lkAdd(j){
   // black ops / capitaux parmi les attaquants (types uniques) et pilotes des vaisseaux à cyno identifiables (force recon, frégate d'expédition)
   const k = { id:j.killmail_id, sys:e.solar_system_id, t, ty:v.ship_type_id || 0, ch:v.character_id || 0, isk:z.totalValue || 0, npc:!!z.npc, loc:z.locationID || 0,
     n:(e.attackers || []).length, a, pod:v.ship_type_id === 670 || v.ship_type_id === 33328, seen:performance.now() };
+  const cp = window.AtCamps && AtCamps.rec(j); if (cp) k.cp = cp;   // kill sur une porte : données de la note de camp (/gate-camps.js)
   const h = !k.npc && ZK && ZK.heavy(e);   // vaisseau à cyno ET black ops / capitaux parmi les attaquants (classement de /zkill-feed.js)
   if (h){ k.hv = h.hv; k.cy = h.cy; names([k.ty, ...k.hv, ...k.cy.flat()]).then(() => { needList = true; }); }
   LK.push(k);
@@ -231,13 +232,13 @@ const iskTxt = v => v >= 1e9 ? (v / 1e9).toFixed(1) + ' B' : v >= 1e6 ? Math.rou
 
 /* ---------- Menaces : camps de gate et droppers potentiels (12/12/2026) ----------
    D'après les kills zKillboard en direct (LK), lieu exact du kill (zkb.locationID : 50 000 000 à 59 999 999 = une porte) et vaisseaux des attaquants.
-   Camp de gate : au moins 2 kills de joueurs sur la même porte en CAMP_WIN (20 min) = « Gate camp » ; 1 kill de moins de 10 min par 3 attaquants
-   ou plus = « Possible camp ». Interdictor ou HIC parmi les attaquants en null-sec = bulles probables. Porte → système d'arrivée lu chez EVE (/universe/stargates/, roam.sg).
+   Camp de gate : note de confiance sur 100 (/gate-camps.js, commun avec la galaxie de la v3, 16/12/2026) : ≥ 55 = « Gate camp », ≥ 25 = « Possible camp »,
+   raisons dans la bulle de la note. Interdictor ou HIC parmi les attaquants en null-sec = bulles probables. Porte → système d'arrivée lu chez EVE (/universe/stargates/, roam.sg).
    Dropper : en DROP_WIN (60 min), un kill hors high-sec, W-space et Pochven où un attaquant vole un black ops (portée 8 al) ou un capital
    (carrier, dread, FAX 7 al ; super, titan 6 al), groupé par alliance (ou corporation) ; « à portée » si un système de la fleet où l'on peut ouvrir
    un cyno (ni high-sec, ni W-space, ni Pochven) est à moins de cette portée. Force recon / frégate d'expédition seule (vaisseaux à cyno) : signalée
    si le kill est dans la zone affichée. Classes des vaisseaux : ship-classes.json (copié de appraisal/data/types.json). */
-const CAMP_WIN = 20 * 60e3, DROP_WIN = 60 * 60e3, DROP_ALERT = 30 * 60e3, THR_REALERT = 30 * 60e3;
+const DROP_WIN = 60 * 60e3, DROP_ALERT = 30 * 60e3, THR_REALERT = 30 * 60e3;
 const SC = new Map();                                                     // id du vaisseau → classe (T titan, S super, C carrier, D dread, F FAX, B black ops, R force recon, E expédition, I interdictor, H HIC)
 const SC_READY = fetch('ship-classes.json?v=1').then(r => r.ok ? r.json() : null).then(j => { if (j && j.c) for (const [c, ids] of Object.entries(j.c)) for (const id of ids) SC.set(id, c); needList = true; }).catch(() => {});
 const DROP_RANGE = { B:8, C:7, D:7, F:7, S:6, T:6 };
@@ -291,21 +292,17 @@ function routeSys(){
 const topBy = (arr, n) => { const c = new Map(); arr.forEach(x => c.set(x, (c.get(x) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]); };
 function thrCompute(){
   const now = Date.now(), want = [];
-  // camps de gate
-  const by = new Map();
-  if (cfg.camps) for (const k of LK){ if (k.npc || !isGate(k.loc) || now - k.t >= CAMP_WIN) continue; const i = IDX.get(k.sys); if (i == null) continue; (by.get(k.loc) || by.set(k.loc, []).get(k.loc)).push(k); }
+  // camps de gate : note de confiance commune avec la galaxie de la v3 (/gate-camps.js)
   const RS = routeSys(), camps = [];
-  for (const [loc, ks] of by){
-    const i = IDX.get(ks[0].sys), last = Math.max(...ks.map(k => k.t)), att = ks.flatMap(k => k.a || []);
-    const lvl = ks.length >= 2 ? 'camp' : (ks[0].n >= 3 && now - ks[0].t < 10 * 60e3 ? 'maybe' : ''); if (!lvl) continue;
-    const to = SG[loc] != null ? IDX.get(SG[loc]) : null, d = HOOK_D.get(i);
-    const c = { loc, i, to, lvl, n:ks.filter(k => !k.pod).length, pods:ks.filter(k => k.pod).length, last, att:Math.max(...ks.map(k => k.n || 0)),
-      grp:topBy(att.map(x => x[1]).filter(Boolean), 1)[0] || 0, types:topBy(att.map(x => x[0]), 4),
-      bub:secRound(SEC[i]) <= 0 && att.some(x => /[IH]/.test(SC.get(x[0]) || '')), route:RS.has(i), d };
+  const found = cfg.camps && window.AtCamps ? AtCamps.find(LK.filter(k => k.cp).map(k => k.cp), { now, sec:id => { const i = IDX.get(id); return i == null ? null : secRound(SEC[i]); } }) : [];
+  for (const f of found){
+    const i = IDX.get(f.sys); if (i == null) continue;
+    const to = SG[f.loc] != null ? IDX.get(SG[f.loc]) : null, d = HOOK_D.get(i);
+    const c = { ...f, i, to, n:f.ships, pods:f.podKills, route:RS.has(i), d };
     if (!(c.route || VIS.has(i) || (d != null && d <= 10))) continue;
-    camps.push(c); if (!(loc in SG)) want.push(loc);
+    camps.push(c); if (!(f.loc in SG)) want.push(f.loc);
   }
-  camps.sort((a, b) => (b.route - a.route) || ((a.d ?? 99) - (b.d ?? 99)) || (b.last - a.last));
+  camps.sort((a, b) => (b.route - a.route) || ((a.d ?? 99) - (b.d ?? 99)) || (b.score - a.score) || (b.last - a.last));
   CAMPS = camps; CAMP_SYS = new Map(); for (const c of camps) if (!CAMP_SYS.has(c.i)) CAMP_SYS.set(c.i, c);
   sgLoad(want);
   // droppers
@@ -371,7 +368,7 @@ function thrList(){
   if (cfg.camps){
     h += '<div class="th">Gate camps</div>' + (CAMPS.length ? CAMPS.map(c => `<button type="button" class="tr ${c.lvl}${c.route ? ' rt' : ''}" data-sys="${c.i}" title="Centre the map on this system"><b class="ti">⚠</b><span class="kn">` +
       sysB(c.i) + (c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : '') + (c.d != null ? ` <span class="jd">${c.d} j</span>` : '') +
-      (c.route ? ' <span class="tg">On the route</span>' : '') + `<br><span>${c.lvl === 'camp' ? 'Gate camp' : 'Possible camp'}</span> · <span>${c.n === 1 ? '1 ship' : c.n + ' ships'}</span>${c.pods ? ` + <span>${c.pods === 1 ? '1 pod' : c.pods + ' pods'}</span>` : ''} · <span>${c.att} attackers</span>` +
+      (c.route ? ' <span class="tg">On the route</span>' : '') + `<br><span>${c.lvl === 'camp' ? 'Gate camp' : 'Possible camp'}</span> <b class="cs" title="${esc(campWhy(c))}">${c.score}/100</b> · <span>${c.n === 1 ? '1 ship' : c.n + ' ships'}</span>${c.pods ? ` + <span>${c.pods === 1 ? '1 pod' : c.pods + ' pods'}</span>` : ''} · <span>${c.att} attackers</span>` +
       (c.bub ? ' · <span class="tg b">Bubbles likely</span>' : '') +
       `<br><span class="dim" data-noi18n>${c.grp ? esc(nm(c.grp)) + ' · ' : ''}${typesTxt(c.types)}</span></span><span class="hw">${ageTxt(now - c.last)}</span></button>`).join('')
       : '<p class="dim">No gate camp seen near the fleet.</p>');
@@ -388,9 +385,11 @@ function thrList(){
   box.innerHTML = h || '<p class="dim">Tick a watch above.</p>';
   if (lkErr) box.insertAdjacentHTML('afterbegin', `<p class="warn">${lkErr}</p>`);
 }
+/* raisons de la note d'un camp (bulle), traduites par la page */
+const campWhy = c => c.why.map(w => (w[0] ? (w[0] > 0 ? '+' : '') + w[0] + ' · ' : '• ') + L(w[1])).join('\n');
 function thrTip(i){
   const c = CAMP_SYS.get(i), d = DROP_SYS.get(i); if (!c && !d) return '';
-  return `<div class="tht">` + (c ? `<div><b>⚠</b> <span>${c.lvl === 'camp' ? 'Gate camp' : 'Possible camp'}</span>${c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : ''} · ${ageTxt(Date.now() - c.last)}${c.bub ? ' · <span>Bubbles likely</span>' : ''}</div>` : '') +
+  return `<div class="tht">` + (c ? `<div><b>⚠</b> <span>${c.lvl === 'camp' ? 'Gate camp' : 'Possible camp'}</span> <b>${c.score}/100</b>${c.to != null ? ` <span class="dim">→</span> <span data-noi18n>${esc(NAMES[c.to])}</span>` : ''} · ${ageTxt(Date.now() - c.last)}${c.bub ? ' · <span>Bubbles likely</span>' : ''}</div>` + c.why.slice(0, 5).map(w => `<div class="dim">${w[0] ? (w[0] > 0 ? '+' : '') + w[0] + ' · ' : '• '}<span>${esc(w[1])}</span></div>`).join('') : '') +
     (d ? `<div><b>☢</b> <span data-noi18n>${esc(d.g ? nm(d.g) : nm(d.types[0]))}</span> · <span>${{ both:'Black ops + capitals', blops:'Black ops', caps:'Capitals', cyno:'Cyno ship' }[d.kind]}</span> · ${ageTxt(Date.now() - d.last)}</div>` : '') + '</div>';
 }
 
@@ -2097,6 +2096,10 @@ function whoList(){
   $('#btnLogout').hidden = !t;
   $('#btnFleetPerm').hidden = !askFleet;
   $('#perm').hidden = !askFleet;
+  // bandeau du haut : le perso pris en compte par la page
+  const tw = $('#topWho'), cn = t && cs.find(x => String(x.charId) === cfg.who);
+  tw.hidden = !cn;
+  if (cn){ tw.querySelector('b').textContent = cn.charName; const im = tw.querySelector('img'), src = `https://images.evetech.net/characters/${cn.charId}/portrait?size=32`; if (im.getAttribute('src') !== src) im.src = src; }
 }
 
 /* ---------- 3D ---------- */
@@ -2862,6 +2865,7 @@ function wire(){
     location.reload();
   }
   $('#who').onchange = e => switchPilot(e.target.value);
+  $('#topWho').onclick = () => { const w = $('#pilotW'); if (w){ const fb = w.querySelector('.wm'); if (w.classList.contains('min') && fb) fb.click(); $('#who').focus(); } };
   $('#btnLogout').onclick = () => {
     if (!cfg.who) return;
     signedOut.add(String(cfg.who));
