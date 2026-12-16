@@ -1115,6 +1115,10 @@ const RX = [
   X('No gate camp seen near the fleet.', 'Aucun camp de gate vu près de la fleet.', 'Kein Gate-Camp in Flottennähe gesehen.', 'Ningún campeo de puerta visto cerca de la flota.');
   X('The fleet is in high-sec, W-space or Pochven: no cyno can be lit there.', 'La fleet est en high-sec, en W-space ou à Pochven : aucun cyno ne peut s\'y ouvrir.', 'Die Flotte ist in Highsec, W-Space oder Pochven: dort kann kein Cyno gezündet werden.', 'La flota está en high-sec, W-space o Pochven: allí no se puede abrir ningún cyno.');
   X('Black ops + capitals', 'Black ops + capitaux', 'Black Ops + Capitals', 'Black ops + capitales'); X('Black ops', 'Black ops', 'Black Ops', 'Black ops'); X('Capitals', 'Capitaux', 'Capitals', 'Capitales'); X('Cyno ship', 'Vaisseau à cyno', 'Cyno-Schiff', 'Nave de cyno');
+  // Anoikis Roamer: kills with black ops or capitals (danger sign, 16/12/2026)
+  X('Black ops or capitals on a kill in the last hour', 'Black ops ou capitaux sur un kill dans la dernière heure', 'Black Ops oder Capitals bei einem Kill in der letzten Stunde', 'Black ops o capitales en un kill en la última hora');
+  X('Cyno:', 'Cyno :', 'Cyno:', 'Cyno:');
+  X('Danger: black ops or capitals on a kill (1 h)', 'Danger : black ops ou capitaux sur un kill (1 h)', 'Gefahr: Black Ops oder Capitals bei einem Kill (1 h)', 'Peligro: black ops o capitales en un kill (1 h)');
   X('Last kill:', 'Dernier kill :', 'Letzter Kill:', 'Último kill:'); X('In jump range of the fleet', 'À portée de saut de la fleet', 'In Sprungreichweite der Flotte', 'A distancia de salto de la flota');
   X('Out of jump range', 'Hors de portée de saut', 'Außer Sprungreichweite', 'Fuera de distancia de salto'); X('range', 'portée', 'Reichweite', 'alcance');
   X('No black ops or capital seen on a kill within jump range.', 'Aucun black ops ni capital vu sur un kill à portée de saut.', 'Kein Black Ops und kein Capital auf einem Kill in Sprungreichweite gesehen.', 'Ningún black ops ni capital visto en un kill a distancia de salto.');
