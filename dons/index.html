@@ -473,7 +473,7 @@ async function refreshLive(){
   try {
     const data = await requestApi({action:'presence'});
     if (TAB !== 'live' || dev?.appKey !== key) return;
-    if (!Array.isArray(data.roamer) || !Array.isArray(data.traveler)) throw Error();
+    if (!Array.isArray(data.roamer) || !Array.isArray(data.traveler)) throw Error('Réponse du serveur incomplète');
     names.innerHTML = ['roamer','traveler'].map(app => {
       const list = data[app];
       return '<div class="card"><h3>' + (app === 'roamer' ? 'Roamer' : 'Traveler') +
@@ -482,9 +482,10 @@ async function refreshLive(){
         '<p class="note">Aucun pilote connecté</p>') + '</div>';
     }).join('');
     time.textContent = 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR');
-  } catch {
+  } catch (error) {
     names.replaceChildren();
-    time.textContent = 'Direct indisponible. Nouvelle tentative automatique.';
+    const reason = error.message === 'Action inconnue' ? 'Le serveur ne prend pas encore en charge la liste en direct' : error.message;
+    time.textContent = 'Direct indisponible · ' + (reason || 'Erreur réseau') + ' · Nouvelle tentative dans 10 s';
   } finally { liveBusy = false; }
 }
 setInterval(refreshLive,10000);
