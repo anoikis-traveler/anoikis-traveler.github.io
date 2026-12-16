@@ -151,6 +151,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   kills de la dernière heure (ESI `/universe/system_kills/`, 10 min) : un système chaud (≥ 10 kills en high-sec, ≥ 5 ailleurs : +20 si la soute vaut ≥ 150 M, +10 si ≥ 50 M, sinon +5)
   et ≥ 25 kills sur la route (+10 si soute ≥ 50 M). Un hub a toujours quelques kills : seuls les systèmes chauds comptent.
   Les ordres d'achat des régions d'achat sont lus en parallèle avec les autres (`jobs`), sinon la recherche prenait plus d'une minute.
+- Onglet Items (16/12/2026, demande du propriétaire, `buyCell()`, `sellCell()`) : « Buy at · price » = station d'achat, prix de l'ordre de vente le moins cher (et moyenne payée) ;
+  « Sell at · direct sale price » = station de vente, prix du meilleur ordre d'achat (et moyenne reçue, avant taxe), puis « also sells at » : 3 autres stations qui rachètent le même achat (prix, sauts).
 - **Détail du calcul** (16/12/2026, `calcHtml()`) : clic sur une ligne d'Items (`OPEN` = `i<id>:<achat>><vente>`), « How this gain is found » sous chaque objet d'un voyage :
   achat (ordres de vente pris un par un, âge), transport (m³, sauts, risque), vente (ordres d'achat, « range » si posés ailleurs), taxe de vente, gain = vente − taxe − achat.
 - Onglets Items (meilleur couple de stations par objet) et Trips (même station d'achat et de vente, soute remplie par les meilleurs gains au m³).
@@ -451,7 +453,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.90 du 16/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.91 du 16/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
