@@ -30,6 +30,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Pousser : `git -c push.negotiate=true push origin <branche>` (évite un « 413 » depuis un clone peu profond).
 - Si le push est refusé (le bot a poussé entre-temps) : `git pull --rebase origin <branche>` puis on repousse.
 - Cache des navigateurs : quand on change un `.js`/`.json` chargé avec `?v=N`, on incrémente `N` dans le HTML qui le charge.
+  Vérifier avant de publier : `python tools/check-versions.py` (même fichier chargé avec des `?v=` différents, fichier modifié depuis `origin/main` sans `?v=` augmenté ; `--since <ref>` pour une autre base).
   GitHub Pages garde le HTML 10 min en cache : les cadres de la v3 (`jump-planner/?v=`, `pi-planner/?v=`, `appraisal/?v=`, `../mail/?v=`) s'incrémentent aussi.
 
 ## Domaine anoikistraveler.com (06/12/2026)
@@ -54,14 +55,16 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=63">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=65">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché (table `D` et `X(en, fr, de, es)`), chargé par `site-nav.js` (`?v=87`, aussi chargé par `roamer/`).
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=88`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
+    le dictionnaire (table `D`, `X(en, fr, de, es)`, motifs `RX`) est dans `v3/i18n-dict.js` (300 Ko), chargé par `i18n.js` avec le même `?v=` **seulement si la langue n'est pas l'anglais**
+    (`I18N.ready` = promesse). Une clé ajoutée va dans `i18n-dict.js`, puis on incrémente le `?v=` d'`i18n.js` (site-nav.js et roamer/index.html).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
 - Noms EVE toujours en anglais (comme dans le jeu) : `/esi-en.js` (chargé en premier dans chaque page qui appelle ESI) ajoute `language=en` aux lectures ESI ;
   la v3 corrige à l'affichage les régions déjà enregistrées traduites (`regionEn()`, données de `galaxy-data.js`). Une nouvelle page qui appelle ESI charge `/esi-en.js`.
@@ -117,7 +120,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - La carte est en anglais ; sur la page, `v3/i18n.js` traduit les textes du widget (bloc « Asset route: the page runs the map's widget »).
   Un texte ajouté ou modifié dans le widget = sa traduction fr/de/es dans ce bloc. Les phrases composées sont découpées en `<span>` (un nœud de texte par morceau).
 - « Systèmes autorisés » (`CFG.sec` dans `route.cfg`) : `hs` (défaut), `ls`, `ns`, cumulatifs. L'espace wormhole est toujours exclu.
-- Volumes emballés de `appraisal/data/types.json` (vaisseaux et modules montés exclus du volume), valeur estimée aux prix moyens ESI `/markets/prices/`.
+- Volumes emballés de `appraisal/data/types-lite.json` (version allégée de `types.json`, `tools/types-lite/build.py`) (vaisseaux et modules montés exclus du volume), valeur estimée aux prix moyens ESI `/markets/prices/`.
 - Systèmes (`CFG.skipSys`) et stations (`CFG.skipStations`) décochés sortent de la route.
 - Par étape (`sysLoad()`, `loadTxt()`) : volume des objets **sans les vaisseaux**, valeur des objets (`itemIsk`), puis nombre de vaisseaux et leur valeur (`shipIsk` = coque + modules montés).
   La revue ajoute le cumul du volume depuis le départ (« Total m³ »). `isk` reste le total de la station.
@@ -140,12 +143,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   par recherche, arrêt si la limite d'erreurs d'ESI tombe sous 20. Pont de la carte : `AnoikisBridge.esiRaw(charId, path)` (réponse brute) et `chars()[].st`.
 - Clic droit sur une station : `AnoikisBridge.nodeMenu()` (menu Set destination de la carte, modes de route habituels, Add waypoint).
 
-## Pages du menu Pages de la v3 en Graphite (16/12/2026)
-- Appraisal, Buy to reprocess, Max buy price, PI planner et EVE mail chargent `/v3/graphite.css` (juste avant `</head>`, après leur propre style) et `/v3/interface-colour.js` :
+## Pages outils de la v3 en Graphite (16/12/2026)
+- Appraisal, Buy to reprocess, Max buy price, PI planner, EVE mail, et aussi Jump planner, Trade routes, Contracts, Asset route, WH residents, Fitting et Wallet chargent `/v3/graphite.css` (juste avant `</head>`, après leur propre style) et `/v3/interface-colour.js` :
   même thème Graphite que la carte (fond uni, accent bleu clair, pas de capitales ni de police étroite, coins arrondis), bannière `site-nav.js` comprise, et la couleur d'interface
   choisie dans la carte (`whmap.interfaceColor`, règles `:root[data-tint]` recopiées de `v3/index.html`).
+  Couleurs dans un seul fichier, `v3/graphite-tokens.css` (variables seulement, règles `:root[data-tint]` de la couleur personnelle) : lié par `v3/index.html` (après son bloc Graphite) et importé par `graphite.css`.
+  `--panel` reste défini de chaque côté (transparent dans la carte). Une couleur changée = incrémenter le `?v=` de `graphite-tokens.css` aux deux endroits.
   Sur ces pages (`PAGE` dans `site-nav.js`), la bannière devient un en-tête comme celui de la carte : logo Anoikis Traveler (lien vers la carte), « ← Map », menu « Pages » (mêmes liens que le menu Pages de la carte),
-  Anoikis Roamer, Guide ; plus de menus Marché / Outils (restes de l'ancienne bannière de la v2). La pastille « v3 » de la bannière a été retirée partout. Un changement du thème de la carte = le reporter dans `graphite.css` (et incrémenter son `?v=`).
+  Anoikis Roamer, Guide ; plus de menus Marché / Outils (restes de l'ancienne bannière de la v2). La pastille « v3 » de la bannière a été retirée partout. Un changement du thème de la carte = le reporter dans `graphite-tokens.css` ou `graphite.css` (et incrémenter leur `?v=`).
 
 ## Estimation (`v3/appraisal/`, mise en page du 12/12/2026)
 - Colonne de gauche étroite : liste collée, bouton Estimer juste dessous, perso, marché, ordres, base de prix ; le reste (station, région, ton prix, offre/buyback, prix demandé,
@@ -198,7 +203,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 87 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 88 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -368,6 +373,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   un système peut donc paraître dedans ou dehors en hauteur, les anneaux disent ce qui est vraiment à portée. Sphère dessinée 3 % plus grande que la portée (`PAD`) pour garder dedans un système en bordure.
   Anneau bleu sur chaque système à portée où un cyno peut s'ouvrir (low / null-sec, pas Pochven ni W-space), nombre dans l'étiquette. En 2D : disque seulement.
 
+## Flux zKillboard commun (`/zkill-feed.js`, 16/12/2026, galaxie de la v3 et Anoikis Roamer)
+- Un seul onglet du site lit le flux R2Z2 (le meneur, `localStorage` `at.zk.lead`, un onglet visible remplace un meneur caché, un meneur muet depuis 8 s est remplacé)
+  et envoie chaque kill aux autres onglets (`BroadcastChannel` `at-zkill`) ; un nouvel onglet reçoit les 200 derniers kills ; numéro du prochain kill partagé (`at.zk.seq`).
+- API `window.AtZkill` : `subscribe(fn)` (rend la fonction de désabonnement), `onStatus(fn)` (message d'erreur ou ''), `pump()` (Roamer page cachée, horloge du Worker), `ready`, `cls(type)`, `heavy(esi)`.
+  `heavy()` = classement commun : `{hv, cy}` seulement si un vaisseau à cyno (R, E) **et** un black ops / capital (B C D F S T) sont parmi les attaquants (`roamer/ship-classes.json`).
+- Chargé avant `galaxy.js` (v3/index.html) et `roam.js` (roamer/index.html). Roamer enregistre ses kills (`roam.kills`) au plus tard 30 s après le premier kill non enregistré, et à la fermeture de la page.
+
 ## Kills avec vaisseau à cyno et black ops ou capitaux (16/12/2026, galaxie de la v3 et Anoikis Roamer)
 - Un kill de joueurs (pas NPC) où, **parmi les attaquants**, il y a **à la fois** un vaisseau à cyno identifiable (force recon `R`, frégate d'expédition `E`) **et** un black ops ou un capital (classes `B C D F S T` de `roamer/ship-classes.json`) = **panneau danger** (choix du propriétaire : jamais un kill sans vaisseau à cyno parmi les attaquants, ni la simple perte d'un vaisseau à cyno) (triangle jaune bordé de rouge, « ! », halo rouge qui pulse)
   au-dessus du système **pendant une heure** (`HV_WIN`), partout sur la carte : sans tenir compte de la portée ni de la durée réglée pour les kills (dans la v3, seulement si les kills en direct sont allumés). « ×N » s'il y en a plusieurs.
@@ -399,7 +411,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.65 du 13/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.87 du 16/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
@@ -518,6 +530,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - 12/12/2026 : Roamer : D-scans des scouts et Thera / Turnur comme dans Traveler, sur `test` et `main` ; serveur `anoikis-live` 1710f82 (`roamDscan`) poussé sur `main` avec l'accord du propriétaire.
 
 - 13/12/2026 : Roamer : arcs et entrées Thera en bleu / Turnur en vert, bouton 👁 par hub, bouton « Dissoudre la fleet » du FC (3.0.64) sur `test` et `main` ; serveur `anoikis-live` 33d5300 (`roamDissolve`) poussé sur `main` avec l'accord du propriétaire, déploiement non vérifié.
+- 16/12/2026 : optimisations : dictionnaire i18n chargé hors anglais seulement, `appraisal/data/types-lite.json` pour la route des assets et Market margins
+  (`tools/types-lite/build.py`, à relancer quand `types.json` change), flux zKillboard commun, toutes les pages outils en Graphite, couleurs Graphite communes, `tools/check-versions.py` (3.0.87).
+  Données du bot WH residents laissées dans git (≈ 6 Mo par an ; le cache d'Actions est effacé après 7 jours sans usage, trop juste pour un bot hebdomadaire). Les vidéos font l'essentiel du poids de `.git`.
+  Anciennes branches supprimées sur GitHub, gardées en étiquettes `archive/<nom>` (`git push origin archive/<nom>:refs/heads/<nom>` pour en rouvrir une) ; restent `main`, `test`, `archive/v2`.
 - 16/12/2026 : panneau danger d'une heure sur les kills avec vaisseau à cyno ET black ops ou capitaux parmi les attaquants, pilotes cyno au survol (galaxie v3 et Roamer, 3.0.84-85).
 - 13/12/2026 : zoom à la molette (et au pincement) vers le pointeur : Roamer (`zoomAt()`, décalage `cam.px/py`), galaxie 3D de la v3 (`zoomAround()` fait glisser le pivot dans le plan face à la caméra), carte de chaîne 3D (`vcam.px/py`) ; la 2D le faisait déjà (3.0.65).
 
