@@ -32,6 +32,20 @@
     JSON.parse(localStorage.getItem('fit.chars') || '[]').forEach(function (t) { if (OWNERS.indexOf(t.charName) >= 0) OWN = true; });
   } catch (e) {}
   if (!OWN) LINKS = LINKS.filter(function (l) { return l.k !== 'wallet'; });
+  /* pages ouvertes par le menu Pages de la carte (16/12/2026) : en-tête comme celui de la carte (thème Graphite, /v3/graphite.css),
+     sans les menus Marché / Outils de l'ancienne bannière commune : retour à la carte, menu Pages (mêmes liens que la carte), Anoikis Roamer, Guide */
+  var PAGE = /^\/(v3\/(appraisal|buy-to-reprocess|max-buy|pi-planner)|mail)\/$/.test(P);
+  if (PAGE) LINKS = [
+    { k: 'map',     t: '← Map',            h: '/v3/', on: /^$/ },
+    { k: 'margins', t: 'Market margins',   h: '/v3/?open=margins', on: /^$/, g: 'Pages' },
+    { k: 'buyrep',  t: 'Buy to reprocess', h: '/v3/buy-to-reprocess/', on: /^\/v3\/buy-to-reprocess\//, g: 'Pages' },
+    { k: 'maxbuy',  t: 'Max buy price',    h: '/v3/max-buy/',         on: /^\/v3\/max-buy\//, g: 'Pages' },
+    { k: 'appr',    t: 'Appraisal',        h: '/v3/appraisal/',       on: /^\/v3\/appraisal\/$/, g: 'Pages' },
+    { k: 'pi',      t: 'PI planner',       h: '/v3/pi-planner/',      on: /^\/v3\/pi-planner\//, g: 'Pages' },
+    { k: 'mail',    t: 'EVE mail',         h: '/mail/',               on: /^\/mail\//, g: 'Pages' },
+    { k: 'roam',    t: 'Anoikis Roamer ↗', h: '/roamer/',             on: /^$/ },
+    { k: 'guide',   t: 'Guide',            h: '/guide/',              on: /^\/guide\// }
+  ];
 
   var css = '' +
     ':root{--sbh:46px}' +
@@ -40,6 +54,7 @@
     '#sitebar *{box-sizing:border-box}' +
     '#sitebar .sb-brand{font-family:"Saira Condensed","Arial Narrow",sans-serif;font-size:1.35rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;color:inherit;text-decoration:none;margin-right:6px;line-height:1}' +
     '#sitebar .sb-brand b{color:#f2a74b;font-weight:inherit}' +
+    '#sitebar .sb-brand.sb-tr{display:inline-flex;align-items:center;gap:7px}#sitebar .sb-brand.sb-tr svg{color:var(--accent,#95c7eb);flex:none}' +
     '#sitebar nav{display:flex;flex-wrap:wrap;gap:2px;background:#070a12;border:1px solid #24314c;border-radius:4px;padding:2px}' +
     '#sitebar nav a{color:#8b98b0;text-decoration:none;padding:5px 9px;border-radius:3px;font-family:"Saira Condensed","Arial Narrow",sans-serif;font-size:.96rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}' +
     '#sitebar nav a:hover{color:#e2e8f3}' +
@@ -85,9 +100,9 @@
     return '<span class="sb-dd"><button type="button" class="sb-ddb' + (here ? ' on' : '') + '" aria-expanded="false" aria-haspopup="true">' + l.g + '</button>' +
       '<span class="sb-menu" hidden>' + items.map(link).join('') + '</span></span>';
   }).join('') ;
-  bar.innerHTML = '<a class="sb-brand" href="/" title="Home">Anoikis <b>Traveler</b></a>' +
+  bar.innerHTML = (PAGE ? '<a class="sb-brand sb-tr" href="/v3/" title="Map"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 3v6M16 23v6M3 16h6M23 16h6" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="currentColor"/></svg>Anoikis <b>Traveler</b></a>'
+    : '<a class="sb-brand" href="/" title="Home">Anoikis <b>Traveler</b></a>') +
     '<nav aria-label="Site">' + nav + '</nav>' +
-    (inV3 ? '<span class="sb-v3">v3</span>' : '') +
     '<span class="sb-grow"></span><span class="sb-right" id="sbRight"></span><span class="sb-lang" role="group" aria-label="Language" data-noi18n></span>';
 
   /* language: one choice for the whole site (localStorage "at.lang"); pages are written in English and i18n.js translates the interface, never the game's own names */
@@ -108,7 +123,7 @@
   if (!window.I18N) {
     /* the guide has its own translations: only the banner goes through i18n.js there */
     if (/^\/guide\//.test(P)) document.addEventListener('DOMContentLoaded', function () { for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) if (c.id !== 'sitebar') c.setAttribute('data-noi18n', ''); });
-    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=82'; document.head.appendChild(sc);
+    var sc = document.createElement('script'); sc.src = '/v3/i18n.js?v=87'; document.head.appendChild(sc);
   }
 
   /* sound & voice, on by default on every page. localStorage "at.voice": "mute" = off, anything else = on; "at.voice.vol" = volume 0..1.
