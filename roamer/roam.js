@@ -2443,10 +2443,26 @@ function frame(now){
       ctx.globalAlpha = 1; DS_HIT.push({ x:bx - 3, y:by - 3, w:w + 6, h:22, i });
     } }
   // kills avec black ops ou capitaux (moins d'une heure) : panneau danger qui pulse au-dessus du système (au-dessus de l'ordre du FC s'il y en a un)
-  { HV_HIT = [];
+  // partout dans New Eden, quel que soit le nombre de sauts affichés : hors de la zone (W-space compris) à sa place sur le fond ;
+  // hors de l'écran, au bord, dans la direction du système, avec son nom (survol et clic droit comme sur le système)
+  { HV_HIT = []; const EM = 22, cx0 = W / 2, cy0 = H / 2;
     for (const [i, ks] of heavyKills()){
-      let x, y, r, inZ = P.has(i); if (inZ){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
-      const beat = 0.5 + 0.5 * Math.sin(now / 220 + i), s = (inZ ? 10 : 7) * (1 + 0.14 * beat), cy = y - r - s * 0.9 - 4 - (inZ && markOf(i) ? 26 : 0);
+      let x, y, r, inZ = P.has(i);
+      if (inZ){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); }
+      else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; }
+      else { const p = proj(i); x = p.x; y = p.y; r = 2; }
+      const beat = 0.5 + 0.5 * Math.sin(now / 220 + i);
+      const dx = x - cx0, dy = y - cy0, t = Math.min(dx ? (cx0 - EM) / Math.abs(dx) : Infinity, dy ? (cy0 - EM) / Math.abs(dy) : Infinity);
+      if (!inZ && t < 1){   // hors de l'écran : au bord
+        const ex = cx0 + dx * t, ey = cy0 + dy * t, a = Math.atan2(dy, dx), s = 7 * (1 + 0.14 * beat);
+        ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * (s + 9), ey + Math.sin(a) * (s + 9));
+        ctx.lineTo(ex + Math.cos(a + 0.5) * (s + 3), ey + Math.sin(a + 0.5) * (s + 3)); ctx.lineTo(ex + Math.cos(a - 0.5) * (s + 3), ey + Math.sin(a - 0.5) * (s + 3)); ctx.closePath(); ctx.fill();
+        dangerSign(ex, ey, s, beat, ks.length);
+        ctx.font = '700 9px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.fillStyle = '#ffd21f';
+        const ly = ey + (dy > 0 ? -s - 8 : s + 14); ctx.strokeText(NAMES[i], ex, ly); ctx.fillText(NAMES[i], ex, ly);
+        HV_HIT.push({ x:ex, y:ey, r:s + 6, i }); continue;
+      }
+      const s = (inZ ? 10 : 7) * (1 + 0.14 * beat), cy = y - r - s * 0.9 - 4 - (inZ && markOf(i) ? 26 : 0);
       dangerSign(x, cy, s, beat, ks.length); HV_HIT.push({ x, y:cy, r:s + 3, i });
     } }
   // camps de gate : trait rouge épais sur la liaison vers le système d'arrivée de la porte, ⚠ qui pulse ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
