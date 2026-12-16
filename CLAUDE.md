@@ -55,14 +55,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=65">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=66">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=88`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=89`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
     le dictionnaire (table `D`, `X(en, fr, de, es)`, motifs `RX`) est dans `v3/i18n-dict.js` (300 Ko), chargé par `i18n.js` avec le même `?v=` **seulement si la langue n'est pas l'anglais**
     (`I18N.ready` = promesse). Une clé ajoutée va dans `i18n-dict.js`, puis on incrémente le `?v=` d'`i18n.js` (site-nav.js et roamer/index.html).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
@@ -124,6 +124,11 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Systèmes (`CFG.skipSys`) et stations (`CFG.skipStations`) décochés sortent de la route.
 - Par étape (`sysLoad()`, `loadTxt()`) : volume des objets **sans les vaisseaux**, valeur des objets (`itemIsk`), puis nombre de vaisseaux et leur valeur (`shipIsk` = coque + modules montés).
   La revue ajoute le cumul du volume depuis le départ (« Total m³ »). `isk` reste le total de la station.
+
+## Taxes communes aux outils de marché (16/12/2026)
+- Market margins, Max buy price et Buy to reprocess partagent **une seule taxe de vente** (`localStorage` `at.salesTax`) et une seule taxe de recyclage (`at.reprocTax`, les deux pages de recyclage) :
+  la changer dans un outil la change dans les autres (même dans un autre onglet, événement `storage`). Choisir son perso sur une page de recyclage la fixe d'après sa compétence Accounting
+  (`chTax()` = 7,5 % × (1 − 0,11 × niveau), `setTax()` dans `v3/appraisal/app.js`, `syncTax()` ; `TAX_K`/`siteTax()` dans `v3/market-widget.js`).
 
 ## Market margins (section ISK du dock de la v3, `v3/market-widget.js` + `v3/market-widget.css`, 10/12/2026)
 - Fenêtre `[data-wid="margins"]` de la carte (en anglais, pas de page à part). Réglages dans `localStorage` `anoikis.margins`.
@@ -209,7 +214,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 88 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 89 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).

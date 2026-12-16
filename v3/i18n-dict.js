@@ -1326,6 +1326,8 @@ const RX = [
   X("Appraise anything", "Tout estimer", "Alles schätzen", "Tasar cualquier cosa");
   X("Inventory & containers", "Inventaire et conteneurs", "Inventar & Container", "Inventario y contenedores");
   X("Cargo scan", "Cargo scan", "Fracht-Scan", "Escaneo de carga");
+  // une seule taxe de vente pour les outils de marché (16/12/2026)
+  X("Shared by Market margins, Max buy price and Buy to reprocess. Choosing your character sets it from its Accounting skill.", "Commune à Market margins, Prix d'achat max et Buy to reprocess. Choisir ton perso la fixe selon sa compétence Accounting.", "Gemeinsam für Market margins, Max. Ankaufspreis und Buy to reprocess. Die Wahl deines Charakters setzt sie nach seinem Skill Accounting.", "Compartido por Market margins, Precio máximo de compra y Buy to reprocess. Elegir tu personaje lo fija según su habilidad Accounting.");
   X("EFT fits", "Fits EFT", "EFT-Fits", "Fits EFT");
   X("Killmails", "Killmails", "Killmails", "Killmails");
   X("Multibuy", "Multibuy", "Multibuy", "Multibuy");

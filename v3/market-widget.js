@@ -45,6 +45,9 @@
   const saveCfg = () => store.set('anoikis.margins', CFG);
   // 16/12/2026 : l'ancien minimum par défaut (50 000 ISK de gain par unité) écartait tous les objets bon marché, même avec 1 % de marge : remis à 0 une fois
   if (!CFG.v2){ if (CFG.minU === 50000) CFG.minU = 0; CFG.v2 = 1; saveCfg(); }
+  // taxe de vente commune aux outils de marché du site (Max buy price, Buy to reprocess : le perso choisi y fixe celle de sa compétence Accounting)
+  const TAX_K = 'at.salesTax', siteTax = () => { const t = store.get(TAX_K, null); if (t != null && isFinite(t)) CFG.tax = +t; };
+  siteTax(); addEventListener('storage', e => { if (e.key === TAX_K){ siteTax(); if ($('#mmTax')) $('#mmTax').value = CFG.tax; } });
   const allowedSec = sy => { const v = secOf(sy); if (v == null || sy >= 31000000 || regionOf(sy) === POCHVEN) return false; return CFG.sec.includes(secCls(v)); };
 
   /* ---------- Formulaire ---------- */
@@ -61,7 +64,7 @@
         <label class="f">Min gain per unit (ISK)<input id="mmMinU" type="number" min="0" step="1000"></label>
         <label class="f">Cargo (m³)<input id="mmCargo" type="number" min="0" step="1000"></label>
         <label class="f">Budget (M ISK)<input id="mmBudget" type="number" min="0" step="50"></label>
-        <label class="f">Sales tax (%)<input id="mmTax" type="number" min="0" max="15" step="0.01"></label>
+        <label class="f" title="Shared by Market margins, Max buy price and Buy to reprocess (their pages set it from your character's Accounting skill)">Sales tax (%)<input id="mmTax" type="number" min="0" max="15" step="0.01"></label>
         <label class="f" title="0: no limit">Max jumps<input id="mmMaxJ" type="number" min="0" step="1"></label>
       </div>
       <details class="mm-more"><summary>More</summary>
@@ -104,7 +107,7 @@
     CFG.regs = [...box.querySelectorAll('#mmRegList input:checked')].map(i => Number(i.value));
     const num = (id, d) => { const v = Number($(id).value); return isFinite(v) && v >= 0 ? v : d; };
     CFG.minM = num('#mmMinM', 10); CFG.minU = num('#mmMinU', 0); CFG.cargo = num('#mmCargo', 0); CFG.budget = num('#mmBudget', 0);
-    CFG.tax = Math.min(15, num('#mmTax', 3.37)); CFG.maxJ = Math.floor(num('#mmMaxJ', 0)); CFG.maxM = num('#mmMaxM', 300); CFG.nameQ = $('#mmName').value.trim();
+    CFG.tax = Math.min(15, num('#mmTax', 3.37)); store.set(TAX_K, CFG.tax); CFG.maxJ = Math.floor(num('#mmMaxJ', 0)); CFG.maxM = num('#mmMaxM', 300); CFG.nameQ = $('#mmName').value.trim();
     CFG.fromMe = $('#mmFromMe').checked; CFG.ships = $('#mmShips').checked; CFG.st = $('#mmSt').checked; if (!$('#mmStChar').hidden) CFG.stChar = $('#mmStChar').value;
     saveCfg();
   }
