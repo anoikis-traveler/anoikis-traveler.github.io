@@ -2447,17 +2447,22 @@ function frame(now){
       const s = (inZ ? 10 : 7) * (1 + 0.14 * beat), cy = y - r - s * 0.9 - 4 - (inZ && markOf(i) ? 26 : 0);
       dangerSign(x, cy, s, beat, ks.length); HV_HIT.push({ x, y:cy, r:s + 3, i });
     } }
-  // camps de gate : trait rouge épais sur la liaison vers le système d'arrivée de la porte, ⚠ qui pulse ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
+  const campBadges = [];
+  // camps de gate (même rendu que la galaxie de la v3) : anneau qui pulse autour du système, pastille « CAMP 82 » sous le système (rouge ≥ 55, orange « CAMP? » sinon),
+  // nom du système dans la pastille hors de la zone ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
   { const q = (now % 1600) / 1600;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const c of CAMPS){
-      const i = c.i, col = c.lvl === 'camp' ? '#ff3b3b' : '#ff9a3b'; let x, y, r;
-      if (P.has(i)){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
-      if (c.to != null){ const t = P.has(c.to) ? P.get(c.to) : BOK[c.to] ? { x:BX[c.to], y:BY[c.to] } : null;
-        if (t){ ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (t.x - x) * 0.38, y + (t.y - y) * 0.38); ctx.stroke(); ctx.lineCap = 'butt'; } }
-      ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.globalAlpha = 1 - q; ctx.beginPath(); ctx.arc(x, y, r + 4 + q * 14, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
-      ctx.font = '700 12px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = col; ctx.fillText('⚠', x - r - 9, y - r - 3);
-      if (!P.has(i)){ ctx.font = '600 10px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(NAMES[i] + ' ' + c.score, x + 5, y + 3); ctx.fillStyle = col; ctx.fillText(NAMES[i] + ' ' + c.score, x + 5, y + 3); ctx.textAlign = 'center'; }   // camp hors de la zone : nom et note
+      const i = c.i, inZ = P.has(i); let x, y, r;
+      if (inZ){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 3; } else continue;
+      const col = c.lvl === 'camp' ? '255,59,59' : '255,154,59', beat = 0.5 + 0.5 * Math.sin(now / 300 + i);
+      const txt = (c.lvl === 'camp' ? 'CAMP ' : 'CAMP? ') + c.score + (inZ ? '' : ' · ' + NAMES[i]);
+      const font = `500 ${inZ ? 10.5 : 9.5}px "IBM Plex Mono",monospace`; ctx.font = font; const w = ctx.measureText(txt).width + 10, h = inZ ? 15 : 13, by = y + r + (inZ ? 12 : 9);
+      ctx.beginPath(); ctx.arc(x, y, r + 4 + 3 * beat, 0, 7); ctx.strokeStyle = `rgba(${col},${0.5 + 0.4 * beat})`; ctx.lineWidth = 2; ctx.stroke();
+      campBadges.push({ x, by, w, h, col, txt, font });   // pastille dessinée à la fin, au-dessus des noms
+      HV_HIT.push({ x, y:by, r:Math.max(h / 2 + 2, Math.min(w / 2, 22)), i });   // survol de la pastille = bulle du système (raisons du camp)
     }
+    ctx.textBaseline = 'alphabetic';
     for (const d of DROPS){
       if (d.kind === 'cyno' && !P.has(d.i)) continue;
       const col = d.kind === 'cyno' ? '#d59bff' : '#ff4dd2';
@@ -2513,6 +2518,10 @@ function frame(now){
       if (isScout(m.id)){ ctx.strokeStyle = '#3cdcc8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, self ? 8.5 : 5.5, 0, 7); ctx.stroke(); }
     });
   }
+  // pastilles des camps de gate, par-dessus les noms et les pilotes
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const b of campBadges){ ctx.font = b.font; ctx.fillStyle = `rgba(${b.col},.92)`; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x - b.w / 2, b.by - b.h / 2, b.w, b.h, 3); else ctx.rect(b.x - b.w / 2, b.by - b.h / 2, b.w, b.h); ctx.fill(); ctx.fillStyle = '#100'; ctx.fillText(b.txt, b.x, b.by + 0.5); }
+  ctx.textBaseline = 'alphabetic';
   if (!VIS.size && !pins.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
   if (needList || Date.now() - lkListAt > 30000) list();
   if (Math.floor(now / 500) !== frame.s){ frame.s = Math.floor(now / 500); status(); destTick(); legCol(); }
