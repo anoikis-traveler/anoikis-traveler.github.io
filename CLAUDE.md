@@ -55,14 +55,14 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=66">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=67">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=89`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=90`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
     le dictionnaire (table `D`, `X(en, fr, de, es)`, motifs `RX`) est dans `v3/i18n-dict.js` (300 Ko), chargé par `i18n.js` avec le même `?v=` **seulement si la langue n'est pas l'anglais**
     (`I18N.ready` = promesse). Une clé ajoutée va dans `i18n-dict.js`, puis on incrémente le `?v=` d'`i18n.js` (site-nav.js et roamer/index.html).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
@@ -151,6 +151,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   kills de la dernière heure (ESI `/universe/system_kills/`, 10 min) : un système chaud (≥ 10 kills en high-sec, ≥ 5 ailleurs : +20 si la soute vaut ≥ 150 M, +10 si ≥ 50 M, sinon +5)
   et ≥ 25 kills sur la route (+10 si soute ≥ 50 M). Un hub a toujours quelques kills : seuls les systèmes chauds comptent.
   Les ordres d'achat des régions d'achat sont lus en parallèle avec les autres (`jobs`), sinon la recherche prenait plus d'une minute.
+- **Détail du calcul** (16/12/2026, `calcHtml()`) : clic sur une ligne d'Items (`OPEN` = `i<id>:<achat>><vente>`), « How this gain is found » sous chaque objet d'un voyage :
+  achat (ordres de vente pris un par un, âge), transport (m³, sauts, risque), vente (ordres d'achat, « range » si posés ailleurs), taxe de vente, gain = vente − taxe − achat.
 - Onglets Items (meilleur couple de stations par objet) et Trips (même station d'achat et de vente, soute remplie par les meilleurs gains au m³).
 - Au-dessus du tableau, listes « Buy in » / « Sell in » (`FLT`, remis à zéro à chaque recherche) : filtrent les deux onglets par système d'achat et de vente ;
   chaque liste ne propose que les systèmes qui ont un résultat avec l'autre choix (nombre d'objets), ⇄ échange les deux, Clear les retire. En Items, le meilleur couple est recalculé dans le filtre.
@@ -201,6 +203,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   et le vendent ensemble (meilleur endroit, 5 hubs ; « sur place » = somme des objets). Sa flèche ▸ ouvre la fenêtre flottante `#brSysW` (`showSys()`, `run.sysHtml(gi)`, déplaçable) :
   par station « Buy at », coût, volumes, gain, destination, Copy multibuy, et chaque objet (unités, prix, coût, minerai, où vendre son minerai, gain) ; puis la vente de tout le minerai du système
   (meilleur endroit, sur place, 5 hubs, sauts depuis le système).
+- « How this gain is found » sous chaque objet (tableau et fenêtre d'un système, `calc()` dans `tabBuyRep()`, 16/12/2026) : achat, lots recyclés et rendement (`f.y`, `f.por`), minerai obtenu,
+  vente au meilleur endroit (`gross` gardé dans `per`), taxes de vente (+ courtage) et de recyclage, gain. Textes découpés en `<span>`, traduits dans `i18n-dict.js` (après « Shared by Market margins… »).
 - Tableau resserré pour tenir en largeur (`.brTW`/`.brT` : gains abrégés, sauts sur une 3e ligne) ; s'il est encore trop large, il défile dans `.brTW`.
 - La fenêtre « Several good buys in one place » (`showSpots()`) n'est plus affichée par Buy to reprocess (`run.spots = []`).
 
@@ -224,7 +228,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 89 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 90 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -432,7 +436,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.89 du 16/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.90 du 16/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).

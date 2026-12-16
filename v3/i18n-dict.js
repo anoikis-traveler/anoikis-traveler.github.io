@@ -1243,6 +1243,13 @@ const RX = [
   X("Cargo scan", "Cargo scan", "Fracht-Scan", "Escaneo de carga");
   // une seule taxe de vente pour les outils de marché (16/12/2026)
   X("Shared by Market margins, Max buy price and Buy to reprocess. Choosing your character sets it from its Accounting skill.", "Commune à Market margins, Prix d'achat max et Buy to reprocess. Choisir ton perso la fixe selon sa compétence Accounting.", "Gemeinsam für Market margins, Max. Ankaufspreis und Buy to reprocess. Die Wahl deines Charakters setzt sie nach seinem Skill Accounting.", "Compartido por Market margins, Precio máximo de compra y Buy to reprocess. Elegir tu personaje lo fija según su habilidad Accounting.");
+  // Buy to reprocess : détail du calcul d'un objet (16/12/2026)
+  X('How this gain is found', 'Comment ce gain est calculé', 'So wird dieser Gewinn berechnet', 'Cómo se calcula esta ganancia');
+  X('(cheapest sell orders first)', '(ordres de vente les moins chers d\'abord)', '(günstigste Verkaufsaufträge zuerst)', '(órdenes de venta más baratas primero)');
+  X('Reprocess', 'Recycler', 'Wiederaufbereiten', 'Reprocesar'); X('batch of', 'lot de', 'Charge zu', 'lote de'); X('batches of', 'lots de', 'Chargen zu', 'lotes de');
+  X('yield', 'de rendement', 'Ausbeute', 'de rendimiento'); X('Sell the minerals', 'Vendre les minéraux', 'Minerale verkaufen', 'Vender los minerales');
+  X('with sell orders', 'avec des ordres de vente', 'mit Verkaufsaufträgen', 'con órdenes de venta'); X('Taxes', 'Taxes', 'Steuern', 'Impuestos');
+  X('sales', 'vente', 'Verkauf', 'venta'); X('broker', 'courtage', 'Makler', 'corretaje'); X('reprocessing', 'recyclage', 'Wiederaufbereitung', 'reprocesado');
   X("EFT fits", "Fits EFT", "EFT-Fits", "Fits EFT");
   X("Killmails", "Killmails", "Killmails", "Killmails");
   X("Multibuy", "Multibuy", "Multibuy", "Multibuy");
