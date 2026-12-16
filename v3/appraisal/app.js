@@ -413,8 +413,7 @@ async function loadChar(id){
     if (!sk){ st.innerHTML = `<span class="bad">${esc(name)}: EVE session expired.</span> Log in again on the <a href="../../fitting/" target="_blank" rel="noopener">Fitting page</a>.`; afterChar(); return; }
     CH = { id:Number(id), name, sk, imp };
     st.innerHTML = `Skills applied: ore yield up to <b>${yieldOreDefault().toFixed(1)} %</b>, scrapmetal <b>${yieldFor(-1).toFixed(1)} %</b>, sales tax <b>${chTax()} %</b> (Accounting ${lvl(SK.acc)}), broker fee <b>${chBroker()} %</b> (Broker Relations ${lvl(SK.broker)}, without standings).`;
-    BR.tax = chTax(); BR.broker = chBroker(); store.set('appr.buyrep', BR);
-    MX.tax = BR.tax; MX.broker = BR.broker; store.set('appr.maxbuy', MX);
+    BR.broker = MX.broker = chBroker(); setTax(chTax());   // la taxe du perso devient celle des trois outils de marché
     if (mapT) useDock(mapT); else $('#dockSt').innerHTML = `<span class="warn">⚠ Where ${esc(name)} is docked is unknown: log ${esc(name)} in on the <a href="../" target="_blank" rel="noopener">map</a> too, or type the station's system below.</span>`;
   }catch(e){ st.innerHTML = '<span class="bad">Could not read the skills.</span>'; }
   afterChar();
@@ -1058,7 +1057,7 @@ function tabMaxBuy(box){
     <p class="dim" style="margin:0 0 8px">Every item that can be reprocessed, sorted like EVE's market. Its value is what comes out of the reprocessing sold at once to the buy orders of a trade hub (direct sale), after taxes; the max buy price is the most you can pay per unit and still keep the margin you ask for.</p>
     <div class="formrow">
       <label><b style="color:var(--accent)">Margin wanted (%)</b> ${num('mxM', MX.margin, 1)}</label>
-      <label>Sales tax (%) ${num('mxTax', MX.tax, 0.1)}</label>
+      <label>Sales tax (%) ${num('mxTax', MX.tax, 0.1, 'Shared by Market margins, Max buy price and Buy to reprocess. Choosing your character sets it from its Accounting skill.')}</label>
       <label title="Taken by the station or structure on the value of what comes out (NPC station without standings: about 5 %)">Reprocessing tax (%) ${num('mxRtax', MX.rtax, 0.1)}</label>
       ${CH ? `<label title="NPC station 50; a structure with rigs more">Base yield of the station (%) ${num('mxBase', S.base, 0.5)}</label>`
         : `<label>Yield: ore (%) ${num('mxYo', S.yieldOre, 0.1)}</label><label>Yield: other items (%) ${num('mxYs', S.yieldScrap, 0.1)}</label>`}
@@ -1114,7 +1113,7 @@ function tabMaxBuy(box){
     MX.mg = g; store.set('appr.mxopen', [...mxTreeOpen]); store.set('appr.maxbuy', MX); drawTree(); };
   const val = (id, d) => { const e = $('#' + id); return e ? Math.max(0, Number(e.value) || 0) : d; };
   const keep = () => {
-    MX.margin = val('mxM', MX.margin); MX.tax = val('mxTax', MX.tax); MX.rtax = val('mxRtax', MX.rtax);
+    MX.margin = val('mxM', MX.margin); setTax(val('mxTax', MX.tax), val('mxRtax', MX.rtax));
     if ($('#mxBase')) S.base = val('mxBase', S.base) || 50;
     if ($('#mxYo')){ S.yieldOre = val('mxYo', S.yieldOre); S.yieldScrap = val('mxYs', S.yieldScrap); }
     saveS(); store.set('appr.maxbuy', MX); };
@@ -1268,7 +1267,16 @@ async function mxeGo(st){
 const BR_HUBS = [{ k:'jita', name:'Jita', full:'Jita IV - Moon 4', loc:60003760, sys:30000142, reg:10000002 }, { k:'amarr', name:'Amarr', full:'Amarr VIII (Oris)', loc:60008494, sys:30002187, reg:10000043 },
   { k:'dodixie', name:'Dodixie', full:'Dodixie IX - Moon 20', loc:60011866, sys:30002659, reg:10000032 }, { k:'rens', name:'Rens', full:'Rens VI - Moon 8', loc:60004588, sys:30002510, reg:10000030 },
   { k:'hek', name:'Hek', full:'Hek VIII - Moon 12', loc:60005686, sys:30002053, reg:10000042 }];
-const BR = Object.assign({ cat:'*', mg:0, min:5, tax:3.6, broker:1.5, rtax:5, sellTo:'buy', max:120, q:'' }, store.get('appr.buyrep', {}));
+const BR = Object.assign({ cat:'*', mg:0, min:5, tax:3.37, broker:1.5, rtax:5, sellTo:'buy', max:120, q:'' }, store.get('appr.buyrep', {}));
+/* Une seule taxe de vente et une seule taxe de recyclage pour les outils de marché du site (Market margins de la carte, Max buy price, Buy to reprocess),
+   16/12/2026 : localStorage at.salesTax / at.reprocTax. Le perso choisi (compétence Accounting) fixe la taxe de vente. */
+const TAX_K = 'at.salesTax', RTAX_K = 'at.reprocTax';
+function syncTax(){ const t = store.get(TAX_K, null), r = store.get(RTAX_K, null); if (t != null && isFinite(t)) BR.tax = MX.tax = +t; if (r != null && isFinite(r)) BR.rtax = MX.rtax = +r; }
+function setTax(t, r){ if (t != null && isFinite(t)) store.set(TAX_K, Math.max(0, +t)); if (r != null && isFinite(r)) store.set(RTAX_K, Math.max(0, +r)); syncTax(); store.set('appr.buyrep', BR); store.set('appr.maxbuy', MX); }
+if (store.get(TAX_K, null) == null) store.set(TAX_K, BR.tax); if (store.get(RTAX_K, null) == null) store.set(RTAX_K, BR.rtax);   // première fois : les réglages de cette page
+syncTax();
+addEventListener('storage', e => { if (e.key !== TAX_K && e.key !== RTAX_K) return; syncTax();
+  for (const [id, v] of [['brTax', BR.tax], ['mxTax', MX.tax], ['brRtax', BR.rtax], ['mxRtax', MX.rtax]]){ const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; } });   // changée dans un autre onglet (la carte, l'autre outil)
 let brRun = null;
 function tabBuyRep(box){
   if (!MG || !META){ Promise.all([loadMG(), loadMeta()]).then(() => tabBuyRep(box)); return; }
@@ -1281,7 +1289,7 @@ function tabBuyRep(box){
     <div class="formrow">
       <label>Name contains <input id="brQ" value="${esc(BR.q)}" placeholder="optional"></label>
       <label>Minimum profit (%) <input id="brMin" type="number" step="0.5" value="${BR.min}"></label>
-      <label>Sales tax (%) <input id="brTax" type="number" step="0.1" value="${BR.tax}"></label>
+      <label>Sales tax (%) <input id="brTax" type="number" step="0.1" value="${BR.tax}" title="Shared by Market margins, Max buy price and Buy to reprocess. Choosing your character sets it from its Accounting skill."></label>
       <label>Minerals sold <select id="brTo"><option value="buy"${BR.sellTo === 'buy' ? ' selected' : ''}>at once, to buy orders</option><option value="sell"${BR.sellTo === 'sell' ? ' selected' : ''}>with sell orders (+ broker fee)</option></select></label>
       <label>Broker fee (%) <input id="brBroker" type="number" step="0.1" value="${BR.broker}"></label>
       <label title="Taken by the station or structure on the value of what comes out (NPC station without standings: about 5 %)">Reprocessing tax (%) <input id="brRtax" type="number" step="0.1" value="${BR.rtax}"></label>
@@ -1295,7 +1303,7 @@ function tabBuyRep(box){
   wireT12(box, () => tabBuyRep(box)); wireFold(box);
   const tree = () => mgTree($('#brTree'), allIds, BR.mg, g => { BR.mg = g; store.set('appr.buyrep', BR); tree(); });
   tree();
-  const keep = () => { BR.q = $('#brQ').value.trim(); BR.min = Number($('#brMin').value) || 0; BR.tax = Number($('#brTax').value) || 0; BR.broker = Number($('#brBroker').value) || 0; BR.rtax = Number($('#brRtax').value) || 0; BR.sellTo = $('#brTo').value; BR.max = Math.max(10, Math.min(600, Number($('#brMax').value) || 120)); store.set('appr.buyrep', BR); };
+  const keep = () => { BR.q = $('#brQ').value.trim(); BR.min = Number($('#brMin').value) || 0; BR.broker = Number($('#brBroker').value) || 0; BR.sellTo = $('#brTo').value; BR.max = Math.max(10, Math.min(600, Number($('#brMax').value) || 120)); setTax(Number($('#brTax').value) || 0, Number($('#brRtax').value) || 0); };
   box.querySelectorAll('input,select').forEach(i => i.onchange = keep);
   if (brRun) wireSpots(brRun);
   wireAuto(box);
