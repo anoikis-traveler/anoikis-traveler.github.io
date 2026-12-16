@@ -1,0 +1,26 @@
+/* Graphite : couleurs de l'interface, un seul fichier pour la carte v3 (v3/index.html) et les pages outils (v3/graphite.css) (16/12/2026).
+   Seulement des variables CSS : aucune règle de mise en page ici. Couleur personnelle : /v3/interface-colour.js met data-tint et --ui-tint sur <html>.
+   Changer une couleur ici = incrémenter le ?v= de ce fichier dans v3/index.html et dans v3/graphite.css. --panel reste défini par chaque côté (la carte le veut un peu transparent). */
+:root{
+ --bg:#090d12;--panel-solid:#13191f;--panel-2:#0e141b;--panel2:#0e141b;
+ --line:#29323d;--line-hi:#354251;--text:#e0e6ed;--dim:#99a7b6;
+ --accent:#95c7eb;--accent-2:#bce1ff;--hud:#95c7eb;--sel:#203648;
+ --ui-bar:#10151b;--ui-btn:#192129;--ui-hover:#243444;--ui-active:#203648;
+}
+:root[data-tint]{
+ --ui-bar:color-mix(in srgb,var(--ui-tint) 13%,#0d1016);
+ --bg:color-mix(in srgb,var(--ui-tint) 6%,#06090e);
+ --panel-solid:color-mix(in srgb,var(--ui-tint) 14%,#10141c);
+ --panel:var(--panel-solid);
+ --panel-2:color-mix(in srgb,var(--ui-tint) 9%,#0b1117);
+ --panel2:var(--panel-2);
+ --line:color-mix(in srgb,var(--ui-tint) 26%,#242c37);
+ --line-hi:color-mix(in srgb,var(--ui-tint) 39%,#374358);
+ --accent:color-mix(in srgb,var(--ui-tint) 44%,white);
+ --accent-2:color-mix(in srgb,var(--ui-tint) 25%,white);
+ --hud:var(--accent);--hud-dim:var(--line-hi);--sel:color-mix(in srgb,var(--ui-tint) 32%,#0c1826);
+ --ui-btn:color-mix(in srgb,var(--ui-tint) 17%,#171d26);
+ --ui-hover:color-mix(in srgb,var(--ui-tint) 25%,#202c39);
+ --ui-active:color-mix(in srgb,var(--ui-tint) 32%,#0c1826);
+ --ui-map:color-mix(in srgb,var(--ui-tint) 12%,#0b131e);
+}
