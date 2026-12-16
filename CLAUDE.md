@@ -419,8 +419,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - `window.AtCamps` : `rec(j)` garde d'un kill de joueurs sur une porte (`zkb.locationID` 50 000 000-59 999 999) la victime (perso, groupe, vaisseau, capsule) et les attaquants [perso, vaisseau, groupe] ;
   `find(recs, {now, sec})` note chaque porte sur 100 sur les 30 dernières minutes (`WIN`). Base selon le nombre de **victimes** (un pilote vaisseau + capsule = une) : 1 → 15, 2 → 40, 3 → 55, 4+ → 65-75 ;
   +15 kills étalés sur 8 min ou plus, +15 mêmes pilotes sur plusieurs victimes, +10 victimes de 2 groupes sans lien ou plus, +10 surtout des proies de voyage (capsule, navette, frégate, intercepteur, covert ops, industriel, transport, barge…, groupes de `roamer/dscan-types.json`),
-  +5 capsules, +10 interdictor / HIC en null-sec (bulles), +10 un seul kill récent par 3 attaquants ou plus ; **combat** (les attaquants perdent aussi des vaisseaux sur la porte) = ramené à 20 au plus (pas un camp) ;
-  dernier kill de plus de 10 min : ×0,8, de plus de 20 min : ×0,6. Chaque raison porte ses points (`why`), leur somme = la note. Textes en anglais, traduits dans `i18n-dict.js` (bloc « Camps de gate »).
+  +5 capsules, +10 interdictor / HIC en null-sec (bulles), +10 un seul kill par 3 attaquants ou plus ; **combat** (les attaquants perdent aussi des vaisseaux sur la porte) = ramené à 20 au plus (pas un camp) ;
+  la note ne baisse pas avec le temps : un camp reste affiché **20 min après son dernier kill** (`SHOW`, demande du propriétaire), puis disparaît. Chaque raison porte ses points (`why`), leur somme = la note. Textes en anglais, traduits dans `i18n-dict.js` (bloc « Camps de gate »).
 - Galaxie v3 (`drawCamps()`, `campHtml()`, `cpHit()` dans `galaxy.js`, si les kills en direct sont allumés) : anneau et pastille « CAMP 82 » (rouge ≥ 55, orange « CAMP? » ≥ 25) sous le système ; bulle avec la porte (système d'arrivée, cache `roam.sg` commun avec Roamer), les raisons, le groupe et les vaisseaux.
 - Un camp qui n'a encore tué personne reste invisible. Ne pas remettre l'ancien bot des camps sur 30 jours.
 
@@ -459,7 +459,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.92 du 16/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.93 du 16/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).
