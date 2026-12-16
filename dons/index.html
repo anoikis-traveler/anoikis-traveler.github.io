@@ -511,6 +511,9 @@ function renderDash(){
       <p class="note">Une visite est attribuée au premier personnage connecté dans l’appli. Historique inclus à raison d’une visite par jour de présence enregistré avant le suivi individuel.</p></div>` : ''}
     <div class="card"><h3>🆕 Nouveaux connectés par jour <span class="r">30 jours</span></h3>${stackHtml(days, (k, a) => cg(k, a, 'nw'))}
       ${D.newest && D.newest.length ? `<h3 style="margin-top:12px">Derniers nouveaux <span class="r">7 jours</span></h3>` + D.newest.slice(0, 12).map(x => `<div class="who"><span>${esc(nameOf(x.name, x.uid))} <span class="tag2 ${APPS[x.app].k}">${APPS[x.app].n}</span></span><small>${lab(x.day)}</small></div>`).join('') : ''}</div>
+    <div class="card"><h3>✦ Traveler en direct <span class="r">${D.travelerLive ? when(D.now) : ''}</span></h3>
+      ${D.travelerLive ? `<div class="kpis k3">${kpi(num(D.travelerLive.open), 'pages ouvertes')}${kpi(num(D.travelerLive.maps), 'cartes actives')}${kpi(num(D.travelerLive.pilots), 'pilotes distincts')}</div>` : '<p class="note">En attente du prochain relevé…</p>'}
+    </div>
     <div class="card"><h3>✦ Roamer en direct</h3><div class="kpis k3">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres')}</div></div>
     <div class="card"><h3>💰 Dons <span class="r">30 jours</span></h3><div style="font:700 22px var(--mono);color:var(--gold)">${isk(s30)} ISK</div>
       ${lastDon ? `<p class="note" style="margin:4px 0 0">Dernier : <b>${esc(lastDon.from || 'Pilote')}</b> +${isk(Number(lastDon.amount) || 0)} ISK · ${when(lastDon.date)}</p>` : '<p class="note" style="margin:4px 0 0">Aucun don pour l\'instant.</p>'}</div>
