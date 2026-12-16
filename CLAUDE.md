@@ -210,6 +210,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   (meilleur endroit, sur place, 5 hubs, sauts depuis le système).
 - **Vente avec des ordres de vente** (« Minerals sold: with sell orders », 16/12/2026, `sellParts()`, `minHist()`, `SELL_DAYS` = 2) : on ne compte pas plus que 2 jours de ce que la région achète
   (historique ESI sur 30 jours), au prix affiché le plus bas de la station plafonné à 125 % du prix moyen payé ; le reste part aux ordres d'achat qui atteignent la station, sinon « invendu ».
+  **Historique ESI** : il ne renvoie que les jours avec des ventes ; toujours filtrer sur la date (30 derniers jours), jamais `slice(-30)` (30 lignes = parfois un an).
   Avant, tout était compté au prix affiché : 10 000 Pure Improved Exile Booster (13 ventes par jour à Amarr) donnaient +9 milliards irréels. Ce qui sort du recyclage n'est pas toujours du minerai (boosters → Pure …).
 - Fenêtre d'un système : ligne « Best plan » (`.brPlan` : tout acheter, recycler, tout vendre au meilleur endroit) ; la colonne Gain des objets = l'objet seul à son meilleur endroit.
 - « How this gain is found » sous chaque objet (tableau et fenêtre d'un système, `calc()` dans `tabBuyRep()`, 16/12/2026) : achat, lots recyclés et rendement (`f.y`, `f.por`), minerai obtenu,
