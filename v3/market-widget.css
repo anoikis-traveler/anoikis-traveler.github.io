@@ -87,3 +87,11 @@
 .mm-tot b{font-family:var(--mono);font-weight:500;font-size:13px}
 .mm-tot b.good{color:var(--ok,#5fd68a)}
 .mm-tot i{font-style:normal;font-size:11px}
+/* fiabilité d'une affaire (16/12/2026) : note, et la raison principale dessous (toutes dans la bulle) */
+.mm-rc{white-space:nowrap}
+.mm-rl{display:inline-block;font:600 10px var(--body);padding:1px 6px;border-radius:9px;border:1px solid;cursor:help}
+.mm-rl-h{color:#5fd68a;border-color:#5fd68a66;background:#5fd68a14}
+.mm-rl-m{color:#f2c14b;border-color:#f2c14b66;background:#f2c14b14}
+.mm-rl-l{color:#ef5a5a;border-color:#ef5a5a66;background:#ef5a5a14}
+.mm-rw{display:block;font-size:10px;margin-top:2px;color:var(--dim)}
+.mm-rw.bad{color:#ef8a8a}

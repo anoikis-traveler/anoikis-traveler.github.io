@@ -247,9 +247,66 @@
     const d = rawFrom(o.system_id, 40).get(sys); return d != null && d <= n;
   }
 
+  /* ---------- Fiabilité d'une affaire (16/12/2026) ----------
+     Historique ESI des 30 derniers jours dans la région où l'on vend (prix habituel, volume échangé par jour, cache 12 h dans anoikis.margins.hist),
+     âge des ordres utilisés (issued = dernière mise à jour), part des ordres d'achat qu'il faut prendre, longueur du trajet.
+     Note sur 100 : High ≥ 80, Medium ≥ 50, Low en dessous ; chaque retenue a sa raison, montrée sous la note et dans la bulle. */
+  const HIST_K = 'anoikis.margins.hist', HIST = new Map();
+  let histStore = store.get(HIST_K, {});   // "région:type" -> [prix moyen, volume par jour, heure de lecture]
+  const histNow = (g, id) => { const c = histStore[g + ':' + id]; return c && Date.now() - c[2] < 12 * 3600e3 ? { avg:c[0], vol:c[1] } : null; };
+  function histOf(g, id){
+    if (histNow(g, id)) return Promise.resolve(histNow(g, id));
+    const k = g + ':' + id; if (HIST.has(k)) return HIST.get(k);
+    const p = (async () => {
+      let r = null;
+      for (let a = 0; a < 3 && !(r && (r.ok || r.status === 404)); a++){
+        try{ r = await fetch(`${ESI}/markets/${g}/history/?type_id=${id}`); }catch(e){ r = null; }
+        if (r && (r.status === 420 || r.status === 429)) await sleep(1000 * (Number(r.headers.get('retry-after')) || 5)); else if (!r || !(r.ok || r.status === 404)) await sleep(700 * (a + 1)); }
+      if (!r || !(r.ok || r.status === 404)) return null;
+      const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), days = r.ok ? (await r.json()).filter(d => d.date >= since) : [];
+      let v = 0, sum = 0; for (const d of days){ v += d.volume; sum += d.average * d.volume; }
+      histStore[k] = [v ? sum / v : 0, v / 30, Date.now()]; return histNow(g, id);
+    })();
+    HIST.set(k, p); return p;
+  }
+  function saveHist(){ const now = Date.now(), keys = Object.keys(histStore); for (const k of keys) if (now - histStore[k][2] > 12 * 3600e3) delete histStore[k];
+    const left = Object.entries(histStore).sort((a, b) => b[1][2] - a[1][2]).slice(0, 3000); histStore = Object.fromEntries(left); store.set(HIST_K, histStore); }
+  const hrs = t => t ? (Date.now() - Date.parse(t)) / 3600e3 : null;
+  const ago = h => h == null ? '?' : h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' days';
+  function rate(p){
+    let s = 100; const why = [], info = [], st0 = p.steps[0] || {}, hs = p.hs, sellEach = p.rev / p.n;
+    const cut = (pts, lvl, short, long) => { s -= pts; why.push([lvl, short, long]); };
+    if (!hs) cut(15, 'warn', 'no history', 'The price history could not be read: the usual price and the daily volume are unknown');
+    else {
+      info.push(`Usual price where you sell (30 days): ${isk(hs.avg)} · traded ${hs.vol >= 10 ? fmt(hs.vol) : hs.vol.toFixed(1)} a day`);
+      const r = hs.avg ? sellEach / hs.avg : 0;
+      if (r > 1.5) cut(40, 'bad', 'bait?', `The buy orders pay ${Math.round(r * 100)} % of the usual price: often bait (margin trading scam) or a mistake, cancelled or filled before you arrive`);
+      else if (r > 1.15) cut(15, 'warn', 'above usual', `Sold ${Math.round((r - 1) * 100)} % above the usual price: these buy orders may not last`);
+      if (hs.vol < 1) cut(25, 'bad', 'rarely traded', `Hardly ever traded where you sell (${hs.vol.toFixed(1)} a day): the buy orders may be stale or bait`);
+      else if (hs.vol < 5) cut(15, 'warn', 'little traded', `Little traded where you sell (${hs.vol.toFixed(1)} a day)`);
+    }
+    const hb = hrs(st0.bi), hl = hrs(st0.si);
+    info.push(`Best buy order updated ${ago(hb)} ago · cheapest sell order listed ${ago(hl)} ago`);
+    if (hb != null && hb < 1 && p.j >= 5) cut(20, 'warn', 'contested', `The best buy order changed ${ago(hb)} ago and the trip is ${p.j} jumps: traders are active, it may move before you arrive`);
+    if (hl != null && hl < 1) cut(10, 'warn', 'just listed', `The cheap sell order was listed ${ago(hl)} ago: someone else may buy it first`);
+    const share = p.tot ? p.n / p.tot : 0;
+    if (share > 0.95) cut(30, 'bad', 'takes them all', `You need ${Math.round(share * 100)} % of the buy orders that reach this station: if anyone sells before you, the deal is gone`);
+    else if (share > 0.8) cut(15, 'warn', `takes ${Math.round(share * 100)} %`, `You need ${Math.round(share * 100)} % of the buy orders that reach this station: one other seller and the deal shrinks`);
+    if (p.j > 35) cut(25, 'warn', 'very long trip', `Very long trip (${p.j} jumps): the orders will likely have moved when you arrive`);
+    else if (p.j > 20) cut(15, 'warn', 'long trip', `Long trip (${p.j} jumps): prices change on the way`);
+    s = Math.max(0, s);
+    return { s, g:grade(s), why, info };
+  }
+  const tripRel = load => { const g = load.reduce((m, x) => m + Math.max(0, x.gain), 0) || 1, s = load.reduce((m, x) => m + x.rel.s * Math.max(0, x.gain), 0) / g;
+    const why = load.flatMap(x => x.rel.why.map(w => [w[0], w[1], x.name + ': ' + w[2]])); return { s, g:grade(s), why, info:[] }; };
+  const grade = s => s >= 80 ? 'High' : s >= 50 ? 'Medium' : 'Low';
+  const relCell = r => { if (!r) return '<span class="dim">—</span>';
+    const tip = [...r.why.map(w => '• ' + w[2]), ...r.info].join('\n'), top = r.why.slice().sort((a, b) => (a[0] === 'bad' ? 0 : 1) - (b[0] === 'bad' ? 0 : 1))[0];
+    return `<span class="mm-rl mm-rl-${r.g[0].toLowerCase()}" title="${esc(tip) || 'Nothing against this deal'}">${r.g}</span>${top ? `<small class="mm-rw ${top[0]}">${esc(top[1])}${r.why.length > 1 ? ' +' + (r.why.length - 1) : ''}</small>` : ''}`; };
+
   /* ---------- Rapprochement des ordres, unité par unité ---------- */
   function match(sells, buys, tax){
-    const sa = sells.map(o => ({ p:o.price, v:o.volume_remain })), sb = buys.map(o => ({ p:o.price, v:o.volume_remain, mv:o.min_volume || 1, loc:o.location_id }));
+    const sa = sells.map(o => ({ p:o.price, v:o.volume_remain, is:o.issued })), sb = buys.map(o => ({ p:o.price, v:o.volume_remain, mv:o.min_volume || 1, loc:o.location_id, is:o.issued }));
     const steps = []; let i = 0, j = 0;
     while (i < sa.length && j < sb.length){
       const s = sa[i], b = sb[j], unit = b.p * (1 - tax) - s.p, m = unit / s.p * 100;
@@ -257,7 +314,7 @@
       if (unit < CFG.minU || unit <= 0 || m < CFG.minM) break;
       const n = Math.min(s.v, b.v);
       if (b.mv > n){ j++; continue; }   // volume minimum de l'ordre trop grand pour ce qui reste : écarté
-      steps.push({ n, buy:s.p, sell:b.p, unit, loc:b.loc });
+      steps.push({ n, buy:s.p, sell:b.p, unit, loc:b.loc, bi:b.is, si:s.is });
       s.v -= n; b.v -= n; if (!s.v) i++; if (!b.v) j++;
     }
     return steps;
@@ -343,10 +400,18 @@
           const f = fit(steps, c.vol, cargo, cash); if (!f) continue;
           const jf = meOk ? jumps(meSys, a.sys) : null, jt = j + (jf || 0);
           let rng = false; for (let k = 0, q = 0; k < steps.length && q < f.n; q += steps[k++].n) if (steps[k].loc !== b.loc) rng = true;   // au moins un ordre utilisé est posé ailleurs (servi grâce à sa portée)
-          mine.push({ id:c.id, name:c.name, vol:c.vol, ship:!!c.ship, la:a.loc, lb:b.loc, sa:a.sys, sb:b.sys, rng, steps, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100, j, jf, gpj:f.gain / Math.max(1, jt) });
+          const tot = b.list.reduce((m, o) => m + o.volume_remain, 0);
+          mine.push({ id:c.id, name:c.name, vol:c.vol, ship:!!c.ship, la:a.loc, lb:b.loc, sa:a.sys, sb:b.sys, rng, tot, steps, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100, j, jf, gpj:f.gain / Math.max(1, jt) });
         }
         mine.sort((x, y) => y.gpj - x.gpj); pairs.push(...mine.slice(0, 25));
       }
+      // fiabilité : historique des prix (30 jours) là où l'on vend, pour les meilleurs couples
+      const want = []; { const seen = new Set();
+        for (const p of pairs.slice().sort((x, y) => y.gpj - x.gpj)){ const k = regionOf(p.sb) + ':' + p.id; if (!seen.has(k)){ seen.add(k); want.push([regionOf(p.sb), p.id]); } if (want.length >= 300) break; } }
+      let hn = 0, hnext = 0;
+      const hw = async () => { while (hnext < want.length){ const [g, id] = want[hnext++]; await histOf(g, id).catch(() => null); say(`Reading the price history… ${++hn} / ${want.length}`, 0.9 + hn / Math.max(1, want.length) * 0.07); } };
+      await Promise.all(Array.from({ length:8 }, hw)); saveHist();
+      for (const p of pairs){ p.hs = histNow(regionOf(p.sb), p.id); p.rel = rate(p); }
       say('Naming the stations…', 0.97);
       await nameStations(pairs.flatMap(p => [p.la, p.lb]));
       RES = { pairs, trips:trips(pairs, cargo, cash), cands:cands.length, fails, stNote, charId:stChar ? stChar.id : '', at:new Date(), ships:CFG.ships !== false, meSys:meOk ? meSys : 0, fromMeAsked:CFG.fromMe };
@@ -363,17 +428,18 @@
       let room = cargo, money = cash; const load = [];
       for (const p of list.slice().sort((x, y) => y.gain / (y.n * y.vol) - x.gain / (x.n * x.vol))){ if (room <= 0 || money <= 0) break;
         const f = fit(p.steps, p.vol, room, money); if (!f) continue;
-        load.push({ ...p, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100 }); room -= f.n * p.vol; money -= f.cost; }
+        const x = { ...p, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100 }; x.rel = rate(x);
+        load.push(x); room -= f.n * p.vol; money -= f.cost; }
       if (!load.length) continue;
       const p0 = list[0], gain = load.reduce((s, x) => s + x.gain, 0), cost = load.reduce((s, x) => s + x.cost, 0), vol = load.reduce((s, x) => s + x.n * x.vol, 0);
-      out.push({ la:p0.la, lb:p0.lb, sa:p0.sa, sb:p0.sb, j:p0.j, jf:p0.jf, rng:load.some(x => x.rng), load:load.sort((x, y) => y.gain - x.gain), gain, cost, vol, m:gain / cost * 100, gpj:gain / Math.max(1, p0.j + (p0.jf || 0)) });
+      out.push({ la:p0.la, lb:p0.lb, sa:p0.sa, sb:p0.sb, j:p0.j, jf:p0.jf, rng:load.some(x => x.rng), rel:tripRel(load), load:load.sort((x, y) => y.gain - x.gain), gain, cost, vol, m:gain / cost * 100, gpj:gain / Math.max(1, p0.j + (p0.jf || 0)) });
     }
     return out.sort((a, b) => b.gpj - a.gpj);
   }
 
   /* ---------- Affichage ---------- */
-  const SORTS = { gpj:'gain per jump', gain:'gain', m:'margin', j:'jumps' };
-  const sorter = k => k === 'j' ? (a, b) => (a.j + (a.jf || 0)) - (b.j + (b.jf || 0)) || b.gpj - a.gpj : (a, b) => b[k] - a[k];
+  const SORTS = { gpj:'gain per jump', gain:'gain', m:'margin', j:'jumps', rel:'reliability' };
+  const sorter = k => k === 'j' ? (a, b) => (a.j + (a.jf || 0)) - (b.j + (b.jf || 0)) || b.gpj - a.gpj : k === 'rel' ? (a, b) => ((b.rel || {}).s || 0) - ((a.rel || {}).s || 0) || b.gpj - a.gpj : (a, b) => b[k] - a[k];
   const sysCell = sy => { const v = secOf(sy); return `<span class="mm-sys"><i style="color:${secColor(v)}">${secTxt(v)}</i> ${esc(nameOf(sy))}</span>`; };
   const locCell = (loc, sy, cid, each) => { const n = locName(loc, cid); return `<span class="mm-loc" data-sys="${sy}" title="${esc(n)}&#10;Right-click: set destination">${isStruct(loc) ? '<b class="mm-ps" title="Player structure">PS</b> ' : ''}${esc(shortSt(n))}<small>${sysCell(sy)}${each != null ? ` · <b class="mm-each">${isk(each)}</b>` : ''}</small></span>`; };
   // vente sur place (même station que l'achat) ou à un ordre d'achat posé ailleurs, servi grâce à sa portée
@@ -401,13 +467,13 @@
     let html = '';
     if (!(CFG.tab === 'trips' ? tr : items).length) html = `<div class="empty">Nothing between these two systems. Pick another system or Clear.</div>`;
     else if (CFG.tab === 'trips'){
-      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Buy in</th><th>Sell in</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are). 0 = sold where it is bought, to buy orders whose range reaches it')}<th class="r">Items</th><th class="r" title="Money to put in">Cost</th><th class="r">m³</th>${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain of the trip after the sales tax: one cargo, within your budget')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
-        ${tr.slice(0, 60).map((t, i) => { const k = t.la + '>' + t.lb, open = OPEN === k; return `<tr class="mm-row${open ? ' open' : ''}" data-open="${k}"><td>${locCell(t.la, t.sa, cid)}</td><td>${locCell(t.lb, t.sb, cid)}${rngTag(t)}</td><td class="r">${jCell(t)}</td><td class="r">${t.load.length}</td><td class="r">${isk(t.cost)}</td><td class="r">${fmt(t.vol)}</td><td class="r">${t.m.toFixed(0)} %</td><td class="r good"><b>${isk(t.gain)}</b></td><td class="r good"><b>${isk(t.gpj)}</b></td></tr>`
-          + (open ? `<tr class="mm-sub"><td colspan="9"><table class="mm-t mm-in"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Buy each</th><th class="r">Sell each</th><th class="r">Margin</th><th class="r">Gain</th></tr></thead><tbody>${t.load.map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}</td><td class="r">${isk(x.cost / x.n)}</td><td class="r">${isk(x.rev / x.n)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good">${isk(x.gain)}</td></tr>`).join('')}</tbody></table><button type="button" class="small" data-copy="${i}">Copy the shopping list</button></td></tr>` : ''); }).join('')}
+      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Buy in</th><th>Sell in</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are). 0 = sold where it is bought, to buy orders whose range reaches it')}<th class="r">Items</th><th class="r" title="Money to put in">Cost</th><th class="r">m³</th>${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('rel', 'Reliability', 'How likely the deal is still there when you arrive: usual price and daily volume where you sell (30 days), age of the orders, share of the buy orders you need, length of the trip. Hover for the reasons')}${th('gain', 'Gain', 'Gain of the trip after the sales tax: one cargo, within your budget')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
+        ${tr.slice(0, 60).map((t, i) => { const k = t.la + '>' + t.lb, open = OPEN === k; return `<tr class="mm-row${open ? ' open' : ''}" data-open="${k}"><td>${locCell(t.la, t.sa, cid)}</td><td>${locCell(t.lb, t.sb, cid)}${rngTag(t)}</td><td class="r">${jCell(t)}</td><td class="r">${t.load.length}</td><td class="r">${isk(t.cost)}</td><td class="r">${fmt(t.vol)}</td><td class="r">${t.m.toFixed(0)} %</td><td class="mm-rc">${relCell(t.rel)}</td><td class="r good"><b>${isk(t.gain)}</b></td><td class="r good"><b>${isk(t.gpj)}</b></td></tr>`
+          + (open ? `<tr class="mm-sub"><td colspan="10"><table class="mm-t mm-in"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Buy each</th><th class="r">Sell each</th><th class="r">Margin</th><th>Reliability</th><th class="r">Gain</th></tr></thead><tbody>${t.load.map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}</td><td class="r">${isk(x.cost / x.n)}</td><td class="r">${isk(x.rev / x.n)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="mm-rc">${relCell(x.rel)}</td><td class="r good">${isk(x.gain)}</td></tr>`).join('')}</tbody></table><button type="button" class="small" data-copy="${i}">Copy the shopping list</button></td></tr>` : ''); }).join('')}
         </tbody></table></div>`;
     } else {
-      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Item</th><th class="r" title="Units to buy: what the orders give within your limits, one cargo and your budget">Qty</th><th title="Station where to buy, and the average price paid for each">Buy in · each</th><th title="Station where to sell, and the average price received for each, before tax">Sell in · each</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are). 0 = sold where it is bought, to buy orders whose range reaches it')}${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain after the sales tax for these units')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
-        ${items.slice(0, 100).map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}<small>${fmt(x.n * x.vol)} m³</small></td><td>${locCell(x.la, x.sa, cid, x.cost / x.n)}</td><td>${locCell(x.lb, x.sb, cid, x.rev / x.n)}${rngTag(x)}</td><td class="r">${jCell(x)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good"><b>${isk(x.gain)}</b><small>${isk(x.cost)} in</small></td><td class="r good"><b>${isk(x.gpj)}</b></td></tr>`).join('')}
+      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Item</th><th class="r" title="Units to buy: what the orders give within your limits, one cargo and your budget">Qty</th><th title="Station where to buy, and the average price paid for each">Buy in · each</th><th title="Station where to sell, and the average price received for each, before tax">Sell in · each</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are). 0 = sold where it is bought, to buy orders whose range reaches it')}${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('rel', 'Reliability', 'How likely the deal is still there when you arrive: usual price and daily volume where you sell (30 days), age of the orders, share of the buy orders you need, length of the trip. Hover for the reasons')}${th('gain', 'Gain', 'Gain after the sales tax for these units')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
+        ${items.slice(0, 100).map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}<small>${fmt(x.n * x.vol)} m³</small></td><td>${locCell(x.la, x.sa, cid, x.cost / x.n)}</td><td>${locCell(x.lb, x.sb, cid, x.rev / x.n)}${rngTag(x)}</td><td class="r">${jCell(x)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="mm-rc">${relCell(x.rel)}</td><td class="r good"><b>${isk(x.gain)}</b><small>${isk(x.cost)} in</small></td><td class="r good"><b>${isk(x.gpj)}</b></td></tr>`).join('')}
         </tbody></table></div>`;
     }
     const foot = [CFG.ships !== false && !RES.ships ? 'Ships were left out of this search: Read the markets again to include them.' : '', RES.stNote, RES.fromMeAsked && !RES.meSys ? 'Jumps from where you are not counted: your position is unknown or outside the systems allowed.' : '', RES.fails ? `${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''].filter(Boolean);
