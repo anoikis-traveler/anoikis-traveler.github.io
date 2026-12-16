@@ -1138,12 +1138,7 @@ header.hud{flex-wrap:wrap}
 body.market-page :is(header.hud,#stage){display:none!important}
 @media(max-width:900px){#marketPage .mm-form{position:static}}
 /* Graphite — interface only. System and connection colours belong to Legend. */
-:root{
- --bg:#090d12;--panel:#12181ff7;--panel-solid:#13191f;--panel-2:#0e141b;
- --line:#29323d;--line-hi:#354251;--text:#e0e6ed;--dim:#99a7b6;
- --accent:#95c7eb;--accent-2:#bce1ff;--hud:#95c7eb;--hud-dim:#405c70;
- --glow-a:none;--glow-h:none;--display:var(--body);--brand:var(--body);--cut:0px
-}
+:root{--panel:#12181ff7;--hud-dim:#405c70;--glow-a:none;--glow-h:none;--display:var(--body);--brand:var(--body);--cut:0px}   /* les couleurs : graphite-tokens.css, chargé après ce bloc */
 body::before,body::after,header.hud::after,.hud-scan,.hud-c,.modal .mbox::before,.widget::before,.widget::after,.hm-btn .hl::before{display:none}
 header.hud{background:var(--ui-bar,#10151b);border-color:var(--line,#26303b);box-shadow:none}
 header.hud .brand{background:none;clip-path:none;gap:7px}
@@ -1216,24 +1211,8 @@ header.hud .login{gap:8px;flex-wrap:wrap;max-width:100%}
 #map .link.reduced:not(.expired):not(.eol){stroke:#ffb258}
 body:has(#mapwrap.galaxy-on) #btnArrange,body:has(#btnView[aria-pressed=true]) #btnArrange{display:none}
 </style>
+<link rel="stylesheet" href="graphite-tokens.css?v=1">   <!-- couleurs Graphite et couleur personnelle (data-tint), communes avec les pages outils -->
 <style>
-/* Personal tint, with a bright accent and dark surfaces for legibility. */
-:root[data-tint]{
- --ui-bar:color-mix(in srgb,var(--ui-tint) 13%,#0d1016);
- --bg:color-mix(in srgb,var(--ui-tint) 6%,#06090e);
- --panel-solid:color-mix(in srgb,var(--ui-tint) 14%,#10141c);
- --panel:var(--panel-solid);
- --panel-2:color-mix(in srgb,var(--ui-tint) 9%,#0b1117);
- --line:color-mix(in srgb,var(--ui-tint) 26%,#242c37);
- --line-hi:color-mix(in srgb,var(--ui-tint) 39%,#374358);
- --accent:color-mix(in srgb,var(--ui-tint) 44%,white);
- --accent-2:color-mix(in srgb,var(--ui-tint) 25%,white);
- --hud:var(--accent);--hud-dim:var(--line-hi);
- --ui-btn:color-mix(in srgb,var(--ui-tint) 17%,#171d26);
- --ui-hover:color-mix(in srgb,var(--ui-tint) 25%,#202c39);
- --ui-active:color-mix(in srgb,var(--ui-tint) 32%,#0c1826);
- --ui-map:color-mix(in srgb,var(--ui-tint) 12%,#0b131e);
-}
 .tintDot{width:12px;height:12px;background:var(--ui-tint,#95c7eb);border:1px solid #ffffff80;border-radius:50%}
 #hm-colour{width:284px;min-width:0;max-width:calc(100vw - 16px);max-height:65vh;overflow:auto;gap:10px}
 #hm-colour :is(h3,p,#tintPicker){margin:0}
