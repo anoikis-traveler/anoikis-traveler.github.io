@@ -131,6 +131,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   marge minimale, gain minimal par unité (0 par défaut depuis le 16/12/2026 : l'ancien défaut de 50 000 ISK écartait tous les objets bon marché ; `CFG.v2` l'a remis à 0 une fois), soute, budget, taxe de vente, sauts max, marge max (appâts), nom de l'objet.
 - 1. agrégats Fuzzwork par région pour deviner (`candidates()`, 150 objets au plus), 2. carnets d'ordres ESI de ces objets, filtrés aux systèmes
   autorisés, `match()` unité par unité (comme les routes commerciales), quantité limitée par la soute et le budget (`fit()`).
+  **Portée des ordres d'achat** (16/12/2026, `reaches()`, `rawFrom()`) : comme dans le jeu, un ordre d'achat sert toute station qu'il atteint dans **sa** région
+  (`station` = sa station, `solarsystem`, N sauts par toutes les portes quelle que soit la sécurité, `region`). Endroits de vente essayés (`spot()`) : la station d'achat
+  elle-même (vente sur place, sauts 0, étiquette « on site ») et la station de chaque ordre d'achat (15 meilleures) ; à chaque endroit, tous les ordres qui l'atteignent.
+  Étiquette « range » si une partie est vendue à des ordres posés ailleurs (`rng`, `step.loc`). Les ordres d'achat à portée sont gardés même posés dans un système non autorisé.
   Sauts : par les portes des seuls systèmes autorisés (`galaxy-data.js`). Gain / saut = gain ÷ max(1, sauts) (+ sauts depuis le perso si coché).
 - Onglets Items (meilleur couple de stations par objet) et Trips (même station d'achat et de vente, soute remplie par les meilleurs gains au m³).
 - Au-dessus du tableau, listes « Buy in » / « Sell in » (`FLT`, remis à zéro à chaque recherche) : filtrent les deux onglets par système d'achat et de vente ;

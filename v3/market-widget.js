@@ -76,7 +76,7 @@
       <div class="mm-bar" id="mmBar" hidden><i></i></div>
     </div>
     <div class="mm-out" id="mmOut" aria-live="polite"><div class="note">
-      <p>Buy items at the sell orders of one station and sell them straight into the buy orders of another, in the same region or in another one: no waiting, no broker fee, only the sales tax.</p>
+      <p>Buy items at the sell orders of one station and sell them straight into buy orders, in the same region or in another one: no waiting, no broker fee, only the sales tax. The range of each buy order counts, as in game: an order with a range of some jumps or the whole region also buys at the stations it reaches, sometimes the very station where you buy.</p>
       <p>Pick the regions, the security of the systems, your minimum margin, then <b>Read the markets</b>. Every deal is checked in the real order books; the gain is for one cargo (and your budget), divided by the jumps of the trip.</p>
       <p><b>Right-click a station</b> to set the route there, with the usual route modes.</p></div></div>`;
 
@@ -226,10 +226,27 @@
     distCache.set(src, d); return d;
   }
   const jumps = (a, b) => { if (a === b) return 0; const v = distFrom(a).get(b); return v == null ? null : v; };
+  const rawCache = new Map();
+  function rawFrom(src, max){   // sauts par toutes les portes, sans tenir compte de la sécurité, jusqu'à max (portée d'un ordre : 40 au plus)
+    const c = rawCache.get(src); if (c && c.max >= max) return c.d;
+    const d = new Map([[src, 0]]); let ring = [src];
+    for (let i = 1; ring.length && i <= max; i++){ const nx = []; for (const s of ring) for (const t of NB.get(s) || []) if (!d.has(t)){ d.set(t, i); nx.push(t); } ring = nx; }
+    rawCache.set(src, { max, d }); return d;
+  }
+  // un ordre d'achat peut-il être servi depuis la station loc (système sys) ? Comme dans le jeu : dans la région de l'ordre seulement
+  function reaches(o, loc, sys){
+    const r = o.range;
+    if (r === 'station') return o.location_id === loc;
+    if (regionOf(sys) !== regionOf(o.system_id)) return false;
+    if (r === 'region') return true;
+    if (r === 'solarsystem') return o.system_id === sys;
+    const n = Number(r); if (!(n >= 1)) return false;
+    const d = rawFrom(o.system_id, 40).get(sys); return d != null && d <= n;
+  }
 
   /* ---------- Rapprochement des ordres, unité par unité ---------- */
   function match(sells, buys, tax){
-    const sa = sells.map(o => ({ p:o.price, v:o.volume_remain })), sb = buys.map(o => ({ p:o.price, v:o.volume_remain, mv:o.min_volume || 1 }));
+    const sa = sells.map(o => ({ p:o.price, v:o.volume_remain })), sb = buys.map(o => ({ p:o.price, v:o.volume_remain, mv:o.min_volume || 1, loc:o.location_id }));
     const steps = []; let i = 0, j = 0;
     while (i < sa.length && j < sb.length){
       const s = sa[i], b = sb[j], unit = b.p * (1 - tax) - s.p, m = unit / s.p * 100;
@@ -237,7 +254,7 @@
       if (unit < CFG.minU || unit <= 0 || m < CFG.minM) break;
       const n = Math.min(s.v, b.v);
       if (b.mv > n){ j++; continue; }   // volume minimum de l'ordre trop grand pour ce qui reste : écarté
-      steps.push({ n, buy:s.p, sell:b.p, unit });
+      steps.push({ n, buy:s.p, sell:b.p, unit, loc:b.loc });
       s.v -= n; b.v -= n; if (!s.v) i++; if (!b.v) j++;
     }
     return steps;
@@ -292,8 +309,10 @@
       await Promise.all(Array.from({ length:8 }, worker));
       const tax = CFG.tax / 100, books = [];
       for (const c of cands){
-        const pick = async (regs, side) => (await Promise.all(regs.map(r => ordersOf(r, c.id, side).catch(() => [])))).flat().filter(o => allowedSec(o.system_id) && (isNpc(o.location_id) || (CFG.st && isStruct(o.location_id))));
-        books.push({ c, sells:groupBy(await pick(c.sellR, 'sell'), true).slice(0, 15), buys:groupBy(await pick(c.buyR, 'buy'), false).slice(0, 15) });
+        const pick = async (regs, side) => (await Promise.all(regs.map(r => ordersOf(r, c.id, side).catch(() => [])))).flat()
+          .filter(o => (allowedSec(o.system_id) || (side === 'buy' && o.range !== 'station')) && (isNpc(o.location_id) || (CFG.st && isStruct(o.location_id))));
+        const buyAll = await pick([...new Set([...c.buyR, ...c.sellR])], 'buy');   // les régions d'achat aussi : un ordre d'achat à portée peut y être servi sur place
+        books.push({ c, sells:groupBy(await pick(c.sellR, 'sell'), true).slice(0, 15), buys:groupBy(buyAll.filter(o => allowedSec(o.system_id)), false).slice(0, 15), buyAll });
       }
       // structures : seulement celles où le perso choisi peut entrer
       let stNote = '';
@@ -308,15 +327,20 @@
       // couples (station d'achat, station de vente)
       const meSys = CFG.fromMe ? Number(B()?.me?.()) || 0 : 0, meOk = meSys && IDX.has(meSys) && meSys < 31000000;
       const cargo = CFG.cargo || Infinity, cash = (CFG.budget || 0) * 1e6 || Infinity, pairs = [];
-      for (const { c, sells, buys } of books){
-        const S = sells.filter(g => stOk(g.loc)), Bs = buys.filter(g => stOk(g.loc)), mine = [];
-        for (const a of S) for (const b of Bs){
+      for (const { c, sells, buys, buyAll } of books){
+        const S = sells.filter(g => stOk(g.loc)), mine = [];
+        // où vendre : la station d'achat elle-même (vente sur place aux ordres dont la portée l'atteint) ou la station d'un ordre d'achat ;
+        // à chaque endroit, tous les ordres d'achat qui l'atteignent (portée station, système, N sauts ou région, dans la région de l'ordre)
+        const spot = (loc, sys) => { const list = buyAll.filter(o => reaches(o, loc, sys)).sort((x, y) => y.price - x.price); return list.length ? { loc, sys, list } : null; };
+        const far = buys.filter(g => stOk(g.loc)).map(g => spot(g.loc, g.sys)).filter(Boolean);
+        for (const a of S) for (const b of [spot(a.loc, a.sys), ...far.filter(g => g.loc !== a.loc)].filter(Boolean)){
           const top = b.list[0].price * (1 - tax) - a.list[0].price; if (top < CFG.minU || top <= 0 || top / a.list[0].price * 100 < CFG.minM) continue;
           const j = jumps(a.sys, b.sys); if (j == null || (CFG.maxJ && j > CFG.maxJ)) continue;
           const steps = match(a.list, b.list, tax); if (!steps.length) continue;
           const f = fit(steps, c.vol, cargo, cash); if (!f) continue;
           const jf = meOk ? jumps(meSys, a.sys) : null, jt = j + (jf || 0);
-          mine.push({ id:c.id, name:c.name, vol:c.vol, ship:!!c.ship, la:a.loc, lb:b.loc, sa:a.sys, sb:b.sys, steps, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100, j, jf, gpj:f.gain / Math.max(1, jt) });
+          let rng = false; for (let k = 0, q = 0; k < steps.length && q < f.n; q += steps[k++].n) if (steps[k].loc !== b.loc) rng = true;   // au moins un ordre utilisé est posé ailleurs (servi grâce à sa portée)
+          mine.push({ id:c.id, name:c.name, vol:c.vol, ship:!!c.ship, la:a.loc, lb:b.loc, sa:a.sys, sb:b.sys, rng, steps, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100, j, jf, gpj:f.gain / Math.max(1, jt) });
         }
         mine.sort((x, y) => y.gpj - x.gpj); pairs.push(...mine.slice(0, 25));
       }
@@ -339,7 +363,7 @@
         load.push({ ...p, n:f.n, cost:f.cost, rev:f.rev, gain:f.gain, unit:f.gain / f.n, m:f.gain / f.cost * 100 }); room -= f.n * p.vol; money -= f.cost; }
       if (!load.length) continue;
       const p0 = list[0], gain = load.reduce((s, x) => s + x.gain, 0), cost = load.reduce((s, x) => s + x.cost, 0), vol = load.reduce((s, x) => s + x.n * x.vol, 0);
-      out.push({ la:p0.la, lb:p0.lb, sa:p0.sa, sb:p0.sb, j:p0.j, jf:p0.jf, load:load.sort((x, y) => y.gain - x.gain), gain, cost, vol, m:gain / cost * 100, gpj:gain / Math.max(1, p0.j + (p0.jf || 0)) });
+      out.push({ la:p0.la, lb:p0.lb, sa:p0.sa, sb:p0.sb, j:p0.j, jf:p0.jf, rng:load.some(x => x.rng), load:load.sort((x, y) => y.gain - x.gain), gain, cost, vol, m:gain / cost * 100, gpj:gain / Math.max(1, p0.j + (p0.jf || 0)) });
     }
     return out.sort((a, b) => b.gpj - a.gpj);
   }
@@ -349,6 +373,9 @@
   const sorter = k => k === 'j' ? (a, b) => (a.j + (a.jf || 0)) - (b.j + (b.jf || 0)) || b.gpj - a.gpj : (a, b) => b[k] - a[k];
   const sysCell = sy => { const v = secOf(sy); return `<span class="mm-sys"><i style="color:${secColor(v)}">${secTxt(v)}</i> ${esc(nameOf(sy))}</span>`; };
   const locCell = (loc, sy, cid, each) => { const n = locName(loc, cid); return `<span class="mm-loc" data-sys="${sy}" title="${esc(n)}&#10;Right-click: set destination">${isStruct(loc) ? '<b class="mm-ps" title="Player structure">PS</b> ' : ''}${esc(shortSt(n))}<small>${sysCell(sy)}${each != null ? ` · <b class="mm-each">${isk(each)}</b>` : ''}</small></span>`; };
+  // vente sur place (même station que l'achat) ou à un ordre d'achat posé ailleurs, servi grâce à sa portée
+  const rngTag = x => x.la === x.lb ? ' <b class="mm-rg" title="Sell where you buy: buy orders of this region whose range reaches this station">on site</b>'
+    : x.rng ? ' <b class="mm-rg" title="Part of it sells to buy orders placed at other stations, whose range reaches this one: open the market window here and sell">range</b>' : '';
   const jCell = x => `${x.j}${x.jf ? `<small class="in" title="Jumps from where you are to the purchase">+${x.jf}</small>` : ''}`;
   function render(){
     const out = $('#mmOut'); if (!RES) return;
@@ -371,13 +398,13 @@
     let html = '';
     if (!(CFG.tab === 'trips' ? tr : items).length) html = `<div class="empty">Nothing between these two systems. Pick another system or Clear.</div>`;
     else if (CFG.tab === 'trips'){
-      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Buy in</th><th>Sell in</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are)')}<th class="r">Items</th><th class="r" title="Money to put in">Cost</th><th class="r">m³</th>${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain of the trip after the sales tax: one cargo, within your budget')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
-        ${tr.slice(0, 60).map((t, i) => { const k = t.la + '>' + t.lb, open = OPEN === k; return `<tr class="mm-row${open ? ' open' : ''}" data-open="${k}"><td>${locCell(t.la, t.sa, cid)}</td><td>${locCell(t.lb, t.sb, cid)}</td><td class="r">${jCell(t)}</td><td class="r">${t.load.length}</td><td class="r">${isk(t.cost)}</td><td class="r">${fmt(t.vol)}</td><td class="r">${t.m.toFixed(0)} %</td><td class="r good"><b>${isk(t.gain)}</b></td><td class="r good"><b>${isk(t.gpj)}</b></td></tr>`
+      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Buy in</th><th>Sell in</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are). 0 = sold where it is bought, to buy orders whose range reaches it')}<th class="r">Items</th><th class="r" title="Money to put in">Cost</th><th class="r">m³</th>${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain of the trip after the sales tax: one cargo, within your budget')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
+        ${tr.slice(0, 60).map((t, i) => { const k = t.la + '>' + t.lb, open = OPEN === k; return `<tr class="mm-row${open ? ' open' : ''}" data-open="${k}"><td>${locCell(t.la, t.sa, cid)}</td><td>${locCell(t.lb, t.sb, cid)}${rngTag(t)}</td><td class="r">${jCell(t)}</td><td class="r">${t.load.length}</td><td class="r">${isk(t.cost)}</td><td class="r">${fmt(t.vol)}</td><td class="r">${t.m.toFixed(0)} %</td><td class="r good"><b>${isk(t.gain)}</b></td><td class="r good"><b>${isk(t.gpj)}</b></td></tr>`
           + (open ? `<tr class="mm-sub"><td colspan="9"><table class="mm-t mm-in"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Buy each</th><th class="r">Sell each</th><th class="r">Margin</th><th class="r">Gain</th></tr></thead><tbody>${t.load.map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}</td><td class="r">${isk(x.cost / x.n)}</td><td class="r">${isk(x.rev / x.n)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good">${isk(x.gain)}</td></tr>`).join('')}</tbody></table><button type="button" class="small" data-copy="${i}">Copy the shopping list</button></td></tr>` : ''); }).join('')}
         </tbody></table></div>`;
     } else {
-      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Item</th><th class="r" title="Units to buy: what the orders give within your limits, one cargo and your budget">Qty</th><th title="Station where to buy, and the average price paid for each">Buy in · each</th><th title="Station where to sell, and the average price received for each, before tax">Sell in · each</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are)')}${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain after the sales tax for these units')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
-        ${items.slice(0, 100).map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}<small>${fmt(x.n * x.vol)} m³</small></td><td>${locCell(x.la, x.sa, cid, x.cost / x.n)}</td><td>${locCell(x.lb, x.sb, cid, x.rev / x.n)}</td><td class="r">${jCell(x)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good"><b>${isk(x.gain)}</b><small>${isk(x.cost)} in</small></td><td class="r good"><b>${isk(x.gpj)}</b></td></tr>`).join('')}
+      html = `<div class="mm-tw"><table class="mm-t"><thead><tr><th>Item</th><th class="r" title="Units to buy: what the orders give within your limits, one cargo and your budget">Qty</th><th title="Station where to buy, and the average price paid for each">Buy in · each</th><th title="Station where to sell, and the average price received for each, before tax">Sell in · each</th>${th('j', 'Jumps', 'Gate jumps between the two stations, in the systems allowed (+ from where you are). 0 = sold where it is bought, to buy orders whose range reaches it')}${th('m', 'Margin', 'Gain divided by the money put in, after the sales tax')}${th('gain', 'Gain', 'Gain after the sales tax for these units')}${th('gpj', 'ISK / jump', 'Gain divided by the jumps')}</tr></thead><tbody>
+        ${items.slice(0, 100).map(x => `<tr><td>${itemCell(x)}</td><td class="r">${fmt(x.n)}<small>${fmt(x.n * x.vol)} m³</small></td><td>${locCell(x.la, x.sa, cid, x.cost / x.n)}</td><td>${locCell(x.lb, x.sb, cid, x.rev / x.n)}${rngTag(x)}</td><td class="r">${jCell(x)}</td><td class="r">${x.m.toFixed(0)} %</td><td class="r good"><b>${isk(x.gain)}</b><small>${isk(x.cost)} in</small></td><td class="r good"><b>${isk(x.gpj)}</b></td></tr>`).join('')}
         </tbody></table></div>`;
     }
     const foot = [CFG.ships !== false && !RES.ships ? 'Ships were left out of this search: Read the markets again to include them.' : '', RES.stNote, RES.fromMeAsked && !RES.meSys ? 'Jumps from where you are not counted: your position is unknown or outside the systems allowed.' : '', RES.fails ? `${RES.fails} order book${RES.fails > 1 ? 's' : ''} could not be read.` : ''].filter(Boolean);
