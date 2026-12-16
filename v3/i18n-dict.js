@@ -1250,6 +1250,12 @@ const RX = [
   X('yield', 'de rendement', 'Ausbeute', 'de rendimiento'); X('Sell the minerals', 'Vendre les minéraux', 'Minerale verkaufen', 'Vender los minerales');
   X('with sell orders', 'avec des ordres de vente', 'mit Verkaufsaufträgen', 'con órdenes de venta'); X('Taxes', 'Taxes', 'Steuern', 'Impuestos');
   X('sales', 'vente', 'Verkauf', 'venta'); X('broker', 'courtage', 'Makler', 'corretaje'); X('reprocessing', 'recyclage', 'Wiederaufbereitung', 'reprocesado');
+  R(/^(.+)'s skills are not readable yet\.$/, 'Les compétences de $1 ne sont pas encore lisibles.', 'Die Skills von $1 sind noch nicht lesbar.', 'Las habilidades de $1 aún no se pueden leer.');
+  R(/^(.+): EVE session expired\.$/, '$1 : session EVE expirée.', '$1: EVE-Sitzung abgelaufen.', '$1: sesión de EVE caducada.');
+  X('Log this character in', 'Connecter ce perso', 'Diesen Charakter anmelden', 'Conectar este personaje'); X('Log in again', 'Se reconnecter', 'Erneut anmelden', 'Volver a conectarse');
+  X('Log a character in', 'Connecter un perso', 'Einen Charakter anmelden', 'Conectar un personaje'); X('to use its skills (yields, taxes).', 'pour utiliser ses compétences (rendements, taxes).', 'um seine Skills zu nutzen (Ausbeute, Steuern).', 'para usar sus habilidades (rendimientos, impuestos).');
+  X('EVE asks you to choose the character and to allow reading its skills and implants; you come back here.', 'EVE te demande de choisir le perso et d\'autoriser la lecture de ses compétences et implants ; tu reviens ensuite ici.', 'EVE fragt nach dem Charakter und der Erlaubnis, seine Skills und Implantate zu lesen; danach kommst du hierher zurück.', 'EVE te pide elegir el personaje y permitir leer sus habilidades e implantes; luego vuelves aquí.');
+  X('EVE login cancelled or refused.', 'Connexion EVE annulée ou refusée.', 'EVE-Anmeldung abgebrochen oder abgelehnt.', 'Conexión de EVE cancelada o rechazada.');
   X('Price history…', 'Historique des prix…', 'Preisverlauf…', 'Historial de precios…'); R(/^Price history: (\d+) \/ (\d+)$/, 'Historique des prix : $1 / $2', 'Preisverlauf: $1 / $2', 'Historial de precios: $1 / $2');
   X('sold with sell orders at', 'vendus en ordres de vente à', 'über Verkaufsaufträge verkauft zu', 'vendidos con órdenes de venta a'); X('(cheapest listing', '(annonce la moins chère', '(günstigstes Angebot', '(anuncio más barato');
   X(', above the usual price)', ', au-dessus du prix habituel)', ', über dem üblichen Preis)', ', por encima del precio habitual)');

@@ -397,11 +397,18 @@ async function freshFit(t){
     const n = { ...t, access_token:j.access_token, refresh_token:j.refresh_token, exp:(c.exp || 0) * 1000 };
     store.set('fit.chars', fitChars().map(x => x.charId === t.charId ? n : x)); return n; }catch(e){ return null; }
 }
+// connexion d'un perso pour ses compétences, par la page Fitting (son appli EVE a la permission), retour ici (16/12/2026)
+const fitLogin = () => { const u = new URL(location.href); u.searchParams.delete('fitlogin'); location.href = '/fitting/?login=' + encodeURIComponent(u.pathname + u.search); };
+document.addEventListener('click', e => { if (e.target.closest('[data-fitlogin]')) fitLogin(); });
+{ const q = new URLSearchParams(location.search), r = q.get('fitlogin');
+  if (r === 'ok'){ const id = String(store.get('fit.skillsel', '') || '').replace(/^c:/, ''); if (id){ S.char = id; saveS(); } }   // le perso choisi chez EVE devient celui de la page
+  if (r){ q.delete('fitlogin'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    setTimeout(() => { const st = document.getElementById('charSt'); if (r !== 'ok' && st) st.insertAdjacentHTML('afterbegin', '<span class="bad">EVE login cancelled or refused.</span> '); }, 1500); } }
 async function loadChar(id){
   const st = $('#charSt'); CH = null;
   if (!id){ st.textContent = 'Manual yields and taxes (Appraisal page, Reprocess & compress tab).'; $('#dockSt').textContent = ''; afterChar(); return; }
   const mapT = chars().find(t => String(t.charId) === String(id)), fitT = fitChars().find(t => String(t.charId) === String(id)), name = (mapT || fitT || {}).charName || '';
-  if (!fitT){ st.innerHTML = `<span class="bad">${esc(name)}'s skills are not readable yet.</span> Log this character in once on the <a href="../../fitting/" target="_blank" rel="noopener">Fitting page</a> (character menu → log in), then choose it again here.`; afterChar(); if (mapT) useDock(mapT); return; }
+  if (!fitT){ st.innerHTML = `<span class="bad">${esc(name)}'s skills are not readable yet.</span> <button type="button" class="primary small" data-fitlogin>Log this character in</button><br><span class="dim">EVE asks you to choose the character and to allow reading its skills and implants; you come back here.</span>`; afterChar(); if (mapT) useDock(mapT); return; }
   st.textContent = 'Reading skills…';
   try{
     let sk = null, imp = 0;
@@ -410,7 +417,7 @@ async function loadChar(id){
       const r = await fetch(`${ESI}/characters/${t.charId}/skills/`, h); if (r.ok) sk = Object.fromEntries(((await r.json()).skills || []).map(x => [x.skill_id, x.active_skill_level]));
       try{ const im = await (await fetch(`${ESI}/characters/${t.charId}/implants/`, h)).json(); for (const x of im || []) imp = Math.max(imp, IMPLANT_BONUS[x] || 0); }catch(e){} }
     if (!sk){ const cd = store.get('fit.chardata', {})[id]; if (cd && cd.skills){ sk = cd.skills; for (const x of cd.implants || []) imp = Math.max(imp, IMPLANT_BONUS[x] || 0); } }   // what Fitting read last time
-    if (!sk){ st.innerHTML = `<span class="bad">${esc(name)}: EVE session expired.</span> Log in again on the <a href="../../fitting/" target="_blank" rel="noopener">Fitting page</a>.`; afterChar(); return; }
+    if (!sk){ st.innerHTML = `<span class="bad">${esc(name)}: EVE session expired.</span> <button type="button" class="primary small" data-fitlogin>Log in again</button>`; afterChar(); return; }
     CH = { id:Number(id), name, sk, imp };
     st.innerHTML = `Skills applied: ore yield up to <b>${yieldOreDefault().toFixed(1)} %</b>, scrapmetal <b>${yieldFor(-1).toFixed(1)} %</b>, sales tax <b>${chTax()} %</b> (Accounting ${lvl(SK.acc)}), broker fee <b>${chBroker()} %</b> (Broker Relations ${lvl(SK.broker)}, without standings).`;
     BR.broker = MX.broker = chBroker(); setTax(chTax());   // la taxe du perso devient celle des trois outils de marché
@@ -450,7 +457,7 @@ function setupChar(back){
   sel.innerHTML = '<option value="">None: my own yields and taxes</option>' + cs.map(t => `<option value="${t.charId}">${esc(t.charName)}</option>`).join('');
   const want = back || S.char || ''; sel.value = cs.some(t => String(t.charId) === String(want)) ? String(want) : '';
   sel.onchange = () => { S.char = sel.value; saveS(); loadChar(sel.value); routeFor(rtChar()); };
-  if (!cs.length) $('#charSt').innerHTML = 'Log in on the <a href="../">map</a> first: your characters then show here.';
+  if (!cs.length) $('#charSt').innerHTML = '<button type="button" class="primary small" data-fitlogin>Log a character in</button> <span class="dim">to use its skills (yields, taxes).</span>';
   loadChar(sel.value);
 }
 
