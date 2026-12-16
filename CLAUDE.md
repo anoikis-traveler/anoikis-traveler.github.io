@@ -55,7 +55,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Règles du site
 - Lancer en local : `python -m http.server 8765` à la racine (les pages chargent leurs JSON avec `fetch`), puis `http://localhost:8765/`.
-- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=71">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
+- Bannière commune : `site-nav.js` (`<script src="/site-nav.js?v=72">` juste après `<body>`), sauf sur l'accueil, la v3 et Anoikis Roamer qui ont leur propre barre, et l'appli Dons (`dons/`, sans bannière, choix du propriétaire 12/12/2026).
   Menu sur une ligne dans les 4 langues (12/12/2026) : Carte · Marché ▾ · Outils ▾ · Guide (`LINKS[].g` = `Market` / `Tools`, menus `.sb-ddb` / `.sb-menu` en position fixe sous leur bouton) ;
   un outil ajouté = une ligne dans `LINKS` avec son groupe. Les pages PI planner et WH residents chargent aussi la bannière (masquée dans les cadres de la v3 par `EMBED_CSS`).
   Mesure d'audience : `site-audience.js` (`?v=2`, chargé par `site-nav.js`) met une petite icône 📊 dans la bannière (texte dans les 4 langues selon `at.lang`), la notice s'ouvre au clic.
@@ -173,7 +173,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Couleurs dans un seul fichier, `v3/graphite-tokens.css` (variables seulement, règles `:root[data-tint]` de la couleur personnelle) : lié par `v3/index.html` (après son bloc Graphite) et importé par `graphite.css`.
   `--panel` reste défini de chaque côté (transparent dans la carte). Une couleur changée = incrémenter le `?v=` de `graphite-tokens.css` aux deux endroits.
   Sur ces pages (`PAGE` dans `site-nav.js`), la bannière devient un en-tête comme celui de la carte : logo Anoikis Traveler (lien vers la carte), « ← Map », menu « Pages » (mêmes liens que le menu Pages de la carte),
-  Anoikis Roamer, Guide ; plus de menus Marché / Outils (restes de l'ancienne bannière de la v2). La pastille « v3 » de la bannière a été retirée partout. Un changement du thème de la carte = le reporter dans `graphite-tokens.css` ou `graphite.css` (et incrémenter leur `?v=`).
+  Anoikis Roamer (plus de lien Guide, 16/12/2026) ; plus de menus Marché / Outils (restes de l'ancienne bannière de la v2). La pastille « v3 » de la bannière a été retirée partout. Un changement du thème de la carte = le reporter dans `graphite-tokens.css` ou `graphite.css` (et incrémenter leur `?v=`).
 
 ## Estimation (`v3/appraisal/`, mise en page du 12/12/2026)
 - Colonne de gauche étroite : liste collée, bouton Estimer juste dessous, perso, marché, ordres, base de prix ; le reste (station, région, ton prix, offre/buyback, prix demandé,
