@@ -1,0 +1,60 @@
+/* Graphite : l'interface actuelle de la carte v3 (16/12/2026), appliquée aux pages ouvertes par son menu Pages
+   (Appraisal, Buy to reprocess, Max buy price, PI planner, EVE mail) et à leur bannière. Chargée APRÈS le style de la page.
+   Couleur d'interface personnelle : /v3/interface-colour.js (localStorage whmap.interfaceColor, choisie dans la carte). */
+:root{
+ --bg:#090d12;--panel:#12181f;--panel2:#0e141b;--panel-2:#0e141b;--panel-solid:#13191f;
+ --line:#29323d;--line-hi:#354251;--text:#e0e6ed;--dim:#99a7b6;
+ --accent:#95c7eb;--accent-2:#bce1ff;--hud:#95c7eb;--sel:#203648;
+ --ui-bar:#10151b;--ui-btn:#192129;--ui-hover:#243444;--ui-active:#203648;
+ --display:"IBM Plex Sans",system-ui,sans-serif;
+}
+:root[data-tint]{
+ --ui-bar:color-mix(in srgb,var(--ui-tint) 13%,#0d1016);
+ --bg:color-mix(in srgb,var(--ui-tint) 6%,#06090e);
+ --panel-solid:color-mix(in srgb,var(--ui-tint) 14%,#10141c);
+ --panel:var(--panel-solid);
+ --panel2:color-mix(in srgb,var(--ui-tint) 9%,#0b1117);
+ --panel-2:var(--panel2);
+ --line:color-mix(in srgb,var(--ui-tint) 26%,#242c37);
+ --line-hi:color-mix(in srgb,var(--ui-tint) 39%,#374358);
+ --accent:color-mix(in srgb,var(--ui-tint) 44%,white);
+ --accent-2:color-mix(in srgb,var(--ui-tint) 25%,white);
+ --hud:var(--accent);--sel:color-mix(in srgb,var(--ui-tint) 32%,#0c1826);
+ --ui-btn:color-mix(in srgb,var(--ui-tint) 17%,#171d26);
+ --ui-hover:color-mix(in srgb,var(--ui-tint) 25%,#202c39);
+ --ui-active:color-mix(in srgb,var(--ui-tint) 32%,#0c1826);
+}
+/* fond uni, texte sans capitales ni police étroite, coins arrondis */
+html body{background:var(--bg)!important;color:var(--text)}
+body *:not(svg *){text-transform:none!important}
+h1,h2,h3,h4,legend,summary,th{font-family:"IBM Plex Sans",system-ui,sans-serif!important;letter-spacing:.01em!important}
+h1{font-weight:600!important}
+h2,h3{font-weight:600!important;color:var(--text)}
+body :is(section,fieldset,.card,.panel,aside,.box,dialog){border-color:var(--line);border-radius:9px}
+button{border-radius:6px!important;background:var(--ui-btn);border-color:var(--line);letter-spacing:0!important}
+button:hover:not(:disabled){background:var(--ui-hover);border-color:var(--line-hi)}
+button.primary,button.prim{background:var(--accent)!important;border-color:transparent!important;color:#0d1a26!important;font-weight:600}
+button.primary:hover:not(:disabled),button.prim:hover:not(:disabled){background:var(--accent-2)!important}
+input:not([type=color],[type=range],[type=checkbox],[type=radio]),select,textarea{background:var(--panel2);border-color:var(--line);border-radius:5px;color:#d8e1ea}
+input,select{accent-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent)!important;outline-offset:1px}
+a{color:var(--accent)}
+body > header,body header.top{background:var(--ui-bar)!important;border-color:var(--line)!important}
+header h1 b{color:var(--accent)!important}
+nav.tools{background:var(--bg);border-color:var(--line);border-radius:6px}
+nav.tools a{font-family:"IBM Plex Sans",system-ui,sans-serif!important;font-size:13px!important;letter-spacing:0!important;border-radius:5px}
+nav.tools a[aria-current="page"]{background:var(--ui-active);color:var(--accent-2)}
+
+/* bannière du site (site-nav.js) */
+html #sitebar{background:var(--ui-bar)!important;border-bottom-color:var(--line)!important;color:var(--text)!important}
+html #sitebar .sb-brand{font:600 17px/1.2 "IBM Plex Sans",system-ui,sans-serif!important;letter-spacing:-.03em!important}
+html #sitebar .sb-brand b{color:var(--accent)!important}
+html #sitebar nav,html #sitebar .sb-lang{background:var(--bg)!important;border-color:var(--line)!important;border-radius:6px!important}
+html #sitebar nav a,html #sitebar .sb-ddb{font:500 13px "IBM Plex Sans",system-ui,sans-serif!important;letter-spacing:0!important;color:var(--dim)!important;border-radius:5px!important}
+html #sitebar nav a:hover,html #sitebar .sb-ddb:hover,html #sitebar .sb-ddb[aria-expanded="true"]{color:var(--text)!important}
+html #sitebar nav a[aria-current="page"],html #sitebar .sb-ddb.on{background:var(--ui-active)!important;color:var(--accent-2)!important}
+html #sitebar .sb-menu{background:var(--panel)!important;border-color:var(--line)!important;border-radius:9px!important}
+html #sitebar .sb-menu a:hover{background:var(--ui-hover)!important}
+html #sitebar .sb-v3{color:var(--accent-2)!important;border:0!important;background:var(--ui-active)!important;border-radius:4px!important}
+html #sitebar .sb-lang button{color:var(--dim)!important}
+html #sitebar .sb-lang button[aria-pressed="true"]{background:var(--accent)!important;color:#0d1a26!important}
