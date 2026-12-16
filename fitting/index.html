@@ -218,7 +218,7 @@ footer{padding:10px 16px 18px;color:var(--dim);font-size:11.5px;line-height:1.5;
 </style>
 <link rel="stylesheet" href="/v3/graphite.css?v=2"><script src="/v3/interface-colour.js?v=1"></script>
 </head>
-<body><script src="/site-nav.js?v=70"></script>
+<body><script src="/site-nav.js?v=71"></script>
 <span class="ver" data-sitebar-right>Fitting · preview</span>
 
 <div id="loading"><div>Loading the fitting engine and EVE data…</div><div class="pb"><i id="pbar"></i></div><div id="pmsg" class="mono" style="font-size:12px"></div></div>
@@ -411,6 +411,9 @@ let fit = null, cur = null, calc = null;
 
 let callbackDone = Promise.resolve(null);
 async function boot() {
+  // ?login=/chemin : une autre page du site (Buy to reprocess, Max buy price, Appraisal) demande la connexion d'un perso, puis on y revient (16/12/2026)
+  const back = new URLSearchParams(location.search).get("login");
+  if (back && /^\/[^\/]/.test(back) && !new URLSearchParams(location.search).has("code")) { sessionStorage.setItem("fit.back", back); $("pmsg").textContent = "EVE login…"; login(); return; }
   callbackDone = handleCallback();
   try {
     $("pmsg").textContent = "checking for updates…";
@@ -507,15 +510,18 @@ async function handleCallback() {
   let saved = null; try { saved = JSON.parse(sessionStorage.getItem("fit.pkce") || "null"); } catch {}
   sessionStorage.removeItem("fit.pkce");
   history.replaceState(null, "", CALLBACK);
-  if (q.has("error")) { toast("EVE login cancelled.", true); return saved?.link; }
-  if (!saved || saved.state !== q.get("state")) { toast("Login interrupted, please try again.", true); return saved?.link; }
+  const back = sessionStorage.getItem("fit.back"); sessionStorage.removeItem("fit.back");
+  const goBack = ok => { if (back){ location.replace(back + (back.includes("?") ? "&" : "?") + "fitlogin=" + (ok ? "ok" : "fail")); return true; } return false; };
+  if (q.has("error")) { if (goBack(false)) return null; toast("EVE login cancelled.", true); return saved?.link; }
+  if (!saved || saved.state !== q.get("state")) { if (goBack(false)) return null; toast("Login interrupted, please try again.", true); return saved?.link; }
   try {
     const t = await tokenRequest({ grant_type: "authorization_code", code: q.get("code"), client_id: CLIENT_ID, code_verifier: saved.verifier });
     chars = chars.filter(c => c.charId !== t.charId).concat([t]); saveChars();
     store.set("fit.skillsel", "c:" + t.charId);
     delete charData[t.charId];
+    if (goBack(true)) return null;
     toast(`Logged in: ${t.charName}`);
-  } catch (e) { toast(e.message, true); }
+  } catch (e) { if (goBack(false)) return null; toast(e.message, true); }
   return saved?.link;
 }
 async function ensureToken(c) {
