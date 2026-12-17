@@ -399,6 +399,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   lieux (base probable = système le plus actif avec kills ET pertes, part HS / LS / NS / W, systèmes cliquables, régions) ; vaisseaux dans leurs kills (`r.as` = [vaisseau, perso, corpo, alliance] des attaquants, 80 au plus, 25 gardés en direct) et dans leurs pertes (capsules à part).
 - Bouton **Aa** (`#bLabels`, `cfg.labels`) à côté du curseur ☀ : masque les noms des régions, « W-SPACE » et les noms des systèmes de près (les noms des systèmes avec des kills ont leur case).
 - Emplacement publicitaire 300×100 `#adBox` (`data-ad="v3"`, comme `#adBox` de Roamer et `#adZone` de la v3) en bas à gauche, caché tant qu'`/ads.js` (`?v=7`) ne le sert pas (servi depuis le 17/12/2026 comme Traveler et Roamer ; rien sur `test.*`) ; légende et panneau remontent au-dessus quand il est visible.
+- Compteur d'utilisation (17/12/2026, demande du propriétaire) : `#uses` à droite de « Live feed », **un simple nombre sans légende** = total des visites de la Kill Map (`usesLoad()`, GET `/uses?app=killmap` d'`anoikis-live`, lecture seule, toutes les 10 min, caché si le serveur ne répond pas).
 - Légende dans son encadré en bas à gauche (`#legend`, repliable, `cfg.legMin`, `legUI()`) ; le panneau de gauche s'arrête au-dessus (`--legb`).
 - Langues : dictionnaire `D` dans `killmap.js` (en, fr, de, es, `at.lang`), textes statiques `data-t` / `data-tp` / `data-tt`. Réglages `killmap.cfg`, noms `killmap.names` (ESI `/universe/names/`).
 
