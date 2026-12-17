@@ -139,7 +139,7 @@ function applyLang(){
   for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
   $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#glow').setAttribute('aria-label', t('Brightness of the systems')); $('#bSide').setAttribute('aria-label', t('Panel'));
   for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
-  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState();
+  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI();
 }
 for (const b of $$('[data-lang]')) b.onclick = () => { LANG = b.dataset.lang; try{ localStorage.setItem('at.lang', LANG); }catch(e){} applyLang(); };
 
@@ -418,6 +418,13 @@ function renderList(){
 $('#rows').addEventListener('click', ev => { if (ev.target.closest('a')) return; const row = ev.target.closest('.kr'); if (!row) return; const i = IDX.get(+row.dataset.sys); if (i != null) focusSys(i); });
 $('#lClear').onclick = () => { LSYS = 0; renderList(); };
 $('#lHead').onclick = () => { cfg.listMin = !cfg.listMin; saveCfg(); listUI(); };
+/* légende en bas à gauche (repliable, killmap.cfg legMin) ; le panneau de gauche s'arrête au-dessus */
+function legUI(){
+  const el = $('#legend'); el.classList.toggle('min', !!cfg.legMin); $('#legFold').textContent = cfg.legMin ? '▸' : '▾';
+  document.documentElement.style.setProperty('--legb', innerWidth > 900 ? (el.offsetHeight + 20) + 'px' : '10px');
+}
+$('#legHead').onclick = () => { cfg.legMin = !cfg.legMin; saveCfg(); legUI(); };
+addEventListener('resize', legUI);
 function listUI(){ $('#list').classList.toggle('min', cfg.listMin); $('#lFold').textContent = cfg.listMin ? '▸' : '▾'; }
 
 /* ---------- carte : caméra et projection (comme la galaxie de Roamer) ---------- */
@@ -831,7 +838,7 @@ function syncUI(){
   $('#liveMin').value = String(cfg.liveMin); $('#period').value = String(cfg.period); winSel(); $('#speed').value = String(cfg.speed);
   $('#liveBox').hidden = cfg.mode !== 'live'; $('#histBox').hidden = cfg.mode !== 'hist';
   $('#bView').textContent = is3d() ? '3D' : '2D';
-  listUI(); renderTl();
+  listUI(); legUI(); renderTl();
 }
 const set = (k, v) => { cfg[k] = v; saveCfg(); EV++; dirty = listDirty = true; syncUI(); renderEnts(); };
 for (const b of $$('#sideSeg button')) b.onclick = () => set('side', b.dataset.side);

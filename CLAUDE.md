@@ -391,6 +391,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   gank = `j._gk` du flux, sinon étiquette `ganked` de zKillboard ou CONCORD parmi les attaquants en high-sec (l'historique a les étiquettes). Panneau danger `dangerSign()` au-dessus du système, pastille rose « GANK » à gauche,
   bulle `alertTip()`, étiquettes DROP / GANK dans la liste. Options `cfg.drops`, `cfg.ganks`, `cfg.alertAll` (direct : tout New Eden sur la dernière heure, `ALERT_WIN` ; sinon seulement les suivis) ; en historique, ceux des suivis dans la fenêtre.
   `killmap.live` garde aussi les alertes de la dernière heure.
+- Légende dans son encadré en bas à gauche (`#legend`, repliable, `cfg.legMin`, `legUI()`) ; le panneau de gauche s'arrête au-dessus (`--legb`).
 - Langues : dictionnaire `D` dans `killmap.js` (en, fr, de, es, `at.lang`), textes statiques `data-t` / `data-tp` / `data-tt`. Réglages `killmap.cfg`, noms `killmap.names` (ESI `/universe/names/`).
 
 ## Corp Finder (`tools/corp-finder/update.py`, en préparation, **seulement sur `test`**, 11/12/2026)
