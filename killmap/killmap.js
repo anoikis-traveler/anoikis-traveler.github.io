@@ -1,0 +1,713 @@
+/* Anoikis Kill Map (/killmap/) · carte 3D de New Eden, page autonome (17/12/2026).
+   - On suit des persos, corporations et alliances (recherche zKillboard /autocomplete/) ; chacun a sa couleur.
+   - Direct : flux R2Z2 de zKillboard (/zkill-feed.js, commun au site) ; un kill où l'un d'eux est victime (perte) ou attaquant (kill) s'allume sur son système.
+     Kills reçus gardés 24 h (ceux qui concernent un suivi sont enregistrés dans killmap.live).
+   - Historique : API zKillboard /api/kills|losses/<type>ID/<id>/page/N/ (killmails complets, 200 par page, plus récents d'abord),
+     une requête par seconde au plus, jusqu'au début de la période ; frise du temps avec fenêtre, lecture et histogramme.
+   Données de la carte : /v3/galaxy-data.js (SDE de CCP). Réglages : localStorage killmap.cfg. */
+(function(){
+'use strict';
+const G = window.ANOIKIS_GALAXY, ZK = window.AtZkill;
+const ZKB = 'https://zkillboard.com', ESI = 'https://esi.evetech.net/latest', IMG = 'https://images.evetech.net';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+                set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const sleep = (ms, sig) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (sig) sig.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('abort', 'AbortError')); }, { once:true }); });
+
+/* ---------- langues (en, fr, de, es ; at.lang commun au site) ---------- */
+const LANGS = ['en', 'fr', 'de', 'es'];
+let LANG = (() => { const l = store.get('at.lang', null) || localStorage.getItem('at.lang'); return LANGS.includes(l) ? l : 'en'; })();
+const D = {
+  'Kills and losses of the pilots, corporations and alliances you follow, live and in the past.':['Kills et pertes des pilotes, corporations et alliances que tu suis, en direct et dans le passé.','Kills und Verluste der verfolgten Piloten, Corporations und Allianzen, live und in der Vergangenheit.','Kills y pérdidas de los pilotos, corporaciones y alianzas que sigues, en directo y en el pasado.'],
+  'Live feed':['Flux en direct','Live-Feed','Directo'],
+  'Follow':['Suivre','Verfolgen','Seguir'],
+  'Character, corporation or alliance':['Perso, corporation ou alliance','Charakter, Corporation oder Allianz','Personaje, corporación o alianza'],
+  'Type at least 3 letters, then pick a name. A zKillboard link works too.':['Tape au moins 3 lettres, puis choisis un nom. Un lien zKillboard marche aussi.','Mindestens 3 Buchstaben eingeben und einen Namen wählen. Ein zKillboard-Link geht auch.','Escribe al menos 3 letras y elige un nombre. Un enlace de zKillboard también sirve.'],
+  'Show':['Afficher','Anzeigen','Mostrar'],
+  'Kills and losses':['Kills et pertes','Kills und Verluste','Kills y pérdidas'],
+  'Kills':['Kills','Kills','Kills'],
+  'Losses':['Pertes','Verluste','Pérdidas'],
+  'Include losses to NPCs':['Inclure les pertes face aux PNJ','Verluste gegen NPCs einbeziehen','Incluir pérdidas contra NPC'],
+  'Other live kills in New Eden (faint dots)':['Autres kills en direct de New Eden (points pâles)','Andere Live-Kills in New Eden (blasse Punkte)','Otros kills en directo de New Eden (puntos tenues)'],
+  'Names of the systems with kills':['Noms des systèmes avec des kills','Namen der Systeme mit Kills','Nombres de los sistemas con kills'],
+  'Sound for each new live kill':['Son à chaque nouveau kill en direct','Ton bei jedem neuen Live-Kill','Sonido en cada nuevo kill en directo'],
+  'Time':['Temps','Zeit','Tiempo'],
+  'Live':['Direct','Live','Directo'],
+  'History':['Historique','Verlauf','Historial'],
+  'Show the last':['Afficher les dernières','Zeige die letzten','Mostrar las últimas'],
+  'Live kills come from zKillboard as they are posted (usually within a minute). They are kept 24 hours in this browser.':['Les kills en direct viennent de zKillboard dès leur publication (en général en moins d\'une minute). Ils sont gardés 24 h dans ce navigateur.','Live-Kills kommen von zKillboard, sobald sie veröffentlicht werden (meist binnen einer Minute). Sie bleiben 24 h in diesem Browser.','Los kills en directo vienen de zKillboard en cuanto se publican (normalmente en menos de un minuto). Se guardan 24 h en este navegador.'],
+  'Go back':['Remonter','Zurück','Retroceder'],
+  'Load':['Charger','Laden','Cargar'],
+  'Stop':['Arrêter','Stopp','Parar'],
+  'Read from zKillboard, 200 kills per request, one request a second: a very active alliance may not reach the whole period (the list tells you how far back it got).':['Lu sur zKillboard, 200 kills par requête, une requête par seconde : une alliance très active peut ne pas couvrir toute la période (la liste dit jusqu\'où elle remonte).','Von zKillboard gelesen, 200 Kills pro Anfrage, eine Anfrage pro Sekunde: Bei sehr aktiven Allianzen wird evtl. nicht der ganze Zeitraum erreicht (die Liste zeigt, wie weit).','Leído de zKillboard, 200 kills por petición, una petición por segundo: una alianza muy activa puede no cubrir todo el periodo (la lista indica hasta dónde llega).'],
+  'Legend':['Légende','Legende','Leyenda'],
+  'Kills (colour of whoever you follow)':['Kills (couleur de celui que tu suis)','Kills (Farbe des Verfolgten)','Kills (color de quien sigues)'],
+  'Losses (hollow, red outline)':['Pertes (creux, contour rouge)','Verluste (hohl, roter Rand)','Pérdidas (hueco, borde rojo)'],
+  'Other kills in New Eden':['Autres kills de New Eden','Andere Kills in New Eden','Otros kills de New Eden'],
+  'Kill data: zKillboard. Map: EVE Online static data. EVE Online and its logos are trademarks of CCP hf.':['Kills : zKillboard. Carte : données statiques d\'EVE Online. EVE Online et ses logos sont des marques de CCP hf.','Kill-Daten: zKillboard. Karte: statische Daten von EVE Online. EVE Online und seine Logos sind Marken von CCP hf.','Datos de kills: zKillboard. Mapa: datos estáticos de EVE Online. EVE Online y sus logos son marcas de CCP hf.'],
+  'Privacy':['Confidentialité','Datenschutz','Privacidad'],
+  'Zoom on kills':['Zoom sur les kills','Auf Kills zoomen','Zoom a los kills'],
+  'Frame the systems with kills':['Cadrer les systèmes avec des kills','Systeme mit Kills einrahmen','Encuadrar los sistemas con kills'],
+  'New Eden':['New Eden','New Eden','New Eden'],
+  'Show all of New Eden':['Voir tout New Eden','Ganz New Eden zeigen','Ver todo New Eden'],
+  'Window':['Fenêtre','Fenster','Ventana'],
+  'Since the start':['Depuis le début','Seit Beginn','Desde el inicio'],
+  'Speed':['Vitesse','Tempo','Velocidad'],
+  'character':['perso','Charakter','personaje'],
+  'corporation':['corporation','Corporation','corporación'],
+  'alliance':['alliance','Allianz','alianza'],
+  'No match.':['Aucun résultat.','Kein Treffer.','Sin resultados.'],
+  'Searching…':['Recherche…','Suche…','Buscando…'],
+  'Search failed (zKillboard unreachable).':['Recherche impossible (zKillboard injoignable).','Suche fehlgeschlagen (zKillboard nicht erreichbar).','Búsqueda fallida (zKillboard no responde).'],
+  'Already followed.':['Déjà suivi.','Wird bereits verfolgt.','Ya lo sigues.'],
+  'At most 12 at a time.':['12 au plus à la fois.','Höchstens 12 gleichzeitig.','12 como máximo a la vez.'],
+  'Hide':['Masquer','Ausblenden','Ocultar'],
+  'Show again':['Réafficher','Wieder anzeigen','Mostrar de nuevo'],
+  'Remove':['Retirer','Entfernen','Quitar'],
+  'Frame its kills':['Cadrer ses kills','Seine Kills einrahmen','Encuadrar sus kills'],
+  'Follow someone to see their kills here.':['Suis quelqu\'un pour voir ses kills ici.','Verfolge jemanden, um seine Kills hier zu sehen.','Sigue a alguien para ver sus kills aquí.'],
+  'No kill in this time window.':['Aucun kill dans cette période.','Kein Kill in diesem Zeitraum.','Ningún kill en este periodo.'],
+  'Waiting for live kills…':['En attente de kills en direct…','Warte auf Live-Kills…','Esperando kills en directo…'],
+  'Load a period to replay it.':['Charge une période pour la rejouer.','Lade einen Zeitraum, um ihn abzuspielen.','Carga un periodo para reproducirlo.'],
+  'Kill':['Kill','Kill','Kill'],
+  'Loss':['Perte','Verlust','Pérdida'],
+  'kills':['kills','Kills','kills'],
+  'losses':['pertes','Verluste','pérdidas'],
+  'Destroyed':['Détruit','Zerstört','Destruido'],
+  'Lost':['Perdu','Verloren','Perdido'],
+  'more':['de plus','weitere','más'],
+  'Open on zKillboard':['Ouvrir sur zKillboard','Auf zKillboard öffnen','Abrir en zKillboard'],
+  'Add a character, corporation or alliance first.':['Ajoute d\'abord un perso, une corporation ou une alliance.','Zuerst einen Charakter, eine Corporation oder Allianz hinzufügen.','Añade primero un personaje, corporación o alianza.'],
+  'zKillboard is busy, retrying in':['zKillboard est occupé, nouvel essai dans','zKillboard ist ausgelastet, neuer Versuch in','zKillboard está ocupado, reintento en'],
+  'Loading':['Chargement','Lade','Cargando'],
+  'page':['page','Seite','página'],
+  'done':['terminé','fertig','terminado'],
+  'whole period':['toute la période','ganzer Zeitraum','todo el periodo'],
+  'back to':['jusqu\'au','bis','hasta el'],
+  'nothing':['rien','nichts','nada'],
+  'zKillboard did not answer':['zKillboard n\'a pas répondu','zKillboard hat nicht geantwortet','zKillboard no respondió'],
+  'Stopped.':['Arrêté.','Gestoppt.','Detenido.'],
+  'kills loaded':['kills chargés','Kills geladen','kills cargados'],
+  'History not loaded for':['Historique pas chargé pour','Verlauf nicht geladen für','Historial no cargado para'],
+  'press Load':['clique sur Charger','auf Laden klicken','pulsa Cargar'],
+  'zKillboard is limiting requests, retrying later…':['zKillboard limite les requêtes, nouvel essai plus tard…','zKillboard begrenzt Anfragen, später neuer Versuch…','zKillboard limita las peticiones, reintento más tarde…'],
+  'zKillboard unreachable, retrying…':['zKillboard injoignable, nouvel essai…','zKillboard nicht erreichbar, neuer Versuch…','zKillboard no responde, reintentando…'],
+  'Live feed working':['Flux en direct actif','Live-Feed aktiv','Directo activo'],
+  'Panel':['Panneau','Leiste','Panel'],
+  'Play':['Lire','Abspielen','Reproducir'],
+  'Pause':['Pause','Pause','Pausa'],
+  'in':['à','in','en'],
+  'by':['par','von','por'],
+  'Victim':['Victime','Opfer','Víctima'],
+  'attackers':['attaquants','Angreifer','atacantes'],
+  'solo':['solo','solo','solo'],
+  'ago':['il y a','vor','hace'],
+  'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
+  'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
+  'System':['Système','System','Sistema']
+};
+const t = s => { if (LANG === 'en') return s; const r = D[s]; return r ? r[LANGS.indexOf(LANG) - 1] || s : s; };
+function applyLang(){
+  document.documentElement.lang = LANG;
+  for (const el of $$('[data-t]')){ if (!el.dataset.en) el.dataset.en = el.dataset.t; el.textContent = t(el.dataset.en); }
+  for (const el of $$('[data-tp]')) el.placeholder = t(el.dataset.tp);
+  for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
+  $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#bSide').setAttribute('aria-label', t('Panel'));
+  for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
+  FMT = null; renderEnts(); renderList(); renderTl(); feedState();
+}
+for (const b of $$('[data-lang]')) b.onclick = () => { LANG = b.dataset.lang; try{ localStorage.setItem('at.lang', LANG); }catch(e){} applyLang(); };
+
+let FMT = null;
+const fmt = () => FMT || (FMT = {
+  dt: new Intl.DateTimeFormat(LANG, { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }),
+  d: new Intl.DateTimeFormat(LANG, { year:'numeric', month:'short', day:'numeric' }),
+  h: new Intl.DateTimeFormat(LANG, { hour:'2-digit', minute:'2-digit' })
+});
+const when = ts => { const a = Date.now() - ts; if (a < 0) return fmt().h.format(ts);
+  if (a < 3600e3) return Math.max(1, Math.round(a / 60000)) + ' min'; if (a < 86400e3 && new Date(ts).getDate() === new Date().getDate()) return fmt().h.format(ts); return fmt().dt.format(ts); };
+const isk = v => v >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 1 : 2) + ' B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + ' M' : v >= 1e3 ? Math.round(v / 1e3) + ' k' : String(Math.round(v || 0));
+
+let toastT = 0;
+function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
+
+/* ---------- réglages ---------- */
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false };
+const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {}));
+const saveCfg = () => store.set('killmap.cfg', cfg);
+const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
+const PALETTE = ['#7cc4ff', '#ffb547', '#c38bff', '#5ff29a', '#ff7ac2', '#f2ec6a', '#6f8cff', '#ff9a5c', '#4ee6e0', '#d6ff6a', '#ff6b6b', '#b8c2d6'];
+const ekey = e => e.t + ':' + e.id;
+let EV = 1;   // version des suivis : les rôles des kills sont recalculés quand elle change
+
+/* ---------- New Eden ---------- */
+const N = G.id.length, NAMES = G.n.split('|'), REGN = G.regions, VEX = 1.5;
+const IDX = new Map(); for (let i = 0; i < N; i++) IDX.set(G.id[i], i);
+const isWh = i => !!REGN[G.r[i]][3];
+const SEC_COL = ['#ff2020','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
+const secRound = s => (s > 0 && s < 0.05) ? 0.1 : Math.round(s * 10) / 10;
+const secTxt = i => isWh(i) ? 'W' : secRound(G.sec[i]).toFixed(1).replace('-0.0', '0.0');
+const colorOf = i => { if (isWh(i)) return '#7c74e8'; if (REGN[G.r[i]][0] === 'Pochven') return '#d65a9a'; const s = secRound(G.sec[i]); return SEC_COL[s <= 0 ? 0 : Math.min(10, Math.round(s * 10))]; };
+const sysName = id => { const i = IDX.get(id); return i == null ? String(id) : NAMES[i]; };
+const regName = i => REGN[G.r[i]][0];
+const REG_C = (() => { const acc = REGN.map(() => [0, 0, 0, 0]);
+  for (let i = 0; i < N; i++){ const a = acc[G.r[i]]; a[0] += G.x[i]; a[1] += G.y[i]; a[2] += G.h[i] * VEX; a[3]++; }
+  return acc.map((a, k) => a[3] && !REGN[k][3] ? { k, x:a[0] / a[3], y:a[1] / a[3], h:a[2] / a[3] } : null).filter(Boolean); })();
+const WCENT = (() => { let x = 0, y = 0, h = 0, n = 0; for (let i = 0; i < N; i++) if (isWh(i)){ x += G.x[i]; y += G.y[i]; h += G.h[i] * VEX; n++; } return { x:x / n, y:y / n, h:h / n }; })();
+// couleur de chaque système, regroupés par couleur pour un tracé rapide
+const BYCOL = (() => { const m = new Map(); for (let i = 0; i < N; i++){ const c = colorOf(i); (m.get(c) || m.set(c, []).get(c)).push(i); } return [...m]; })();
+
+/* ---------- noms (ESI /universe/names/, cache killmap.names) ---------- */
+const NM = new Map(Object.entries(store.get('killmap.names', {})).map(([k, v]) => [+k, v]));
+const NEED = new Set(); let nmT = 0, nmSaveT = 0;
+const nm = id => NM.get(id) || '';
+function want(ids){ let n = 0; for (const id of ids) if (id && !NM.has(id) && !NEED.has(id)){ NEED.add(id); n++; } if (n && !nmT) nmT = setTimeout(flushNames, 250); }
+async function namesBatch(ids){
+  try{ const r = await fetch(ESI + '/universe/names/?datasource=tranquility', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(ids) });
+    if (r.ok){ for (const o of await r.json()) NM.set(o.id, o.name); return; }
+    if (r.status === 404 && ids.length > 1){ const h = ids.length >> 1; await Promise.all([namesBatch(ids.slice(0, h)), namesBatch(ids.slice(h))]); return; }
+  }catch(e){}
+  for (const id of ids) if (!NM.has(id)) NM.set(id, '#' + id);   // pas de nom : on ne redemande pas
+}
+async function flushNames(){
+  nmT = 0; const ids = [...NEED].slice(0, 1000); ids.forEach(id => NEED.delete(id)); if (!ids.length) return;
+  const parts = []; for (let k = 0; k < ids.length; k += 250) parts.push(namesBatch(ids.slice(k, k + 250)));   // lots de 250 en parallèle : un identifiant inconnu ne bloque que son lot
+  await Promise.all(parts);
+  if (NEED.size) nmT = setTimeout(flushNames, 100);
+  renderList(); renderEnts(); tipAgain();
+  clearTimeout(nmSaveT); nmSaveT = setTimeout(() => { const o = {}; [...NM].filter(([, v]) => v[0] !== '#').slice(-6000).forEach(([k, v]) => { o[k] = v; }); store.set('killmap.names', o); }, 2000);
+}
+
+/* ---------- kills ---------- */
+/* fiche compacte d'un killmail (flux R2Z2 : {killmail_id, esi, zkb} ; API zKillboard : killmail + zkb) */
+const uniq = (a, f, max) => { const s = new Set(); for (const x of a){ const v = x[f]; if (v) s.add(v); if (s.size >= max) break; } return [...s]; };
+function rec(j){
+  const e = j && (j.esi || j), z = (j && j.zkb) || {}, id = (j && j.killmail_id) || (e && e.killmail_id);
+  if (!id || !e || !e.solar_system_id || !e.killmail_time) return null;
+  const v = e.victim || {}, at = e.attackers || [], fb = at.find(a => a.final_blow) || at[0] || {};
+  return { id, t:Date.parse(e.killmail_time), sys:e.solar_system_id, isk:z.totalValue || 0, npc:!!z.npc, solo:!!z.solo,
+    vs:v.ship_type_id || 0, vc:v.character_id || 0, vk:v.corporation_id || 0, va:v.alliance_id || 0, n:at.length,
+    fb:[fb.character_id || 0, fb.ship_type_id || 0, fb.alliance_id || fb.corporation_id || 0],
+    ac:uniq(at, 'character_id', 400), ak:uniq(at, 'corporation_id', 200), aa:uniq(at, 'alliance_id', 100) };
+}
+/* rôles d'un kill pour les suivis affichés : [{e, l (perte), w (kill)}] */
+function roles(r){
+  if (r._v === EV) return r._m;
+  const m = [];
+  for (const e of cfg.ents){ if (!e.on) continue; const [vf, af] = FIELD[e.t];
+    const l = r[vf] === e.id, w = r[af].includes(e.id); if (l || w) m.push({ e, l, w }); }
+  r._v = EV; r._m = m; return m;
+}
+const anyEnt = r => cfg.ents.some(e => { const [vf, af] = FIELD[e.t]; return r[vf] === e.id || r[af].includes(e.id); });
+function shown(r){
+  const m = roles(r).filter(x => cfg.side === 'kills' ? x.w : cfg.side === 'losses' ? x.l : true);
+  return m.length ? m : null;
+}
+
+/* direct */
+const LIVE_KEEP = 24 * 3600e3;
+const LIVE = new Map();
+for (const r of store.get('killmap.live', []) || []) if (r && Date.now() - r.t < LIVE_KEEP) LIVE.set(r.id, r);
+let liveSaveT = 0, AC = null;
+function liveSave(){ store.set('killmap.live', [...LIVE.values()].filter(r => anyEnt(r) && Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 1500).map(r => { const o = { ...r }; delete o._v; delete o._m; delete o.seen; return o; })); }
+function beep(){
+  try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.value = 660; o.frequency.exponentialRampToValueAtTime(990, AC.currentTime + 0.12);
+    g.gain.value = 0.0001; g.gain.exponentialRampToValueAtTime(0.18, AC.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.35);
+    o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.4); }catch(e){}
+}
+let lastFlash = 0;
+function onKill(j){
+  const r = rec(j); if (!r || LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) return;
+  r.seen = performance.now(); LIVE.set(r.id, r);
+  if (LIVE.size > 30000){ const lim = Date.now() - LIVE_KEEP; for (const [k, x] of LIVE) if (x.t < lim || (!anyEnt(x) && Date.now() - x.t > 3600e3)) LIVE.delete(k); }
+  if (shown(r) && (cfg.npc || !r.npc)){
+    want([r.vs, r.vc, r.va || r.vk, r.fb[0], r.fb[2]]);
+    if (cfg.mode === 'live'){ lastFlash = r.id; if (cfg.sound) beep(); }
+    clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000);
+    listDirty = true;
+  }
+  dirty = true;
+}
+function feedState(e){
+  if (e !== undefined) feedErr = e;
+  const f = $('#feed'); f.classList.toggle('bad', !!feedErr); f.title = feedErr ? t(feedErr) : t('Live feed working');
+}
+let feedErr = '';
+if (ZK){ ZK.subscribe(onKill); ZK.onStatus(feedState); }
+addEventListener('pagehide', liveSave);
+
+/* historique */
+const HIST = new Map();
+const H = { from:0, to:0, T:0, ents:new Set(), run:null, rep:[], playing:false };
+
+/* ---------- suivis ---------- */
+function addEnt(type, id, name){
+  id = +id; if (!FIELD[type] || !id) return;
+  if (cfg.ents.some(e => e.t === type && e.id === id)){ toast(t('Already followed.')); return; }
+  if (cfg.ents.length >= 12){ toast(t('At most 12 at a time.'), true); return; }
+  const used = new Set(cfg.ents.map(e => e.c)), c = PALETTE.find(p => !used.has(p)) || PALETTE[cfg.ents.length % PALETTE.length];
+  cfg.ents.push({ t:type, id, name:name || '', c, on:true }); if (!name) want([id]); else NM.set(id, name);
+  EV++; saveCfg(); dirty = listDirty = true; renderEnts();
+}
+function renderEnts(){
+  const box = $('#ents'); if (!box) return;
+  const st = entStats();
+  box.innerHTML = cfg.ents.map((e, k) => {
+    const s = st.get(ekey(e)) || { k:0, l:0, d:0, x:0 }, img = IMG + '/' + (e.t === 'character' ? 'characters/' + e.id + '/portrait' : (e.t === 'corporation' ? 'corporations/' : 'alliances/') + e.id + '/logo') + '?size=64';
+    const nmv = e.name || nm(e.id) || '#' + e.id;
+    const miss = cfg.mode === 'hist' && H.from && !H.ents.has(ekey(e)) ? ' title="' + esc(t('History not loaded for') + ' ' + nmv + ' : ' + t('press Load')) + '"' : '';
+    return `<div class="ent${e.on ? '' : ' off'}" data-k="${k}"${miss}><span class="bar" style="background:${e.c}"></span><img src="${img}" alt="" loading="lazy">
+      <div style="min-width:0"><div class="nm">${esc(nmv)}${miss ? ' <span style="color:var(--warn)">⚠</span>' : ''}</div>
+      <div class="st"><span class="ty">${esc(t(e.t))}</span> · <span class="k"><b>${s.k}</b> ${esc(t('kills'))}</span> · <span class="l"><b>${s.l}</b> ${esc(t('losses'))}</span>${s.d || s.x ? `<br>${esc(t('Destroyed'))} ${isk(s.d)} · ${esc(t('Lost'))} ${isk(s.x)}` : ''}</div></div>
+      <div class="act"><button type="button" data-a="fit" title="${esc(t('Frame its kills'))}">◎</button><button type="button" data-a="eye" title="${esc(t(e.on ? 'Hide' : 'Show again'))}">${e.on ? '👁' : '⊘'}</button><button type="button" data-a="del" title="${esc(t('Remove'))}">×</button></div></div>`;
+  }).join('');
+}
+$('#ents').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-a]'), row = ev.target.closest('.ent'); if (!b || !row) return;
+  const e = cfg.ents[+row.dataset.k]; if (!e) return;
+  if (b.dataset.a === 'del'){ cfg.ents.splice(+row.dataset.k, 1); }
+  else if (b.dataset.a === 'eye'){ e.on = !e.on; }
+  else if (b.dataset.a === 'fit'){ fitKills(r => roles(r).some(x => x.e === e)); return; }
+  EV++; saveCfg(); dirty = listDirty = true; renderEnts();
+});
+
+/* recherche : zKillboard /autocomplete/ (persos, corporations, alliances) ; un lien zKillboard ou EVE Who est lu directement */
+let sgT = 0, sgN = 0, SG = [], sgSel = -1;
+const q = $('#q'), sugg = $('#sugg');
+function showSugg(html){ sugg.innerHTML = html; sugg.hidden = !html; }
+function renderSugg(){
+  if (!SG.length){ showSugg(`<div class="none">${esc(t('No match.'))}</div>`); return; }
+  showSugg(SG.map((s, k) => `<button type="button" data-k="${k}" class="${k === sgSel ? 'sel' : ''}"><img src="${IMG}/${s.type === 'character' ? 'characters/' + s.id + '/portrait' : s.type + 's/' + s.id + '/logo'}?size=32" alt=""><span class="nm">${esc(s.name)}</span><span class="ty">${esc(t(s.type))}</span></button>`).join(''));
+}
+function pick(k){ const s = SG[k]; if (!s) return; addEnt(s.type, s.id, s.name); q.value = ''; showSugg(''); SG = []; }
+q.addEventListener('input', () => {
+  clearTimeout(sgT); const v = q.value.trim(); sgSel = -1;
+  const m = v.match(/(character|corporation|alliance)\/(\d{4,})/i);
+  if (m){ addEnt(m[1].toLowerCase(), m[2], ''); q.value = ''; showSugg(''); return; }
+  if (v.length < 3){ showSugg(''); return; }
+  showSugg(`<div class="none">${esc(t('Searching…'))}</div>`);
+  const n = ++sgN;
+  sgT = setTimeout(async () => {
+    try{ const r = await fetch(ZKB + '/autocomplete/' + encodeURIComponent(v) + '/'); const a = r.ok ? await r.json() : [];
+      if (n !== sgN) return;
+      SG = (Array.isArray(a) ? a : []).filter(s => FIELD[s.type]).slice(0, 15); renderSugg();
+    }catch(e){ if (n === sgN) showSugg(`<div class="none">${esc(t('Search failed (zKillboard unreachable).'))}</div>`); }
+  }, 350);
+});
+q.addEventListener('keydown', ev => {
+  if (sugg.hidden || !SG.length) return;
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){ ev.preventDefault(); sgSel = (sgSel + (ev.key === 'ArrowDown' ? 1 : -1) + SG.length) % SG.length; renderSugg(); }
+  else if (ev.key === 'Enter'){ ev.preventDefault(); pick(sgSel < 0 ? 0 : sgSel); }
+  else if (ev.key === 'Escape') showSugg('');
+});
+sugg.addEventListener('mousedown', ev => { const b = ev.target.closest('button[data-k]'); if (b){ ev.preventDefault(); pick(+b.dataset.k); } });
+q.addEventListener('blur', () => setTimeout(() => showSugg(''), 150));
+
+/* ---------- kills affichés ---------- */
+let dirty = true, listDirty = true, GROUPS = new Map(), OTHERS = [], VIEWK = [];
+function windowOf(){
+  if (cfg.mode === 'live'){ const now = Date.now(); return [now - cfg.liveMin * 60000, now + 60000]; }
+  return [cfg.win ? H.T - cfg.win : H.from, H.T];
+}
+function compute(){
+  const [lo, hi] = windowOf(), by = new Map(), oth = [], all = [];
+  const src = cfg.mode === 'live' ? LIVE : HIST;
+  for (const r of src.values()){
+    if (r.t < lo || r.t > hi) continue;
+    if (r.npc && !cfg.npc) continue;
+    const m = shown(r);
+    if (!m){ if (cfg.mode === 'live' && cfg.others && !r.npc) oth.push(r); continue; }
+    const i = IDX.get(r.sys); if (i == null) continue;
+    let g = by.get(i); if (!g){ g = { i, list:[], k:0, l:0, cols:new Map(), newest:0, seen:0 }; by.set(i, g); }
+    g.list.push(r); all.push(r);
+    if (m.some(x => x.w)) g.k++; if (m.some(x => x.l)) g.l++;
+    for (const x of m) g.cols.set(x.e.c, (g.cols.get(x.e.c) || 0) + 1);
+    if (r.t > g.newest) g.newest = r.t; if (r.seen && r.seen > g.seen) g.seen = r.seen;
+  }
+  for (const g of by.values()){ g.list.sort((a, b) => b.t - a.t); g.col = [...g.cols].sort((a, b) => b[1] - a[1])[0][0]; }
+  GROUPS = by; OTHERS = oth; VIEWK = all.sort((a, b) => b.t - a.t);
+}
+function entStats(){
+  const st = new Map(), [lo, hi] = windowOf(), src = cfg.mode === 'live' ? LIVE : HIST;
+  for (const r of src.values()){ if (r.t < lo || r.t > hi || (r.npc && !cfg.npc)) continue;
+    for (const x of roles(r)){ const k = ekey(x.e), s = st.get(k) || { k:0, l:0, d:0, x:0 }; if (x.w){ s.k++; s.d += r.isk; } if (x.l){ s.l++; s.x += r.isk; } st.set(k, s); } }
+  return st;
+}
+
+/* ---------- liste des kills ---------- */
+let LSYS = 0;
+function renderList(){
+  listDirty = false;
+  const rows = $('#rows'); if (!rows) return;
+  let list = VIEWK; if (LSYS) list = list.filter(r => r.sys === LSYS);
+  $('#lFilter').hidden = !LSYS; if (LSYS) $('#lSys').textContent = t('System') + ' : ' + sysName(LSYS);
+  $('#lCount').textContent = list.length ? list.length : '';
+  if (!list.length){
+    rows.innerHTML = `<div class="empty">${esc(!cfg.ents.length ? t('Follow someone to see their kills here.') : cfg.mode === 'hist' && !H.from ? t('Load a period to replay it.') : cfg.mode === 'live' && !LIVE.size ? t('Waiting for live kills…') : t('No kill in this time window.'))}</div>`;
+    return;
+  }
+  const ids = []; const html = list.slice(0, 250).map(r => {
+    const m = roles(r), l = m.some(x => x.l && (cfg.side !== 'kills')), w = m.some(x => x.w && (cfg.side !== 'losses')), c = m[0] ? m[0].e.c : '#888', i = IDX.get(r.sys);
+    ids.push(r.vs, r.vc, r.va || r.vk);
+    return `<div class="kr${r.id === lastFlash ? ' flash' : ''}" data-id="${r.id}" data-sys="${r.sys}"><span style="align-self:stretch;background:${c}"></span>
+      <img src="${IMG}/types/${r.vs}/icon?size=32" alt="" loading="lazy">
+      <div class="a"><div class="v">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${esc(nm(r.vs) || '…')}</div>
+      <div class="s">${esc(nm(r.vc) || (r.vc ? '…' : ''))}${r.va || r.vk ? ' · ' + esc(nm(r.va || r.vk) || '') : ''}</div>
+      <div class="s"><span style="color:${i != null ? colorOf(i) : '#999'}">${i != null ? secTxt(i) : ''}</span> ${esc(sysName(r.sys))}${i != null ? ' · ' + esc(regName(i)) : ''}</div></div>
+      <div class="r"><div class="isk">${isk(r.isk)}</div><div>${esc(when(r.t))}</div><a href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener" title="${esc(t('Open on zKillboard'))}">zKB ↗</a></div></div>`;
+  }).join('');
+  rows.innerHTML = html; want(ids); lastFlash = 0;
+}
+$('#rows').addEventListener('click', ev => { if (ev.target.closest('a')) return; const row = ev.target.closest('.kr'); if (!row) return; const i = IDX.get(+row.dataset.sys); if (i != null) focusSys(i); });
+$('#lClear').onclick = () => { LSYS = 0; renderList(); };
+$('#lHead').onclick = () => { cfg.listMin = !cfg.listMin; saveCfg(); listUI(); };
+function listUI(){ $('#list').classList.toggle('min', cfg.listMin); $('#lFold').textContent = cfg.listMin ? '▸' : '▾'; }
+
+/* ---------- carte : caméra et projection (comme la galaxie de Roamer) ---------- */
+const cv = $('#map'), ctx = cv.getContext('2d');
+let W = 0, Hh = 0, DPR = 1;
+const cam = { yaw:0, pitch:1.05, cx:0, cy:0, cz:0, s:0.08, px:0, py:0 };
+let tween = null;
+const is3d = () => cfg.view !== '2d';
+const SX = new Float32Array(N), SY = new Float32Array(N), SF = new Float32Array(N), SOK = new Uint8Array(N);
+function projectAll(){
+  const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const s = cam.s, D = 2.2 * Math.max(W, Hh), ox = W / 2 + cam.px, oy = Hh / 2 + cam.py, flat = !is3d();
+  for (let i = 0; i < N; i++){
+    const dx = G.x[i] - cam.cx, up = (flat ? 0 : G.h[i] * VEX) - cam.cy, dz = G.y[i] - cam.cz;
+    const x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp, f = D / Math.max(D * 0.25, D - d * s);
+    const x = ox + x1 * s * f, y = oy + (z1 * sp - up * cp) * s * f;
+    SX[i] = x; SY[i] = y; SF[i] = f; SOK[i] = x > -60 && x < W + 60 && y > -60 && y < Hh + 60 ? 1 : 0;
+  }
+}
+function projAt(x, y, h){
+  const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const s = cam.s, D = 2.2 * Math.max(W, Hh), dx = x - cam.cx, up = (is3d() ? h : 0) - cam.cy, dz = y - cam.cz;
+  const x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp, f = D / Math.max(D * 0.25, D - d * s);
+  return { x:W / 2 + cam.px + x1 * s * f, y:Hh / 2 + cam.py + (z1 * sp - up * cp) * s * f };
+}
+/* cadrage : l'étendue des systèmes donnés, vue sous l'angle actuel, remplit l'écran (hors panneaux) */
+function frame(list, instant){
+  if (!list.length) return;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, h0 = 1e9, h1 = -1e9;
+  for (const i of list){ x0 = Math.min(x0, G.x[i]); x1 = Math.max(x1, G.x[i]); y0 = Math.min(y0, G.y[i]); y1 = Math.max(y1, G.y[i]); const h = is3d() ? G.h[i] * VEX : 0; h0 = Math.min(h0, h); h1 = Math.max(h1, h); }
+  const c = [(x0 + x1) / 2, (h0 + h1) / 2, (y0 + y1) / 2];
+  const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  let ex = 0, ey = 0;
+  for (const i of list){ const dx = G.x[i] - c[0], up = (is3d() ? G.h[i] * VEX : 0) - c[1], dz = G.y[i] - c[2], z1 = dx * syw + dz * cyw;
+    ex = Math.max(ex, Math.abs(dx * cyw - dz * syw)); ey = Math.max(ey, Math.abs(z1 * sp - up * cp)); }
+  // zone libre : entre le panneau de gauche, la liste à droite et la frise en bas
+  const L = innerWidth > 900 ? 330 : 10, R = innerWidth > 900 && !cfg.listMin ? 350 : 10, B = $('#tl').hidden ? 10 : $('#tl').offsetHeight + 20;
+  const fw = Math.max(200, W - L - R), fh = Math.max(160, Hh - 60 - B);
+  const s = Math.min(fw / 2 / Math.max(ex, 25), fh / 2 / Math.max(ey, 25)) * 0.9;
+  const to = { cx:c[0], cy:c[1], cz:c[2], s:Math.min(s, 3), px:(L - R) / 2, py:(50 - B) / 2 };
+  if (instant){ Object.assign(cam, to); dirty = true; } else animTo(to);
+}
+function animTo(to){ tween = { from:{ cx:cam.cx, cy:cam.cy, cz:cam.cz, s:cam.s, px:cam.px, py:cam.py }, to, t0:performance.now(), dur:650 }; dirty = true; }
+const ALL = Array.from({ length:N }, (_, i) => i);
+const fitAll = instant => frame(ALL, instant);
+function fitKills(fn){
+  const s = new Set(); for (const g of GROUPS.values()) if (!fn || g.list.some(fn)) s.add(g.i);
+  if (s.size) frame([...s]); else toast(t('No kill in this time window.'));
+}
+function focusSys(i){
+  const k = Math.max(cam.s, 0.9);
+  animTo({ cx:G.x[i], cy:is3d() ? G.h[i] * VEX : 0, cz:G.y[i], s:k, px:innerWidth > 900 ? -10 : 0, py:0 });
+  LSYS = G.id[i]; renderList(); HOT = i;
+}
+
+/* ---------- dessin ---------- */
+let HOT = -1, MOUSE = null;
+function resize(){
+  DPR = Math.min(2, devicePixelRatio || 1); const r = cv.getBoundingClientRect(), first = !W; W = r.width; Hh = r.height;
+  if (!touched && !first) fitAll(true);   // fenêtre redimensionnée avant toute manipulation : on recadre
+  cv.width = Math.round(W * DPR); cv.height = Math.round(Hh * DPR); dirty = true;
+  const tc = $('#tlc'), tr = tc.getBoundingClientRect(); tc.width = Math.round(tr.width * DPR); tc.height = Math.round(tr.height * DPR); renderTl();
+}
+new ResizeObserver(resize).observe(cv);
+function drawBack(){
+  // portes : un seul tracé ; plus visibles quand on est près
+  const s = cam.s;
+  ctx.beginPath();
+  for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; if (!(SOK[a] || SOK[b])) continue; ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); }
+  ctx.strokeStyle = `rgba(120,140,185,${Math.min(0.35, 0.07 + s * 0.12)})`; ctx.lineWidth = 1; ctx.stroke();
+  const r = Math.max(0.8, Math.min(2.6, 0.9 + s * 1.2)), a = Math.min(0.75, 0.28 + s * 0.35);
+  ctx.globalAlpha = a;
+  for (const [c, list] of BYCOL){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) if (SOK[i]) ctx.rect(SX[i] - r / 2, SY[i] - r / 2, r, r); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // noms des régions de loin, de tous les systèmes de près
+  ctx.textAlign = 'center';
+  if (s < 0.5){
+    ctx.font = '600 11px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(175,190,220,${Math.min(0.42, (0.5 - s) * 1.4)})`;
+    const taken = [];   // pas de chevauchement : une région cachée par une autre n'est pas écrite
+    for (const rg of REG_C){ const p = projAt(rg.x, rg.y, rg.h); if (!(p.x > -80 && p.x < W + 80 && p.y > -20 && p.y < Hh + 20)) continue;
+      const txt = REGN[rg.k][0].toUpperCase(), w = ctx.measureText(txt).width / 2 + 3;
+      if (taken.some(b => Math.abs(b[0] - p.x) < w + b[2] && Math.abs(b[1] - p.y) < 13)) continue; taken.push([p.x, p.y, w]); ctx.fillText(txt, p.x, p.y); }
+    const p = projAt(WCENT.x, WCENT.y - 2100, WCENT.h); ctx.fillText('W-SPACE', p.x, p.y);
+  }
+  if (s > 1.1){
+    ctx.font = '500 10px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(190,200,220,${Math.min(0.7, (s - 1.1) * 0.8)})`;
+    for (let i = 0; i < N; i++) if (SOK[i] && SX[i] > 0 && SX[i] < W && SY[i] > 0 && SY[i] < Hh && !GROUPS.has(i)) ctx.fillText(NAMES[i], SX[i], SY[i] - 5);
+  }
+}
+const radius = g => Math.min(22, 3.2 + 2.3 * Math.sqrt(g.list.length)) * Math.max(0.75, Math.min(1.5, 0.8 + cam.s * 0.25));
+function drawKills(now){
+  let anim = false;
+  // autres kills : petits points pâles, qui s'allument à leur arrivée
+  if (OTHERS.length){
+    ctx.fillStyle = 'rgba(205,214,230,.55)'; ctx.beginPath();
+    for (const r of OTHERS){ const i = IDX.get(r.sys); if (i == null || !SOK[i]) continue; ctx.moveTo(SX[i] + 2, SY[i]); ctx.arc(SX[i], SY[i], 2, 0, 7); }
+    ctx.fill();
+    for (const r of OTHERS){ if (!r.seen) continue; const age = (now - r.seen) / 1000; if (age > 3) continue; const i = IDX.get(r.sys); if (i == null || !SOK[i]) continue;
+      anim = true; ctx.strokeStyle = `rgba(220,228,240,${0.5 * (1 - age / 3)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(SX[i], SY[i], 3 + age * 9, 0, 7); ctx.stroke(); }
+  }
+  const gs = [...GROUPS.values()].filter(g => SOK[g.i]).sort((a, b) => a.list.length - b.list.length);
+  // halos
+  for (const g of gs){ const x = SX[g.i], y = SY[g.i], r = radius(g) * 2.6;
+    const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, hexA(g.col, 0.42)); gr.addColorStop(1, hexA(g.col, 0));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  // pastilles
+  const [lo, hi] = windowOf();
+  for (const g of gs){
+    const x = SX[g.i], y = SY[g.i], r = radius(g);
+    if (g.k){ ctx.fillStyle = g.col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(4,6,10,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    else { ctx.fillStyle = '#0b0f16'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = g.col; ctx.lineWidth = 2.2; ctx.stroke(); }
+    if (g.l){ ctx.strokeStyle = '#ff4d5e'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 7); ctx.stroke(); }
+    if (g.list.length > 1 && r >= 7){ ctx.font = '700 ' + Math.round(Math.min(13, r * 0.95)) + 'px "IBM Plex Mono",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = g.k ? '#06090f' : g.col; ctx.fillText(g.list.length > 99 ? '99+' : String(g.list.length), x, y + 0.5); ctx.textBaseline = 'alphabetic'; }
+    // arrivée : ondes (direct = kill reçu il y a moins de 4 s, puis anneau qui pulse 2 min ; historique = kill dans le dernier vingtième de la fenêtre)
+    let pulse = 0;
+    if (cfg.mode === 'live'){ const a = (now - g.seen) / 1000;
+      if (g.seen && a < 4){ anim = true; for (let k = 0; k < 2; k++){ const f = ((a + k * 0.6) % 2) / 2; ctx.strokeStyle = hexA(g.col, 0.9 * (1 - f)); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 4 + f * 40, 0, 7); ctx.stroke(); } }
+      if (Date.now() - g.newest < 120e3) pulse = 1; }
+    else if (hi - g.newest < Math.max(60e3, (hi - lo) / 20)) pulse = 1;
+    if (pulse){ anim = true; const f = (now / 1400) % 1; ctx.strokeStyle = hexA(g.col, 0.7 * (1 - f)); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r + 4 + f * 14, 0, 7); ctx.stroke(); }
+    if (g.i === HOT){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // noms des systèmes avec des kills (sans chevauchement, les plus gros d'abord)
+  if (cfg.names){
+    ctx.font = '600 11px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,6,10,.9)';
+    const taken = [];
+    for (const g of gs.slice().reverse()){ const r = radius(g), x = SX[g.i] + r + 5, y = SY[g.i] + 4, w = ctx.measureText(NAMES[g.i]).width;
+      if (taken.some(b => x < b[2] && x + w > b[0] && y - 10 < b[3] && y + 2 > b[1])) continue; taken.push([x, y - 10, x + w, y + 2]);
+      ctx.strokeText(NAMES[g.i], x, y); ctx.fillStyle = '#e6ecf6'; ctx.fillText(NAMES[g.i], x, y); }
+  }
+  return anim;
+}
+const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+let lastCompute = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  if (document.hidden) return;
+  if (tween){ const f = Math.min(1, (now - tween.t0) / tween.dur), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+    for (const k in tween.to) cam[k] = tween.from[k] + (tween.to[k] - tween.from[k]) * e; if (f >= 1) tween = null; dirty = true; }
+  if (H.playing){ playStep(now); dirty = true; }
+  if (cfg.mode === 'live' && now - lastCompute > 5000) dirty = true;   // la fenêtre du direct avance
+  if (!dirty && !ANIM) return;
+  if (dirty){ compute(); lastCompute = now; if (listDirty || H.playing || cfg.mode === 'live') { if (listDirty || now - listAt > 1000){ listAt = now; renderList(); renderEnts(); } } }
+  dirty = false;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, Hh);
+  projectAll(); drawBack(); ANIM = drawKills(now);
+}
+let ANIM = false, listAt = 0;
+
+/* ---------- souris, toucher ---------- */
+const PTR = new Map(); let drag = null, moved = false, touched = false;
+cv.addEventListener('pointerdown', ev => {
+  touched = true; cv.setPointerCapture(ev.pointerId); PTR.set(ev.pointerId, { x:ev.clientX, y:ev.clientY }); moved = false; tween = null;
+  drag = { x:ev.clientX, y:ev.clientY, pan:ev.button === 2 || ev.shiftKey || !is3d() || ev.pointerType === 'touch' && PTR.size > 1 };
+  if (PTR.size === 2){ const [a, b] = [...PTR.values()]; drag.pinch = Math.hypot(a.x - b.x, a.y - b.y); drag.mid = { x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 }; }
+  cv.classList.add('drag'); hideTip();
+});
+cv.addEventListener('pointermove', ev => {
+  const p = PTR.get(ev.pointerId);
+  if (!drag || !p){ hover(ev); return; }
+  const dx = ev.clientX - p.x, dy = ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY;
+  if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 4) moved = true;
+  if (PTR.size === 2 && drag.pinch){ const [a, b] = [...PTR.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 };
+    zoomAt(m.x, m.y, d / drag.pinch); cam.px += m.x - drag.mid.x; cam.py += m.y - drag.mid.y; drag.pinch = d; drag.mid = m; dirty = true; return; }
+  if (drag.pan){ cam.px += dx; cam.py += dy; }
+  else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.12, Math.min(Math.PI / 2, cam.pitch + dy * 0.005)); }
+  dirty = true;
+});
+const endDrag = ev => { PTR.delete(ev.pointerId); if (!PTR.size){ drag = null; cv.classList.remove('drag'); } };
+cv.addEventListener('pointerup', ev => { const click = drag && !moved && ev.button === 0; endDrag(ev); if (click) clickAt(ev); });
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('contextmenu', ev => ev.preventDefault());
+cv.addEventListener('pointerleave', () => { if (!drag) hideTip(); });
+function zoomAt(mx, my, k){
+  const r = cv.getBoundingClientRect(), x = mx - r.left, y = my - r.top, ns = Math.max(0.02, Math.min(12, cam.s * k)); k = ns / cam.s;
+  cam.px = (x - W / 2) - (x - W / 2 - cam.px) * k; cam.py = (y - Hh / 2) - (y - Hh / 2 - cam.py) * k; cam.s = ns; dirty = true;
+}
+cv.addEventListener('wheel', ev => { ev.preventDefault(); tween = null; touched = true; zoomAt(ev.clientX, ev.clientY, Math.exp(-ev.deltaY * (ev.deltaMode ? 0.05 : 0.0015))); hover(ev); }, { passive:false });
+cv.addEventListener('dblclick', ev => { const i = pickAt(ev); if (i != null) focusSys(i); });
+function pickAt(ev){
+  const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  let best = null, bd = 1e9;
+  for (const g of GROUPS.values()){ if (!SOK[g.i]) continue; const d = Math.hypot(SX[g.i] - x, SY[g.i] - y); if (d < radius(g) + 5 && d < bd){ bd = d; best = g.i; } }
+  if (best != null) return best;
+  for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = Math.abs(SX[i] - x) + Math.abs(SY[i] - y); if (d < 9 && d < bd){ bd = d; best = i; } }
+  return best;
+}
+function clickAt(ev){ const i = pickAt(ev); if (i == null){ if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); } }
+
+/* bulle */
+const tip = $('#tip'); let TIPI = null;
+function hideTip(){ tip.hidden = true; TIPI = null; cv.classList.remove('hot'); }
+function hover(ev){
+  if (drag) return; MOUSE = { x:ev.clientX, y:ev.clientY };
+  const i = pickAt(ev); if (i == null){ hideTip(); return; }
+  cv.classList.toggle('hot', GROUPS.has(i)); TIPI = i; tipHtml(); placeTip();
+}
+function tipAgain(){ if (TIPI != null && !tip.hidden) tipHtml(); }
+function tipHtml(){
+  const i = TIPI, g = GROUPS.get(i);
+  let h = `<h3><span style="color:${colorOf(i)}">${secTxt(i)}</span> ${esc(NAMES[i])}</h3><div class="sub">${esc(regName(i))}${g ? ` · <span style="color:#8fe3a8">${g.k} ${esc(t('kills'))}</span> · <span style="color:#ff8c96">${g.l} ${esc(t('losses'))}</span>` : ''}</div>`;
+  if (g){ const ids = [];
+    for (const r of g.list.slice(0, 10)){ const m = roles(r), l = m.some(x => x.l); ids.push(r.vs, r.vc);
+      h += `<div class="tk"><i style="background:${m[0] ? m[0].e.c : '#888'}"></i><span>${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : `<span class="tagk">${esc(t('Kill'))}</span>`}${esc(nm(r.vs) || '…')}${r.vc ? ' · ' + esc(nm(r.vc) || '') : ''}</span><span>${isk(r.isk)} · ${esc(when(r.t))}</span></div>`; }
+    if (g.list.length > 10) h += `<div class="more">+ ${g.list.length - 10} ${esc(t('more'))}</div>`;
+    want(ids); }
+  tip.innerHTML = h; tip.hidden = false;
+}
+function placeTip(){ if (!MOUSE) return; const w = tip.offsetWidth, h = tip.offsetHeight; let x = MOUSE.x + 16, y = MOUSE.y + 14;
+  if (x + w > innerWidth - 8) x = MOUSE.x - w - 16; if (y + h > innerHeight - 8) y = innerHeight - h - 8; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+
+/* ---------- historique : chargement depuis zKillboard ---------- */
+let zkLast = 0;
+async function zkGet(path, sig, say){
+  for (let a = 0; a < 7; a++){
+    const gap = 1100 - (Date.now() - zkLast); if (gap > 0) await sleep(gap, sig); zkLast = Date.now();
+    let wait;
+    try{ const r = await fetch(ZKB + '/api/' + path, { signal:sig });
+      if (r.ok){ const j = await r.json(); if (Array.isArray(j)) return j; wait = 5000 * (a + 1); }
+      else if (r.status === 404) return [];
+      else { const ra = +(r.headers.get('Retry-After') || 0); wait = Math.max(ra * 1000, r.status === 429 ? 20000 : 5000 * (a + 1)); }
+    }catch(e){ if (sig.aborted) throw e; wait = 5000 * (a + 1); }
+    say(t('zKillboard is busy, retrying in') + ' ' + Math.round(wait / 1000) + ' s…'); await sleep(wait, sig);
+  }
+  return null;
+}
+const MAXP = 25;
+async function loadHistory(){
+  if (H.run){ H.run.abort(); return; }
+  const ents = cfg.ents.filter(e => e.on); if (!ents.length){ toast(t('Add a character, corporation or alliance first.'), true); return; }
+  const ac = new AbortController(); H.run = ac; histUI();
+  const from = Date.now() - cfg.period * 86400e3;
+  HIST.clear(); H.ents = new Set(); H.from = from; H.to = Date.now(); H.T = H.to; H.rep = []; H.playing = false; EV++;
+  const jobs = []; for (const e of ents) for (const side of ['kills', 'losses']) jobs.push({ e, side });
+  let done = 0, cur = '';
+  const prog = () => {
+    const pct = Math.round(100 * done / jobs.length);
+    $('#hProg').innerHTML = `<div>${esc(cur)}</div><div class="pb"><i style="width:${pct}%"></i></div>` + (H.rep.length ? '<ul>' + H.rep.map(x => `<li>${x}</li>`).join('') + '</ul>' : '');
+  };
+  try{
+    for (const e of ents){
+      const name = e.name || nm(e.id) || '#' + e.id, reach = {};
+      for (const side of ['kills', 'losses']){
+        let oldest = Infinity, got = 0, stop = '';
+        for (let p = 1; p <= MAXP; p++){
+          cur = `${t('Loading')} ${name} · ${t(side)} · ${t('page')} ${p}`; prog();
+          const list = await zkGet(`${side}/${e.t}ID/${e.id}/page/${p}/`, ac.signal, s => { cur = s; prog(); });
+          if (list == null){ stop = 'err'; break; }
+          if (!list.length){ stop = 'end'; break; }
+          for (const j of list){ const r = rec(j); if (!r) continue; oldest = Math.min(oldest, r.t); if (r.t < from) continue;
+            const o = HIST.get(r.id); if (!o) HIST.set(r.id, r); got++; }
+          dirty = listDirty = true; renderTl();
+          if (oldest < from){ stop = 'end'; break; }
+          if (p === MAXP) stop = 'cap';
+        }
+        reach[side] = { got, stop, oldest };
+        done++; prog();
+      }
+      H.ents.add(ekey(e));
+      const part = s => { const x = reach[s]; return `${x.got} ${esc(t(s))} (${x.stop === 'err' ? esc(t('zKillboard did not answer')) : x.stop === 'cap' && x.oldest > from ? esc(t('back to')) + ' ' + esc(fmt().dt.format(x.oldest)) : esc(t('whole period'))})`; };
+      H.rep.push(`<span style="color:${e.c}">●</span> <b>${esc(name)}</b> : ${part('kills')}, ${part('losses')}`); prog();
+    }
+    cur = `${t('done')} · ${HIST.size} ${t('kills loaded')}`;
+    want([...HIST.values()].slice(0, 3000).flatMap(r => [r.vs]));
+  }catch(e){ cur = t('Stopped.'); }
+  H.run = null; prog(); histUI(); renderEnts(); renderTl(); dirty = listDirty = true;
+  if (HIST.size) setTimeout(() => fitKills(), 50);
+}
+function histUI(){ const b = $('#bLoad'); b.dataset.en = H.run ? 'Stop' : 'Load'; b.textContent = t(b.dataset.en); b.classList.toggle('primary', !H.run); }
+$('#bLoad').onclick = loadHistory;
+
+/* ---------- frise du temps (historique) ---------- */
+const tlc = $('#tlc'), tctx = tlc.getContext('2d');
+function renderTl(){
+  const box = $('#tl'); if (!box) return;
+  box.hidden = cfg.mode !== 'hist'; document.documentElement.style.setProperty('--tlh', box.hidden ? '0px' : (box.offsetHeight + 10) + 'px');
+  if (box.hidden) return;
+  const w = tlc.width, h = tlc.height; tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, w, h);
+  const from = H.from || Date.now() - cfg.period * 86400e3, to = H.to || Date.now(), span = Math.max(1, to - from);
+  $('#tlFrom').textContent = fmt().dt.format(from); $('#tlTo').textContent = fmt().dt.format(to);
+  const bins = Math.max(20, Math.floor(w / (4 * DPR))), K = new Float32Array(bins), L = new Float32Array(bins);
+  for (const r of HIST.values()){ if (r.npc && !cfg.npc) continue; const m = shown(r); if (!m) continue; const b = Math.min(bins - 1, Math.floor((r.t - from) / span * bins)); if (b < 0) continue;
+    if (m.some(x => x.w)) K[b]++; else L[b]++; }
+  let mx = 1; for (let b = 0; b < bins; b++) mx = Math.max(mx, K[b] + L[b]);
+  const bw = w / bins, base = h - 2;
+  // fenêtre
+  if (H.from){ const x1 = (H.T - from) / span * w, x0 = cfg.win ? Math.max(0, (H.T - cfg.win - from) / span * w) : 0;
+    tctx.fillStyle = 'rgba(124,196,255,.13)'; tctx.fillRect(x0, 0, Math.max(2, x1 - x0), h); }
+  for (let b = 0; b < bins; b++){ const kh = K[b] / mx * (h - 6), lh = L[b] / mx * (h - 6);
+    tctx.fillStyle = '#5fd68a'; tctx.fillRect(b * bw + 0.5, base - kh, Math.max(1, bw - 1), kh);
+    tctx.fillStyle = '#ff4d5e'; tctx.fillRect(b * bw + 0.5, base - kh - lh, Math.max(1, bw - 1), lh); }
+  tctx.fillStyle = '#252d3c'; tctx.fillRect(0, base, w, 2);
+  if (H.from){ const x = (H.T - from) / span * w; tctx.fillStyle = '#7cc4ff'; tctx.fillRect(Math.round(x) - DPR, 0, 2 * DPR, h); }
+  const lo = cfg.win ? H.T - cfg.win : from;
+  $('#tlWhen').innerHTML = H.from ? `${esc(fmt().dt.format(Math.max(lo, from)))} <span>→</span> ${esc(fmt().dt.format(H.T))}` : `<span>${esc(t('Load a period to replay it.'))}</span>`;
+  const pb = $('#bPlay'); pb.textContent = H.playing ? '❚❚' : '▶'; pb.title = t(H.playing ? 'Pause' : 'Play');
+}
+let tlDrag = false;
+function tlSet(ev){ if (!H.from) return; const r = tlc.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+  H.T = H.from + f * (H.to - H.from); dirty = listDirty = true; renderTl(); }
+tlc.addEventListener('pointerdown', ev => { tlDrag = true; tlc.setPointerCapture(ev.pointerId); H.playing = false; tlSet(ev); });
+tlc.addEventListener('pointermove', ev => { if (tlDrag) tlSet(ev); });
+tlc.addEventListener('pointerup', () => { tlDrag = false; });
+let playAt = 0;
+function playStep(now){
+  const dt = Math.min(0.1, (now - (playAt || now)) / 1000); playAt = now;
+  H.T = Math.min(H.to, H.T + dt * cfg.speed);
+  if (H.T >= H.to){ H.playing = false; }
+  listDirty = true; renderTl();
+}
+$('#bPlay').onclick = () => { if (!H.from) return; if (!H.playing && H.T >= H.to - 1000) H.T = Math.min(H.to, H.from + (cfg.win || 0)); H.playing = !H.playing; playAt = 0; renderTl(); };
+$('#win').onchange = e => { cfg.win = +e.target.value; saveCfg(); dirty = listDirty = true; renderTl(); renderEnts(); };
+$('#speed').onchange = e => { cfg.speed = +e.target.value; saveCfg(); };
+
+/* ---------- réglages de la page ---------- */
+function syncUI(){
+  for (const b of $$('#sideSeg button')) b.setAttribute('aria-pressed', String(b.dataset.side === cfg.side));
+  for (const b of $$('#modeSeg button')) b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode));
+  $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
+  $('#liveMin').value = String(cfg.liveMin); $('#period').value = String(cfg.period); $('#win').value = String(cfg.win); $('#speed').value = String(cfg.speed);
+  $('#liveBox').hidden = cfg.mode !== 'live'; $('#histBox').hidden = cfg.mode !== 'hist';
+  $('#bView').textContent = is3d() ? '3D' : '2D';
+  listUI(); renderTl();
+}
+const set = (k, v) => { cfg[k] = v; saveCfg(); EV++; dirty = listDirty = true; syncUI(); renderEnts(); };
+for (const b of $$('#sideSeg button')) b.onclick = () => set('side', b.dataset.side);
+for (const b of $$('#modeSeg button')) b.onclick = () => { H.playing = false; LSYS = 0; set('mode', b.dataset.mode); };
+$('#oNpc').onchange = e => set('npc', e.target.checked);
+$('#oOthers').onchange = e => set('others', e.target.checked);
+$('#oNames').onchange = e => set('names', e.target.checked);
+$('#oSound').onchange = e => { set('sound', e.target.checked); if (e.target.checked) beep(); };
+$('#liveMin').onchange = e => set('liveMin', +e.target.value);
+$('#period').onchange = e => { cfg.period = +e.target.value; saveCfg(); };
+$('#bView').onclick = () => { cfg.view = is3d() ? '2d' : '3d'; saveCfg(); if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; } else cam.pitch = 1.05; cam.cy = 0; syncUI(); fitAll(false); };
+$('#bFit').onclick = () => fitAll(false);
+$('#bFitK').onclick = () => fitKills();
+$('#bSide').onclick = () => document.body.classList.toggle('side-open');
+addEventListener('keydown', ev => { if (ev.key === 'Escape'){ HOT = -1; LSYS = 0; dirty = true; renderList(); } });
+
+/* ---------- départ ---------- */
+if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; }
+resize(); syncUI(); applyLang();
+fitAll(true);
+want(cfg.ents.filter(e => !e.name).map(e => e.id));
+requestAnimationFrame(loop);
+setInterval(() => { if (cfg.mode === 'live'){ dirty = true; } }, 15000);
+})();

@@ -371,6 +371,18 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
 - Textes traduits dans `v3/i18n.js` (bloc « Anoikis Roamer »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
+## Anoikis Kill Map (`killmap/`, page autonome, 17/12/2026, **seulement sur `test`** pour l'instant)
+- Nom choisi par le propriétaire : « Anoikis Kill Map », adresse `/killmap/`. Page **indépendante** de Traveler et Roamer : son propre en-tête, pas de `site-nav.js`, aucun lien vers la v3 ni Roamer.
+  Réutilise seulement `/v3/galaxy-data.js` (galaxie 3D, même projection que Roamer), `/zkill-feed.js` (flux R2Z2 commun) et `/esi-en.js`. Pas encore dans l'accueil, le guide ni `sitemap.xml`.
+- On suit jusqu'à 12 persos / corporations / alliances (`cfg.ents`, recherche `zkillboard.com/autocomplete/`, ou un lien zKillboard collé), chacun avec sa couleur.
+  Kill = l'un d'eux parmi les attaquants, perte = victime. Pastille pleine = kills, creuse avec contour rouge = pertes, halo à la couleur du suivi, nombre de kills dans la pastille.
+- **Direct** : `AtZkill.subscribe(onKill)` ; kills gardés 24 h (`killmap.live`, seulement ceux d'un suivi), fenêtre 15 min à 24 h ; option points pâles pour les autres kills de New Eden ; son optionnel.
+- **Historique** : API zKillboard `/api/kills|losses/<type>ID/<id>/page/N/` (killmails complets, 200 par page, du plus récent au plus ancien), une requête par 1,1 s,
+  25 pages au plus par côté, nouvel essai sur 503 (« API result unavailable ») ; bilan par suivi (« toute la période » ou « jusqu'au … »). Période 24 h à 90 jours.
+  Frise du temps (`#tl`) : histogramme kills (vert) / pertes (rouge), fenêtre réglable (1 h à 7 j ou « depuis le début »), lecture ▶ à vitesse réglable, clic / glisser = déplacer.
+- Liste des kills à droite (clic = centrer le système, lien zKB), bulle au survol, double-clic = zoom, 2D / 3D, molette vers le pointeur.
+- Langues : dictionnaire `D` dans `killmap.js` (en, fr, de, es, `at.lang`), textes statiques `data-t` / `data-tp` / `data-tt`. Réglages `killmap.cfg`, noms `killmap.names` (ESI `/universe/names/`).
+
 ## Corp Finder (`tools/corp-finder/update.py`, en préparation, **seulement sur `test`**, 11/12/2026)
 - Né de l'analyse de r/Eve (oct.-déc. 2026) : trouver une corporation est la demande la plus fréquente sans bon outil (l'outil du jeu se fie aux annonces).
 - Bot : archives de killmails d'EVE Ref (tout New Eden, ~2 Mo / jour), 90 jours. Par corporation : kills, pertes, pilotes actifs, heures (UTC, chaîne de 24 chiffres 0-9),
