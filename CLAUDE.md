@@ -372,9 +372,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
 - Textes traduits dans `v3/i18n.js` (bloc « Anoikis Roamer »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
-## Anoikis Kill Map (`killmap/`, page autonome, 17/12/2026, **seulement sur `test`** pour l'instant)
+## Anoikis Kill Map (`killmap/`, page autonome, 17/12/2026, en ligne sur `main` le 17/12/2026)
 - Nom choisi par le propriétaire : « Anoikis Kill Map », adresse `/killmap/`. Page **indépendante** de Traveler et Roamer : son propre en-tête, pas de `site-nav.js`, aucun lien vers la v3 ni Roamer.
-  Réutilise seulement `/v3/galaxy-data.js` (galaxie 3D, même projection que Roamer), `/zkill-feed.js` (flux R2Z2 commun) et `/esi-en.js`. Pas encore dans l'accueil, le guide ni `sitemap.xml`.
+  Réutilise seulement `/v3/galaxy-data.js` (galaxie 3D, même projection que Roamer), `/zkill-feed.js` (flux R2Z2 commun) et `/esi-en.js`. Dans `sitemap.xml` ; pas encore dans l'accueil ni le guide. Vidéo de présentation (anglais) `killmap/video/killmap-promo-en.mp4`, hors de git (pour la chaîne du propriétaire).
 - On suit jusqu'à 12 persos / corporations / alliances (`cfg.ents`, recherche `zkillboard.com/autocomplete/`, ou un lien zKillboard collé), chacun avec sa couleur.
   Kill = l'un d'eux parmi les attaquants, perte = victime. Pastille pleine = kills, creuse avec contour rouge = pertes, halo à la couleur du suivi, nombre de kills dans la pastille.
 - **Direct** : `AtZkill.subscribe(onKill)` ; kills gardés 24 h (`killmap.live`, seulement ceux d'un suivi), fenêtre 15 min à 24 h ; option points pâles pour les autres kills de New Eden ; son optionnel.
