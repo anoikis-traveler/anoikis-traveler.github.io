@@ -91,6 +91,9 @@ h2:first-child{margin-top:2px}
 
 #tools{position:absolute;top:10px;right:10px;z-index:11;display:flex;gap:4px}
 #tools button{background:rgba(14,18,27,.94)}
+#tools .glow{display:flex;align-items:center;gap:6px;background:rgba(14,18,27,.94);border:1px solid var(--line);border-radius:6px;padding:0 8px;cursor:default}
+#tools .glow input{width:110px;accent-color:var(--accent)}
+#tools .glow output{font:500 11px var(--mono);color:var(--dim);min-width:3.4em;text-align:right}
 #list{right:10px;top:48px;width:330px;max-height:calc(100% - 58px - var(--tlh,0px));display:flex;flex-direction:column}
 #list.min .lbody{display:none}
 #list .lh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none}
@@ -208,6 +211,7 @@ h2:first-child{margin-top:2px}
   </aside>
 
   <div id="tools">
+    <label class="glow" data-tt="Brightness of the systems (double-click: 100 %)" title="Brightness of the systems (double-click: 100 %)">☀ <input type="range" id="glow" min="0" max="300" step="5" aria-label="Brightness of the systems"><output id="glowV"></output></label>
     <button type="button" id="bView" title="2D / 3D">3D</button>
     <button type="button" id="bFitK" data-t="Zoom on kills" data-tt="Frame the systems with kills">Zoom on kills</button>
     <button type="button" id="bFit" data-t="New Eden" data-tt="Show all of New Eden">New Eden</button>
@@ -236,6 +240,6 @@ h2:first-child{margin-top:2px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=2"></script>
-<script src="killmap.js?v=1"></script>
+<script src="killmap.js?v=2"></script>
 </body>
 </html>

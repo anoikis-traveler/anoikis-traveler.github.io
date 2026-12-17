@@ -105,7 +105,9 @@ const D = {
   'ago':['il y a','vor','hace'],
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
-  'System':['Système','System','Sistema']
+  'System':['Système','System','Sistema'],
+  'Brightness of the systems (double-click: 100 %)':['Intensité des systèmes (double-clic : 100 %)','Helligkeit der Systeme (Doppelklick: 100 %)','Intensidad de los sistemas (doble clic: 100 %)'],
+  'Brightness of the systems':['Intensité des systèmes','Helligkeit der Systeme','Intensidad de los sistemas']
 };
 const t = s => { if (LANG === 'en') return s; const r = D[s]; return r ? r[LANGS.indexOf(LANG) - 1] || s : s; };
 function applyLang(){
@@ -113,7 +115,7 @@ function applyLang(){
   for (const el of $$('[data-t]')){ if (!el.dataset.en) el.dataset.en = el.dataset.t; el.textContent = t(el.dataset.en); }
   for (const el of $$('[data-tp]')) el.placeholder = t(el.dataset.tp);
   for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
-  $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#bSide').setAttribute('aria-label', t('Panel'));
+  $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#glow').setAttribute('aria-label', t('Brightness of the systems')); $('#bSide').setAttribute('aria-label', t('Panel'));
   for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
   FMT = null; renderEnts(); renderList(); renderTl(); feedState();
 }
@@ -133,7 +135,7 @@ let toastT = 0;
 function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
 
 /* ---------- réglages ---------- */
-const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false };
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100 };
 const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {}));
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
@@ -429,15 +431,23 @@ function resize(){
 new ResizeObserver(resize).observe(cv);
 function drawBack(){
   // portes : un seul tracé ; plus visibles quand on est près
-  const s = cam.s;
+  const s = cam.s, k = Math.max(0, (cfg.glow ?? 100) / 100);   // intensité des systèmes et des portes (curseur ☀, 0 à 300 %)
+  if (k <= 0) return drawRegions(s);
   ctx.beginPath();
   for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; if (!(SOK[a] || SOK[b])) continue; ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); }
-  ctx.strokeStyle = `rgba(120,140,185,${Math.min(0.35, 0.07 + s * 0.12)})`; ctx.lineWidth = 1; ctx.stroke();
-  const r = Math.max(0.8, Math.min(2.6, 0.9 + s * 1.2)), a = Math.min(0.75, 0.28 + s * 0.35);
+  ctx.strokeStyle = `rgba(120,140,185,${Math.min(0.9, Math.min(0.35, 0.07 + s * 0.12) * k)})`; ctx.lineWidth = k > 1.5 ? 1.4 : 1; ctx.stroke();
+  const r = Math.max(0.8, Math.min(2.6, 0.9 + s * 1.2)) * (k > 1 ? 1 + (k - 1) * 0.35 : 1), a = Math.min(1, Math.min(0.75, 0.28 + s * 0.35) * k);
   ctx.globalAlpha = a;
   for (const [c, list] of BYCOL){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) if (SOK[i]) ctx.rect(SX[i] - r / 2, SY[i] - r / 2, r, r); ctx.fill(); }
   ctx.globalAlpha = 1;
-  // noms des régions de loin, de tous les systèmes de près
+  drawRegions(s);
+  if (s > 1.1){
+    ctx.font = '500 10px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(190,200,220,${Math.min(1, Math.min(0.7, (s - 1.1) * 0.8) * k)})`;
+    for (let i = 0; i < N; i++) if (SOK[i] && SX[i] > 0 && SX[i] < W && SY[i] > 0 && SY[i] < Hh && !GROUPS.has(i)) ctx.fillText(NAMES[i], SX[i], SY[i] - 5);
+  }
+}
+/* noms des régions de loin (ne dépendent pas du curseur d'intensité) */
+function drawRegions(s){
   ctx.textAlign = 'center';
   if (s < 0.5){
     ctx.font = '600 11px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(175,190,220,${Math.min(0.42, (0.5 - s) * 1.4)})`;
@@ -446,10 +456,6 @@ function drawBack(){
       const txt = REGN[rg.k][0].toUpperCase(), w = ctx.measureText(txt).width / 2 + 3;
       if (taken.some(b => Math.abs(b[0] - p.x) < w + b[2] && Math.abs(b[1] - p.y) < 13)) continue; taken.push([p.x, p.y, w]); ctx.fillText(txt, p.x, p.y); }
     const p = projAt(WCENT.x, WCENT.y - 2100, WCENT.h); ctx.fillText('W-SPACE', p.x, p.y);
-  }
-  if (s > 1.1){
-    ctx.font = '500 10px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(190,200,220,${Math.min(0.7, (s - 1.1) * 0.8)})`;
-    for (let i = 0; i < N; i++) if (SOK[i] && SX[i] > 0 && SX[i] < W && SY[i] > 0 && SY[i] < Hh && !GROUPS.has(i)) ctx.fillText(NAMES[i], SX[i], SY[i] - 5);
   }
 }
 const radius = g => Math.min(22, 3.2 + 2.3 * Math.sqrt(g.list.length)) * Math.max(0.75, Math.min(1.5, 0.8 + cam.s * 0.25));
@@ -680,6 +686,7 @@ $('#speed').onchange = e => { cfg.speed = +e.target.value; saveCfg(); };
 
 /* ---------- réglages de la page ---------- */
 function syncUI(){
+  $('#glow').value = String(cfg.glow ?? 100); $('#glowV').textContent = (cfg.glow ?? 100) + ' %';
   for (const b of $$('#sideSeg button')) b.setAttribute('aria-pressed', String(b.dataset.side === cfg.side));
   for (const b of $$('#modeSeg button')) b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode));
   $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
@@ -698,6 +705,8 @@ $('#oSound').onchange = e => { set('sound', e.target.checked); if (e.target.chec
 $('#liveMin').onchange = e => set('liveMin', +e.target.value);
 $('#period').onchange = e => { cfg.period = +e.target.value; saveCfg(); };
 $('#bView').onclick = () => { cfg.view = is3d() ? '2d' : '3d'; saveCfg(); if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; } else cam.pitch = 1.05; cam.cy = 0; syncUI(); fitAll(false); };
+$('#glow').oninput = e => { cfg.glow = +e.target.value; $('#glowV').textContent = cfg.glow + ' %'; dirty = true; saveCfg(); };
+$('#glow').ondblclick = () => { cfg.glow = 100; saveCfg(); dirty = true; syncUI(); };
 $('#bFit').onclick = () => fitAll(false);
 $('#bFitK').onclick = () => fitKills();
 $('#bSide').onclick = () => document.body.classList.toggle('side-open');
