@@ -98,7 +98,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Charge `site-nav.js` (bannière + compteur d'audience) et `/visit.js` (beacon de visite).
 
 ## Publicité Google AdSense (compte ca-pub-9320427071067417)
-- Tout est dans `/ads.js` (`?v=8`, rien sur `test.*`, jamais dans un cadre). Servis (17/12/2026, demande du propriétaire, après la restriction à l'accueil du 15/12) : `[data-ad="home"]` et le 300×100 `[data-ad="v3"]` des cartes (Traveler `#adZone`, Roamer `#adBox`) ; `[data-ad="tool"]` des pages outils reste sans annonces. Réglages : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
+- Tout est dans `/ads.js` (`?v=8`, rien sur `test.*`, jamais dans un cadre). Servis (17/12/2026, demande du propriétaire, après la restriction à l'accueil du 15/12) : `[data-ad="home"]` et le 300×100 `[data-ad="v3"]` des cartes (Traveler `#adZone`, Roamer `#adBox`, Kill Map `#adBox`) ; `[data-ad="tool"]` des pages outils reste sans annonces. Réglages : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
   Emplacements : `[data-ad="home"]` (accueil), `#adZone` `[data-ad="v3"]` (v3, fixe en bas à gauche), `[data-ad="tool"]` (mail, jump planner, asset route, appraisal, PI planner, WH residents).
 - Règles AdSense : pas de rafraîchissement des annonces, pas d'annonces automatiques sur la v3, consentement UE via le message RGPD d'AdSense.
 - Page `privacy/` (4 langues) liée en pied de l'accueil, du guide et de la v3.
@@ -339,6 +339,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   **Historique des pillages** : serveur `anoikis-live`, GET `/skyhooks` (`hkHistLoad()`, toutes les 10 min quand les Skyhooks sont actifs ou que le tracker est ouvert) : `{since, status, hooks:{planète:[fenêtres suivies, pillages, dernier pillage, série sans pillage, série exacte]}, log}`.
   Code serveur `anoikis-live` : `skyhook-raids` (`a4a47e3`) intégrée à `main` le 13/12/2026 avec l’accord du propriétaire.
   Correctif `ec72e2e` : le Durable Object réserve le WebSocket à `/ws` avec l’en-tête `Upgrade: websocket` ; une erreur de stockage de l’historique renvoie un HTTP 503 sans cache.
+  **Quota gratuit des Durable Objects** (100 000 lignes écrites par jour, dépassé le 17/12/2026 : carte v3 et Roamer en panne jusqu'à minuit UTC) : `hkScan()` n'écrit plus que ce qui change (liste précédente dans `meta` `hk_prev`, ~3 lignes par relevé au lieu de ~225), purge une fois par jour ; une écriture refusée dans le constructeur du `Hub` (`setup()`) ne casse plus l'objet (`anoikis-live` a5628cc). Toute nouvelle écriture périodique doit rester sobre.
   Côté serveur : à chaque cron (10 min) `hkScan()` relit `/skyhooks/raidable` (table `hk_win`, 60 jours) ; un skyhook vu au relevé précédent, sorti de la liste alors que sa fenêtre est ouverte et finit dans plus de 5 min = pillé. Onglet « Raid log » (`hkLogRender()`, 100 derniers).
   Textes dans `v3/i18n.js` (bloc « Anoikis Roamer: skyhook tracker »).
 - **D-scans des scouts** (12/12/2026, serveur `anoikis-live` op `roamDscan`) : clic droit › « Paste a D-scan » (`#cmDs`, `postDscan()`), permis aux scouts (🔭) et au FC dans une fleet partagée (`canDscan()`), sinon personnel (`roam.dscans`).
@@ -370,6 +371,51 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Liens : accueil (carte d'outil `t_roam`), guide (section « Fitting, EVE Mail and Anoikis Roamer », `f3_t`/`f3_p`), dock de la v3 (groupe Intel, bouton `#btnRoam` → cadre `#fsRoam`, `../roamer/?v=`).
   Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
 - Textes traduits dans `v3/i18n.js` (bloc « Anoikis Roamer »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
+
+## Anoikis Kill Map (`killmap/`, page autonome, 17/12/2026, en ligne sur `main` le 17/12/2026)
+- Nom choisi par le propriétaire : « Anoikis Kill Map », adresse `/killmap/`. Page **indépendante** de Traveler et Roamer : son propre en-tête, pas de `site-nav.js`, aucun lien vers la v3 ni Roamer.
+  Réutilise seulement `/v3/galaxy-data.js` (galaxie 3D, même projection que Roamer), `/zkill-feed.js` (flux R2Z2 commun) et `/esi-en.js`. Dans `sitemap.xml` ; pas encore dans l'accueil ni le guide. Vidéo de présentation (anglais) `killmap/video/killmap-promo-en.mp4`, hors de git (pour la chaîne du propriétaire).
+- On suit jusqu'à 12 persos / corporations / alliances (`cfg.ents`, recherche `zkillboard.com/autocomplete/`, ou un lien zKillboard collé), chacun avec sa couleur.
+  Kill = l'un d'eux parmi les attaquants, perte = victime. Pastille pleine = kills, creuse avec contour rouge = pertes, halo à la couleur du suivi, nombre de kills dans la pastille.
+- **Direct** : `AtZkill.subscribe(onKill)` ; kills gardés 24 h (`killmap.live`, seulement ceux d'un suivi), fenêtre 15 min à 24 h ; option points pâles pour les autres kills de New Eden ; son optionnel.
+  À l'ouverture, à l'ajout d'un suivi puis toutes les 10 min au plus par suivi, `backfill()` lit la page 1 des kills et des pertes de chacun sur l'API zKillboard (le flux n'apporte que ce qui est publié depuis l'ouverture).
+- **Historique** : API zKillboard `/api/kills|losses/<type>ID/<id>/page/N/` (killmails complets, 200 par page, du plus récent au plus ancien), une requête par 1,1 s,
+  25 pages au plus par côté jusqu'à 30 jours, 50 jusqu'à 90 jours, 100 pour 6 mois et 1 an (`maxPages()`), nouvel essai sur 503 (« API result unavailable ») ; bilan par suivi (« toute la période » ou « jusqu'au … »). Période 24 h à 1 an (dates avec l'année au-delà de 60 jours).
+  Le bot WH residents ne garde que des totaux par système W et par corporation : inutilisable pour la Kill Map ; un index d'un an de tous les kills serait trop lourd pour GitHub Pages.
+  Après un chargement, la fenêtre passe sur « depuis le début » (`cfg.win = 0`) : toute la période chargée est sur la carte (une fenêtre de 7 j restait vide pour qui n'a rien fait cette semaine).
+  Zone de sélection de la frise à la souris (`tlHit()`, `tlApply()`) : bords = agrandir / réduire, intérieur = déplacer, ailleurs = tracer une nouvelle zone, simple clic = y centrer la zone ;
+  une durée tracée à la main apparaît dans la liste Fenêtre comme « Sélection : 3 j 18 h » (`winSel()`). Fenêtre = [`H.T` − `cfg.win`, `H.T`].
+  Frise du temps (`#tl`) : histogramme kills (vert) / pertes (rouge), fenêtre réglable (1 h à 7 j ou « depuis le début »), lecture ▶ à vitesse réglable, clic / glisser = déplacer.
+- Liste des kills à droite (clic = centrer le système, lien zKB), bulle au survol, double-clic = zoom, 2D / 3D, molette vers le pointeur.
+- Curseur ☀ en haut à droite (`#glow`, `cfg.glow`, 0 à 300 %, double-clic = 100 %, demande du propriétaire) : intensité des systèmes, des portes et des noms de systèmes de près ; les noms de régions et les kills n'en dépendent pas.
+- **Droppers et ganks de tous les joueurs** (17/12/2026, demande du propriétaire : sans suivi ni recherche, affichés par défaut, cases pour les masquer `cfg.drops` / `cfg.ganks`) :
+  `alerts()` dans `rec()` : dropper = `AtZkill.heavy()` (vaisseau à cyno R/E ET black ops / capital parmi les attaquants), gank = `j._gk` du flux, sinon étiquette `ganked` de zKillboard ou CONCORD parmi les attaquants en high-sec.
+  Gardés à part dans `ALERTS` (`addAlert()`, 24 h dans `killmap.alerts`), remplis par le flux en direct et par l'API (`alertFetch()`, `ALERT_SRC`) : ganks = `kills/label/ganked/` (**pas de page 2** sans filtre d'entité : 200 derniers, ~3 jours),
+  droppers = `kills/groupID/833/` et `1283/` (force recon et frégate d'expédition parmi les attaquants, paginés) filtrés par `heavy()`. Direct : page 1 au démarrage puis toutes les 10 min (`backfill()`) ; historique : jusqu'à 25 pages sur la période, chargeable sans aucun suivi.
+  Même période que les kills (minutes du direct ou zone de la frise). Panneau danger `dangerSign()`, pastille rose « GANK », bulle `alertTip()`, étiquettes DROP / GANK ; ils sont aussi dans la liste des kills.
+- **Ouvrir les kills depuis la carte** (17/12/2026) : clic (ou clic droit sans glisser) sur un système avec des kills, un panneau dropper ou une pastille GANK = menu `#kmenu` (`kmOpen()`, 20 kills au plus, chacun s'ouvre sur zKillboard, + lien « tous les kills du système ») ; il filtre aussi la liste. Échap, ✕, glisser ou molette le ferment.
+- **Fiche d'un suivi** (17/12/2026, `#prof`, `profOpen()`, `profData()`, `profRender()`) : clic sur le nom d'un suivi ou 📊 ; sur les kills chargés (historique = zone de la frise, direct = 24 h), NPC selon la case.
+  Bilan (kills, pertes, ISK détruit / perdu, efficacité ISK, pilotes vus) ; heures d'activité en heure locale (grille jour × heure, barres par heure, créneau de 4 h le plus actif, 6 h le plus calme) ;
+  lieux (base probable = système le plus actif avec kills ET pertes, part HS / LS / NS / W, systèmes cliquables, régions) ; vaisseaux dans leurs kills (`r.as` = [vaisseau, perso, corpo, alliance] des attaquants, 80 au plus, 25 gardés en direct) et dans leurs pertes (capsules à part).
+- Bouton **Aa** (`#bLabels`, `cfg.labels`) à côté du curseur ☀ : masque les noms des régions, « W-SPACE » et les noms des systèmes de près (les noms des systèmes avec des kills ont leur case).
+- Emplacement publicitaire 300×100 `#adBox` (`data-ad="v3"`, comme `#adBox` de Roamer et `#adZone` de la v3) en bas à gauche, caché tant qu'`/ads.js` (`?v=7`) ne le sert pas (servi depuis le 17/12/2026 comme Traveler et Roamer ; rien sur `test.*`) ; légende et panneau remontent au-dessus quand il est visible.
+- Légende dans son encadré en bas à gauche (`#legend`, repliable, `cfg.legMin`, `legUI()`) ; le panneau de gauche s'arrête au-dessus (`--legb`).
+- Langues : dictionnaire `D` dans `killmap.js` (en, fr, de, es, `at.lang`), textes statiques `data-t` / `data-tp` / `data-tt`. Réglages `killmap.cfg`, noms `killmap.names` (ESI `/universe/names/`).
+
+## Corp Finder (`tools/corp-finder/update.py`, en préparation, **seulement sur `test`**, 11/12/2026)
+- Né de l'analyse de r/Eve (oct.-déc. 2026) : trouver une corporation est la demande la plus fréquente sans bon outil (l'outil du jeu se fie aux annonces).
+- Bot : archives de killmails d'EVE Ref (tout New Eden, ~2 Mo / jour), 90 jours. Par corporation : kills, pertes, pilotes actifs, heures (UTC, chaîne de 24 chiffres 0-9),
+  espace (`hs/ls/ns/wh/pv/th`), 3 régions principales, taille des combats (solo, 2-10, 11-50, 51+), types de pertes (`pod/npc/mine/haul/str/pvp`, `sk` = structures tuées),
+  part de guerre des factions (`faction_id` sur le killmail), part de pilotes de moins de 6 mois (`yg` : seuil d'identifiant trouvé par recherche binaire sur les anniversaires ESI),
+  tendance `tr` (dernier tiers contre les deux d'avant, ramené à la corporation médiane), fiche ESI (membres, alliance, création, taxe), langue et mots-clés de la description (`fl`).
+- Sortie : `v3/corp-finder/data/index.json` (liste) et `detail/<id % 64>.json` (description, 10 régions). Aucun nom ni identifiant de pilote publié.
+  Données jour par jour (`days/`), cache ESI (`corp_info.json`) et seuil d'âge (`age_cut.json`) hors de git (`.gitignore`) : cache de GitHub Actions.
+- Limite : une corporation sans aucun killmail (industrie pure en high-sec) n'apparaît pas.
+- Page `v3/corp-finder/` (`index.html` + `cf.js`, bannière `site-nav.js`, pub `[data-ad="tool"]`) : heures de jeu en heure locale (barre de 24 cases), activités, profil
+  (nouveau / de retour / vétéran), langue, taille, cases sans Discord / sans alliance / cacher « ne recrute pas » ; réglages dans `localStorage` `corpfinder.cfg`.
+  Note = heures (38 %) + activités (34 %) + profil + activité réelle, × confiance (jours actifs et nombre de killmails). Fiche au clic (charge `detail/<id % 64>.json`).
+  Textes traduits dans `v3/i18n.js` (bloc « Corp Finder »). Données sur 90 jours commitées à la main le 11/12 (7 443 corporations).
+- Reste à faire : workflow hebdomadaire (cache Actions pour `days/`), intégration (dock Intel, accueil, guide, sitemap). Accès pour l'instant par l'adresse seulement.
 
 ## Routes commerciales (`v3/trade-routes/trade.js`) : à savoir
 - Les agrégats Fuzzwork par région ne servent qu'à deviner ; la vérité vient des carnets d'ordres ESI filtrés aux stations NPC high-sec (`ordersOf`).
@@ -409,6 +455,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Anneau bleu sur chaque système à portée où un cyno peut s'ouvrir (low / null-sec, pas Pochven ni W-space), nombre dans l'étiquette. En 2D : disque seulement.
 
 ## Flux zKillboard commun (`/zkill-feed.js`, 16/12/2026, galaxie de la v3 et Anoikis Roamer)
+- **Limite de R2Z2 : 15 requêtes par seconde par adresse IP, sinon blocage jusqu'à 1 heure** (429, `Retry-After` ≈ 3600, respecté par `step()`). En retard de plus de 20 kills, le flux lit 4 fichiers à la fois toutes les 0,6 s (~7 / s, 17/12/2026) ; ne jamais monter plus haut.
 - Un seul onglet du site lit le flux R2Z2 (le meneur, `localStorage` `at.zk.lead`, un onglet visible remplace un meneur caché, un meneur muet depuis 8 s est remplacé)
   et envoie chaque kill aux autres onglets (`BroadcastChannel` `at-zkill`) ; un nouvel onglet reçoit les 200 derniers kills ; numéro du prochain kill partagé (`at.zk.seq`).
 - API `window.AtZkill` : `subscribe(fn)` (rend la fonction de désabonnement), `onStatus(fn)` (message d'erreur ou ''), `pump()` (Roamer page cachée, horloge du Worker), `ready`, `cls(type)`, `heavy(esi)`.
