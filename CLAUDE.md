@@ -381,6 +381,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Historique** : API zKillboard `/api/kills|losses/<type>ID/<id>/page/N/` (killmails complets, 200 par page, du plus récent au plus ancien), une requête par 1,1 s,
   25 pages au plus par côté jusqu'à 30 jours, 50 jusqu'à 90 jours, 100 pour 6 mois et 1 an (`maxPages()`), nouvel essai sur 503 (« API result unavailable ») ; bilan par suivi (« toute la période » ou « jusqu'au … »). Période 24 h à 1 an (dates avec l'année au-delà de 60 jours).
   Le bot WH residents ne garde que des totaux par système W et par corporation : inutilisable pour la Kill Map ; un index d'un an de tous les kills serait trop lourd pour GitHub Pages.
+  Après un chargement, la fenêtre passe sur « depuis le début » (`cfg.win = 0`) : toute la période chargée est sur la carte (une fenêtre de 7 j restait vide pour qui n'a rien fait cette semaine).
   Frise du temps (`#tl`) : histogramme kills (vert) / pertes (rouge), fenêtre réglable (1 h à 7 j ou « depuis le début »), lecture ▶ à vitesse réglable, clic / glisser = déplacer.
 - Liste des kills à droite (clic = centrer le système, lien zKB), bulle au survol, double-clic = zoom, 2D / 3D, molette vers le pointeur.
 - Curseur ☀ en haut à droite (`#glow`, `cfg.glow`, 0 à 300 %, double-clic = 100 %, demande du propriétaire) : intensité des systèmes, des portes et des noms de systèmes de près ; les noms de régions et les kills n'en dépendent pas.

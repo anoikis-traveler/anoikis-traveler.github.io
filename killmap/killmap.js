@@ -106,6 +106,7 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  'Choose a wider window or move the cursor of the timeline.':['Choisis une fenêtre plus large ou déplace le curseur de la frise.','Wähle ein größeres Fenster oder verschiebe den Regler der Zeitleiste.','Elige una ventana más amplia o mueve el cursor de la línea de tiempo.'],
   '6 months':['6 mois','6 Monate','6 meses'],
   '1 year':['1 an','1 Jahr','1 año'],
   'Reading the latest kills from zKillboard:':['Lecture des derniers kills sur zKillboard :','Lese die letzten Kills von zKillboard:','Leyendo los últimos kills de zKillboard:'],
@@ -351,7 +352,7 @@ function renderList(){
   $('#lFilter').hidden = !LSYS; if (LSYS) $('#lSys').textContent = t('System') + ' : ' + sysName(LSYS);
   $('#lCount').textContent = list.length ? list.length : '';
   if (!list.length){
-    rows.innerHTML = `<div class="empty">${esc(!cfg.ents.length ? t('Follow someone to see their kills here.') : cfg.mode === 'hist' && !H.from ? t('Load a period to replay it.') : cfg.mode === 'live' && !LIVE.size ? t('Waiting for live kills…') : t('No kill in this time window.'))}</div>`;
+    rows.innerHTML = `<div class="empty">${esc(!cfg.ents.length ? t('Follow someone to see their kills here.') : cfg.mode === 'hist' && !H.from ? t('Load a period to replay it.') : cfg.mode === 'live' && !LIVE.size ? t('Waiting for live kills…') : t('No kill in this time window.') + (cfg.mode === 'hist' && HIST.size && cfg.win ? ' ' + t('Choose a wider window or move the cursor of the timeline.') : ''))}</div>`;
     return;
   }
   const ids = []; const html = list.slice(0, 250).map(r => {
@@ -639,6 +640,8 @@ async function loadHistory(){
     cur = `${t('done')} · ${HIST.size} ${t('kills loaded')}`;
     want([...HIST.values()].slice(0, 3000).flatMap(r => [r.vs]));
   }catch(e){ cur = t('Stopped.'); }
+  // la carte montre toute la période chargée (une fenêtre de 7 jours finissant maintenant restait vide pour qui n'a rien fait cette semaine) ; on la resserre ensuite pour rejouer
+  cfg.win = 0; saveCfg(); $('#win').value = '0'; H.T = H.to;
   H.run = null; prog(); histUI(); renderEnts(); renderTl(); dirty = listDirty = true;
   if (HIST.size) setTimeout(() => fitKills(), 50);
 }
