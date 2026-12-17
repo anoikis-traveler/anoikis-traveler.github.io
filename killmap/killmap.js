@@ -322,6 +322,16 @@ function feedState(e){
   const f = $('#feed'); f.classList.toggle('bad', !!feedErr); f.title = feedErr ? t(feedErr) : t('Live feed working');
 }
 let feedErr = '';
+/* Compteur d'utilisation (demande du propriétaire, 17/12/2026) : total des visites de la Kill Map, un simple nombre sans légende à côté de « Live feed ».
+   Lu sur le serveur de la carte (GET /uses?app=killmap, lecture seule), toutes les 10 min ; caché tant que le serveur ne répond pas. */
+function usesLoad(){
+  fetch('/site.json', { cache:'no-store' }).then(r => r.json()).then(c => c && c.live ? fetch(c.live.replace(/\/+$/, '') + '/uses?app=killmap') : null)
+    .then(r => r && r.ok ? r.json() : null).then(d => {
+      const el = $('#uses'); if (!el || !d || !(d.n > 0)) return;
+      el.textContent = Number(d.n).toLocaleString(LANG === 'en' ? 'en-US' : LANG); el.hidden = false;
+    }).catch(() => {});
+}
+usesLoad(); setInterval(usesLoad, 10 * 60e3);
 if (ZK){ ZK.subscribe(onKill); ZK.onStatus(feedState);
   // un kill déjà reçu reconnu plus tard comme gank (ganker abattu par CONCORD après coup)
   if (ZK.onGank) ZK.onGank((id, gk) => { const r = LIVE.get(id); if (!r || r.npc) return; r.gk = { ...gk }; addAlert(r); alertSoon(); dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000); }); }
