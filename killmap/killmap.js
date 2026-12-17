@@ -433,7 +433,7 @@ function renderList(){
       <div class="a"><div class="v">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${r.hv && r.cy && r.cy.length ? '<span class="tagd" title="' + esc(t('Cyno ship with black ops or capitals among the attackers')) + '">DROP</span>' : ''}${r.gk ? '<span class="tagg">GANK</span>' : ''}${esc(nm(r.vs) || '…')}</div>
       <div class="s">${esc(nm(r.vc) || (r.vc ? '…' : ''))}${r.va || r.vk ? ' · ' + esc(nm(r.va || r.vk) || '') : ''}</div>
       <div class="s"><span style="color:${i != null ? colorOf(i) : '#999'}">${i != null ? secTxt(i) : ''}</span> ${esc(sysName(r.sys))}${i != null ? ' · ' + esc(regName(i)) : ''}</div></div>
-      <div class="r"><div class="isk">${isk(r.isk)}</div><div>${esc(when(r.t))}</div><a href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener" title="${esc(t('Open on zKillboard'))}">zKB ↗</a></div></div>`;
+      <div class="r"><div class="isk">${isk(r.isk)}</div><div>${esc(when(r.t))}</div><a class="zkb" href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener" title="${esc(t('Open on zKillboard'))}">zKillboard ↗</a></div></div>`;
   }).join('');
   rows.innerHTML = html; want(ids); lastFlash = 0;
 }
@@ -679,7 +679,7 @@ function kmOpen(i, ev){
   list.sort((a, b) => b.t - a.t); hideTip();
   const want_ = []; let h = `<div class="kmh"><span style="color:${colorOf(i)}">${secTxt(i)}</span> ${esc(NAMES[i])}<span class="kmx">✕</span></div>`;
   for (const r of list.slice(0, 20)){ const m = roles(r), l = m.some(x => x.l), w = m.some(x => x.w); want_.push(r.vs, r.vc);
-    h += `<a href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener"><img src="${IMG}/types/${r.vs}/icon?size=32" alt=""><span class="kmn">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${r.hv && r.cy && r.cy.length ? '<span class="tagd">DROP</span>' : ''}${r.gk ? '<span class="tagg">GANK</span>' : ''}${esc(nm(r.vs) || '…')}<small>${esc(nm(r.vc) || '')}</small></span><span class="kmr">${isk(r.isk)}<small>${esc(when(r.t))}</small></span><b>zKB ↗</b></a>`; }
+    h += `<a href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener"><img src="${IMG}/types/${r.vs}/icon?size=32" alt=""><span class="kmn">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${r.hv && r.cy && r.cy.length ? '<span class="tagd">DROP</span>' : ''}${r.gk ? '<span class="tagg">GANK</span>' : ''}${esc(nm(r.vs) || '…')}<small>${esc(nm(r.vc) || '')}</small></span><span class="kmr">${isk(r.isk)}<small>${esc(when(r.t))}</small></span><b>zKillboard ↗</b></a>`; }
   if (list.length > 20) h += `<div class="kmm">+ ${list.length - 20} ${esc(t('more'))} · <a href="${ZKB}/system/${G.id[i]}/" target="_blank" rel="noopener">${esc(t('All kills of this system on zKillboard'))} ↗</a></div>`;
   else h += `<div class="kmm"><a href="${ZKB}/system/${G.id[i]}/" target="_blank" rel="noopener">${esc(t('All kills of this system on zKillboard'))} ↗</a></div>`;
   km.innerHTML = h; km.hidden = false; want(want_);
