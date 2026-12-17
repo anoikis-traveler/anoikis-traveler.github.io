@@ -106,6 +106,28 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  'Profile: hours, places, ships':['Fiche : heures, lieux, vaisseaux','Profil: Zeiten, Orte, Schiffe','Ficha: horas, lugares, naves'],
+  'Profile':['Fiche','Profil','Ficha'],
+  'Last 24 hours (live)':['Dernières 24 h (direct)','Letzte 24 Stunden (live)','Últimas 24 h (directo)'],
+  'killmails':['killmails','Killmails','killmails'],
+  'pilots seen':['pilotes vus','Piloten gesehen','pilotos vistos'],
+  'pilots':['pilotes','Piloten','pilotos'],
+  'ISK efficiency':['Efficacité ISK','ISK-Effizienz','Eficiencia ISK'],
+  'When they are active':['Quand ils jouent','Wann sie aktiv sind','Cuándo juegan'],
+  'your local time':['ton heure locale','deine Ortszeit','tu hora local'],
+  'Busiest':['Le plus actif','Am aktivsten','Más activo'],
+  'Quietest':['Le plus calme','Am ruhigsten','Más tranquilo'],
+  'Where they live':['Où ils vivent','Wo sie leben','Dónde viven'],
+  'Probable home':['Base probable','Wahrscheinliche Basis','Base probable'],
+  'Systems':['Systèmes','Systeme','Sistemas'],
+  'Regions':['Régions','Regionen','Regiones'],
+  'What they fly':['Ce qu\'ils pilotent','Was sie fliegen','Qué pilotan'],
+  'In their kills':['Dans leurs kills','In ihren Kills','En sus kills'],
+  'In their losses':['Dans leurs pertes','In ihren Verlusten','En sus pérdidas'],
+  'capsules':['capsules','Kapseln','cápsulas'],
+  'No kill.':['Aucun kill.','Kein Kill.','Ningún kill.'],
+  'No loss.':['Aucune perte.','Kein Verlust.','Ninguna pérdida.'],
+  'Ships not known for kills loaded before this update: reload the history.':['Vaisseaux inconnus pour les kills chargés avant cette mise à jour : recharge l\'historique.','Schiffe unbekannt für Kills, die vor diesem Update geladen wurden: Verlauf neu laden.','Naves desconocidas para kills cargados antes de esta actualización: recarga el historial.'],
   'All kills of this system on zKillboard':['Tous les kills de ce système sur zKillboard','Alle Kills dieses Systems auf zKillboard','Todos los kills de este sistema en zKillboard'],
   'Click: open the kills on zKillboard':['Clic : ouvrir les kills sur zKillboard','Klick: Kills auf zKillboard öffnen','Clic: abrir los kills en zKillboard'],
   'Advertisement':['Publicité','Werbung','Publicidad'],
@@ -222,7 +244,9 @@ function rec(j){
   return { id, t:Date.parse(e.killmail_time), sys:e.solar_system_id, isk:z.totalValue || 0, npc:!!z.npc, solo:!!z.solo,
     vs:v.ship_type_id || 0, vc:v.character_id || 0, vk:v.corporation_id || 0, va:v.alliance_id || 0, n:at.length,
     fb:[fb.character_id || 0, fb.ship_type_id || 0, fb.alliance_id || fb.corporation_id || 0],
-    ac:uniq(at, 'character_id', 400), ak:uniq(at, 'corporation_id', 200), aa:uniq(at, 'alliance_id', 100), ...alerts(j, e, z) };
+    ac:uniq(at, 'character_id', 400), ak:uniq(at, 'corporation_id', 200), aa:uniq(at, 'alliance_id', 100),
+    as:at.filter(a => a.ship_type_id && a.character_id).slice(0, 80).map(a => [a.ship_type_id, a.character_id, a.corporation_id || 0, a.alliance_id || 0]),   // vaisseaux des attaquants (fiche d'un suivi)
+    ...alerts(j, e, z) };
 }
 /* Droppers et ganks (17/12/2026, comme Roamer et la galaxie de la v3, classement de /zkill-feed.js) :
    dropper = parmi les attaquants, un vaisseau à cyno identifiable (force recon, frégate d'expédition) ET un black ops ou un capital (AtZkill.heavy) ;
@@ -266,13 +290,13 @@ function addAlert(r){ if (!isAlert(r)) return false; const o = ALERTS.get(r.id);
 for (const r of store.get('killmap.alerts', []) || []) if (r && Date.now() - r.t < LIVE_KEEP) ALERTS.set(r.id, r);
 let alertSaveT = 0;
 function alertSave(){ store.set('killmap.alerts', [...ALERTS.values()].filter(r => Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 3000)
-  .map(r => { const o = { ...r, ac:r.ac.slice(0, 40), ak:r.ak.slice(0, 20), aa:r.aa.slice(0, 10) }; delete o._v; delete o._m; delete o.seen; return o; })); }
+  .map(r => { const o = { ...r, ac:r.ac.slice(0, 40), ak:r.ak.slice(0, 20), aa:r.aa.slice(0, 10), as:(r.as || []).slice(0, 10) }; delete o._v; delete o._m; delete o.seen; return o; })); }
 const alertSoon = () => { clearTimeout(alertSaveT); alertSaveT = setTimeout(alertSave, 3000); };
 addEventListener('pagehide', () => alertSave());
 const LIVE = new Map();
 for (const r of store.get('killmap.live', []) || []) if (r && Date.now() - r.t < LIVE_KEEP) LIVE.set(r.id, r);
 let liveSaveT = 0, AC = null;
-function liveSave(){ store.set('killmap.live', [...LIVE.values()].filter(r => anyEnt(r) && Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 1500).map(r => { const o = { ...r }; delete o._v; delete o._m; delete o.seen; return o; })); }
+function liveSave(){ store.set('killmap.live', [...LIVE.values()].filter(r => anyEnt(r) && Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 1500).map(r => { const o = { ...r }; if (o.as) o.as = o.as.slice(0, 25); delete o._v; delete o._m; delete o.seen; return o; })); }
 function beep(){
   try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain();
     o.type = 'sine'; o.frequency.value = 660; o.frequency.exponentialRampToValueAtTime(990, AC.currentTime + 0.12);
@@ -324,19 +348,94 @@ function renderEnts(){
     const nmv = e.name || nm(e.id) || '#' + e.id;
     const miss = cfg.mode === 'hist' && H.from && !H.ents.has(ekey(e)) ? ' title="' + esc(t('History not loaded for') + ' ' + nmv + ' : ' + t('press Load')) + '"' : '';
     return `<div class="ent${e.on ? '' : ' off'}" data-k="${k}"${miss}><span class="bar" style="background:${e.c}"></span><img src="${img}" alt="" loading="lazy">
-      <div style="min-width:0"><div class="nm">${esc(nmv)}${miss ? ' <span style="color:var(--warn)">⚠</span>' : ''}</div>
+      <div style="min-width:0;cursor:pointer" title="${esc(t('Profile: hours, places, ships'))}"><div class="nm">${esc(nmv)}${miss ? ' <span style="color:var(--warn)">⚠</span>' : ''}</div>
       <div class="st"><span class="ty">${esc(t(e.t))}</span> · <span class="k"><b>${s.k}</b> ${esc(t('kills'))}</span> · <span class="l"><b>${s.l}</b> ${esc(t('losses'))}</span>${s.d || s.x ? `<br>${esc(t('Destroyed'))} ${isk(s.d)} · ${esc(t('Lost'))} ${isk(s.x)}` : ''}</div></div>
-      <div class="act"><button type="button" data-a="fit" title="${esc(t('Frame its kills'))}">◎</button><button type="button" data-a="eye" title="${esc(t(e.on ? 'Hide' : 'Show again'))}">${e.on ? '👁' : '⊘'}</button><button type="button" data-a="del" title="${esc(t('Remove'))}">×</button></div></div>`;
+      <div class="act"><button type="button" data-a="prof" title="${esc(t('Profile: hours, places, ships'))}">📊</button><button type="button" data-a="fit" title="${esc(t('Frame its kills'))}">◎</button><button type="button" data-a="eye" title="${esc(t(e.on ? 'Hide' : 'Show again'))}">${e.on ? '👁' : '⊘'}</button><button type="button" data-a="del" title="${esc(t('Remove'))}">×</button></div></div>`;
   }).join('');
+  if (PROF && !$('#prof').hidden){ clearTimeout(profT); profT = setTimeout(profRender, 1500); }
 }
 $('#ents').addEventListener('click', ev => {
-  const b = ev.target.closest('button[data-a]'), row = ev.target.closest('.ent'); if (!b || !row) return;
+  const b = ev.target.closest('button[data-a]'), row = ev.target.closest('.ent'); if (!row) return;
   const e = cfg.ents[+row.dataset.k]; if (!e) return;
+  if (!b || b.dataset.a === 'prof'){ profOpen(e); return; }
   if (b.dataset.a === 'del'){ cfg.ents.splice(+row.dataset.k, 1); }
   else if (b.dataset.a === 'eye'){ e.on = !e.on; }
   else if (b.dataset.a === 'fit'){ fitKills(r => roles(r).some(x => x.e === e)); return; }
   EV++; saveCfg(); dirty = listDirty = true; renderEnts();
 });
+
+/* ---------- fiche d'un suivi (17/12/2026, demande du propriétaire) : heures d'activité, lieux de vie, vaisseaux ----------
+   sur les kills chargés : historique = la zone de la frise ; direct = les 24 h gardées. NPC exclus sauf si la case est cochée. */
+let PROF = null, profT = 0;
+const POD = new Set([670, 33328]);
+const IDX_OF = { character:1, corporation:2, alliance:3 };
+function profOpen(e){ PROF = ekey(e); $('#prof').hidden = false; profRender(); }
+function profClose(){ PROF = null; $('#prof').hidden = true; }
+function profData(e){
+  const [vf, af] = FIELD[e.t], col = IDX_OF[e.t], src = cfg.mode === 'live' ? LIVE : HIST;
+  const [lo, hi] = cfg.mode === 'live' ? [Date.now() - LIVE_KEEP, Date.now() + 60e3] : windowOf();
+  const D = { k:0, l:0, d:0, x:0, pods:0, grid:Array.from({ length:7 }, () => new Array(24).fill(0)), hours:new Array(24).fill(0),
+    sys:new Map(), reg:new Map(), sec:{ hs:0, ls:0, ns:0, wh:0 }, used:new Map(), lost:new Map(), pilots:new Set(), t0:Infinity, t1:0, n:0, noShips:0 };
+  for (const r of src.values()){
+    if (r.t < lo || r.t > hi || (r.npc && !cfg.npc)) continue;
+    const l = r[vf] === e.id, w = r[af].includes(e.id); if (!l && !w) continue;
+    D.n++; D.t0 = Math.min(D.t0, r.t); D.t1 = Math.max(D.t1, r.t);
+    if (w){ D.k++; D.d += r.isk; } if (l){ D.l++; D.x += r.isk; }
+    const dt = new Date(r.t); D.grid[(dt.getDay() + 6) % 7][dt.getHours()]++; D.hours[dt.getHours()]++;
+    const i = IDX.get(r.sys);
+    if (i != null){ const s = D.sys.get(i) || { k:0, l:0, last:0 }; if (w) s.k++; if (l) s.l++; s.last = Math.max(s.last, r.t); D.sys.set(i, s);
+      D.reg.set(G.r[i], (D.reg.get(G.r[i]) || 0) + 1);
+      const sc = isWh(i) ? 'wh' : secRound(G.sec[i]) >= 0.45 ? 'hs' : secRound(G.sec[i]) > 0 ? 'ls' : 'ns'; D.sec[sc]++; }
+    if (w){ if (!r.as) D.noShips++;
+      const seen = new Set(); for (const a of r.as || []) if (a[col] === e.id){ D.pilots.add(a[1]); if (seen.has(a[0])) continue; seen.add(a[0]); const u = D.used.get(a[0]) || { n:0, p:new Set() }; u.n++; D.used.set(a[0], u); }
+      for (const a of r.as || []) if (a[col] === e.id){ const u = D.used.get(a[0]); if (u) u.p.add(a[1]); } }
+    if (l){ if (POD.has(r.vs)) D.pods++; else { const u = D.lost.get(r.vs) || { n:0, isk:0 }; u.n++; u.isk += r.isk; D.lost.set(r.vs, u); } if (e.t !== 'character') D.pilots.add(r.vc); }
+  }
+  return D;
+}
+function profRender(){
+  const e = cfg.ents.find(x => ekey(x) === PROF), box = $('#profBody'); if (!e){ profClose(); return; }
+  const D = profData(e), nmv = e.name || nm(e.id) || '#' + e.id, img = IMG + '/' + (e.t === 'character' ? 'characters/' + e.id + '/portrait' : (e.t === 'corporation' ? 'corporations/' : 'alliances/') + e.id + '/logo') + '?size=64';
+  const zl = ZKB + '/' + e.t + '/' + e.id + '/';
+  let h = `<div class="ph"><img src="${img}" alt=""><div style="min-width:0"><div class="pn" style="color:${e.c}">${esc(nmv)}</div><div class="ps">${esc(t(e.t))} · <a class="zkb" href="${zl}" target="_blank" rel="noopener">zKillboard ↗</a></div></div></div>`;
+  if (!D.n){ box.innerHTML = h + `<p class="hint">${esc(t(cfg.mode === 'hist' && !H.from ? 'Load a period to replay it.' : 'No kill in this time window.'))}</p>`; return; }
+  const eff = D.d + D.x ? Math.round(100 * D.d / (D.d + D.x)) : 0, span = D.t1 - D.t0, days = Math.max(1, span / 86400e3);
+  h += `<div class="pp">${esc(cfg.mode === 'live' ? t('Last 24 hours (live)') : fmt().d.format(D.t0) + ' → ' + fmt().d.format(D.t1))} · ${D.n} ${esc(t('killmails'))}${D.pilots.size ? ' · ' + D.pilots.size + ' ' + esc(t('pilots seen')) : ''}</div>
+  <div class="pk"><div><b style="color:#8fe3a8">${D.k}</b><span>${esc(t('kills'))}</span></div><div><b style="color:#ff8c96">${D.l}</b><span>${esc(t('losses'))}</span></div>
+  <div><b>${isk(D.d)}</b><span>${esc(t('Destroyed'))}</span></div><div><b>${isk(D.x)}</b><span>${esc(t('Lost'))}</span></div><div><b style="color:${eff >= 70 ? '#8fe3a8' : eff >= 40 ? '#f2ec6a' : '#ff8c96'}">${eff} %</b><span>${esc(t('ISK efficiency'))}</span></div></div>`;
+  // 1. heures d'activité (heure locale)
+  const mx = Math.max(1, ...D.grid.flat()), hm = Math.max(1, ...D.hours), wd = new Intl.DateTimeFormat(LANG, { weekday:'short' });
+  const peak = (() => { let best = 0, at = 0; for (let s0 = 0; s0 < 24; s0++){ let v = 0; for (let k = 0; k < 4; k++) v += D.hours[(s0 + k) % 24]; if (v > best){ best = v; at = s0; } } return [at, (at + 4) % 24, best]; })();
+  const quiet = (() => { let best = 1e9, at = 0; for (let s0 = 0; s0 < 24; s0++){ let v = 0; for (let k = 0; k < 6; k++) v += D.hours[(s0 + k) % 24]; if (v < best){ best = v; at = s0; } } return [at, (at + 6) % 24]; })();
+  h += `<h4>🕒 ${esc(t('When they are active'))} <small>${esc(t('your local time'))}</small></h4>
+  <p class="pl">${esc(t('Busiest'))} : <b>${peak[0]} h – ${peak[1]} h</b> (${Math.round(100 * peak[2] / D.n)} %) · ${esc(t('Quietest'))} : <b>${quiet[0]} h – ${quiet[1]} h</b></p>
+  <div class="hgrid"><span></span>${Array.from({ length:24 }, (_, k) => `<span class="hx">${k % 3 ? '' : k}</span>`).join('')}`;
+  for (let d = 0; d < 7; d++){ const name = wd.format(new Date(2024, 0, 1 + d));   // 1er janvier 2024 = lundi
+    h += `<span class="hd">${esc(name)}</span>` + D.grid[d].map((v, k) => `<i style="background:${v ? `rgba(124,196,255,${0.15 + 0.85 * v / mx})` : '#121925'}" title="${esc(name)} ${k} h : ${v}"></i>`).join(''); }
+  h += `<span class="hd"></span>${D.hours.map((v, k) => `<b class="hb" style="height:${Math.round(22 * v / hm)}px" title="${k} h : ${v}"></b>`).join('')}</div>`;
+  // 2. lieux de vie
+  const sys = [...D.sys].sort((a, b) => (b[1].k + b[1].l) - (a[1].k + a[1].l)), home = sys.find(([, s]) => s.k && s.l) || sys[0];
+  const reg = [...D.reg].sort((a, b) => b[1] - a[1]).slice(0, 5), tot = D.sec.hs + D.sec.ls + D.sec.ns + D.sec.wh || 1;
+  h += `<h4>📍 ${esc(t('Where they live'))}</h4>`;
+  if (home) h += `<p class="pl">${esc(t('Probable home'))} : <a href="#" data-sys="${home[0]}"><span style="color:${colorOf(home[0])}">${secTxt(home[0])}</span> <b>${esc(NAMES[home[0]])}</b></a> <span class="dim">(${esc(regName(home[0]))}, ${home[1].k + home[1].l} ${esc(t('killmails'))})</span></p>`;
+  h += `<div class="secbar">${[['hs', '#3ddc84', 'High-sec'], ['ls', '#f2a03d', 'Low-sec'], ['ns', '#ff4d5e', 'Null-sec'], ['wh', '#7c74e8', 'W-space']].filter(([k]) => D.sec[k]).map(([k, c, n]) => `<i style="flex:${D.sec[k]};background:${c}" title="${n} : ${Math.round(100 * D.sec[k] / tot)} %"></i>`).join('')}</div>
+  <div class="seclg">${[['hs', '#3ddc84', 'High-sec'], ['ls', '#f2a03d', 'Low-sec'], ['ns', '#ff4d5e', 'Null-sec'], ['wh', '#7c74e8', 'W-space']].filter(([k]) => D.sec[k]).map(([k, c, n]) => `<span><i style="background:${c}"></i>${n} ${Math.round(100 * D.sec[k] / tot)} %</span>`).join('')}</div>
+  <div class="pcols"><div><div class="pt">${esc(t('Systems'))}</div>${sys.slice(0, 8).map(([i, s]) => `<a href="#" class="prow" data-sys="${i}"><span><span style="color:${colorOf(i)}">${secTxt(i)}</span> ${esc(NAMES[i])}</span><span><span style="color:#8fe3a8">${s.k}</span> / <span style="color:#ff8c96">${s.l}</span></span></a>`).join('')}</div>
+  <div><div class="pt">${esc(t('Regions'))}</div>${reg.map(([r, n]) => `<div class="prow"><span>${esc(REGN[r][0])}</span><span>${Math.round(100 * n / D.n)} %</span></div>`).join('')}</div></div>`;
+  // 3. vaisseaux
+  const used = [...D.used].sort((a, b) => b[1].n - a[1].n).slice(0, 10), lost = [...D.lost].sort((a, b) => b[1].n - a[1].n || b[1].isk - a[1].isk).slice(0, 10), ids = [];
+  const umx = Math.max(1, ...used.map(x => x[1].n)), lmx = Math.max(1, ...lost.map(x => x[1].n));
+  h += `<h4>🚀 ${esc(t('What they fly'))}</h4><div class="pcols"><div><div class="pt">${esc(t('In their kills'))}</div>`;
+  h += used.length ? used.map(([s, u]) => { ids.push(s); return `<div class="ship"><img src="${IMG}/types/${s}/icon?size=32" alt=""><span class="sn">${esc(nm(s) || '…')}<i style="width:${Math.round(100 * u.n / umx)}%;background:#3ddc84"></i></span><span class="sv" title="${esc(t('kills'))} · ${esc(t('pilots'))}">${u.n}${e.t !== 'character' ? ` <small>· ${u.p.size} ${esc(t('pilots'))}</small>` : ''}</span></div>`; }).join('')
+    : `<p class="hint">${esc(t(D.noShips ? 'Ships not known for kills loaded before this update: reload the history.' : 'No kill.'))}</p>`;
+  h += `</div><div><div class="pt">${esc(t('In their losses'))}${D.pods ? ` <small>(+ ${D.pods} ${esc(t('capsules'))})</small>` : ''}</div>`;
+  h += lost.length ? lost.map(([s, u]) => { ids.push(s); return `<div class="ship"><img src="${IMG}/types/${s}/icon?size=32" alt=""><span class="sn">${esc(nm(s) || '…')}<i style="width:${Math.round(100 * u.n / lmx)}%;background:#ff4d5e"></i></span><span class="sv">${u.n} <small>· ${isk(u.isk)}</small></span></div>`; }).join('') : `<p class="hint">${esc(t('No loss.'))}</p>`;
+  h += `</div></div>`;
+  box.innerHTML = h; want(ids);
+}
+$('#profX').onclick = profClose;
+$('#profBody').addEventListener('click', ev => { const a = ev.target.closest('[data-sys]'); if (!a) return; ev.preventDefault(); focusSys(+a.dataset.sys); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape' && PROF) profClose(); });
 
 /* recherche : zKillboard /autocomplete/ (persos, corporations, alliances) ; un lien zKillboard ou EVE Who est lu directement */
 let sgT = 0, sgN = 0, SG = [], sgSel = -1;
@@ -699,7 +798,7 @@ function hover(ev){
   const i = pickAt(ev); if (i == null){ hideTip(); return; }
   cv.classList.toggle('hot', GROUPS.has(i) || DROPS.has(i) || GANKS.has(i)); TIPI = i; tipHtml(); placeTip();
 }
-function tipAgain(){ if (TIPI != null && !tip.hidden) tipHtml(); }
+function tipAgain(){ if (PROF && !$('#prof').hidden){ clearTimeout(profT); profT = setTimeout(profRender, 400); } if (TIPI != null && !tip.hidden) tipHtml(); }
 function tipHtml(){
   const i = TIPI, g = GROUPS.get(i);
   let h = `<h3><span style="color:${colorOf(i)}">${secTxt(i)}</span> ${esc(NAMES[i])}</h3><div class="sub">${esc(regName(i))}${g ? ` · <span style="color:#8fe3a8">${g.k} ${esc(t('kills'))}</span> · <span style="color:#ff8c96">${g.l} ${esc(t('losses'))}</span>` : ''}</div>`;
