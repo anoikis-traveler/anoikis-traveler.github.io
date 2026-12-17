@@ -106,6 +106,8 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  'All kills of this system on zKillboard':['Tous les kills de ce système sur zKillboard','Alle Kills dieses Systems auf zKillboard','Todos los kills de este sistema en zKillboard'],
+  'Click: open the kills on zKillboard':['Clic : ouvrir les kills sur zKillboard','Klick: Kills auf zKillboard öffnen','Clic: abrir los kills en zKillboard'],
   'Advertisement':['Publicité','Werbung','Publicidad'],
   'ganks (all players)':['ganks (tous les joueurs)','Ganks (alle Spieler)','ganks (todos los jugadores)'],
   'droppers (all players)':['droppers (tous les joueurs)','Dropper (alle Spieler)','droppers (todos los jugadores)'],
@@ -639,7 +641,7 @@ cv.addEventListener('pointermove', ev => {
   const p = PTR.get(ev.pointerId);
   if (!drag || !p){ hover(ev); return; }
   const dx = ev.clientX - p.x, dy = ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY;
-  if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 4) moved = true;
+  if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 4){ moved = true; kmClose(); }
   if (PTR.size === 2 && drag.pinch){ const [a, b] = [...PTR.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 };
     zoomAt(m.x, m.y, d / drag.pinch); cam.px += m.x - drag.mid.x; cam.py += m.y - drag.mid.y; drag.pinch = d; drag.mid = m; dirty = true; return; }
   if (drag.pan){ cam.px += dx; cam.py += dy; }
@@ -647,7 +649,7 @@ cv.addEventListener('pointermove', ev => {
   dirty = true;
 });
 const endDrag = ev => { PTR.delete(ev.pointerId); if (!PTR.size){ drag = null; cv.classList.remove('drag'); } };
-cv.addEventListener('pointerup', ev => { const click = drag && !moved && ev.button === 0; endDrag(ev); if (click) clickAt(ev); });
+cv.addEventListener('pointerup', ev => { const click = drag && !moved && (ev.button === 0 || ev.button === 2); endDrag(ev); if (click) clickAt(ev); });
 cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('contextmenu', ev => ev.preventDefault());
 cv.addEventListener('pointerleave', () => { if (!drag) hideTip(); });
@@ -667,7 +669,27 @@ function pickAt(ev){
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = Math.abs(SX[i] - x) + Math.abs(SY[i] - y); if (d < 9 && d < bd){ bd = d; best = i; } }
   return best;
 }
-function clickAt(ev){ const i = pickAt(ev); if (i == null){ if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); } }
+function clickAt(ev){ const i = pickAt(ev); if (i == null){ kmClose(); if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); kmOpen(i, ev); } else kmClose(); }
+/* menu des kills d'un système (clic ou clic droit) : chacun s'ouvre sur zKillboard (17/12/2026, demande du propriétaire) */
+const km = document.createElement('div'); km.id = 'kmenu'; km.hidden = true; document.body.appendChild(km);
+function kmClose(){ km.hidden = true; }
+function kmOpen(i, ev){
+  const ids = new Set(), list = [];
+  for (const a of [GROUPS.get(i) && GROUPS.get(i).list, DROPS.get(i), GANKS.get(i)]) for (const r of a || []) if (!ids.has(r.id)){ ids.add(r.id); list.push(r); }
+  list.sort((a, b) => b.t - a.t); hideTip();
+  const want_ = []; let h = `<div class="kmh"><span style="color:${colorOf(i)}">${secTxt(i)}</span> ${esc(NAMES[i])}<span class="kmx">✕</span></div>`;
+  for (const r of list.slice(0, 20)){ const m = roles(r), l = m.some(x => x.l), w = m.some(x => x.w); want_.push(r.vs, r.vc);
+    h += `<a href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener"><img src="${IMG}/types/${r.vs}/icon?size=32" alt=""><span class="kmn">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${r.hv && r.cy && r.cy.length ? '<span class="tagd">DROP</span>' : ''}${r.gk ? '<span class="tagg">GANK</span>' : ''}${esc(nm(r.vs) || '…')}<small>${esc(nm(r.vc) || '')}</small></span><span class="kmr">${isk(r.isk)}<small>${esc(when(r.t))}</small></span><b>zKB ↗</b></a>`; }
+  if (list.length > 20) h += `<div class="kmm">+ ${list.length - 20} ${esc(t('more'))} · <a href="${ZKB}/system/${G.id[i]}/" target="_blank" rel="noopener">${esc(t('All kills of this system on zKillboard'))} ↗</a></div>`;
+  else h += `<div class="kmm"><a href="${ZKB}/system/${G.id[i]}/" target="_blank" rel="noopener">${esc(t('All kills of this system on zKillboard'))} ↗</a></div>`;
+  km.innerHTML = h; km.hidden = false; want(want_);
+  const w = km.offsetWidth, hh = km.offsetHeight; let x = ev.clientX + 12, y = ev.clientY + 12;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 12; x = Math.max(8, Math.min(x, innerWidth - w - 8)); if (y + hh > innerHeight - 8) y = Math.max(8, innerHeight - hh - 8);
+  km.style.left = x + 'px'; km.style.top = y + 'px';
+}
+km.addEventListener('click', ev => { if (ev.target.closest('.kmx')) kmClose(); });
+addEventListener('keydown', ev => { if (ev.key === 'Escape') kmClose(); });
+cv.addEventListener('wheel', kmClose, { passive:true });
 
 /* bulle */
 const tip = $('#tip'); let TIPI = null;
@@ -687,6 +709,7 @@ function tipHtml(){
     if (g.list.length > 10) h += `<div class="more">+ ${g.list.length - 10} ${esc(t('more'))}</div>`;
     want(ids); }
   h += alertTip(i);
+  if (g || DROPS.has(i) || GANKS.has(i)) h += `<div class="more">🖱 ${esc(t('Click: open the kills on zKillboard'))}</div>`;
   tip.innerHTML = h; tip.hidden = false;
 }
 const hvKind = r => { const b = r.hv.some(x => ZK && ZK.cls(x) === 'B'), c = r.hv.some(x => !ZK || ZK.cls(x) !== 'B'); return b && c ? t('Black ops + capitals') : b ? t('Black ops') : t('Capitals'); };

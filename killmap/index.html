@@ -156,6 +156,18 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 #tip .tk i{width:8px;height:8px;border-radius:50%}
 #tip .tk span:last-child{font-family:var(--mono);color:var(--dim)}
 #tip .more{color:var(--dim);margin-top:3px}
+#kmenu{position:fixed;z-index:55;width:min(380px,calc(100vw - 16px));max-height:60vh;overflow:auto;background:rgba(9,12,18,.98);border:1px solid #33405a;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.55);font-size:12px}
+#kmenu[hidden]{display:none}
+#kmenu .kmh{position:sticky;top:0;display:flex;gap:6px;align-items:center;padding:7px 10px;background:#0e1420;border-bottom:1px solid #2a3346;font-weight:600}
+#kmenu .kmx{margin-left:auto;cursor:pointer;color:var(--dim);padding:0 4px}#kmenu .kmx:hover{color:#fff}
+#kmenu a{display:flex;align-items:center;gap:8px;padding:5px 10px;color:var(--text);text-decoration:none;border-bottom:1px solid rgba(42,51,70,.5)}
+#kmenu a:hover{background:#16202f}
+#kmenu img{width:26px;height:26px;border-radius:4px;flex:none}
+#kmenu .kmn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kmenu small{display:block;color:var(--dim);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+#kmenu .kmr{text-align:right;font-family:var(--mono);font-size:11px}
+#kmenu b{color:var(--accent);font-weight:500;font-size:11px;flex:none}
+#kmenu .kmm{padding:6px 10px;color:var(--dim)}#kmenu .kmm a{display:inline;padding:0;border:0;color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#121826;border:1px solid var(--accent);border-radius:8px;padding:8px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #toast[hidden]{display:none}
 #toast.bad{border-color:var(--kill)}
@@ -268,7 +280,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=9"></script>
+<script src="killmap.js?v=10"></script>
 <script src="/ads.js?v=8"></script>
 </body>
 </html>
