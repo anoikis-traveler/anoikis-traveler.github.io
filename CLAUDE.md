@@ -436,8 +436,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Demandes de carte acceptées automatiquement** (12/12/2026, choix du propriétaire) : `submitMapRequest` du serveur appelle `decideMapRequest` aussitôt (les demandes en attente
   sont acceptées à la lecture de `list` / `dash`) ; la v3 affiche « Your map is ready » tout de suite. Notification « Nouvelle carte ouverte » avec le nom du joueur :
   `dons/map-request-push.js` lit l'action `latest` avec la clé gardée dans IndexedDB.
-- Visites : `/visit.js` (`?v=4`) envoie `traveler:1|0` ou `roamer:1|0` (1 = premier passage de ce navigateur) au serveur de la carte (`/visit`, table `stats_visits`),
-  à chaque entrée dans une appli, hors rechargement et navigation interne (clés `at.counted` et `at.counted.roamer`) ; `data-app="roamer"` sur la page Roamer et son tutoriel. `at.nocount` exclut le téléphone du propriétaire.
+- Visites : `/visit.js` (`?v=6`) envoie `traveler:1|0`, `roamer:1|0` ou `killmap:1|0` (1 = premier passage de ce navigateur) au serveur de la carte (`/visit`, table `stats_visits`),
+  à chaque entrée dans une appli, hors rechargement et navigation interne (clés `at.counted`, `at.counted.roamer`, `at.counted.killmap`) ; `data-app="roamer"` sur la page Roamer et son tutoriel, `data-app="killmap"` sur la Kill Map.
+  Appli Dons : carte « Kill Map » (`kmCard()`, visites seulement, pas de connexion EVE) et 3e couleur des barres de visites (`VAPPS`, `--kc`) ; le serveur accepte `killmap` depuis `anoikis-live` 8b1fcd1. `at.nocount` exclut le téléphone du propriétaire.
   L'ancien `/hit` du worker Dons n'est plus appelé (ses chiffres d'avant le 12/12 restent sur ce worker).
 - Connexions : à chaque `auth` du WebSocket avec l'appli EVE du site, le serveur note le perso du jour (`stats_chars`, `charSeen()`) et sa première venue (`stats_first`) ;
   Roamer envoie `from:'roamer'`. Les persos connus avant le 12/12 ne comptent pas comme nouveaux.
