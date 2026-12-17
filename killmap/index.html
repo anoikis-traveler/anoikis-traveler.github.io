@@ -88,6 +88,12 @@ h2:first-child{margin-top:2px}
 .legend{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;align-items:center;font-size:12px;color:var(--dim);margin-top:4px}
 .legend svg{display:block}
 #legend{left:10px;bottom:10px;width:310px;padding:7px 12px 9px}
+#adBox{position:absolute;left:10px;bottom:10px;z-index:60;width:300px;box-sizing:content-box;padding:3px 4px 4px;background:var(--panel2,#0e121b);border:1px solid var(--line);border-radius:8px;text-align:center}
+#adBox[hidden]{display:none}
+#adBox .adl{display:block;font:500 9px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:2px}
+#adBox .ad-in{width:300px;height:100px;overflow:hidden}
+#adBox .ad-ph{height:100px;display:grid;place-items:center;color:var(--dim);border:1px dashed var(--line)}
+body:has(#adBox:not([hidden])) #legend{bottom:132px}
 #legend .lgh{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;font:600 11px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 #legend .lgh b{flex:1;font-weight:inherit}
 #legend.min .legend{display:none}
@@ -96,6 +102,7 @@ h2:first-child{margin-top:2px}
 
 #tools{position:absolute;top:10px;right:10px;z-index:11;display:flex;gap:4px}
 #tools button{background:rgba(14,18,27,.94)}
+#tools button[aria-pressed="true"]{background:var(--accent);color:#06121e}
 #tools .glow{display:flex;align-items:center;gap:6px;background:rgba(14,18,27,.94);border:1px solid var(--line);border-radius:6px;padding:0 8px;cursor:default}
 #tools .glow input{width:110px;accent-color:var(--accent)}
 #tools .glow output{font:500 11px var(--mono);color:var(--dim);min-width:3.4em;text-align:right}
@@ -188,7 +195,7 @@ h2:first-child{margin-top:2px}
       <div class="opts">
         <label><input type="checkbox" id="oDrops"> <span data-t="Droppers: black ops or capitals with a cyno ship">Droppers: black ops or capitals with a cyno ship</span></label>
         <label><input type="checkbox" id="oGanks"> <span data-t="Ganks: suicide ganks in high-sec">Ganks: suicide ganks in high-sec</span></label>
-        <label style="padding-left:22px"><input type="checkbox" id="oAlertAll"> <span data-t="Everywhere in New Eden in the last hour (live)">Everywhere in New Eden in the last hour (live)</span></label>
+        <p class="hint" style="margin:0 0 2px 22px" data-t="Droppers and ganks of all players are shown even without following anyone; the history loads them for the period too.">Droppers and ganks of all players are shown even without following anyone; the history loads them for the period too.</p>
         <label><input type="checkbox" id="oNpc"> <span data-t="Include losses to NPCs">Include losses to NPCs</span></label>
         <label><input type="checkbox" id="oOthers"> <span data-t="Other live kills in New Eden (faint dots)">Other live kills in New Eden (faint dots)</span></label>
         <label><input type="checkbox" id="oNames"> <span data-t="Names of the systems with kills">Names of the systems with kills</span></label>
@@ -218,6 +225,8 @@ h2:first-child{margin-top:2px}
     </div>
   </aside>
 
+  <!-- Zone publicitaire AdSense (comme #adZone de la v3 et #adBox de Roamer) : fixe en bas à gauche, 300×100, réglages dans /ads.js (rien sur test.*, pas de rafraîchissement) -->
+  <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl" data-t="Advertisement">Advertisement</span><div class="ad-in"></div></aside>
   <section id="legend" class="panel">
     <div class="lgh" id="legHead"><b data-t="Legend">Legend</b><span id="legFold">▾</span></div>
     <div class="legend" id="legBody">
@@ -230,6 +239,7 @@ h2:first-child{margin-top:2px}
   </section>
   <div id="tools">
     <label class="glow" data-tt="Brightness of the systems (double-click: 100 %)" title="Brightness of the systems (double-click: 100 %)">☀ <input type="range" id="glow" min="0" max="300" step="5" aria-label="Brightness of the systems"><output id="glowV"></output></label>
+    <button type="button" id="bLabels" data-tt="Show or hide the names of the regions and systems on the background" title="Show or hide the names of the regions and systems on the background">Aa</button>
     <button type="button" id="bView" title="2D / 3D">3D</button>
     <button type="button" id="bFitK" data-t="Zoom on kills" data-tt="Frame the systems with kills">Zoom on kills</button>
     <button type="button" id="bFit" data-t="New Eden" data-tt="Show all of New Eden">New Eden</button>
@@ -258,6 +268,7 @@ h2:first-child{margin-top:2px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=8"></script>
+<script src="killmap.js?v=9"></script>
+<script src="/ads.js?v=7"></script>
 </body>
 </html>

@@ -106,6 +106,13 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  'Advertisement':['Publicité','Werbung','Publicidad'],
+  'ganks (all players)':['ganks (tous les joueurs)','Ganks (alle Spieler)','ganks (todos los jugadores)'],
+  'droppers (all players)':['droppers (tous les joueurs)','Dropper (alle Spieler)','droppers (todos los jugadores)'],
+  'Ganks (all players)':['Ganks (tous les joueurs)','Ganks (alle Spieler)','Ganks (todos los jugadores)'],
+  'Droppers (all players)':['Droppers (tous les joueurs)','Dropper (alle Spieler)','Droppers (todos los jugadores)'],
+  'Show or hide the names of the regions and systems on the background':['Afficher ou masquer les noms des régions et des systèmes du fond','Namen der Regionen und Systeme im Hintergrund ein- oder ausblenden','Mostrar u ocultar los nombres de regiones y sistemas del fondo'],
+  'Droppers and ganks of all players are shown even without following anyone; the history loads them for the period too.':['Les droppers et ganks de tous les joueurs s\'affichent même sans suivre personne ; l\'historique les charge aussi pour la période.','Dropper und Ganks aller Spieler werden auch ohne Verfolgte angezeigt; der Verlauf lädt sie auch für den Zeitraum.','Los droppers y ganks de todos los jugadores se muestran aunque no sigas a nadie; el historial también los carga para el periodo.'],
   'Droppers: black ops or capitals with a cyno ship':['Droppers : black ops ou capitaux avec un vaisseau à cyno','Dropper: Black Ops oder Capitals mit Cyno-Schiff','Droppers: black ops o capitales con nave de cyno'],
   'Ganks: suicide ganks in high-sec':['Ganks : suicide ganks en high-sec','Ganks: Suicide-Ganks im Highsec','Ganks: suicide ganks en high-sec'],
   'Everywhere in New Eden in the last hour (live)':['Partout dans New Eden, dernière heure (direct)','Überall in New Eden, letzte Stunde (live)','En todo New Eden, última hora (directo)'],
@@ -157,7 +164,7 @@ let toastT = 0;
 function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
 
 /* ---------- réglages ---------- */
-const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, alertAll:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100 };
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100 };
 const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {}));
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
@@ -247,11 +254,23 @@ function shown(r){
 }
 
 /* direct */
-const LIVE_KEEP = 24 * 3600e3, ALERT_WIN = 3600e3;   // droppers et ganks de tout New Eden : la dernière heure, comme Roamer
+const LIVE_KEEP = 24 * 3600e3;
+/* droppers et ganks de TOUS les joueurs (17/12/2026, demande du propriétaire) : ALERTS, à part des suivis ;
+   remplis par le flux en direct et par l'API zKillboard (ganks : kills/label/ganked/ ; droppers : kills avec un force recon ou une frégate d'expédition parmi les attaquants,
+   kills/groupID/833/ et 1283/, filtrés par AtZkill.heavy) ; les 24 dernières heures gardées dans killmap.alerts */
+const ALERTS = new Map(), ALERT_SRC = [['ganks', 'kills/label/ganked/'], ['drops', 'kills/groupID/833/'], ['drops', 'kills/groupID/1283/']];
+const isAlert = r => r && !r.npc && ((r.hv && r.cy && r.cy.length) || r.gk);
+function addAlert(r){ if (!isAlert(r)) return false; const o = ALERTS.get(r.id); if (o){ if (r.gk && !o.gk) o.gk = r.gk; return false; } ALERTS.set(r.id, r); return true; }
+for (const r of store.get('killmap.alerts', []) || []) if (r && Date.now() - r.t < LIVE_KEEP) ALERTS.set(r.id, r);
+let alertSaveT = 0;
+function alertSave(){ store.set('killmap.alerts', [...ALERTS.values()].filter(r => Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 3000)
+  .map(r => { const o = { ...r, ac:r.ac.slice(0, 40), ak:r.ak.slice(0, 20), aa:r.aa.slice(0, 10) }; delete o._v; delete o._m; delete o.seen; return o; })); }
+const alertSoon = () => { clearTimeout(alertSaveT); alertSaveT = setTimeout(alertSave, 3000); };
+addEventListener('pagehide', () => alertSave());
 const LIVE = new Map();
 for (const r of store.get('killmap.live', []) || []) if (r && Date.now() - r.t < LIVE_KEEP) LIVE.set(r.id, r);
 let liveSaveT = 0, AC = null;
-function liveSave(){ store.set('killmap.live', [...LIVE.values()].filter(r => (anyEnt(r) || ((r.hv || r.gk) && Date.now() - r.t < ALERT_WIN)) && Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 1500).map(r => { const o = { ...r }; delete o._v; delete o._m; delete o.seen; return o; })); }
+function liveSave(){ store.set('killmap.live', [...LIVE.values()].filter(r => anyEnt(r) && Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 1500).map(r => { const o = { ...r }; delete o._v; delete o._m; delete o.seen; return o; })); }
 function beep(){
   try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain();
     o.type = 'sine'; o.frequency.value = 660; o.frequency.exponentialRampToValueAtTime(990, AC.currentTime + 0.12);
@@ -263,7 +282,7 @@ function onKill(j){
   const r = rec(j); if (!r || LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) return;
   r.seen = performance.now(); LIVE.set(r.id, r);
   if (LIVE.size > 30000){ const lim = Date.now() - LIVE_KEEP; for (const [k, x] of LIVE) if (x.t < lim || (!anyEnt(x) && Date.now() - x.t > 3600e3)) LIVE.delete(k); }
-  if ((r.hv || r.gk) && cfg.alertAll) listDirty = true;
+  if (addAlert(r)){ alertSoon(); if (LSYS === r.sys) listDirty = true; }
   if (shown(r) && (cfg.npc || !r.npc)){
     want([r.vs, r.vc, r.va || r.vk, r.fb[0], r.fb[2]]);
     if (cfg.mode === 'live'){ lastFlash = r.id; if (cfg.sound) beep(); }
@@ -279,7 +298,7 @@ function feedState(e){
 let feedErr = '';
 if (ZK){ ZK.subscribe(onKill); ZK.onStatus(feedState);
   // un kill déjà reçu reconnu plus tard comme gank (ganker abattu par CONCORD après coup)
-  if (ZK.onGank) ZK.onGank((id, gk) => { const r = LIVE.get(id); if (!r || r.npc) return; r.gk = { ...gk }; dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000); }); }
+  if (ZK.onGank) ZK.onGank((id, gk) => { const r = LIVE.get(id); if (!r || r.npc) return; r.gk = { ...gk }; addAlert(r); alertSoon(); dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000); }); }
 addEventListener('pagehide', liveSave);
 
 /* historique */
@@ -372,12 +391,10 @@ function compute(){
   }
   for (const g of by.values()){ g.list.sort((a, b) => b.t - a.t); g.col = [...g.cols].sort((a, b) => b[1] - a[1])[0][0]; }
   GROUPS = by; OTHERS = oth; VIEWK = all.sort((a, b) => b.t - a.t);
-  // droppers et ganks : en direct, la dernière heure dans tout New Eden (ou seulement les suivis) ; en historique, ceux des suivis dans la fenêtre
-  const dr = new Map(), gk = new Map(), now = Date.now(), add = (m, i, r) => (m.get(i) || m.set(i, []).get(i)).push(r);
-  if (cfg.drops || cfg.ganks) for (const r of src.values()){
-    if (r.npc || !(r.hv || r.gk)) continue;
-    const ok = cfg.mode === 'live' ? (cfg.alertAll ? now - r.t < ALERT_WIN : now - r.t < Math.max(ALERT_WIN, cfg.liveMin * 60000) && shown(r)) : r.t >= lo && r.t <= hi && shown(r);
-    if (!ok) continue; const i = IDX.get(r.sys); if (i == null) continue;
+  // droppers et ganks de tous les joueurs, dans la même période que les kills (direct : les dernières minutes choisies ; historique : la zone de la frise)
+  const dr = new Map(), gk = new Map(), add = (m, i, r) => (m.get(i) || m.set(i, []).get(i)).push(r);
+  if (cfg.drops || cfg.ganks) for (const r of ALERTS.values()){
+    if (r.t < lo || r.t > hi) continue; const i = IDX.get(r.sys); if (i == null) continue;
     if (cfg.drops && r.hv && r.cy && r.cy.length) add(dr, i, r);
     if (cfg.ganks && r.gk) add(gk, i, r);
   }
@@ -396,7 +413,10 @@ let LSYS = 0;
 function renderList(){
   listDirty = false;
   const rows = $('#rows'); if (!rows) return;
-  let list = VIEWK; if (LSYS) list = list.filter(r => r.sys === LSYS);
+  // kills des suivis + droppers et ganks de tous les joueurs (sans suivi ni recherche)
+  let list = VIEWK.slice(); { const ids = new Set(list.map(r => r.id));
+    for (const m of [DROPS, GANKS]) for (const a of m.values()) for (const r of a) if (!ids.has(r.id)){ ids.add(r.id); list.push(r); } list.sort((a, b) => b.t - a.t); }
+  if (LSYS) list = list.filter(r => r.sys === LSYS);
   $('#lFilter').hidden = !LSYS; if (LSYS) $('#lSys').textContent = t('System') + ' : ' + sysName(LSYS);
   $('#lCount').textContent = list.length ? list.length : '';
   if (!list.length){
@@ -421,7 +441,9 @@ $('#lHead').onclick = () => { cfg.listMin = !cfg.listMin; saveCfg(); listUI(); }
 /* légende en bas à gauche (repliable, killmap.cfg legMin) ; le panneau de gauche s'arrête au-dessus */
 function legUI(){
   const el = $('#legend'); el.classList.toggle('min', !!cfg.legMin); $('#legFold').textContent = cfg.legMin ? '▸' : '▾';
-  document.documentElement.style.setProperty('--legb', innerWidth > 900 ? (el.offsetHeight + 20) + 'px' : '10px');
+  const ad = $('#adBox'), adH = ad && !ad.hidden ? ad.offsetHeight + 12 : 0;
+  document.documentElement.style.setProperty('--legb', innerWidth > 900 ? (el.offsetHeight + 20 + adH) + 'px' : '10px');
+  if (ad && !legUI.mo){ legUI.mo = new MutationObserver(legUI); legUI.mo.observe(ad, { attributes:true, attributeFilter:['hidden'] }); }
 }
 $('#legHead').onclick = () => { cfg.legMin = !cfg.legMin; saveCfg(); legUI(); };
 addEventListener('resize', legUI);
@@ -501,13 +523,14 @@ function drawBack(){
   for (const [c, list] of BYCOL){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) if (SOK[i]) ctx.rect(SX[i] - r / 2, SY[i] - r / 2, r, r); ctx.fill(); }
   ctx.globalAlpha = 1;
   drawRegions(s);
-  if (s > 1.1){
+  if (s > 1.1 && cfg.labels !== false){
     ctx.font = '500 10px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(190,200,220,${Math.min(1, Math.min(0.7, (s - 1.1) * 0.8) * k)})`;
     for (let i = 0; i < N; i++) if (SOK[i] && SX[i] > 0 && SX[i] < W && SY[i] > 0 && SY[i] < Hh && !GROUPS.has(i)) ctx.fillText(NAMES[i], SX[i], SY[i] - 5);
   }
 }
 /* noms des régions de loin (ne dépendent pas du curseur d'intensité) */
 function drawRegions(s){
+  if (cfg.labels === false) return;   // bouton Aa : noms des régions, « W-SPACE » et noms des systèmes de près masqués
   ctx.textAlign = 'center';
   if (s < 0.5){
     ctx.font = '600 11px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(175,190,220,${Math.min(0.42, (0.5 - s) * 1.4)})`;
@@ -644,7 +667,7 @@ function pickAt(ev){
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = Math.abs(SX[i] - x) + Math.abs(SY[i] - y); if (d < 9 && d < bd){ bd = d; best = i; } }
   return best;
 }
-function clickAt(ev){ const i = pickAt(ev); if (i == null){ if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); } }
+function clickAt(ev){ const i = pickAt(ev); if (i == null){ if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); } }
 
 /* bulle */
 const tip = $('#tip'); let TIPI = null;
@@ -700,15 +723,34 @@ async function zkGet(path, sig, say){
   }
   return null;
 }
+/* droppers et ganks de tous les joueurs depuis l'API : pages jusqu'à « depuis » (ou le plafond) ; rend [type, nombre, date atteinte, arrêt] */
+async function alertFetch(since, cap, sig, say){
+  const rep = [];
+  for (const [kind, path] of ALERT_SRC){
+    if (!cfg[kind]) continue;
+    let oldest = Infinity, n = 0, stop = 'end';
+    const lim = path.startsWith('kills/label/') ? 1 : cap;   // la recherche par étiquette n'a pas de page 2 (« Please provide an entity filter first ») : 200 derniers ganks, ~3 jours
+    for (let p = 1; p <= lim; p++){
+      say(t('Loading') + ' ' + t(kind === 'ganks' ? 'ganks (all players)' : 'droppers (all players)') + ' · ' + t('page') + ' ' + p);
+      const list = await zkGet(p === 1 ? path : path + 'page/' + p + '/', sig, say);
+      if (list == null){ stop = 'err'; break; } if (!list.length) break;
+      for (const j of list){ const r = rec(j); if (!r) continue; oldest = Math.min(oldest, r.t); if (r.t >= since && addAlert(r)) n++; }
+      dirty = listDirty = true;
+      if (oldest < since) break; if (p === lim) stop = 'cap';
+    }
+    rep.push([kind, n, oldest, stop]);
+  }
+  alertSoon(); return rep;
+}
 const maxPages = () => cfg.period <= 30 ? 25 : cfg.period <= 90 ? 50 : 100;   // pages de 200 kills par côté et par suivi (6 mois et 1 an : 100 pages, ~2 min par côté)
 async function loadHistory(){
   if (H.run){ H.run.abort(); return; }
-  const ents = cfg.ents.filter(e => e.on); if (!ents.length){ toast(t('Add a character, corporation or alliance first.'), true); return; }
+  const ents = cfg.ents.filter(e => e.on); if (!ents.length && !cfg.drops && !cfg.ganks){ toast(t('Add a character, corporation or alliance first.'), true); return; }
   const ac = new AbortController(); H.run = ac; histUI();
   if (ZK && ZK.ready) await ZK.ready;   // classes des vaisseaux (droppers) chargées avant de lire les kills
   const from = Date.now() - cfg.period * 86400e3;
   HIST.clear(); H.ents = new Set(); H.from = from; H.to = Date.now(); H.T = H.to; H.rep = []; H.playing = false; EV++;
-  const jobs = []; for (const e of ents) for (const side of ['kills', 'losses']) jobs.push({ e, side });
+  const jobs = []; for (const e of ents) for (const side of ['kills', 'losses']) jobs.push({ e, side }); if (cfg.drops || cfg.ganks) jobs.push({ alerts:true });
   let done = 0, cur = '';
   const prog = () => {
     const pct = Math.round(100 * done / jobs.length);
@@ -737,6 +779,13 @@ async function loadHistory(){
       const part = s => { const x = reach[s]; return `${x.got} ${esc(t(s))} (${x.stop === 'err' ? esc(t('zKillboard did not answer')) : x.stop === 'cap' && x.oldest > from ? esc(t('back to')) + ' ' + esc(fmt().dt.format(x.oldest)) : esc(t('whole period'))})`; };
       H.rep.push(`<span style="color:${e.c}">●</span> <b>${esc(name)}</b> : ${part('kills')}, ${part('losses')}`); prog();
     }
+    if (cfg.drops || cfg.ganks){   // droppers et ganks de tous les joueurs sur la période (25 pages au plus par source : ~75 jours de ganks, ~2 semaines de droppers)
+      const rr = await alertFetch(from, 25, ac.signal, s => { cur = s; prog(); }); done++;
+      const by = {}; for (const [k, n, o, st] of rr){ const b = by[k] || (by[k] = { n:0, o:0, st:'end' }); b.n += n; if (st === 'cap' && o > from) b.o = Math.max(b.o, o); if (st === 'err') b.st = 'err'; }
+      for (const k of Object.keys(by)){ const b = by[k];
+        H.rep.push(`<span style="color:${k === 'ganks' ? '#ff4fa3' : '#ffd21f'}">●</span> <b>${esc(t(k === 'ganks' ? 'Ganks (all players)' : 'Droppers (all players)'))}</b> : ${b.n} (${b.st === 'err' ? esc(t('zKillboard did not answer')) : b.o ? esc(t('back to')) + ' ' + esc(fmt().dt.format(b.o)) : esc(t('whole period'))})`); }
+      prog();
+    }
     cur = `${t('done')} · ${HIST.size} ${t('kills loaded')}`;
     want([...HIST.values()].slice(0, 3000).flatMap(r => [r.vs]));
   }catch(e){ cur = t('Stopped.'); }
@@ -744,6 +793,7 @@ async function loadHistory(){
   cfg.win = 0; saveCfg(); winSel(); H.T = H.to;
   H.run = null; prog(); histUI(); renderEnts(); renderTl(); dirty = listDirty = true;
   if (HIST.size) setTimeout(() => fitKills(), 50);
+  else if (!cfg.ents.some(e => e.on)) LSYS = 0;
 }
 function histUI(){ const b = $('#bLoad'); b.dataset.en = H.run ? 'Stop' : 'Load'; b.textContent = t(b.dataset.en); b.classList.toggle('primary', !H.run); }
 $('#bLoad').onclick = loadHistory;
@@ -834,7 +884,7 @@ function syncUI(){
   $('#glow').value = String(cfg.glow ?? 100); $('#glowV').textContent = (cfg.glow ?? 100) + ' %';
   for (const b of $$('#sideSeg button')) b.setAttribute('aria-pressed', String(b.dataset.side === cfg.side));
   for (const b of $$('#modeSeg button')) b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode));
-  $('#oDrops').checked = cfg.drops; $('#oGanks').checked = cfg.ganks; $('#oAlertAll').checked = cfg.alertAll; $('#oAlertAll').disabled = !cfg.drops && !cfg.ganks; $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
+  $('#oDrops').checked = cfg.drops; $('#oGanks').checked = cfg.ganks; $('#bLabels').setAttribute('aria-pressed', String(cfg.labels !== false)); $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
   $('#liveMin').value = String(cfg.liveMin); $('#period').value = String(cfg.period); winSel(); $('#speed').value = String(cfg.speed);
   $('#liveBox').hidden = cfg.mode !== 'live'; $('#histBox').hidden = cfg.mode !== 'hist';
   $('#bView').textContent = is3d() ? '3D' : '2D';
@@ -846,9 +896,9 @@ for (const b of $$('#modeSeg button')) b.onclick = () => { H.playing = false; LS
 $('#oNpc').onchange = e => set('npc', e.target.checked);
 $('#oOthers').onchange = e => set('others', e.target.checked);
 $('#oNames').onchange = e => set('names', e.target.checked);
-$('#oDrops').onchange = e => set('drops', e.target.checked);
-$('#oGanks').onchange = e => set('ganks', e.target.checked);
-$('#oAlertAll').onchange = e => set('alertAll', e.target.checked);
+$('#oDrops').onchange = e => { set('drops', e.target.checked); if (e.target.checked){ alertAt = 0; backfill(); } };
+$('#oGanks').onchange = e => { set('ganks', e.target.checked); if (e.target.checked){ alertAt = 0; backfill(); } };
+$('#bLabels').onclick = () => set('labels', cfg.labels === false);
 $('#oSound').onchange = e => { set('sound', e.target.checked); if (e.target.checked) beep(); };
 $('#liveMin').onchange = e => set('liveMin', +e.target.value);
 $('#period').onchange = e => { cfg.period = +e.target.value; saveCfg(); };
@@ -863,7 +913,7 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape'){ HOT = -1; LSYS = 0
 /* ---------- direct : derniers kills de chaque suivi lus tout de suite (API zKillboard, page 1 des kills et des pertes) ----------
    Le flux R2Z2 n'apporte que les kills publiés depuis l'ouverture de la page : sans cette lecture, un suivi ajouté restait vide jusqu'à son prochain kill.
    À l'ajout d'un suivi et à l'ouverture de la page, puis toutes les 10 min au plus par suivi (BF). */
-const BF = new Map(), BF_AC = new AbortController(); let bfBusy = false, bfAgain = false;
+const BF = new Map(), BF_AC = new AbortController(); let bfBusy = false, bfAgain = false, alertAt = 0;
 function bfSay(txt){ const el = $('#liveProg'); if (el){ el.textContent = txt; el.hidden = !txt; } }
 async function backfill(){
   if (bfBusy){ bfAgain = true; return; } bfBusy = true;
@@ -881,6 +931,7 @@ async function backfill(){
         if (n){ dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 2000); }
       }
     }
+    if ((cfg.drops || cfg.ganks) && Date.now() - alertAt > 10 * 60e3){ alertAt = Date.now(); await alertFetch(Date.now() - LIVE_KEEP, 1, BF_AC.signal, bfSay); }
   }catch(e){}
   bfSay(''); bfBusy = false;
   if (bfAgain){ bfAgain = false; backfill(); }

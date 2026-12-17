@@ -387,10 +387,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Frise du temps (`#tl`) : histogramme kills (vert) / pertes (rouge), fenêtre réglable (1 h à 7 j ou « depuis le début »), lecture ▶ à vitesse réglable, clic / glisser = déplacer.
 - Liste des kills à droite (clic = centrer le système, lien zKB), bulle au survol, double-clic = zoom, 2D / 3D, molette vers le pointeur.
 - Curseur ☀ en haut à droite (`#glow`, `cfg.glow`, 0 à 300 %, double-clic = 100 %, demande du propriétaire) : intensité des systèmes, des portes et des noms de systèmes de près ; les noms de régions et les kills n'en dépendent pas.
-- **Droppers et ganks** (17/12/2026, demande du propriétaire, mêmes règles que Roamer et la galaxie v3) : `alerts()` dans `rec()` : dropper = `AtZkill.heavy()` (vaisseau à cyno R/E ET black ops / capital parmi les attaquants),
-  gank = `j._gk` du flux, sinon étiquette `ganked` de zKillboard ou CONCORD parmi les attaquants en high-sec (l'historique a les étiquettes). Panneau danger `dangerSign()` au-dessus du système, pastille rose « GANK » à gauche,
-  bulle `alertTip()`, étiquettes DROP / GANK dans la liste. Options `cfg.drops`, `cfg.ganks`, `cfg.alertAll` (direct : tout New Eden sur la dernière heure, `ALERT_WIN` ; sinon seulement les suivis) ; en historique, ceux des suivis dans la fenêtre.
-  `killmap.live` garde aussi les alertes de la dernière heure.
+- **Droppers et ganks de tous les joueurs** (17/12/2026, demande du propriétaire : sans suivi ni recherche, affichés par défaut, cases pour les masquer `cfg.drops` / `cfg.ganks`) :
+  `alerts()` dans `rec()` : dropper = `AtZkill.heavy()` (vaisseau à cyno R/E ET black ops / capital parmi les attaquants), gank = `j._gk` du flux, sinon étiquette `ganked` de zKillboard ou CONCORD parmi les attaquants en high-sec.
+  Gardés à part dans `ALERTS` (`addAlert()`, 24 h dans `killmap.alerts`), remplis par le flux en direct et par l'API (`alertFetch()`, `ALERT_SRC`) : ganks = `kills/label/ganked/` (**pas de page 2** sans filtre d'entité : 200 derniers, ~3 jours),
+  droppers = `kills/groupID/833/` et `1283/` (force recon et frégate d'expédition parmi les attaquants, paginés) filtrés par `heavy()`. Direct : page 1 au démarrage puis toutes les 10 min (`backfill()`) ; historique : jusqu'à 25 pages sur la période, chargeable sans aucun suivi.
+  Même période que les kills (minutes du direct ou zone de la frise). Panneau danger `dangerSign()`, pastille rose « GANK », bulle `alertTip()`, étiquettes DROP / GANK ; ils sont aussi dans la liste des kills.
+- Bouton **Aa** (`#bLabels`, `cfg.labels`) à côté du curseur ☀ : masque les noms des régions, « W-SPACE » et les noms des systèmes de près (les noms des systèmes avec des kills ont leur case).
+- Emplacement publicitaire 300×100 `#adBox` (`data-ad="v3"`, comme `#adBox` de Roamer et `#adZone` de la v3) en bas à gauche, caché tant qu'`/ads.js` (`?v=7`) ne le sert pas (aujourd'hui l'accueil seulement ; rien sur `test.*`) ; légende et panneau remontent au-dessus quand il est visible.
 - Légende dans son encadré en bas à gauche (`#legend`, repliable, `cfg.legMin`, `legUI()`) ; le panneau de gauche s'arrête au-dessus (`--legb`).
 - Langues : dictionnaire `D` dans `killmap.js` (en, fr, de, es, `at.lang`), textes statiques `data-t` / `data-tp` / `data-tt`. Réglages `killmap.cfg`, noms `killmap.names` (ESI `/universe/names/`).
 
