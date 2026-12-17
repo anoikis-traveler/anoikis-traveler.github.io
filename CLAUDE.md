@@ -98,7 +98,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Charge `site-nav.js` (bannière + compteur d'audience) et `/visit.js` (beacon de visite).
 
 ## Publicité Google AdSense (compte ca-pub-9320427071067417)
-- Tout est dans `/ads.js` (`?v=6`, rien sur `test.*`) : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
+- Tout est dans `/ads.js` (`?v=8`, rien sur `test.*`, jamais dans un cadre). Servis (17/12/2026, demande du propriétaire, après la restriction à l'accueil du 15/12) : `[data-ad="home"]` et le 300×100 `[data-ad="v3"]` des cartes (Traveler `#adZone`, Roamer `#adBox`) ; `[data-ad="tool"]` des pages outils reste sans annonces. Réglages : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
   Emplacements : `[data-ad="home"]` (accueil), `#adZone` `[data-ad="v3"]` (v3, fixe en bas à gauche), `[data-ad="tool"]` (mail, jump planner, asset route, appraisal, PI planner, WH residents).
 - Règles AdSense : pas de rafraîchissement des annonces, pas d'annonces automatiques sur la v3, consentement UE via le message RGPD d'AdSense.
 - Page `privacy/` (4 langues) liée en pied de l'accueil, du guide et de la v3.
