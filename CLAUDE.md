@@ -62,7 +62,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `--sbh` = hauteur du bandeau ; tout élément fixé en haut de page se place à `var(--sbh)`. Tester à 1366, 1100, 900, 700 et 420 px, en fr et en de.
 - Langues : en, fr, de, es, choix gardé dans `localStorage` `at.lang`. Une clé ajoutée ou modifiée l'est **dans les 4 langues**.
   - Accueil et guide : anglais dans le HTML, `T.fr/de/es` dans la page (`data-i18n`).
-  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=94`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
+  - Outils avec la bannière : `v3/i18n.js` traduit l'anglais affiché, chargé par `site-nav.js` (`?v=97`, aussi chargé par `roamer/`). Depuis le 16/12/2026 il ne contient que le moteur (4 Ko) ;
     le dictionnaire (table `D`, `X(en, fr, de, es)`, motifs `RX`) est dans `v3/i18n-dict.js` (300 Ko), chargé par `i18n.js` avec le même `?v=` **seulement si la langue n'est pas l'anglais**
     (`I18N.ready` = promesse). Une clé ajoutée va dans `i18n-dict.js`, puis on incrémente le `?v=` d'`i18n.js` (site-nav.js et roamer/index.html).
   - La carte v3 (`v3/index.html`) est en anglais et ne charge pas `i18n.js`.
@@ -238,7 +238,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   dans la table `roam_stats` (`roamSeen()` : 1 = seul, 2 = membre d'une fleet partagée, 3 = boss qui partage ; appelé par `roamGet` et `roamPublish`, 90 jours) ;
   le téléphone le lit par `/map-requests` action `roam-stats` (même clé que les demandes de carte) : pages ouvertes (persos vus ces 2 min, en mémoire), fleets partagées, membres, persos par jour / 7 j / 30 j / total.
 - **Page indépendante** : nom « Anoikis Roamer », son propre en-tête (`#top`, logo, langues `data-langs`), **pas de `site-nav.js` ni de menu commun** ;
-  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 94 le 16/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
+  charge `/v3/i18n.js` elle-même (garder son `?v=` égal à celui de `site-nav.js`, 97 le 17/12/2026). Dans le cadre de la v3, l'en-tête est caché (`html.embed`). Pas de voix (`atVoice` vient de `site-nav.js`).
 - Carte 3D en direct d'une fleet en roaming (`roamer/index.html` + `roamer/roam.js`, données `v3/galaxy-data.js` : positions réelles x / y / h et portes).
 - Positions : ESI `/characters/{id}/fleet/` (cache 60 s) puis `/fleets/{fleet_id}/members/` (cache 5 s, **lisible seulement par le fleet boss**).
   Sinon : les persos connectés sur ce navigateur (`/characters/{id}/location/` et `/ship/`). Kills et sauts de la dernière heure : `/universe/system_kills/` et `system_jumps/` (relus toutes les 10 min).
@@ -451,6 +451,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Clic droit sur le système (ou sur le panneau) : ces kills en tête du menu, chacun s'ouvre sur zKillboard (Roamer : `openMenu()`, action `hvKill` ; v3 : `nodeMenu()` de `map-dest.js` lit `AnoikisGalaxy.heavyKills(id)`).
 - Données ajoutées par `lkAdd()` (`k.hv` types lourds, `k.cy`), une fois les classes chargées (`SC_READY`) ; noms par `/universe/names/`. Roamer : `heavyKills()`, `heavyTip()`, `dangerSign()`, ligne de la légende ; v3 : `lkHeavy()`, `drawHeavy()`, `heavyHtml()` dans `galaxy.js` (anglais).
 
+## Kills de gankers (17/12/2026, galaxie de la v3 et Anoikis Roamer)
+- Gank = kill en high-sec dont les attaquants se font abattre par CONCORD (suicide gank). Reconnu dans `/zkill-feed.js` (`gank()`, dans chaque onglet) par l'étiquette `ganked` de zKillboard (`zkb.labels`),
+  par CONCORD (corporation 1000125) parmi les attaquants avec des joueurs, ou par un attaquant tué par CONCORD dans le même système à 5 min près (`GK_PAIR`, dans un sens ou dans l'autre).
+  Le kill porte `j._gk` = `{n, sh:[[vaisseau, nombre]], g, cc}` (joueurs, vaisseaux des gankers, groupe principal, gankers abattus par CONCORD) ; `AtZkill.onGank(fn)` signale un kill reconnu après coup ou un `cc` qui augmente.
+- Affichage : pastille rose « GANK » (« ×N ») à gauche du système pendant une heure (`GK_WIN`), partout ; bulle (victime, valeur, vaisseaux, groupe, abattus par CONCORD) ; clic droit = chaque kill vers zKillboard.
+  v3 : `drawGanks()`, `gankHtml()`, `lkGank()`, `AnoikisGalaxy.gankKills()` (menu `nodeMenu()` de `map-dest.js`), seulement si les kills en direct sont allumés. Roamer : `gankKills()`, `gankTip()`, `gankBadges`, ligne de la légende, aussi sur le fond de New Eden.
+
 ## Carte v3 : fichiers du script (découpé le 10/12/2026)
 - `v3/index.html` ne garde que le HTML et le CSS. Le script de la carte est réparti par thème dans `v3/map-*.js`, chargés dans cet ordre :
   `map-util` (constantes, stockage, réglages, toasts) · `map-sync` (serveur de la carte, connexion live, écritures, vue globale, `connectShared`) ·
@@ -474,7 +481,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `global` = vue globale (persos du propriétaire), sinon le propriétaire de la carte. Appliqué dans `map-main.js` à l'ouverture d'un onglet ou au changement de perso
   (pas au rechargement d'un onglet qui garde déjà sa carte, `whmap.tabMap`) ; `lockResolve()` retombe sur la carte du perso s'il n'y a pas accès. Liste remplie par `fillStartMap()`.
 - Connexion EVE : `state` `m3`. `?demo` lance la démo guidée (`DEMO_ONLY`). `?request-map` ouvre la demande de carte. `?open=residents|pi|mail|jp` ouvre un widget plein écran, `?open=margins` la fenêtre Market margins, `?open=reprocess` Buy to reprocess (plein écran), `?open=maxbuy` Prix d'achat max (plein écran), `?open=roam` Anoikis Roamer (plein écran).
-- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.94 du 16/12/2026) : à augmenter à chaque mise à jour.
+- Version affichée : `APP_VERSION` / `APP_DATE` dans `v3/map-util.js` (3.0.95 du 17/12/2026) : à augmenter à chaque mise à jour.
 - Dock d'outils à gauche (`#dockLeft`, groupes Map / Intel / ISK / Tools), fenêtres `.widget[data-wid]` déplaçables, plein écran `.fsw` (iframes chargées au premier clic,
   bannière du site masquée dans le cadre ; pas de lien « New tab » vers les pages à part, qui ont l'ancienne bannière). Barre du haut : Navigation, Jump log, GALAXY, RECENTER, menu ADMIN (persos du propriétaire), Help, Access, Settings.
   Textes de la carte : 10 px au moins (étiquettes en capitales), 11 px pour le texte à lire (3.0.60).

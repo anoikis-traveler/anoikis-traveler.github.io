@@ -132,8 +132,11 @@ function nodeMenu(id, x, y, name){
   const modes = destModes(), cur = modes.some(d => d[0] === cfg.routeMode) ? cfg.routeMode : 'shorter';
   // kills avec vaisseau à cyno et black ops / capitaux dans ce système (panneau danger de la galaxie) : chacun s'ouvre sur zKillboard
   const hk = window.AnoikisGalaxy && window.AnoikisGalaxy.heavyKills ? window.AnoikisGalaxy.heavyKills(id).slice(0, 8) : [];
+  // kills de gankers (suicide gank en high-sec, dernière heure) : chacun s'ouvre sur zKillboard
+  const gk = window.AnoikisGalaxy && window.AnoikisGalaxy.gankKills ? window.AnoikisGalaxy.gankKills(id).slice(0, 8) : [];
   m.innerHTML = `<div class="nm-h">${esc(n.name)}<small>Set destination</small></div>`
     + (hk.length ? `<div class="nm-cap nm-hv">⚠ Kills with cyno + black ops / capitals</div>` + hk.map(k => `<button type="button" role="menuitem" class="nm-hvk" data-kill="${Number(k.id)}"><b>${esc(k.victim)} ↗</b><span>${esc(k.ago)} · ${esc(k.heavy)}</span></button>`).join('') + '<hr>' : '')
+    + (gk.length ? `<div class="nm-cap nm-gk">☠ Ganked (last hour)</div>` + gk.map(k => `<button type="button" role="menuitem" class="nm-gkk" data-kill="${Number(k.id)}"><b>${esc(k.victim)} ↗</b><span>${esc(k.ago)} · ${esc(k.ships)}</span></button>`).join('') + '<hr>' : '')
     + `<div class="nm-cap">Pick a route: it is sent to EVE at once</div>`
     + modes.map(([v, t, d]) => `<button type="button" role="menuitem" class="nm-mode${v === cur ? ' cur' : ''}${v === 'jb' ? ' nm-jb' : ''}" data-mode="${v}" title="${esc(d)}"><b>${v === 'jb' ? '🌉 ' : ''}${esc(t)}</b><span data-prev="${v}">…</span></button>`).join('')
     + `<hr><button type="button" role="menuitem" data-wp><b>Add waypoint</b><span>end of the in-game route</span></button>`

@@ -1204,6 +1204,12 @@ const RX = [
   // Anoikis Roamer: kills with black ops or capitals (danger sign, 16/12/2026)
   X('Cyno ship with black ops or capitals on a kill in the last hour', 'Vaisseau à cyno avec black ops ou capitaux sur un kill dans la dernière heure', 'Cyno-Schiff mit Black Ops oder Capitals bei einem Kill in der letzten Stunde', 'Nave de cyno con black ops o capitales en un kill en la última hora');
   X('Cyno:', 'Cyno :', 'Cyno:', 'Cyno:');
+  // Anoikis Roamer: kills by suicide gankers in high-sec (17/12/2026)
+  X('Ganked in the last hour', 'Gankés dans la dernière heure', 'In der letzten Stunde geganked', 'Gankeados en la última hora');
+  X('Ganked (last hour)', 'Gankés (dernière heure)', 'Geganked (letzte Stunde)', 'Gankeados (última hora)');
+  X('gankers', 'gankers', 'Ganker', 'gankers'); X('ganker', 'ganker', 'Ganker', 'ganker');
+  X('killed by CONCORD', 'abattus par CONCORD', 'von CONCORD zerstört', 'destruidos por CONCORD');
+  X('Ganked: high-sec kill by suicide gankers (1 h)', 'Gank : kill en high-sec par des gankers suicide (1 h)', 'Gank: High-Sec-Kill durch Suizid-Ganker (1 h)', 'Gank: kill en high-sec por gankers suicidas (1 h)');
   // bannière des pages du menu Pages (16/12/2026)
   X('← Map', '← Carte', '← Karte', '← Mapa');
   X('Pages', 'Pages', 'Seiten', 'Páginas');

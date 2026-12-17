@@ -207,6 +207,7 @@ function lkAdd(j){
   const cp = window.AtCamps && AtCamps.rec(j); if (cp) k.cp = cp;   // kill sur une porte : données de la note de camp (/gate-camps.js)
   const h = !k.npc && ZK && ZK.heavy(e);   // vaisseau à cyno ET black ops / capitaux parmi les attaquants (classement de /zkill-feed.js)
   if (h){ k.hv = h.hv; k.cy = h.cy; names([k.ty, ...k.hv, ...k.cy.flat()]).then(() => { needList = true; }); }
+  if (!k.npc && j._gk){ k.gk = j._gk; gkNames(k); }   // kill de gankers (suicide gank en high-sec, /zkill-feed.js)
   LK.push(k);
   if (LK.length > 6000) LK = LK.filter(k => Date.now() - k.t < LK_KEEP).slice(-6000);
   lkDirty = true; needList = true;
@@ -217,7 +218,9 @@ function lkAdd(j){
    page cachée : l'horloge du Worker (startTicker) appelle lkPump() pour que les alertes (camps, droppers) restent à jour */
 const ZK = window.AtZkill;
 function lkPump(){ if (ZK) ZK.pump(); }
-function lkStep(){ if (!ZK) return; ZK.subscribe(lkAdd); ZK.onStatus(e => { lkErr = e; needList = true; }); }
+function lkStep(){ if (!ZK) return; ZK.subscribe(lkAdd); ZK.onStatus(e => { lkErr = e; needList = true; });
+  // un kill déjà reçu reconnu plus tard comme gank (ganker abattu par CONCORD après coup), ou un ganker de plus abattu
+  if (ZK.onGank) ZK.onGank((id, gk) => { const k = LK.find(x => x.id === id); if (!k || k.npc) return; k.gk = gk; gkNames(k); lkDirty = true; needList = true; clearTimeout(lkSaveT); lkSaveT = setTimeout(lkSave, 3000); }); }
 function lkSave(){ clearTimeout(lkSaveT); lkSaveAt = 0; store.set('roam.kills', LK.filter(k => Date.now() - k.t < LK_KEEP).map(k => ({ ...k, seen:0 }))); }
 addEventListener('pagehide', () => { if (lkSaveAt) lkSave(); });
 /* kills récents (moins de cfg.liveMin minutes) dans les systèmes affichés, par système */
@@ -260,6 +263,24 @@ function heavyTip(i){
   return `<div class="hvt"><div class="hvh">⚠ <span>Cyno ship with black ops or capitals on a kill in the last hour</span> (${ks.length})</div>` +
     ks.slice(0, 4).map(k => `<div><span class="kt">✖ ${ageTxt(killAge(k))}</span> <span data-noi18n>${esc(k.ty ? nm(k.ty) : '?')}</span> · <span class="dim"><span>${kind(k)}</span>: <span data-noi18n>${hvOf(k).map(t => esc(nm(t))).join(', ')}</span></span></div>` +
       ((k.cy || []).length ? `<div class="cy"><span>Cyno:</span> <span data-noi18n>${k.cy.map(([c, t]) => `<b>${esc(nm(c))}</b> <i>(${esc(nm(t))})</i>`).join(', ')}</span></div>` : '')).join('') + '</div>';
+}
+/* Kills de gankers (17/12/2026) : suicide gank en high-sec (étiquette « ganked » de zKillboard, CONCORD parmi les attaquants ou attaquant abattu par CONCORD, /zkill-feed.js).
+   Pastille « GANK » rose à gauche du système pendant une heure (GK_WIN), dans la zone et sur le fond de New Eden, quel que soit le nombre de sauts affichés ;
+   au survol : victime, valeur, vaisseaux des gankers, leur groupe, nombre abattus par CONCORD ; clic droit : chaque kill s'ouvre sur zKillboard. */
+const GK_WIN = 3600e3;
+const gkNames = k => names([k.ty, ...k.gk.sh.map(x => x[0]), k.gk.g]).then(() => { needList = true; });
+function gankKills(){
+  const by = new Map(), now = Date.now();
+  for (const k of LK){ if (k.npc || !k.gk || now - k.t >= GK_WIN) continue; const i = IDX.get(k.sys); if (i == null) continue; (by.get(i) || by.set(i, []).get(i)).push(k); }
+  return by;
+}
+function gankTip(i){
+  const ks = (gankKills().get(i) || []).sort((a, b) => b.t - a.t); if (!ks.length) return '';
+  const need = ks.flatMap(k => [k.ty, ...k.gk.sh.map(x => x[0]), k.gk.g]).filter(x => x && !NAMEC[x] && !HV_ASK.has(x)); need.forEach(x => HV_ASK.add(x)); if (need.length) names(need).then(() => { if (hover === i) tip(i, tipXY.x, tipXY.y); });
+  return `<div class="gkt"><div class="gkh">☠ <span>Ganked in the last hour</span> (${ks.length})</div>` +
+    ks.slice(0, 4).map(k => `<div><span class="kt">✖ ${ageTxt(killAge(k))}</span> <span data-noi18n>${esc(k.ty ? nm(k.ty) : '?')}${k.isk ? ' · ' + iskTxt(k.isk) + ' ISK' : ''}</span></div>` +
+      `<div class="gs">${k.gk.n} <span>${k.gk.n > 1 ? 'gankers' : 'ganker'}</span>: <span data-noi18n>${k.gk.sh.map(([t, c]) => esc(nm(t)) + (c > 1 ? ' ×' + c : '')).join(', ')}${k.gk.g ? ' · <b>' + esc(nm(k.gk.g)) + '</b>' : ''}</span>` +
+      (k.gk.cc ? ` · ${k.gk.cc} <span>killed by CONCORD</span>` : '') + '</div>').join('') + '</div>';
 }
 /* panneau danger : triangle jaune bordé de rouge, « ! » noir, halo rouge qui pulse */
 function dangerSign(x, y, s, beat, n){
@@ -2447,6 +2468,17 @@ function frame(now){
       const s = (inZ ? 10 : 7) * (1 + 0.14 * beat), cy = y - r - s * 0.9 - 4 - (inZ && markOf(i) ? 26 : 0);
       dangerSign(x, cy, s, beat, ks.length); HV_HIT.push({ x, y:cy, r:s + 3, i });
     } }
+  // kills de gankers (moins d'une heure) : pastille « GANK » rose à gauche du système (dans la zone, et sur le fond de New Eden), dessinée à la fin avec les pastilles de camp
+  const gankBadges = [];
+  for (const [i, ks] of gankKills()){
+    const inZ = P.has(i); let x, y, r;
+    if (inZ){ const p = P.get(i); x = p.x; y = p.y; r = sysR(i, p); } else if (BOK[i]){ x = BX[i]; y = BY[i]; r = 2; } else continue;
+    const txt = 'GANK' + (ks.length > 1 ? ' ×' + ks.length : ''), font = `500 ${inZ ? 10.5 : 8.5}px "IBM Plex Mono",monospace`; ctx.font = font;
+    const w = ctx.measureText(txt).width + (inZ ? 10 : 7), h = inZ ? 15 : 12, cx = x - r - (inZ ? 7 : 4) - w / 2, last = Math.max(...ks.map(k => k.t));
+    if (now - (ks.find(k => k.t === last).seen || 0) < 60000 || Date.now() - last < 3 * 60000){ const q = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(x, y, r + 3 + q * (inZ ? 16 : 10), 0, 7); ctx.strokeStyle = `rgba(255,79,163,${0.85 * (1 - q)})`; ctx.lineWidth = 1.6; ctx.stroke(); }
+    gankBadges.push({ x:cx, y, w, h, txt, font });
+    HV_HIT.push({ x:cx, y, r:Math.max(h / 2 + 2, Math.min(w / 2, 20)), i });
+  }
   const campBadges = [];
   // camps de gate (même rendu que la galaxie de la v3) : anneau qui pulse autour du système, pastille « CAMP 82 » sous le système (rouge ≥ 55, orange « CAMP? » sinon),
   // nom du système dans la pastille hors de la zone ; droppers : ☢ magenta (anneau qui pulse s'il est à portée)
@@ -2521,6 +2553,8 @@ function frame(now){
   // pastilles des camps de gate, par-dessus les noms et les pilotes
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const b of campBadges){ ctx.font = b.font; ctx.fillStyle = `rgba(${b.col},.92)`; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x - b.w / 2, b.by - b.h / 2, b.w, b.h, 3); else ctx.rect(b.x - b.w / 2, b.by - b.h / 2, b.w, b.h); ctx.fill(); ctx.fillStyle = '#100'; ctx.fillText(b.txt, b.x, b.by + 0.5); }
+  for (const b of gankBadges){ ctx.font = b.font; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, b.h / 2); else ctx.rect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+    ctx.fillStyle = 'rgba(70,6,38,.92)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff4fa3'; ctx.stroke(); ctx.fillStyle = '#ffd3ea'; ctx.fillText(b.txt, b.x, b.y + 0.5); }
   ctx.textBaseline = 'alphabetic';
   if (!VIS.size && !pins.size){ ctx.fillStyle = '#8b98b0'; ctx.font = '14px "IBM Plex Sans",sans-serif'; const msg = mode === 'none' ? 'Log in with EVE to see your fleet on the map.' : 'Waiting for positions…'; ctx.fillText(window.I18N ? window.I18N.t(msg) : msg, W / 2, H / 2); }
   if (needList || Date.now() - lkListAt > 30000) list();
@@ -2573,7 +2607,7 @@ function tip(i, x, y){
     (markOf(i) ? `<div style="color:${(MARK_K[markOf(i).k] || MARK_K.note).col}">${(MARK_K[markOf(i).k] || MARK_K.note).ic} <span data-noi18n>${esc(markTxt(markOf(i)))}</span></div>` : '') +
     (dsOf(i) ? `<div class="dst">📡 <span>D-scan:</span> ${dsShips(dsOf(i))} <span>ships</span> · <span data-noi18n>${esc(dsOf(i).by ? nm(dsOf(i).by) : '')} · ${ageTxt(Date.now() - dsOf(i).t)}</span></div>` : '') +
     [...(jbLinks.get(i)?.keys() || [])].map(j => `<div style="color:#42e5c4" data-noi18n>JB → ${esc(NAMES[j])}</div>`).join('') +
-    heavyTip(i) + thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
+    heavyTip(i) + gankTip(i) + thrTip(i) + liveTip(i) + hookTip(i) + ttTip(i) +
     (a ? `<div><span>Last hour:</span> ✖ ${a.ship} <span>ships</span>, ${a.pod} <span>pods</span>, ${a.npc} <span>NPC</span> · ${a.jumps} <span>jumps</span></div>` : '') +
     (here.length ? `<div class="tm" data-noi18n>${here.map(m => esc(nm(m.id)) + (m.ship ? ' <i>' + esc(nm(m.ship)) + '</i>' : '')).join('<br>')}</div>` : '');
   el.hidden = false;
@@ -2604,6 +2638,10 @@ function openMenu(i, x, y, sub){
     const hk = (heavyKills().get(i) || []).sort((a, c) => c.t - a.t);
     if (hk.length) h += '<div class="ml" style="color:#ffd21f">⚠ <span>Kills with cyno + black ops / capitals</span></div>' + hk.slice(0, 8).map(k => b('hvKill', '↗',
       `<span data-noi18n>${ageTxt(killAge(k))} · ${esc(k.ty ? nm(k.ty) : '?')} · ${hvOf(k).map(t => esc(nm(t))).join(', ')}</span>`, '#ffd21f', ` data-id="${k.id}"`)).join('') + '<div class="sep"></div>';
+    // kills de gankers (dernière heure) : chacun s'ouvre sur zKillboard
+    const gk = (gankKills().get(i) || []).sort((a, c) => c.t - a.t);
+    if (gk.length) h += '<div class="ml" style="color:#ff4fa3">☠ <span>Ganked (last hour)</span></div>' + gk.slice(0, 8).map(k => b('hvKill', '↗',
+      `<span data-noi18n>${ageTxt(killAge(k))} · ${esc(k.ty ? nm(k.ty) : '?')} · ${k.gk.sh.map(([t, c]) => esc(nm(t)) + (c > 1 ? ' ×' + c : '')).join(', ')}</span>`, '#ff4fa3', ` data-id="${k.id}"`)).join('') + '<div class="sep"></div>';
     h += b('personal','＋',personalText('System or link…','Système ou liaison…'),'#50e3d3');
     if (pins.has(i)){
       if (whPositions.has(i)) h += b('resetWH','↺',personalText('Reset WH position','Rétablir la position du WH'),'#50e3d3');

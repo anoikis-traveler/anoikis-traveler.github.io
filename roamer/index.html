@@ -84,6 +84,8 @@ details p{margin:6px 0}
 #tip .lkt{margin-top:4px;border-top:1px solid #3a2430;padding-top:3px}
 #tip .hvt{margin-top:4px;border-top:1px solid rgba(255,210,31,.6);padding-top:3px}#tip .hvh{color:#ffd21f;font-weight:700}#tip .hvt .cy{color:#ff9a6b}#tip .hvt .cy b{color:#fff}#tip .hvt .cy i{font-style:normal;color:#8b98b0}
 .lgb .hvl{color:#ffd21f;text-shadow:0 0 4px #ff3020}
+.lgb .gkl{display:inline-block;font:500 8.5px "IBM Plex Mono",monospace;color:#ffd3ea;background:rgba(70,6,38,.92);border:1.5px solid #ff4fa3;border-radius:7px;padding:0 4px;margin-right:5px;vertical-align:1px}
+#tip .gkt{margin-top:4px;border-top:1px solid rgba(255,79,163,.6);padding-top:3px}#tip .gkh{color:#ff4fa3;font-weight:700}#tip .gkt .gs{color:#ff9cc9;padding-left:8px}#tip .gkt .gs b{color:#fff}
 #tip .hkt{margin-top:4px;border-top:1px solid #4a3a20;padding-top:3px} .op{color:#ffb15a;font:700 10.5px var(--mono);letter-spacing:.06em}
 .mem{display:grid;grid-template-columns:18px 18px auto 1fr auto;gap:6px;align-items:baseline;padding:1px 0 1px 6px;cursor:pointer;font-size:13px}
 .mem:hover .pn{color:#fff;text-decoration:underline}
@@ -618,7 +620,7 @@ html.embed #adBox{display:none}
     <div id="route" hidden aria-label="Route to the destination"><div class="rh" title="Drag to move"><span class="grip">⠿</span><b class="fl">⚑</b> <span class="lbl">Route</span> <span id="rtSum"></span><span class="grow"></span><button type="button" id="rtMin" title="Fold">▾</button></div><div id="rtList"></div></div>
     <div id="legend" class="fw" aria-label="Legend">
       <div class="wh" title="Drag to move"><span class="grip">⠿</span><b>Legend</b><span class="grow"></span><button type="button" class="wm" title="Fold">▾</button></div>
-      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><b class="mkl">◎</b>FC order (right-click a system)</span><span><b class="dsl">📡</b>Scout D-scan (click it)</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="hvl">▲</b>Danger: cyno ship with black ops or capitals on a kill (1 h)</span><span><b class="drd">☢</b>Possible dropper</span></div>
+      <div class="wb lgb"><span><i class="rg"></i>Fleet here</span><span><i class="bs"></i>Fleet boss</span><span><i class="me"></i>You</span><span><i class="tr"></i>Trail</span><span><b class="ds">⚑</b>Fleet destination</span><span><i class="sct"></i>Scout</span><span><b class="sdl">⚑</b>Scout destination</span><span><i class="lk"></i>Kill under the chosen minutes</span><span><i class="kl"></i>Ships killed in the last hour</span><span><i class="whl"></i>Wormhole passage of the fleet</span><span><i class="hkd"></i>Raidable skyhook</span><span><b class="mkl">◎</b>FC order (right-click a system)</span><span><b class="dsl">📡</b>Scout D-scan (click it)</span><span><i class="tth"></i>Thera entrance</span><span><i class="ttu"></i>Turnur entrance</span><span><b class="cpd">⚠</b>Gate camp</span><span><b class="hvl">▲</b>Danger: cyno ship with black ops or capitals on a kill (1 h)</span><span><b class="gkl">GANK</b>Ganked: high-sec kill by suicide gankers (1 h)</span><span><b class="drd">☢</b>Possible dropper</span></div>
     </div>
   </main>
 </div>
@@ -642,7 +644,7 @@ html.embed #adBox{display:none}
     <div class="row"><button id="sendAllow" value="allow">Allow jump bridges</button><button autofocus value="cancel">Cancel</button></div>
   </form>
 </dialog>
-<script src="/v3/i18n.js?v=96"></script>
+<script src="/v3/i18n.js?v=97"></script>
 <script src="/v3/galaxy-data.js"></script>
 <script src="/jump-range.js?v=4"></script>
 <script>
@@ -655,9 +657,9 @@ html.embed #adBox{display:none}
 <script src="/wh-effects.js?v=1"></script>
 <script src="wh-statics.js?v=1"></script>
 <script src="/v3/galaxy-sov.js?v=3"></script>
-<script src="/zkill-feed.js?v=1"></script>
+<script src="/zkill-feed.js?v=2"></script>
 <script src="/gate-camps.js?v=3"></script>
-<script src="roam.js?v=91"></script>
+<script src="roam.js?v=92"></script>
 <script src="/visit.js?v=5" data-app="roamer"></script>
 </body>
 </html>
