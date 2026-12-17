@@ -106,6 +106,9 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  'Selection':['Sélection','Auswahl','Selección'],
+  'd':['j','T','d'],
+  'Drag the edges of the blue zone to widen or narrow it, drag inside to move it, or draw a new zone.':['Tire les bords de la zone bleue pour l\'agrandir ou la réduire, tire l\'intérieur pour la déplacer, ou trace une nouvelle zone.','Ziehe an den Rändern der blauen Zone, um sie zu vergrößern oder zu verkleinern, ziehe innen, um sie zu verschieben, oder zeichne eine neue Zone.','Arrastra los bordes de la zona azul para ampliarla o reducirla, arrastra el interior para moverla o dibuja una zona nueva.'],
   'Choose a wider window or move the cursor of the timeline.':['Choisis une fenêtre plus large ou déplace le curseur de la frise.','Wähle ein größeres Fenster oder verschiebe den Regler der Zeitleiste.','Elige una ventana más amplia o mueve el cursor de la línea de tiempo.'],
   '6 months':['6 mois','6 Monate','6 meses'],
   '1 year':['1 an','1 Jahr','1 año'],
@@ -122,7 +125,7 @@ function applyLang(){
   for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
   $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#glow').setAttribute('aria-label', t('Brightness of the systems')); $('#bSide').setAttribute('aria-label', t('Panel'));
   for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
-  FMT = null; renderEnts(); renderList(); renderTl(); feedState();
+  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState();
 }
 for (const b of $$('[data-lang]')) b.onclick = () => { LANG = b.dataset.lang; try{ localStorage.setItem('at.lang', LANG); }catch(e){} applyLang(); };
 
@@ -641,7 +644,7 @@ async function loadHistory(){
     want([...HIST.values()].slice(0, 3000).flatMap(r => [r.vs]));
   }catch(e){ cur = t('Stopped.'); }
   // la carte montre toute la période chargée (une fenêtre de 7 jours finissant maintenant restait vide pour qui n'a rien fait cette semaine) ; on la resserre ensuite pour rejouer
-  cfg.win = 0; saveCfg(); $('#win').value = '0'; H.T = H.to;
+  cfg.win = 0; saveCfg(); winSel(); H.T = H.to;
   H.run = null; prog(); histUI(); renderEnts(); renderTl(); dirty = listDirty = true;
   if (HIST.size) setTimeout(() => fitKills(), 50);
 }
@@ -663,25 +666,61 @@ function renderTl(){
     if (m.some(x => x.w)) K[b]++; else L[b]++; }
   let mx = 1; for (let b = 0; b < bins; b++) mx = Math.max(mx, K[b] + L[b]);
   const bw = w / bins, base = h - 2;
-  // fenêtre
+  // fenêtre : zone de sélection (bords à tirer, intérieur à déplacer)
   if (H.from){ const x1 = (H.T - from) / span * w, x0 = cfg.win ? Math.max(0, (H.T - cfg.win - from) / span * w) : 0;
-    tctx.fillStyle = 'rgba(124,196,255,.13)'; tctx.fillRect(x0, 0, Math.max(2, x1 - x0), h); }
+    tctx.fillStyle = 'rgba(124,196,255,.16)'; tctx.fillRect(x0, 0, Math.max(2, x1 - x0), h);
+    tctx.fillStyle = 'rgba(124,196,255,.85)';
+    for (const x of [x0, x1]){ tctx.fillRect(Math.round(x) - DPR, 0, 2 * DPR, h); tctx.fillRect(Math.round(x) - 3 * DPR, h / 2 - 9 * DPR, 6 * DPR, 18 * DPR); } }
   for (let b = 0; b < bins; b++){ const kh = K[b] / mx * (h - 6), lh = L[b] / mx * (h - 6);
     tctx.fillStyle = '#5fd68a'; tctx.fillRect(b * bw + 0.5, base - kh, Math.max(1, bw - 1), kh);
     tctx.fillStyle = '#ff4d5e'; tctx.fillRect(b * bw + 0.5, base - kh - lh, Math.max(1, bw - 1), lh); }
   tctx.fillStyle = '#252d3c'; tctx.fillRect(0, base, w, 2);
-  if (H.from){ const x = (H.T - from) / span * w; tctx.fillStyle = '#7cc4ff'; tctx.fillRect(Math.round(x) - DPR, 0, 2 * DPR, h); }
   const lo = cfg.win ? H.T - cfg.win : from;
   const wf = H.T - Math.max(lo, from) > 60 * 86400e3 ? fmt().d : fmt().dt;
   $('#tlWhen').innerHTML = H.from ? `${esc(wf.format(Math.max(lo, from)))} <span>→</span> ${esc(wf.format(H.T))}` : `<span>${esc(t('Load a period to replay it.'))}</span>`;
   const pb = $('#bPlay'); pb.textContent = H.playing ? '❚❚' : '▶'; pb.title = t(H.playing ? 'Pause' : 'Play');
 }
-let tlDrag = false;
-function tlSet(ev){ if (!H.from) return; const r = tlc.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
-  H.T = H.from + f * (H.to - H.from); dirty = listDirty = true; renderTl(); }
-tlc.addEventListener('pointerdown', ev => { tlDrag = true; tlc.setPointerCapture(ev.pointerId); H.playing = false; tlSet(ev); });
-tlc.addEventListener('pointermove', ev => { if (tlDrag) tlSet(ev); });
-tlc.addEventListener('pointerup', () => { tlDrag = false; });
+/* zone de sélection à la souris (17/12/2026, demande du propriétaire) : tirer un bord = agrandir ou réduire, tirer l'intérieur = déplacer,
+   tirer ailleurs = tracer une nouvelle zone, simple clic ailleurs = y amener la zone (même durée). Fenêtre = [H.T − cfg.win, H.T], cfg.win = 0 : depuis le début. */
+const TL_MIN = 10 * 60e3;
+let tlDrag = null;
+const tlTime = ev => { const r = tlc.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); return H.from + f * (H.to - H.from); };
+const tlLo = () => cfg.win ? Math.max(H.from, H.T - cfg.win) : H.from;
+function tlHit(ev){
+  const r = tlc.getBoundingClientRect(), x = ev.clientX - r.left, px = t => (t - H.from) / Math.max(1, H.to - H.from) * r.width;
+  const a = px(tlLo()), b = px(H.T);
+  if (Math.abs(x - b) <= 7) return 'r'; if (Math.abs(x - a) <= 7) return 'l'; if (x > a && x < b) return 'm'; return 'n';
+}
+function tlApply(lo, hi){
+  lo = Math.max(H.from, lo); hi = Math.min(H.to, hi); if (hi - lo < TL_MIN){ if (hi === H.to) lo = hi - TL_MIN; else hi = lo + TL_MIN; }
+  H.T = hi; cfg.win = lo <= H.from + 1000 ? 0 : Math.round(hi - lo); winSel(); dirty = listDirty = true; renderTl();
+}
+tlc.addEventListener('pointerdown', ev => {
+  if (!H.from) return; tlc.setPointerCapture(ev.pointerId); H.playing = false;
+  const t0 = tlTime(ev), kind = tlHit(ev); tlDrag = { kind, t0, x0:ev.clientX, lo:tlLo(), hi:H.T, moved:false };
+});
+tlc.addEventListener('pointermove', ev => {
+  if (!H.from) return;
+  if (!tlDrag){ const k = tlHit(ev); tlc.style.cursor = k === 'l' || k === 'r' ? 'ew-resize' : k === 'm' ? 'grab' : 'crosshair'; return; }
+  const d = tlDrag, t1 = tlTime(ev); if (Math.abs(ev.clientX - d.x0) > 3) d.moved = true; if (!d.moved) return;
+  if (d.kind === 'l') tlApply(Math.min(t1, d.hi - TL_MIN), d.hi);
+  else if (d.kind === 'r') tlApply(d.lo, Math.max(t1, d.lo + TL_MIN));
+  else if (d.kind === 'm'){ const sp = d.hi - d.lo; let lo = d.lo + (t1 - d.t0); lo = Math.max(H.from, Math.min(H.to - sp, lo)); tlApply(lo, lo + sp); tlc.style.cursor = 'grabbing'; }
+  else tlApply(Math.min(d.t0, t1), Math.max(d.t0, t1));
+});
+tlc.addEventListener('pointerup', () => {
+  const d = tlDrag; tlDrag = null; if (!d || d.moved) return;
+  if (d.kind === 'n'){ const sp = d.hi - d.lo; let lo = d.t0 - sp / 2; lo = Math.max(H.from, Math.min(H.to - sp, lo)); tlApply(lo, lo + sp); }   // clic : la zone vient s'y centrer
+});
+/* liste « Fenêtre » : une durée tracée à la main s'affiche comme « Sélection : 3 j 4 h » */
+const durTxt = ms => { const d = Math.floor(ms / 86400e3), h = Math.floor(ms % 86400e3 / 3600e3), m = Math.round(ms % 3600e3 / 60000);
+  return d ? d + ' ' + t('d') + (h ? ' ' + h + ' h' : '') : h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min'; };
+function winSel(){
+  const sel = $('#win'); let o = sel.querySelector('option[data-custom]');
+  if ([...sel.options].some(x => !x.dataset.custom && +x.value === cfg.win)){ if (o) o.remove(); sel.value = String(cfg.win); return; }
+  if (!o){ o = document.createElement('option'); o.dataset.custom = '1'; sel.append(o); }
+  o.value = String(cfg.win); o.textContent = t('Selection') + ' : ' + durTxt(cfg.win); sel.value = o.value; saveCfg();
+}
 let playAt = 0;
 function playStep(now){
   const dt = Math.min(0.1, (now - (playAt || now)) / 1000); playAt = now;
@@ -690,7 +729,7 @@ function playStep(now){
   listDirty = true; renderTl();
 }
 $('#bPlay').onclick = () => { if (!H.from) return; if (!H.playing && H.T >= H.to - 1000) H.T = Math.min(H.to, H.from + (cfg.win || 0)); H.playing = !H.playing; playAt = 0; renderTl(); };
-$('#win').onchange = e => { cfg.win = +e.target.value; saveCfg(); dirty = listDirty = true; renderTl(); renderEnts(); };
+$('#win').onchange = e => { cfg.win = +e.target.value; if (cfg.win && H.from && H.T - cfg.win < H.from) H.T = Math.min(H.to, H.from + cfg.win); saveCfg(); winSel(); dirty = listDirty = true; renderTl(); renderEnts(); };
 $('#speed').onchange = e => { cfg.speed = +e.target.value; saveCfg(); };
 
 /* ---------- réglages de la page ---------- */
@@ -699,7 +738,7 @@ function syncUI(){
   for (const b of $$('#sideSeg button')) b.setAttribute('aria-pressed', String(b.dataset.side === cfg.side));
   for (const b of $$('#modeSeg button')) b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode));
   $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
-  $('#liveMin').value = String(cfg.liveMin); $('#period').value = String(cfg.period); $('#win').value = String(cfg.win); $('#speed').value = String(cfg.speed);
+  $('#liveMin').value = String(cfg.liveMin); $('#period').value = String(cfg.period); winSel(); $('#speed').value = String(cfg.speed);
   $('#liveBox').hidden = cfg.mode !== 'live'; $('#histBox').hidden = cfg.mode !== 'hist';
   $('#bView').textContent = is3d() ? '3D' : '2D';
   listUI(); renderTl();

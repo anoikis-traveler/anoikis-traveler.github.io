@@ -128,7 +128,7 @@ h2:first-child{margin-top:2px}
 #tl .tlr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #tl .when{font:600 12.5px var(--mono);flex:1;min-width:180px}
 #tl .when span{color:var(--dim);font-weight:500}
-#tlc{width:100%;height:58px;display:block;cursor:ew-resize;touch-action:none}
+#tlc{width:100%;height:58px;display:block;cursor:crosshair;touch-action:none}
 #tl .ends{display:flex;justify-content:space-between;font:500 11px var(--mono);color:var(--dim)}
 
 #tip{position:fixed;z-index:50;pointer-events:none;max-width:360px;background:rgba(9,12,18,.97);border:1px solid #33405a;border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
@@ -233,7 +233,7 @@ h2:first-child{margin-top:2px}
       <label><span data-t="Window">Window</span> <select id="win"><option value="3600000">1 h</option><option value="10800000">3 h</option><option value="21600000">6 h</option><option value="86400000">24 h</option><option value="604800000">7 d</option><option value="0" data-t="Since the start">Since the start</option></select></label>
       <label><span data-t="Speed">Speed</span> <select id="speed"><option value="600000">10 min/s</option><option value="3600000">1 h/s</option><option value="21600000">6 h/s</option><option value="86400000">1 d/s</option></select></label>
     </div>
-    <canvas id="tlc"></canvas>
+    <canvas id="tlc" data-tt="Drag the edges of the blue zone to widen or narrow it, drag inside to move it, or draw a new zone." title="Drag the edges of the blue zone to widen or narrow it, drag inside to move it, or draw a new zone."></canvas>
     <div class="ends"><span id="tlFrom"></span><span id="tlTo"></span></div>
   </section>
 </main>
@@ -241,6 +241,6 @@ h2:first-child{margin-top:2px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=5"></script>
+<script src="killmap.js?v=6"></script>
 </body>
 </html>
