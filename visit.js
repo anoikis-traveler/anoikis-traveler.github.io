@@ -2,12 +2,12 @@
 (function(){
   'use strict';
   try{
-    var me = document.currentScript, app = me && me.getAttribute('data-app') === 'roamer' ? 'roamer' : 'traveler';
+    var me = document.currentScript, tag = me && me.getAttribute('data-app'), app = tag === 'roamer' || tag === 'killmap' ? tag : 'traveler';   // killmap = Anoikis Kill Map (17/12/2026)
     if (window.top !== window || /^test\./.test(location.hostname)) return;
     var q = new URLSearchParams(location.search);
     if (q.has('nocount')) localStorage.setItem('at.nocount', '1');
     if (localStorage.getItem('at.nocount') === '1') return;
-    var key = app === 'roamer' ? 'at.counted.roamer' : 'at.counted';
+    var key = app === 'traveler' ? 'at.counted' : 'at.counted.' + app;
     var current = 'at.visit.app';
     function id(){
       return Array.from(crypto.getRandomValues(new Uint8Array(16)), function(n){ return n.toString(16).padStart(2, '0'); }).join('');

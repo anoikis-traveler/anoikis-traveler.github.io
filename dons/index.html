@@ -148,11 +148,12 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 .who{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.who:first-child{border-top:0}
 .who small{color:var(--dim)}
 .tag2{display:inline-block;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;margin:2px 4px 0 0}
-.tag2.T{background:rgba(242,167,75,.16);color:var(--gold)}.tag2.R{background:rgba(110,200,255,.14);color:#7fd0ff}
+.app.wide{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:8px}.app.wide h4,.app.wide .note{grid-column:1/-1}
+.tag2.K{background:rgba(255,90,106,.14);color:#ff8f9a}.tag2.T{background:rgba(242,167,75,.16);color:var(--gold)}.tag2.R{background:rgba(110,200,255,.14);color:#7fd0ff}
 .tag2.back{background:#123222;color:var(--ok)}.tag2.once{background:#3a2e10;color:var(--gold)}.tag2.never{background:#3a1717;color:var(--bad)}.tag2.gst{background:#1b2a4a;color:var(--wh)}
 .mp{padding:10px 0;border-top:1px solid var(--line)}.mp:first-of-type{border-top:0}
 .mp .nm{font-weight:700;font-size:15px}.mp .co{color:var(--dim);font-size:12.5px}
-:root{--tc:#f2a74b;--rc:#6ec8ff}
+:root{--tc:#f2a74b;--rc:#6ec8ff;--kc:#ff5a6a}
 [hidden]{display:none!important}
 @media (max-width:380px){.kpis.k4{grid-template-columns:repeat(2,1fr)}.tabs button{font-size:12px}}
 .ytCard a{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;margin-bottom:10px}
@@ -454,11 +455,12 @@ const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Paris', 
 const lastDays = n => Array.from({ length:n }, (_, i) => dayKey(new Date(Date.now() - (n - 1 - i) * DAY)));
 const lab = k => k ? `${k.slice(8)}/${k.slice(5, 7)}` : '';
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-const APPS = { traveler:{ n:'Traveler', c:'var(--tc)', k:'T' }, roamer:{ n:'Roamer', c:'var(--rc)', k:'R' } };
-function stackHtml(days, get){   // barres empilées Traveler + Roamer
-  const tot = days.map(k => get(k, 'traveler') + get(k, 'roamer')), max = Math.max(1, ...tot);
-  return `<div class="stack">${days.map((k, i) => `<div style="height:${Math.max(2, tot[i] / max * 100)}%" title="${lab(k)} : Traveler ${get(k, 'traveler')} · Roamer ${get(k, 'roamer')}">` +
-    (tot[i] ? ['traveler', 'roamer'].map(a => `<i style="height:${get(k, a) / tot[i] * 100}%;background:${APPS[a].c}"></i>`).join('') : '') + '</div>').join('')}</div>
+const APPS = { traveler:{ n:'Traveler', c:'var(--tc)', k:'T' }, roamer:{ n:'Roamer', c:'var(--rc)', k:'R' }, killmap:{ n:'Kill Map', c:'var(--kc)', k:'K' } };
+const VAPPS = ['traveler', 'roamer', 'killmap'];   // visites : les 3 applis (la Kill Map n'a pas de connexion EVE)
+function stackHtml(days, get, apps = ['traveler', 'roamer']){   // barres empilées par appli
+  const tot = days.map(k => apps.reduce((t, a) => t + get(k, a), 0)), max = Math.max(1, ...tot);
+  return `<div class="stack">${days.map((k, i) => `<div style="height:${Math.max(2, tot[i] / max * 100)}%" title="${lab(k)} : ${apps.map(a => APPS[a].n + ' ' + get(k, a)).join(' · ')}">` +
+    (tot[i] ? apps.map(a => `<i style="height:${get(k, a) / tot[i] * 100}%;background:${APPS[a].c}"></i>`).join('') : '') + '</div>').join('')}</div>
     <div class="axis"><span>${lab(days[0])}</span><span>aujourd'hui</span></div>`;
 }
 function ring(p, c){ const r = 22, L = 2 * Math.PI * r;
@@ -558,12 +560,20 @@ function renderDash(){
       <div class="line"><span>Connectés auj.</span><b>${num(cg(today, a))}</b></div>
       <div class="line"><span>Connectés 30 j</span><b>${num(T.u30 || 0)}</b></div>
       <div class="line"><span>Persos au total</span><b>${num(T.all || 0)}</b></div></div>`; };
+  // Kill Map : visites seulement (pas de connexion EVE), sur toute la largeur
+  const kmCard = () => { const a = 'killmap', A = APPS[a], v30 = sum(days, vg, a), r30 = sum(days, vg, a, 'ret');
+    return `<div class="app wide" style="--c:${A.c}"><h4><i></i>${A.n}</h4>
+      <div><div class="big">${num(vg(today, a))}</div><div class="lbl">visites aujourd'hui</div>
+        <div class="line"><span>7 jours</span><b>${num(sum(d7, vg, a))}</b></div><div class="line"><span>30 jours</span><b>${num(v30)}</b></div></div>
+      <div class="ring">${ring(pct(r30, v30), A.c)}<span class="lbl">déjà venus<br>(30 jours)</span></div>
+      <p class="note" style="margin:4px 0 0">Sans connexion EVE : seulement les visites. Comptées depuis le 17/12/2026.</p></div>`; };
   const L = D.live || {}, ds = data && data.donations ? data.donations.map(d => ({ ...d, t:Date.parse(d.date) || 0 })) : [];
   const s30 = ds.filter(d => d.t > Date.now() - 30 * DAY).reduce((t, d) => t + (Number(d.amount) || 0), 0), lastDon = ds.slice().sort((a, b) => b.t - a.t)[0];
   box.innerHTML = `<div class="kpis k3">${kpi(num(M.length), 'cartes', `<i class="up">+${m7} en 7 j</i>`)}${kpi(pct(back, opened) + ' %', 'cartes où le joueur revient')}${kpi(num(m30), 'cartes · 30 j')}</div>
     <div class="two" style="margin-top:10px">${appCard('traveler')}${appCard('roamer')}</div>
-    <div class="card"><h3>📊 Visites par jour <span class="r">30 jours</span></h3>${stackHtml(days, vg)}
-      <div class="legend" style="margin-top:6px"><span style="--c:var(--tc)">Traveler</span><span style="--c:var(--rc)">Roamer</span></div></div>
+    ${kmCard()}
+    <div class="card"><h3>📊 Visites par jour <span class="r">30 jours</span></h3>${stackHtml(days, vg, VAPPS)}
+      <div class="legend" style="margin-top:6px"><span style="--c:var(--tc)">Traveler</span><span style="--c:var(--rc)">Roamer</span><span style="--c:var(--kc)">Kill Map</span></div></div>
     ${Array.isArray(D.personal) ? `<div class="card"><h3>Visites par personnage <span class="r">Cumul</span></h3>
       <input id="pilotSearch" type="search" aria-label="Chercher un personnage ou une appli" placeholder="Personnage, Traveler ou Roamer…">
       <div id="pilotVisits"></div>
