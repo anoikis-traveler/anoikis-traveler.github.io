@@ -387,6 +387,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Frise du temps (`#tl`) : histogramme kills (vert) / pertes (rouge), fenêtre réglable (1 h à 7 j ou « depuis le début »), lecture ▶ à vitesse réglable, clic / glisser = déplacer.
 - Liste des kills à droite (clic = centrer le système, lien zKB), bulle au survol, double-clic = zoom, 2D / 3D, molette vers le pointeur.
 - Curseur ☀ en haut à droite (`#glow`, `cfg.glow`, 0 à 300 %, double-clic = 100 %, demande du propriétaire) : intensité des systèmes, des portes et des noms de systèmes de près ; les noms de régions et les kills n'en dépendent pas.
+- **Droppers et ganks** (17/12/2026, demande du propriétaire, mêmes règles que Roamer et la galaxie v3) : `alerts()` dans `rec()` : dropper = `AtZkill.heavy()` (vaisseau à cyno R/E ET black ops / capital parmi les attaquants),
+  gank = `j._gk` du flux, sinon étiquette `ganked` de zKillboard ou CONCORD parmi les attaquants en high-sec (l'historique a les étiquettes). Panneau danger `dangerSign()` au-dessus du système, pastille rose « GANK » à gauche,
+  bulle `alertTip()`, étiquettes DROP / GANK dans la liste. Options `cfg.drops`, `cfg.ganks`, `cfg.alertAll` (direct : tout New Eden sur la dernière heure, `ALERT_WIN` ; sinon seulement les suivis) ; en historique, ceux des suivis dans la fenêtre.
+  `killmap.live` garde aussi les alertes de la dernière heure.
 - Langues : dictionnaire `D` dans `killmap.js` (en, fr, de, es, `at.lang`), textes statiques `data-t` / `data-tp` / `data-tt`. Réglages `killmap.cfg`, noms `killmap.names` (ESI `/universe/names/`).
 
 ## Corp Finder (`tools/corp-finder/update.py`, en préparation, **seulement sur `test`**, 11/12/2026)

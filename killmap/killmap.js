@@ -106,6 +106,20 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  'Droppers: black ops or capitals with a cyno ship':['Droppers : black ops ou capitaux avec un vaisseau à cyno','Dropper: Black Ops oder Capitals mit Cyno-Schiff','Droppers: black ops o capitales con nave de cyno'],
+  'Ganks: suicide ganks in high-sec':['Ganks : suicide ganks en high-sec','Ganks: Suicide-Ganks im Highsec','Ganks: suicide ganks en high-sec'],
+  'Everywhere in New Eden in the last hour (live)':['Partout dans New Eden, dernière heure (direct)','Überall in New Eden, letzte Stunde (live)','En todo New Eden, última hora (directo)'],
+  'Cyno ship with black ops or capitals among the attackers':['Vaisseau à cyno avec black ops ou capitaux parmi les attaquants','Cyno-Schiff mit Black Ops oder Capitals unter den Angreifern','Nave de cyno con black ops o capitales entre los atacantes'],
+  'Black ops + capitals':['Black ops + capitaux','Black Ops + Capitals','Black ops + capitales'],
+  'Black ops':['Black ops','Black Ops','Black ops'],
+  'Capitals':['Capitaux','Capitals','Capitales'],
+  'Cyno:':['Cyno :','Cyno:','Cyno:'],
+  'Ganked':['Gank','Gegankt','Gankeado'],
+  'ganker':['ganker','Ganker','ganker'],
+  'gankers':['gankers','Ganker','gankers'],
+  'killed by CONCORD':['abattus par CONCORD','von CONCORD getötet','abatidos por CONCORD'],
+  'Dropper (cyno ship with black ops or capitals)':['Dropper (vaisseau à cyno avec black ops ou capitaux)','Dropper (Cyno-Schiff mit Black Ops oder Capitals)','Dropper (nave de cyno con black ops o capitales)'],
+  'Suicide gank in high-sec':['Suicide gank en high-sec','Suicide-Gank im Highsec','Suicide gank en high-sec'],
   'Selection':['Sélection','Auswahl','Selección'],
   'd':['j','T','d'],
   'Drag the edges of the blue zone to widen or narrow it, drag inside to move it, or draw a new zone.':['Tire les bords de la zone bleue pour l\'agrandir ou la réduire, tire l\'intérieur pour la déplacer, ou trace une nouvelle zone.','Ziehe an den Rändern der blauen Zone, um sie zu vergrößern oder zu verkleinern, ziehe innen, um sie zu verschieben, oder zeichne eine neue Zone.','Arrastra los bordes de la zona azul para ampliarla o reducirla, arrastra el interior para moverla o dibuja una zona nueva.'],
@@ -143,7 +157,7 @@ let toastT = 0;
 function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
 
 /* ---------- réglages ---------- */
-const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100 };
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, alertAll:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100 };
 const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {}));
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
@@ -199,7 +213,24 @@ function rec(j){
   return { id, t:Date.parse(e.killmail_time), sys:e.solar_system_id, isk:z.totalValue || 0, npc:!!z.npc, solo:!!z.solo,
     vs:v.ship_type_id || 0, vc:v.character_id || 0, vk:v.corporation_id || 0, va:v.alliance_id || 0, n:at.length,
     fb:[fb.character_id || 0, fb.ship_type_id || 0, fb.alliance_id || fb.corporation_id || 0],
-    ac:uniq(at, 'character_id', 400), ak:uniq(at, 'corporation_id', 200), aa:uniq(at, 'alliance_id', 100) };
+    ac:uniq(at, 'character_id', 400), ak:uniq(at, 'corporation_id', 200), aa:uniq(at, 'alliance_id', 100), ...alerts(j, e, z) };
+}
+/* Droppers et ganks (17/12/2026, comme Roamer et la galaxie de la v3, classement de /zkill-feed.js) :
+   dropper = parmi les attaquants, un vaisseau à cyno identifiable (force recon, frégate d'expédition) ET un black ops ou un capital (AtZkill.heavy) ;
+   gank = kill en high-sec dont les attaquants se font abattre par CONCORD : j._gk du flux, sinon étiquette « ganked » de zKillboard ou CONCORD parmi les attaquants. */
+const CONCORD = 1000125;
+function gkInfo(e){
+  const pl = (e.attackers || []).filter(a => a.character_id), sh = new Map(), gr = new Map();
+  for (const a of pl){ if (a.ship_type_id) sh.set(a.ship_type_id, (sh.get(a.ship_type_id) || 0) + 1); const g = a.alliance_id || a.corporation_id; if (g) gr.set(g, (gr.get(g) || 0) + 1); }
+  return { n:pl.length, sh:[...sh].sort((a, b) => b[1] - a[1]).slice(0, 4), g:[...gr].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || 0, cc:0 };
+}
+function alerts(j, e, z){
+  const o = {}; if (z.npc) return o;
+  const h = ZK && ZK.heavy ? ZK.heavy(e) : null; if (h){ o.hv = h.hv; o.cy = h.cy; }
+  const lab = z.labels || [], at = e.attackers || [];
+  if (j._gk) o.gk = { ...j._gk };
+  else if (at.some(a => a.character_id) && (lab.includes('ganked') || (lab.includes('loc:highsec') && at.some(a => a.corporation_id === CONCORD)))) o.gk = gkInfo(e);
+  return o;
 }
 /* rôles d'un kill pour les suivis affichés : [{e, l (perte), w (kill)}] */
 function roles(r){
@@ -216,11 +247,11 @@ function shown(r){
 }
 
 /* direct */
-const LIVE_KEEP = 24 * 3600e3;
+const LIVE_KEEP = 24 * 3600e3, ALERT_WIN = 3600e3;   // droppers et ganks de tout New Eden : la dernière heure, comme Roamer
 const LIVE = new Map();
 for (const r of store.get('killmap.live', []) || []) if (r && Date.now() - r.t < LIVE_KEEP) LIVE.set(r.id, r);
 let liveSaveT = 0, AC = null;
-function liveSave(){ store.set('killmap.live', [...LIVE.values()].filter(r => anyEnt(r) && Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 1500).map(r => { const o = { ...r }; delete o._v; delete o._m; delete o.seen; return o; })); }
+function liveSave(){ store.set('killmap.live', [...LIVE.values()].filter(r => (anyEnt(r) || ((r.hv || r.gk) && Date.now() - r.t < ALERT_WIN)) && Date.now() - r.t < LIVE_KEEP).sort((a, b) => b.t - a.t).slice(0, 1500).map(r => { const o = { ...r }; delete o._v; delete o._m; delete o.seen; return o; })); }
 function beep(){
   try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain();
     o.type = 'sine'; o.frequency.value = 660; o.frequency.exponentialRampToValueAtTime(990, AC.currentTime + 0.12);
@@ -232,6 +263,7 @@ function onKill(j){
   const r = rec(j); if (!r || LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) return;
   r.seen = performance.now(); LIVE.set(r.id, r);
   if (LIVE.size > 30000){ const lim = Date.now() - LIVE_KEEP; for (const [k, x] of LIVE) if (x.t < lim || (!anyEnt(x) && Date.now() - x.t > 3600e3)) LIVE.delete(k); }
+  if ((r.hv || r.gk) && cfg.alertAll) listDirty = true;
   if (shown(r) && (cfg.npc || !r.npc)){
     want([r.vs, r.vc, r.va || r.vk, r.fb[0], r.fb[2]]);
     if (cfg.mode === 'live'){ lastFlash = r.id; if (cfg.sound) beep(); }
@@ -245,7 +277,9 @@ function feedState(e){
   const f = $('#feed'); f.classList.toggle('bad', !!feedErr); f.title = feedErr ? t(feedErr) : t('Live feed working');
 }
 let feedErr = '';
-if (ZK){ ZK.subscribe(onKill); ZK.onStatus(feedState); }
+if (ZK){ ZK.subscribe(onKill); ZK.onStatus(feedState);
+  // un kill déjà reçu reconnu plus tard comme gank (ganker abattu par CONCORD après coup)
+  if (ZK.onGank) ZK.onGank((id, gk) => { const r = LIVE.get(id); if (!r || r.npc) return; r.gk = { ...gk }; dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000); }); }
 addEventListener('pagehide', liveSave);
 
 /* historique */
@@ -316,7 +350,7 @@ sugg.addEventListener('mousedown', ev => { const b = ev.target.closest('button[d
 q.addEventListener('blur', () => setTimeout(() => showSugg(''), 150));
 
 /* ---------- kills affichés ---------- */
-let dirty = true, listDirty = true, GROUPS = new Map(), OTHERS = [], VIEWK = [];
+let dirty = true, listDirty = true, GROUPS = new Map(), OTHERS = [], VIEWK = [], DROPS = new Map(), GANKS = new Map(), BADGES = [];
 function windowOf(){
   if (cfg.mode === 'live'){ const now = Date.now(); return [now - cfg.liveMin * 60000, now + 60000]; }
   return [cfg.win ? H.T - cfg.win : H.from, H.T];
@@ -338,6 +372,17 @@ function compute(){
   }
   for (const g of by.values()){ g.list.sort((a, b) => b.t - a.t); g.col = [...g.cols].sort((a, b) => b[1] - a[1])[0][0]; }
   GROUPS = by; OTHERS = oth; VIEWK = all.sort((a, b) => b.t - a.t);
+  // droppers et ganks : en direct, la dernière heure dans tout New Eden (ou seulement les suivis) ; en historique, ceux des suivis dans la fenêtre
+  const dr = new Map(), gk = new Map(), now = Date.now(), add = (m, i, r) => (m.get(i) || m.set(i, []).get(i)).push(r);
+  if (cfg.drops || cfg.ganks) for (const r of src.values()){
+    if (r.npc || !(r.hv || r.gk)) continue;
+    const ok = cfg.mode === 'live' ? (cfg.alertAll ? now - r.t < ALERT_WIN : now - r.t < Math.max(ALERT_WIN, cfg.liveMin * 60000) && shown(r)) : r.t >= lo && r.t <= hi && shown(r);
+    if (!ok) continue; const i = IDX.get(r.sys); if (i == null) continue;
+    if (cfg.drops && r.hv && r.cy && r.cy.length) add(dr, i, r);
+    if (cfg.ganks && r.gk) add(gk, i, r);
+  }
+  for (const m of [dr, gk]) for (const a of m.values()) a.sort((a, b) => b.t - a.t);
+  DROPS = dr; GANKS = gk;
 }
 function entStats(){
   const st = new Map(), [lo, hi] = windowOf(), src = cfg.mode === 'live' ? LIVE : HIST;
@@ -363,7 +408,7 @@ function renderList(){
     ids.push(r.vs, r.vc, r.va || r.vk);
     return `<div class="kr${r.id === lastFlash ? ' flash' : ''}" data-id="${r.id}" data-sys="${r.sys}"><span style="align-self:stretch;background:${c}"></span>
       <img src="${IMG}/types/${r.vs}/icon?size=32" alt="" loading="lazy">
-      <div class="a"><div class="v">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${esc(nm(r.vs) || '…')}</div>
+      <div class="a"><div class="v">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${r.hv && r.cy && r.cy.length ? '<span class="tagd" title="' + esc(t('Cyno ship with black ops or capitals among the attackers')) + '">DROP</span>' : ''}${r.gk ? '<span class="tagg">GANK</span>' : ''}${esc(nm(r.vs) || '…')}</div>
       <div class="s">${esc(nm(r.vc) || (r.vc ? '…' : ''))}${r.va || r.vk ? ' · ' + esc(nm(r.va || r.vk) || '') : ''}</div>
       <div class="s"><span style="color:${i != null ? colorOf(i) : '#999'}">${i != null ? secTxt(i) : ''}</span> ${esc(sysName(r.sys))}${i != null ? ' · ' + esc(regName(i)) : ''}</div></div>
       <div class="r"><div class="isk">${isk(r.isk)}</div><div>${esc(when(r.t))}</div><a href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener" title="${esc(t('Open on zKillboard'))}">zKB ↗</a></div></div>`;
@@ -500,6 +545,21 @@ function drawKills(now){
     if (pulse){ anim = true; const f = (now / 1400) % 1; ctx.strokeStyle = hexA(g.col, 0.7 * (1 - f)); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r + 4 + f * 14, 0, 7); ctx.stroke(); }
     if (g.i === HOT){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   }
+  // droppers : panneau danger au-dessus du système ; ganks : pastille « GANK » rose à gauche (comme Roamer)
+  BADGES = [];
+  const beat = 0.5 + 0.5 * Math.sin(now / 260), fresh = r => (cfg.mode === 'live' ? Date.now() - r.t : hi - r.t) < 3 * 60000;
+  for (const [i, ks] of DROPS){ if (!SOK[i]) continue; anim = true;
+    const g = GROUPS.get(i), r = g ? radius(g) : 2, s = 8 * (1 + 0.14 * beat), y = SY[i] - r - s * 0.9 - 5;
+    dangerSign(SX[i], y, s, beat, ks.length); BADGES.push({ x:SX[i], y, r:s + 4, i }); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const [i, ks] of GANKS){ if (!SOK[i]) continue;
+    const g = GROUPS.get(i), r = g ? radius(g) : 2, txt = 'GANK' + (ks.length > 1 ? ' ×' + ks.length : ''); ctx.font = '600 10px "IBM Plex Mono",monospace';
+    const w = ctx.measureText(txt).width + 10, h = 15, x = SX[i] - r - 7 - w / 2, y = SY[i];
+    if (fresh(ks[0])){ anim = true; const q = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(SX[i], y, r + 3 + q * 16, 0, 7); ctx.strokeStyle = `rgba(255,79,163,${0.85 * (1 - q)})`; ctx.lineWidth = 1.6; ctx.stroke(); }
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else ctx.rect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = 'rgba(70,6,38,.92)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff4fa3'; ctx.stroke(); ctx.fillStyle = '#ffd3ea'; ctx.fillText(txt, x, y + 0.5);
+    BADGES.push({ x, y, r:Math.max(h / 2 + 2, Math.min(w / 2, 20)), i }); }
+  ctx.textBaseline = 'alphabetic';
   // noms des systèmes avec des kills (sans chevauchement, les plus gros d'abord)
   if (cfg.names){
     ctx.font = '600 11px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,6,10,.9)';
@@ -509,6 +569,16 @@ function drawKills(now){
       ctx.strokeText(NAMES[g.i], x, y); ctx.fillStyle = '#e6ecf6'; ctx.fillText(NAMES[g.i], x, y); }
   }
   return anim;
+}
+/* panneau danger : triangle jaune bordé de rouge, « ! » noir, halo rouge qui pulse (repris de Roamer) */
+function dangerSign(x, y, s, beat, n){
+  const h = s * 1.73;
+  ctx.beginPath(); ctx.arc(x, y + h * 0.12, s * (1.3 + 0.5 * beat), 0, 7); ctx.fillStyle = `rgba(255,40,30,${0.18 + 0.22 * beat})`; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x, y - h * 0.55); ctx.lineTo(x + s, y + h * 0.45); ctx.lineTo(x - s, y + h * 0.45); ctx.closePath();
+  ctx.fillStyle = '#ffd21f'; ctx.fill(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.5, s * 0.2); ctx.strokeStyle = `rgb(255,${Math.round(40 + 60 * (1 - beat))},30)`; ctx.stroke(); ctx.lineJoin = 'miter';
+  ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${Math.round(s * 1.1)}px "IBM Plex Mono",monospace`; ctx.fillText('!', x, y + h * 0.14);
+  if (n > 1){ ctx.font = '700 10px "IBM Plex Mono",monospace'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText('×' + n, x + s + 3, y); ctx.fillStyle = '#ffd21f'; ctx.fillText('×' + n, x + s + 3, y); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
 }
 const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 let lastCompute = 0;
@@ -560,6 +630,8 @@ cv.addEventListener('dblclick', ev => { const i = pickAt(ev); if (i != null) foc
 function pickAt(ev){
   const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
   let best = null, bd = 1e9;
+  for (const b of BADGES){ const d = Math.hypot(b.x - x, b.y - y); if (d < b.r && d < bd){ bd = d; best = b.i; } }
+  if (best != null) return best;
   for (const g of GROUPS.values()){ if (!SOK[g.i]) continue; const d = Math.hypot(SX[g.i] - x, SY[g.i] - y); if (d < radius(g) + 5 && d < bd){ bd = d; best = g.i; } }
   if (best != null) return best;
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = Math.abs(SX[i] - x) + Math.abs(SY[i] - y); if (d < 9 && d < bd){ bd = d; best = i; } }
@@ -573,7 +645,7 @@ function hideTip(){ tip.hidden = true; TIPI = null; cv.classList.remove('hot'); 
 function hover(ev){
   if (drag) return; MOUSE = { x:ev.clientX, y:ev.clientY };
   const i = pickAt(ev); if (i == null){ hideTip(); return; }
-  cv.classList.toggle('hot', GROUPS.has(i)); TIPI = i; tipHtml(); placeTip();
+  cv.classList.toggle('hot', GROUPS.has(i) || DROPS.has(i) || GANKS.has(i)); TIPI = i; tipHtml(); placeTip();
 }
 function tipAgain(){ if (TIPI != null && !tip.hidden) tipHtml(); }
 function tipHtml(){
@@ -584,7 +656,24 @@ function tipHtml(){
       h += `<div class="tk"><i style="background:${m[0] ? m[0].e.c : '#888'}"></i><span>${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : `<span class="tagk">${esc(t('Kill'))}</span>`}${esc(nm(r.vs) || '…')}${r.vc ? ' · ' + esc(nm(r.vc) || '') : ''}</span><span>${isk(r.isk)} · ${esc(when(r.t))}</span></div>`; }
     if (g.list.length > 10) h += `<div class="more">+ ${g.list.length - 10} ${esc(t('more'))}</div>`;
     want(ids); }
+  h += alertTip(i);
   tip.innerHTML = h; tip.hidden = false;
+}
+const hvKind = r => { const b = r.hv.some(x => ZK && ZK.cls(x) === 'B'), c = r.hv.some(x => !ZK || ZK.cls(x) !== 'B'); return b && c ? t('Black ops + capitals') : b ? t('Black ops') : t('Capitals'); };
+function alertTip(i){
+  let h = '';
+  const dr = DROPS.get(i), gk = GANKS.get(i), ids = [];
+  if (dr){ h += `<div class="hvt"><div class="hvh">⚠ ${esc(t('Cyno ship with black ops or capitals among the attackers'))} (${dr.length})</div>`;
+    for (const r of dr.slice(0, 4)){ ids.push(r.vs, ...r.hv, ...r.cy.flat());
+      h += `<div><span class="kt">✖ ${esc(when(r.t))}</span> ${esc(nm(r.vs) || '…')} · <span class="dim">${esc(hvKind(r))} : ${r.hv.map(x => esc(nm(x) || '…')).join(', ')}</span></div>`
+        + `<div class="cy">${esc(t('Cyno:'))} ${r.cy.map(([c, s]) => `<b>${esc(nm(c) || '…')}</b> <i>(${esc(nm(s) || '…')})</i>`).join(', ')}</div>`; }
+    h += '</div>'; }
+  if (gk){ h += `<div class="gkt"><div class="gkh">☠ ${esc(t('Ganked'))} (${gk.length})</div>`;
+    for (const r of gk.slice(0, 4)){ ids.push(r.vs, ...r.gk.sh.map(x => x[0]), r.gk.g);
+      h += `<div><span class="kt">✖ ${esc(when(r.t))}</span> ${esc(nm(r.vs) || '…')}${r.isk ? ' · ' + isk(r.isk) + ' ISK' : ''}</div>`
+        + `<div class="gs">${r.gk.n} ${esc(t(r.gk.n > 1 ? 'gankers' : 'ganker'))} : ${r.gk.sh.map(([s, c]) => esc(nm(s) || '…') + (c > 1 ? ' ×' + c : '')).join(', ')}${r.gk.g ? ' · <b>' + esc(nm(r.gk.g) || '…') + '</b>' : ''}${r.gk.cc ? ` · ${r.gk.cc} ${esc(t('killed by CONCORD'))}` : ''}</div>`; }
+    h += '</div>'; }
+  want(ids); return h;
 }
 function placeTip(){ if (!MOUSE) return; const w = tip.offsetWidth, h = tip.offsetHeight; let x = MOUSE.x + 16, y = MOUSE.y + 14;
   if (x + w > innerWidth - 8) x = MOUSE.x - w - 16; if (y + h > innerHeight - 8) y = innerHeight - h - 8; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
@@ -609,6 +698,7 @@ async function loadHistory(){
   if (H.run){ H.run.abort(); return; }
   const ents = cfg.ents.filter(e => e.on); if (!ents.length){ toast(t('Add a character, corporation or alliance first.'), true); return; }
   const ac = new AbortController(); H.run = ac; histUI();
+  if (ZK && ZK.ready) await ZK.ready;   // classes des vaisseaux (droppers) chargées avant de lire les kills
   const from = Date.now() - cfg.period * 86400e3;
   HIST.clear(); H.ents = new Set(); H.from = from; H.to = Date.now(); H.T = H.to; H.rep = []; H.playing = false; EV++;
   const jobs = []; for (const e of ents) for (const side of ['kills', 'losses']) jobs.push({ e, side });
@@ -737,7 +827,7 @@ function syncUI(){
   $('#glow').value = String(cfg.glow ?? 100); $('#glowV').textContent = (cfg.glow ?? 100) + ' %';
   for (const b of $$('#sideSeg button')) b.setAttribute('aria-pressed', String(b.dataset.side === cfg.side));
   for (const b of $$('#modeSeg button')) b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode));
-  $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
+  $('#oDrops').checked = cfg.drops; $('#oGanks').checked = cfg.ganks; $('#oAlertAll').checked = cfg.alertAll; $('#oAlertAll').disabled = !cfg.drops && !cfg.ganks; $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
   $('#liveMin').value = String(cfg.liveMin); $('#period').value = String(cfg.period); winSel(); $('#speed').value = String(cfg.speed);
   $('#liveBox').hidden = cfg.mode !== 'live'; $('#histBox').hidden = cfg.mode !== 'hist';
   $('#bView').textContent = is3d() ? '3D' : '2D';
@@ -749,6 +839,9 @@ for (const b of $$('#modeSeg button')) b.onclick = () => { H.playing = false; LS
 $('#oNpc').onchange = e => set('npc', e.target.checked);
 $('#oOthers').onchange = e => set('others', e.target.checked);
 $('#oNames').onchange = e => set('names', e.target.checked);
+$('#oDrops').onchange = e => set('drops', e.target.checked);
+$('#oGanks').onchange = e => set('ganks', e.target.checked);
+$('#oAlertAll').onchange = e => set('alertAll', e.target.checked);
 $('#oSound').onchange = e => { set('sound', e.target.checked); if (e.target.checked) beep(); };
 $('#liveMin').onchange = e => set('liveMin', +e.target.value);
 $('#period').onchange = e => { cfg.period = +e.target.value; saveCfg(); };
@@ -768,6 +861,7 @@ function bfSay(txt){ const el = $('#liveProg'); if (el){ el.textContent = txt; e
 async function backfill(){
   if (bfBusy){ bfAgain = true; return; } bfBusy = true;
   try{
+    if (ZK && ZK.ready) await ZK.ready;
     for (const e of cfg.ents.slice()){
       const k = ekey(e); if (Date.now() - (BF.get(k) || 0) < 10 * 60e3) continue; BF.set(k, Date.now());
       const name = e.name || nm(e.id) || '#' + e.id;
