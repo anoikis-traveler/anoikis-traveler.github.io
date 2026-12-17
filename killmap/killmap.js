@@ -106,6 +106,8 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  '6 months':['6 mois','6 Monate','6 meses'],
+  '1 year':['1 an','1 Jahr','1 año'],
   'Reading the latest kills from zKillboard:':['Lecture des derniers kills sur zKillboard :','Lese die letzten Kills von zKillboard:','Leyendo los últimos kills de zKillboard:'],
   'Live kills come from zKillboard as they are posted (usually within a minute). On opening, the latest kills of each one you follow are read first. They are kept 24 hours in this browser.':['Les kills en direct viennent de zKillboard dès leur publication (en général en moins d\'une minute). À l\'ouverture, les derniers kills de chaque suivi sont lus d\'abord. Ils sont gardés 24 h dans ce navigateur.','Live-Kills kommen von zKillboard, sobald sie veröffentlicht werden (meist binnen einer Minute). Beim Öffnen werden zuerst die letzten Kills jedes Verfolgten gelesen. Sie bleiben 24 h in diesem Browser.','Los kills en directo vienen de zKillboard en cuanto se publican (normalmente en menos de un minuto). Al abrir, se leen primero los últimos kills de cada seguido. Se guardan 24 h en este navegador.'],
   'Brightness of the systems (double-click: 100 %)':['Intensité des systèmes (double-clic : 100 %)','Helligkeit der Systeme (Doppelklick: 100 %)','Intensidad de los sistemas (doble clic: 100 %)'],
@@ -130,7 +132,7 @@ const fmt = () => FMT || (FMT = {
   h: new Intl.DateTimeFormat(LANG, { hour:'2-digit', minute:'2-digit' })
 });
 const when = ts => { const a = Date.now() - ts; if (a < 0) return fmt().h.format(ts);
-  if (a < 3600e3) return Math.max(1, Math.round(a / 60000)) + ' min'; if (a < 86400e3 && new Date(ts).getDate() === new Date().getDate()) return fmt().h.format(ts); return fmt().dt.format(ts); };
+  if (a < 3600e3) return Math.max(1, Math.round(a / 60000)) + ' min'; if (a < 86400e3 && new Date(ts).getDate() === new Date().getDate()) return fmt().h.format(ts); return a > 300 * 86400e3 ? fmt().d.format(ts) : fmt().dt.format(ts); };
 const isk = v => v >= 1e12 ? (v / 1e12).toFixed(2) + ' T' : v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 1 : 2) + ' B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + ' M' : v >= 1e3 ? Math.round(v / 1e3) + ' k' : String(Math.round(v || 0));
 
 let toastT = 0;
@@ -598,7 +600,7 @@ async function zkGet(path, sig, say){
   }
   return null;
 }
-const MAXP = 25;
+const maxPages = () => cfg.period <= 30 ? 25 : cfg.period <= 90 ? 50 : 100;   // pages de 200 kills par côté et par suivi (6 mois et 1 an : 100 pages, ~2 min par côté)
 async function loadHistory(){
   if (H.run){ H.run.abort(); return; }
   const ents = cfg.ents.filter(e => e.on); if (!ents.length){ toast(t('Add a character, corporation or alliance first.'), true); return; }
@@ -616,7 +618,7 @@ async function loadHistory(){
       const name = e.name || nm(e.id) || '#' + e.id, reach = {};
       for (const side of ['kills', 'losses']){
         let oldest = Infinity, got = 0, stop = '';
-        for (let p = 1; p <= MAXP; p++){
+        for (let p = 1, MAXP = maxPages(); p <= MAXP; p++){
           cur = `${t('Loading')} ${name} · ${t(side)} · ${t('page')} ${p}`; prog();
           const list = await zkGet(`${side}/${e.t}ID/${e.id}/page/${p}/`, ac.signal, s => { cur = s; prog(); });
           if (list == null){ stop = 'err'; break; }
@@ -651,7 +653,8 @@ function renderTl(){
   if (box.hidden) return;
   const w = tlc.width, h = tlc.height; tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, w, h);
   const from = H.from || Date.now() - cfg.period * 86400e3, to = H.to || Date.now(), span = Math.max(1, to - from);
-  $('#tlFrom').textContent = fmt().dt.format(from); $('#tlTo').textContent = fmt().dt.format(to);
+  const df = span > 60 * 86400e3 ? fmt().d : fmt().dt;   // longue période : date avec l'année
+  $('#tlFrom').textContent = df.format(from); $('#tlTo').textContent = df.format(to);
   const bins = Math.max(20, Math.floor(w / (4 * DPR))), K = new Float32Array(bins), L = new Float32Array(bins);
   for (const r of HIST.values()){ if (r.npc && !cfg.npc) continue; const m = shown(r); if (!m) continue; const b = Math.min(bins - 1, Math.floor((r.t - from) / span * bins)); if (b < 0) continue;
     if (m.some(x => x.w)) K[b]++; else L[b]++; }
@@ -666,7 +669,8 @@ function renderTl(){
   tctx.fillStyle = '#252d3c'; tctx.fillRect(0, base, w, 2);
   if (H.from){ const x = (H.T - from) / span * w; tctx.fillStyle = '#7cc4ff'; tctx.fillRect(Math.round(x) - DPR, 0, 2 * DPR, h); }
   const lo = cfg.win ? H.T - cfg.win : from;
-  $('#tlWhen').innerHTML = H.from ? `${esc(fmt().dt.format(Math.max(lo, from)))} <span>→</span> ${esc(fmt().dt.format(H.T))}` : `<span>${esc(t('Load a period to replay it.'))}</span>`;
+  const wf = H.T - Math.max(lo, from) > 60 * 86400e3 ? fmt().d : fmt().dt;
+  $('#tlWhen').innerHTML = H.from ? `${esc(wf.format(Math.max(lo, from)))} <span>→</span> ${esc(wf.format(H.T))}` : `<span>${esc(t('Load a period to replay it.'))}</span>`;
   const pb = $('#bPlay'); pb.textContent = H.playing ? '❚❚' : '▶'; pb.title = t(H.playing ? 'Pause' : 'Play');
 }
 let tlDrag = false;

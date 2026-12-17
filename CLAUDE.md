@@ -379,7 +379,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - **Direct** : `AtZkill.subscribe(onKill)` ; kills gardés 24 h (`killmap.live`, seulement ceux d'un suivi), fenêtre 15 min à 24 h ; option points pâles pour les autres kills de New Eden ; son optionnel.
   À l'ouverture, à l'ajout d'un suivi puis toutes les 10 min au plus par suivi, `backfill()` lit la page 1 des kills et des pertes de chacun sur l'API zKillboard (le flux n'apporte que ce qui est publié depuis l'ouverture).
 - **Historique** : API zKillboard `/api/kills|losses/<type>ID/<id>/page/N/` (killmails complets, 200 par page, du plus récent au plus ancien), une requête par 1,1 s,
-  25 pages au plus par côté, nouvel essai sur 503 (« API result unavailable ») ; bilan par suivi (« toute la période » ou « jusqu'au … »). Période 24 h à 90 jours.
+  25 pages au plus par côté jusqu'à 30 jours, 50 jusqu'à 90 jours, 100 pour 6 mois et 1 an (`maxPages()`), nouvel essai sur 503 (« API result unavailable ») ; bilan par suivi (« toute la période » ou « jusqu'au … »). Période 24 h à 1 an (dates avec l'année au-delà de 60 jours).
+  Le bot WH residents ne garde que des totaux par système W et par corporation : inutilisable pour la Kill Map ; un index d'un an de tous les kills serait trop lourd pour GitHub Pages.
   Frise du temps (`#tl`) : histogramme kills (vert) / pertes (rouge), fenêtre réglable (1 h à 7 j ou « depuis le début »), lecture ▶ à vitesse réglable, clic / glisser = déplacer.
 - Liste des kills à droite (clic = centrer le système, lien zKB), bulle au survol, double-clic = zoom, 2D / 3D, molette vers le pointeur.
 - Curseur ☀ en haut à droite (`#glow`, `cfg.glow`, 0 à 300 %, double-clic = 100 %, demande du propriétaire) : intensité des systèmes, des portes et des noms de systèmes de près ; les noms de régions et les kills n'en dépendent pas.
