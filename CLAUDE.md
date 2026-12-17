@@ -98,7 +98,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Charge `site-nav.js` (bannière + compteur d'audience) et `/visit.js` (beacon de visite).
 
 ## Publicité Google AdSense (compte ca-pub-9320427071067417)
-- Tout est dans `/ads.js` (`?v=6`, rien sur `test.*`) : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
+- Tout est dans `/ads.js` (`?v=8`, rien sur `test.*`, jamais dans un cadre). Servis (17/12/2026, demande du propriétaire, après la restriction à l'accueil du 15/12) : `[data-ad="home"]` et le 300×100 `[data-ad="v3"]` des cartes (Traveler `#adZone`, Roamer `#adBox`, Kill Map `#adBox`) ; `[data-ad="tool"]` des pages outils reste sans annonces. Réglages : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
   Emplacements : `[data-ad="home"]` (accueil), `#adZone` `[data-ad="v3"]` (v3, fixe en bas à gauche), `[data-ad="tool"]` (mail, jump planner, asset route, appraisal, PI planner, WH residents).
 - Règles AdSense : pas de rafraîchissement des annonces, pas d'annonces automatiques sur la v3, consentement UE via le message RGPD d'AdSense.
 - Page `privacy/` (4 langues) liée en pied de l'accueil, du guide et de la v3.
@@ -393,7 +393,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   droppers = `kills/groupID/833/` et `1283/` (force recon et frégate d'expédition parmi les attaquants, paginés) filtrés par `heavy()`. Direct : page 1 au démarrage puis toutes les 10 min (`backfill()`) ; historique : jusqu'à 25 pages sur la période, chargeable sans aucun suivi.
   Même période que les kills (minutes du direct ou zone de la frise). Panneau danger `dangerSign()`, pastille rose « GANK », bulle `alertTip()`, étiquettes DROP / GANK ; ils sont aussi dans la liste des kills.
 - Bouton **Aa** (`#bLabels`, `cfg.labels`) à côté du curseur ☀ : masque les noms des régions, « W-SPACE » et les noms des systèmes de près (les noms des systèmes avec des kills ont leur case).
-- Emplacement publicitaire 300×100 `#adBox` (`data-ad="v3"`, comme `#adBox` de Roamer et `#adZone` de la v3) en bas à gauche, caché tant qu'`/ads.js` (`?v=7`) ne le sert pas (aujourd'hui l'accueil seulement ; rien sur `test.*`) ; légende et panneau remontent au-dessus quand il est visible.
+- Emplacement publicitaire 300×100 `#adBox` (`data-ad="v3"`, comme `#adBox` de Roamer et `#adZone` de la v3) en bas à gauche, caché tant qu'`/ads.js` (`?v=7`) ne le sert pas (servi depuis le 17/12/2026 comme Traveler et Roamer ; rien sur `test.*`) ; légende et panneau remontent au-dessus quand il est visible.
 - Légende dans son encadré en bas à gauche (`#legend`, repliable, `cfg.legMin`, `legUI()`) ; le panneau de gauche s'arrête au-dessus (`--legb`).
 - Langues : dictionnaire `D` dans `killmap.js` (en, fr, de, es, `at.lang`), textes statiques `data-t` / `data-tp` / `data-tt`. Réglages `killmap.cfg`, noms `killmap.names` (ESI `/universe/names/`).
 
