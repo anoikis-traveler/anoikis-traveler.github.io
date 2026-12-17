@@ -1,4 +1,4 @@
-/* Flux zKillboard en direct (R2Z2), commun à la galaxie de la v3 et à Anoikis Roamer (16/12/2026).
+/* Flux zKillboard en direct (R2Z2), commun à la galaxie de la v3, à Anoikis Roamer et à Anoikis Kill Map (16/12/2026).
    - Un seul onglet du site lit le flux (le « meneur », de préférence un onglet visible) et envoie chaque kill aux autres onglets
      (BroadcastChannel « at-zkill ») : deux pages ouvertes ne font plus deux fois les mêmes requêtes. Un onglet qui arrive reçoit
      les derniers kills déjà lus (RECENT). Le numéro du prochain kill est partagé (localStorage at.zk.seq) : pas de trou au changement de meneur.
@@ -77,6 +77,13 @@
       const s = ls.get(SKEY); if (s && s > seq) seq = s;
       if (!seq || Date.now() - checked > 120000){ latest = await seqNow(); checked = Date.now(); if (!seq || latest - seq > 1500) seq = Math.max(1, latest - 80); wait = 400; }
       let r, k = 0;
+      // en retard (onglet rouvert, page cachée) : 4 fichiers à la fois toutes les 0,6 s (~7 par seconde ; 8 toutes les 0,12 s déclenchait la limite de R2Z2), livrés dans l'ordre, jusqu'au premier absent (17/12/2026 ; un par un, le rattrapage prenait plus de 10 min)
+      if (latest - seq > 20){
+        const n = Math.min(4, latest - seq), got = await Promise.all(Array.from({ length:n }, (_, i) =>
+          fetch(URL0 + (seq + i) + '.json', { cache:'no-store' }).then(x => x.ok ? x.json() : null).catch(() => null)));
+        let ok = 0; for (const j of got){ if (!j || !j.killmail_id) break; seq++; ok++; deliver(j); if (bc) bc.postMessage({ k:'kill', j }); }
+        if (ok){ ls.set(SKEY, seq); setErr(''); busy = false; next = Date.now() + 600; schedule(600); return; }
+      }
       do { r = await fetch(URL0 + seq + '.json', { cache:'no-store' });
         if (r.ok){ const j = await r.json(); seq++; ls.set(SKEY, seq); deliver(j); if (bc) bc.postMessage({ k:'kill', j }); } }
       while (r.ok && document.hidden && ++k < 10);

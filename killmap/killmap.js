@@ -106,6 +106,8 @@ const D = {
   'Map of New Eden':['Carte de New Eden','Karte von New Eden','Mapa de New Eden'],
   'Show all kills':['Voir tous les kills','Alle Kills zeigen','Ver todos los kills'],
   'System':['Système','System','Sistema'],
+  'Reading the latest kills from zKillboard:':['Lecture des derniers kills sur zKillboard :','Lese die letzten Kills von zKillboard:','Leyendo los últimos kills de zKillboard:'],
+  'Live kills come from zKillboard as they are posted (usually within a minute). On opening, the latest kills of each one you follow are read first. They are kept 24 hours in this browser.':['Les kills en direct viennent de zKillboard dès leur publication (en général en moins d\'une minute). À l\'ouverture, les derniers kills de chaque suivi sont lus d\'abord. Ils sont gardés 24 h dans ce navigateur.','Live-Kills kommen von zKillboard, sobald sie veröffentlicht werden (meist binnen einer Minute). Beim Öffnen werden zuerst die letzten Kills jedes Verfolgten gelesen. Sie bleiben 24 h in diesem Browser.','Los kills en directo vienen de zKillboard en cuanto se publican (normalmente en menos de un minuto). Al abrir, se leen primero los últimos kills de cada seguido. Se guardan 24 h en este navegador.'],
   'Brightness of the systems (double-click: 100 %)':['Intensité des systèmes (double-clic : 100 %)','Helligkeit der Systeme (Doppelklick: 100 %)','Intensidad de los sistemas (doble clic: 100 %)'],
   'Brightness of the systems':['Intensité des systèmes','Helligkeit der Systeme','Intensidad de los sistemas']
 };
@@ -251,7 +253,7 @@ function addEnt(type, id, name){
   if (cfg.ents.length >= 12){ toast(t('At most 12 at a time.'), true); return; }
   const used = new Set(cfg.ents.map(e => e.c)), c = PALETTE.find(p => !used.has(p)) || PALETTE[cfg.ents.length % PALETTE.length];
   cfg.ents.push({ t:type, id, name:name || '', c, on:true }); if (!name) want([id]); else NM.set(id, name);
-  EV++; saveCfg(); dirty = listDirty = true; renderEnts();
+  EV++; saveCfg(); dirty = listDirty = true; renderEnts(); backfill();
 }
 function renderEnts(){
   const box = $('#ents'); if (!box) return;
@@ -712,11 +714,37 @@ $('#bFitK').onclick = () => fitKills();
 $('#bSide').onclick = () => document.body.classList.toggle('side-open');
 addEventListener('keydown', ev => { if (ev.key === 'Escape'){ HOT = -1; LSYS = 0; dirty = true; renderList(); } });
 
+/* ---------- direct : derniers kills de chaque suivi lus tout de suite (API zKillboard, page 1 des kills et des pertes) ----------
+   Le flux R2Z2 n'apporte que les kills publiés depuis l'ouverture de la page : sans cette lecture, un suivi ajouté restait vide jusqu'à son prochain kill.
+   À l'ajout d'un suivi et à l'ouverture de la page, puis toutes les 10 min au plus par suivi (BF). */
+const BF = new Map(), BF_AC = new AbortController(); let bfBusy = false, bfAgain = false;
+function bfSay(txt){ const el = $('#liveProg'); if (el){ el.textContent = txt; el.hidden = !txt; } }
+async function backfill(){
+  if (bfBusy){ bfAgain = true; return; } bfBusy = true;
+  try{
+    for (const e of cfg.ents.slice()){
+      const k = ekey(e); if (Date.now() - (BF.get(k) || 0) < 10 * 60e3) continue; BF.set(k, Date.now());
+      const name = e.name || nm(e.id) || '#' + e.id;
+      for (const side of ['kills', 'losses']){
+        bfSay(t('Reading the latest kills from zKillboard:') + ' ' + name + ' · ' + t(side));
+        const list = await zkGet(`${side}/${e.t}ID/${e.id}/page/1/`, BF_AC.signal, bfSay);
+        if (!list) continue;
+        let n = 0;
+        for (const j of list){ const r = rec(j); if (!r || LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) continue; LIVE.set(r.id, r); n++; want([r.vs, r.vc, r.va || r.vk]); }
+        if (n){ dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 2000); }
+      }
+    }
+  }catch(e){}
+  bfSay(''); bfBusy = false;
+  if (bfAgain){ bfAgain = false; backfill(); }
+}
+
 /* ---------- départ ---------- */
 if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; }
 resize(); syncUI(); applyLang();
 fitAll(true);
 want(cfg.ents.filter(e => !e.name).map(e => e.id));
 requestAnimationFrame(loop);
+backfill(); setInterval(() => { if (cfg.mode === 'live') backfill(); }, 5 * 60e3);
 setInterval(() => { if (cfg.mode === 'live'){ dirty = true; } }, 15000);
 })();

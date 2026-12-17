@@ -190,7 +190,8 @@ h2:first-child{margin-top:2px}
       <div id="liveBox">
         <div class="lrow"><span data-t="Show the last">Show the last</span>
           <select id="liveMin"><option value="15">15 min</option><option value="60">1 h</option><option value="180">3 h</option><option value="720">12 h</option><option value="1440">24 h</option></select></div>
-        <p class="hint" data-t="Live kills come from zKillboard as they are posted (usually within a minute). They are kept 24 hours in this browser.">Live kills come from zKillboard as they are posted (usually within a minute). They are kept 24 hours in this browser.</p>
+        <p class="hint" id="liveProg" hidden style="color:var(--accent)"></p>
+        <p class="hint" data-t="Live kills come from zKillboard as they are posted (usually within a minute). On opening, the latest kills of each one you follow are read first. They are kept 24 hours in this browser.">Live kills come from zKillboard as they are posted (usually within a minute). On opening, the latest kills of each one you follow are read first. They are kept 24 hours in this browser.</p>
       </div>
       <div id="histBox" hidden>
         <div class="lrow"><span data-t="Go back">Go back</span>
@@ -239,7 +240,7 @@ h2:first-child{margin-top:2px}
 <div id="tip" hidden></div>
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
-<script src="/zkill-feed.js?v=2"></script>
-<script src="killmap.js?v=2"></script>
+<script src="/zkill-feed.js?v=3"></script>
+<script src="killmap.js?v=3"></script>
 </body>
 </html>

@@ -377,6 +377,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - On suit jusqu'à 12 persos / corporations / alliances (`cfg.ents`, recherche `zkillboard.com/autocomplete/`, ou un lien zKillboard collé), chacun avec sa couleur.
   Kill = l'un d'eux parmi les attaquants, perte = victime. Pastille pleine = kills, creuse avec contour rouge = pertes, halo à la couleur du suivi, nombre de kills dans la pastille.
 - **Direct** : `AtZkill.subscribe(onKill)` ; kills gardés 24 h (`killmap.live`, seulement ceux d'un suivi), fenêtre 15 min à 24 h ; option points pâles pour les autres kills de New Eden ; son optionnel.
+  À l'ouverture, à l'ajout d'un suivi puis toutes les 10 min au plus par suivi, `backfill()` lit la page 1 des kills et des pertes de chacun sur l'API zKillboard (le flux n'apporte que ce qui est publié depuis l'ouverture).
 - **Historique** : API zKillboard `/api/kills|losses/<type>ID/<id>/page/N/` (killmails complets, 200 par page, du plus récent au plus ancien), une requête par 1,1 s,
   25 pages au plus par côté, nouvel essai sur 503 (« API result unavailable ») ; bilan par suivi (« toute la période » ou « jusqu'au … »). Période 24 h à 90 jours.
   Frise du temps (`#tl`) : histogramme kills (vert) / pertes (rouge), fenêtre réglable (1 h à 7 j ou « depuis le début »), lecture ▶ à vitesse réglable, clic / glisser = déplacer.
@@ -437,6 +438,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Anneau bleu sur chaque système à portée où un cyno peut s'ouvrir (low / null-sec, pas Pochven ni W-space), nombre dans l'étiquette. En 2D : disque seulement.
 
 ## Flux zKillboard commun (`/zkill-feed.js`, 16/12/2026, galaxie de la v3 et Anoikis Roamer)
+- **Limite de R2Z2 : 15 requêtes par seconde par adresse IP, sinon blocage jusqu'à 1 heure** (429, `Retry-After` ≈ 3600, respecté par `step()`). En retard de plus de 20 kills, le flux lit 4 fichiers à la fois toutes les 0,6 s (~7 / s, 17/12/2026) ; ne jamais monter plus haut.
 - Un seul onglet du site lit le flux R2Z2 (le meneur, `localStorage` `at.zk.lead`, un onglet visible remplace un meneur caché, un meneur muet depuis 8 s est remplacé)
   et envoie chaque kill aux autres onglets (`BroadcastChannel` `at-zkill`) ; un nouvel onglet reçoit les 200 derniers kills ; numéro du prochain kill partagé (`at.zk.seq`).
 - API `window.AtZkill` : `subscribe(fn)` (rend la fonction de désabonnement), `onStatus(fn)` (message d'erreur ou ''), `pump()` (Roamer page cachée, horloge du Worker), `ready`, `cls(type)`, `heavy(esi)`.
