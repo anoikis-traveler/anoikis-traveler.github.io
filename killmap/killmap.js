@@ -328,7 +328,8 @@ function usesLoad(){
   fetch('/site.json', { cache:'no-store' }).then(r => r.json()).then(c => c && c.live ? fetch(c.live.replace(/\/+$/, '') + '/uses?app=killmap') : null)
     .then(r => r && r.ok ? r.json() : null).then(d => {
       const el = $('#uses'); if (!el || !d || !(d.n > 0)) return;
-      el.textContent = Number(d.n).toLocaleString(LANG === 'en' ? 'en-US' : LANG); el.hidden = false;
+      const f = v => Number(v).toLocaleString(LANG === 'en' ? 'en-US' : LANG);   // « 15/120 » = visiteurs différents / affichages au total
+      el.textContent = d.u != null ? f(d.u) + '/' + f(d.n) : f(d.n); el.hidden = false;
     }).catch(() => {});
 }
 usesLoad(); setInterval(usesLoad, 10 * 60e3);
