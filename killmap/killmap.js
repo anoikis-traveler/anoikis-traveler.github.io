@@ -201,6 +201,22 @@ const D = {
   'Capsule':['Capsule','Kapsel','Cápsula'],
   'Notifications are blocked by the browser.':['Les notifications sont bloquées par le navigateur.','Benachrichtigungen sind im Browser blockiert.','Las notificaciones están bloqueadas por el navegador.'],
   'Frame the zone':['Cadrer la zone','Zone einrahmen','Encuadrar la zona'],
+  'Intel chat':['Chat d\'intel','Intel-Chat','Chat de intel'],
+  'Reading EVE chat logs needs Chrome or Edge on a computer.':['La lecture des journaux de chat d\'EVE demande Chrome ou Edge sur un ordinateur.','Zum Lesen der EVE-Chatlogs braucht es Chrome oder Edge auf einem Computer.','Leer los registros de chat de EVE requiere Chrome o Edge en un ordenador.'],
+  'Choose the EVE chat logs folder':['Choisir le dossier des journaux de chat d\'EVE','Ordner der EVE-Chatlogs wählen','Elegir la carpeta de registros de chat de EVE'],
+  'Usually Documents\\EVE\\logs\\Chatlogs. In EVE, Settings › Chat › Log chat to file must be ticked. The logs stay on your computer.':['En général Documents\\EVE\\logs\\Chatlogs. Dans EVE, Paramètres › Chat › « Log chat to file » doit être coché. Les journaux restent sur ton ordinateur.','Meist Documents\\EVE\\logs\\Chatlogs. In EVE muss Einstellungen › Chat › « Log chat to file » aktiviert sein. Die Logs bleiben auf deinem Computer.','Normalmente Documents\\EVE\\logs\\Chatlogs. En EVE, Ajustes › Chat › « Log chat to file » debe estar marcado. Los registros se quedan en tu ordenador.'],
+  'Resume reading intel':['Reprendre la lecture de l\'intel','Intel weiterlesen','Reanudar la lectura del intel'],
+  'The browser asks again for the folder after a restart.':['Le navigateur redemande l\'accès au dossier après un redémarrage.','Der Browser fragt nach einem Neustart erneut nach dem Ordner.','El navegador vuelve a pedir la carpeta tras un reinicio.'],
+  'Reading':['Lecture de','Gelesen:','Leyendo'],
+  'change folder':['changer de dossier','Ordner wechseln','cambiar de carpeta'],
+  'No chat log from the last 36 h in this folder.':['Aucun journal de chat des dernières 36 h dans ce dossier.','Kein Chatlog der letzten 36 h in diesem Ordner.','Ningún registro de chat de las últimas 36 h en esta carpeta.'],
+  'Tick the intel channels to watch.':['Coche les canaux d\'intel à surveiller.','Hake die zu beobachtenden Intel-Kanäle an.','Marca los canales de intel que vigilar.'],
+  'Add an alert zone: a system reported in the intel inside a zone raises the alarm.':['Ajoute une zone d\'alerte : un système signalé dans l\'intel à l\'intérieur d\'une zone déclenche l\'alarme.','Füge eine Alarmzone hinzu: Ein im Intel gemeldetes System innerhalb einer Zone löst den Alarm aus.','Añade una zona de alerta: un sistema reportado en el intel dentro de una zona activa la alarma.'],
+  'A system reported in these channels inside an alert zone raises the alarm. Reported systems are marked on the map for 15 min.':['Un système signalé dans ces canaux à l\'intérieur d\'une zone d\'alerte déclenche l\'alarme. Les systèmes signalés sont marqués sur la carte pendant 15 min.','Ein in diesen Kanälen gemeldetes System innerhalb einer Alarmzone löst den Alarm aus. Gemeldete Systeme werden 15 Min. auf der Karte markiert.','Un sistema reportado en estos canales dentro de una zona de alerta activa la alarma. Los sistemas reportados se marcan en el mapa durante 15 min.'],
+  'Cannot read the folder: choose it again.':['Impossible de lire le dossier : choisis-le de nouveau.','Ordner nicht lesbar: wähle ihn erneut.','No se puede leer la carpeta: elígela de nuevo.'],
+  'Waiting for intel…':['En attente d\'intel…','Warte auf Intel…','Esperando intel…'],
+  'clear':['clear','clear','clear'],
+  'Intel report':['Signalement d\'intel','Intel-Meldung','Reporte de intel'],
   'Alerts stay on while the page is in the background (the browser must stay open).':['Les alertes marchent aussi quand la page est en arrière-plan (le navigateur doit rester ouvert).','Alarme laufen auch, wenn die Seite im Hintergrund ist (der Browser muss offen bleiben).','Las alertas siguen con la página en segundo plano (el navegador debe seguir abierto).']
 };
 const t = s => { if (LANG === 'en') return s; const r = D[s]; return r ? r[LANGS.indexOf(LANG) - 1] || s : s; };
@@ -211,7 +227,7 @@ function applyLang(){
   for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
   $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#glow').setAttribute('aria-label', t('Brightness of the systems')); $('#bSide').setAttribute('aria-label', t('Panel'));
   for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
-  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI(); topRender(); zRender();
+  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI(); topRender(); zRender(); inRender();
 }
 for (const b of $$('[data-lang]')) b.onclick = () => { LANG = b.dataset.lang; try{ localStorage.setItem('at.lang', LANG); }catch(e){} applyLang(); };
 
@@ -229,7 +245,7 @@ let toastT = 0;
 function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
 
 /* ---------- réglages ---------- */
-const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100, top:true, topMin:false, zones:[], zj:3, zPods:true, zSound:true, zNotif:false };
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100, top:true, topMin:false, zones:[], zj:3, zPods:true, zSound:true, zNotif:false, inChans:[] };
 const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {})); cfg.zones = Array.isArray(cfg.zones) ? cfg.zones.slice(0, 5) : [];
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
@@ -900,7 +916,7 @@ function loop(now){
   if (dirty){ compute(); lastCompute = now; if (listDirty || H.playing || cfg.mode === 'live') { if (listDirty || now - listAt > 1000){ listAt = now; renderList(); renderEnts(); } } }
   dirty = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, Hh);
-  projectAll(); drawBack(); drawZones(); ANIM = drawKills(now); if (drawTop(now)) ANIM = true; if (drawZoneHits(now)) ANIM = true;
+  projectAll(); drawBack(); drawZones(); ANIM = drawKills(now); if (drawTop(now)) ANIM = true; if (drawZoneHits(now)) ANIM = true; if (drawIntel(now)) ANIM = true;
 }
 let ANIM = false, listAt = 0;
 
@@ -986,7 +1002,7 @@ function tipHtml(){
       h += `<div class="tk"><i style="background:${m[0] ? m[0].e.c : '#888'}"></i><span>${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : `<span class="tagk">${esc(t('Kill'))}</span>`}${esc(nm(r.vs) || '…')}${r.vc ? ' · ' + esc(nm(r.vc) || '') : ''}</span><span>${isk(r.isk)} · ${esc(when(r.t))}</span></div>`; }
     if (g.list.length > 10) h += `<div class="more">+ ${g.list.length - 10} ${esc(t('more'))}</div>`;
     want(ids); }
-  h += topTip(i) + alertTip(i) + zTip(i);
+  h += topTip(i) + alertTip(i) + zTip(i) + inTip(i);
   if (g || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)) h += `<div class="more">🖱 ${esc(t('Click: open the kills on zKillboard'))}</div>`;
   tip.innerHTML = h; tip.hidden = false;
 }
@@ -1260,7 +1276,7 @@ function zBuild(){
   dirty = true; if (ZSET.size) zTicker();
 }
 const zCount = k => { let n = 0; for (const m of ZSET.values()) if (m[0] === k) n++; return n; };
-function zSave(){ saveCfg(); zBuild(); zRender(); }
+function zSave(){ saveCfg(); zBuild(); zRender(); if (typeof inRender === 'function') inRender(); }
 function zAdd(id){
   if (!IDX.has(id)){ toast(t('Unknown system.'), true); return; }
   if (cfg.zones.some(z => z.id === id)){ toast(t('Already an alert zone.')); return; }
@@ -1273,6 +1289,7 @@ function zDel(k){ if (k < 0 || !cfg.zones[k]) return; cfg.zones.splice(k, 1); zS
 const ZLOG = (store.get('killmap.zlog', []) || []).filter(x => x && Date.now() - x.t < LIVE_KEEP);
 const ZSEEN = new Set(ZLOG.map(x => x.id));
 function zMsg(x){
+  if (x.kind === 'intel') return '🚨 INTEL ' + sysName(x.sys) + (x.d ? ' (' + jtxt(x.d) + ' ' + t('from') + ' ' + sysName(x.z) + ')' : '') + (x.sh && x.sh.length ? ' · ' + x.sh.map(id => nm(id) || '').filter(Boolean).join(', ') : '') + ' · ' + x.who + ' : ' + x.text;
   return '◎ ' + sysName(x.sys) + (x.d ? ' (' + jtxt(x.d) + ' ' + t('from') + ' ' + sysName(x.z) + ')' : '') + ' · ' + (x.pod ? t('Capsule') : nm(x.vs) || t('Kill'))
     + (nm(x.vc) ? ' · ' + nm(x.vc) : '') + (x.isk ? ' · ' + isk(x.isk) + ' ISK' : '');
 }
@@ -1291,12 +1308,14 @@ function zCheck(r){
   const x = { id:r.id, t:r.t, at:Date.now(), sys:r.sys, z:z.id, c:z.c, d:m[1], vs:r.vs, vc:r.vc, isk:r.isk, pod };
   ZLOG.unshift(x); if (ZLOG.length > 40) ZLOG.length = 40; store.set('killmap.zlog', ZLOG); want([r.vs, r.vc]); dirty = true;
   if (Date.now() - ZT0 < 6000){ zRender(); return; }   // rattrapage du flux à l'ouverture : pas de bruit
-  setTimeout(() => {   // laisse le temps aux noms d'arriver
-    const msg = zMsg(x); toast(msg); if (cfg.zSound && Date.now() - zBeepAt > 10000){ zBeepAt = Date.now(); alarm(); }   // son : un toutes les 10 s au plus
-    if (cfg.zNotif && 'Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())){
-      try{ const n = new Notification('Anoikis Kill Map', { body:msg, tag:'kmz' + z.id, renotify:true, icon:IMG + '/types/' + r.vs + '/icon?size=64' }); n.onclick = () => { focus(); focusSys(i); n.close(); }; }catch(e){} }
-    zRender();
-  }, 1500);
+  setTimeout(() => zFire(x, i, z, 10000), 1500);   // laisse le temps aux noms d'arriver ; son : un toutes les 10 s au plus
+}
+/* message, son et notification d'une alerte (kill ou intel) */
+function zFire(x, i, z, gap){
+  const msg = zMsg(x); toast(msg, x.kind === 'intel'); if (cfg.zSound && Date.now() - zBeepAt > gap){ zBeepAt = Date.now(); alarm(); }
+  if (cfg.zNotif && 'Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())){
+    try{ const n = new Notification('Anoikis Kill Map', { body:msg, tag:'kmz' + z.id, renotify:true, icon:x.vs ? IMG + '/types/' + x.vs + '/icon?size=64' : undefined }); n.onclick = () => { focus(); focusSys(i); n.close(); }; }catch(e){} }
+  zRender();
 }
 function zTip(i){
   const m = ZSET.get(i); if (!m) return ''; const z = cfg.zones[m[0]];
@@ -1334,7 +1353,7 @@ function zRender(){
       <select data-a="j" title="${esc(t('Range in jumps through gates'))}">${Array.from({ length:11 }, (_, n) => `<option value="${n}"${n === z.j ? ' selected' : ''}>${esc(jtxt(n))}</option>`).join('')}</select>
       <div class="act"><button type="button" data-a="fit" title="${esc(t('Frame the zone'))}">◎</button><button type="button" data-a="eye" title="${esc(t(z.on ? 'Hide' : 'Show again'))}">${z.on ? '👁' : '⊘'}</button><button type="button" data-a="del" title="${esc(t('Remove'))}">×</button></div></div>`; }).join('');
   const lg = $('#zLog'); $('#zLogH').hidden = !cfg.zones.length && !ZLOG.length;
-  lg.innerHTML = ZLOG.length ? ZLOG.slice(0, 12).map(x => `<a href="${ZKB}/kill/${x.id}/" target="_blank" rel="noopener"><i style="background:${x.c || ZCOL[0]}"></i><span class="a"><b>${esc(sysName(x.sys))}</b>${x.d ? ' <small>' + esc(jtxt(x.d)) + '</small>' : ''} · ${esc(x.pod ? t('Capsule') : nm(x.vs) || '…')}</span><span class="w">${x.isk ? isk(x.isk) + ' · ' : ''}${esc(when(x.t))}</span></a>`).join('')
+  lg.innerHTML = ZLOG.length ? ZLOG.slice(0, 12).map(x => x.kind === 'intel' ? `<div class="zi" data-s="${x.sys}" title="${esc(x.ch + ' · ' + x.who + ' : ' + x.text)}"><i style="background:${x.c || ZCOL[0]}"></i><span class="a"><span class="tagi">INTEL</span><b>${esc(sysName(x.sys))}</b>${x.d ? ' <small>' + esc(jtxt(x.d)) + '</small>' : ''} · ${esc(x.text)}</span><span class="w">${esc(when(x.t))}</span></div>` : `<a href="${ZKB}/kill/${x.id}/" target="_blank" rel="noopener"><i style="background:${x.c || ZCOL[0]}"></i><span class="a"><b>${esc(sysName(x.sys))}</b>${x.d ? ' <small>' + esc(jtxt(x.d)) + '</small>' : ''} · ${esc(x.pod ? t('Capsule') : nm(x.vs) || '…')}</span><span class="w">${x.isk ? isk(x.isk) + ' · ' : ''}${esc(when(x.t))}</span></a>`).join('')
     : (cfg.zones.length ? `<p class="hint">${esc(t('No alert yet.'))}</p>` : '');
   $('#zClr').hidden = !ZLOG.length;
 }
@@ -1380,7 +1399,138 @@ $('#zones').addEventListener('click', ev => {
   else if (b.dataset.a === 'eye'){ z.on = !z.on; zSave(); }
   else if (b.dataset.a === 'fit'){ const list = []; for (const [i, m] of ZSET) if (m[0] === k) list.push(i); frame(list.length ? list : [IDX.get(z.id)], false); }
 });
+$('#zLog').addEventListener('click', ev => { const r = ev.target.closest('.zi'); if (r){ const i = IDX.get(+r.dataset.s); if (i != null) focusSys(i); } });
 zBuild();
+
+/* ---------- chat d'intel (18/12/2026, demande du propriétaire, repris du widget Intel de la v3 : v3/intel-widget.js) ----------
+   Dossier des journaux de chat d'EVE (Documents\EVE\logs\Chatlogs, « Log chat to file ») choisi dans Chrome / Edge (File System Access, poignée gardée
+   dans IndexedDB « killmap-intel ») ; canaux cochés cfg.inChans ; nouvelles lignes lues toutes les 1,5 s par l'horloge d'un Worker (aussi page cachée).
+   Systèmes cités : nom complet (1 à 3 mots) ou début de nom avec chiffre / tiret unique parmi les systèmes des zones ; vaisseaux : noms de roamer/dscan-types.json.
+   Un système cité (pas « clr ») dans une zone = alerte INTEL (zFire, journal ZLOG, kind:'intel') ; tous les systèmes cités marqués 15 min sur la carte (drawIntel). Rien n'est envoyé ailleurs. */
+const INTEL_OK = typeof window.showDirectoryPicker === 'function';
+const IN = { dir:null, files:{}, list:[], timer:null, scanT:0, busy:false, rep:[] };
+const BYNAME = new Map(); for (let i = 0; i < N; i++){ const n = NAMES[i].toLowerCase(); BYNAME.set(n, i); BYNAME.set(n.replace(/\s+/g, ''), i); }
+let SHIPN = new Map(); fetch('/roamer/dscan-types.json').then(r => r.json()).then(d => { SHIPN = new Map(Object.entries(d.s || {})); }).catch(() => {});
+const IN_FN = /^(.+)_(\d{8})_(\d{6})(?:_(\d+))?\.txt$/i, IN_LINE = /^\s*\[\s*(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s*\]\s*(.+?)\s>\s(.*)$/;
+const IN_CLEAR = /\b(clr|clear|cleared|empty|nv|no ?vis(ual)?)\b/i, IN_KEEP = 15 * 60e3;
+const inWords = text => text.replace(/[*,;:!?()[\]{}<>"]/g, ' ').split(/\s+/).filter(Boolean);
+function inSystems(text){
+  const found = new Set(), w = inWords(text);
+  for (let k = 0; k < w.length; k++) for (let n = 3; n >= 1; n--){
+    if (k + n > w.length) continue; const s = w.slice(k, k + n).join(' ').replace(/\.+$/, '').toLowerCase(), i = BYNAME.get(s);
+    if (i != null){ found.add(i); k += n - 1; break; }
+    if (n === 1 && s.length >= 3 && /[0-9-]/.test(s)){ let hit = -1, c = 0; for (const j of ZSET.keys()) if (NAMES[j].toLowerCase().startsWith(s)){ hit = j; if (++c > 1) break; } if (c === 1) found.add(hit); }   // abréviation (« 1DQ ») : unique dans les zones
+  }
+  return [...found];
+}
+function inShips(text){
+  const out = [], w = inWords(text);
+  for (let k = 0; k < w.length; k++) for (let n = 3; n >= 1; n--){
+    if (k + n > w.length) continue; const s = w.slice(k, k + n).join(' ').replace(/\.+$/, '').toLowerCase();
+    const id = SHIPN.get(s) || (n === 1 && s.length > 3 && s.endsWith('s') ? SHIPN.get(s.slice(0, -1)) : null);   // « lokis » → Loki
+    if (id){ if (!out.includes(id)) out.push(id); k += n - 1; break; }
+  }
+  return out;
+}
+function inHandle(ch, line, old){
+  const m = IN_LINE.exec(line); if (!m) return;
+  const tt = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]), who = m[7].trim(), text = m[8].trim();
+  if (/^EVE System$/i.test(who)) return;
+  const sys = inSystems(text); if (!sys.length) return;
+  const r = { t:tt, ch, who, text, sys, sh:inShips(text), clear:IN_CLEAR.test(text) };
+  IN.rep.unshift(r); if (IN.rep.length > 40) IN.rep.length = 40; want(r.sh); dirty = true;
+  if (!old && !r.clear && Date.now() - tt < 5 * 60e3){
+    let best = null; for (const i of sys){ const zm = ZSET.get(i); if (zm && (!best || zm[1] < best[1][1])) best = [i, zm]; }
+    if (best){ const [i, zm] = best, z = cfg.zones[zm[0]], id = 'i:' + tt + ':' + G.id[i];
+      if (!ZSEEN.has(id)){ ZSEEN.add(id);
+        const x = { id, kind:'intel', t:tt, at:Date.now(), sys:G.id[i], z:z.id, c:z.c, d:zm[1], who, ch, text:text.slice(0, 200), sh:r.sh };
+        ZLOG.unshift(x); if (ZLOG.length > 40) ZLOG.length = 40; store.set('killmap.zlog', ZLOG);
+        setTimeout(() => zFire(x, i, z, 3000), r.sh.length ? 600 : 0); } }
+  }
+  inList();
+}
+const inIdb = (mode, fn) => new Promise((res, rej) => { const o = indexedDB.open('killmap-intel', 1); o.onupgradeneeded = () => o.result.createObjectStore('h'); o.onerror = () => rej(o.error);
+  o.onsuccess = () => { const tx = o.result.transaction('h', mode), st = tx.objectStore('h'); const r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }; });
+const inDec = buf => new TextDecoder('utf-16le').decode(buf).replace(/^\ufeff/, '');
+async function inPick(){
+  try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); }catch(e){}
+  try{ IN.dir = await window.showDirectoryPicker({ id:'eve-chatlogs', mode:'read', startIn:'documents' }); }catch(e){ return; }
+  try{ await inIdb('readwrite', st => st.put(IN.dir, 'dir')); }catch(e){}
+  IN.files = {}; await inScan(true); inStart();
+}
+async function inResume(){ try{ if (await IN.dir.requestPermission({ mode:'read' }) !== 'granted') return; }catch(e){ return; } await inScan(true); inStart(); }
+async function inScan(first){
+  if (!IN.dir) return; const latest = {};
+  try{ for await (const [name, h] of IN.dir.entries()){
+      if (h.kind !== 'file') continue; const m = IN_FN.exec(name); if (!m) continue;
+      const f = await h.getFile(); if (Date.now() - f.lastModified > 36 * 3600e3) continue;
+      if (!latest[m[1]] || f.lastModified > latest[m[1]].mod) latest[m[1]] = { h, name, mod:f.lastModified, size:f.size }; } }
+  catch(e){ IN.err = 'Cannot read the folder: choose it again.'; inRender(); return; }
+  IN.err = ''; IN.list = Object.keys(latest).sort((a, b) => latest[b].mod - latest[a].mod);
+  for (const ch of IN.list){ const L = latest[ch], cur = IN.files[ch];
+    if (!cur || cur.name !== L.name){ IN.files[ch] = { h:L.h, name:L.name, off:L.size & ~1, pend:'' };   // nouveau fichier : on part de la fin
+      if (first && cfg.inChans.includes(ch)) try{ const f = await L.h.getFile(), from = Math.max(0, f.size - 4000) & ~1;
+        inDec(await f.slice(from).arrayBuffer()).split(/\r?\n/).slice(1).filter(l => /^\s*\[ \d{4}/.test(l)).slice(-5).forEach(l => inHandle(ch, l, true)); }catch(e){} } }
+  inRender();
+}
+async function inPoll(){
+  if (IN.busy) return; IN.busy = true;
+  try{ for (const ch of cfg.inChans){ const F = IN.files[ch]; if (!F) continue;
+      try{ const f = await F.h.getFile(); if (f.size <= F.off) continue;
+        const txt = F.pend + inDec(await f.slice(F.off, f.size & ~1).arrayBuffer()); F.off = f.size & ~1;
+        const lines = txt.split(/\r?\n/); F.pend = lines.pop() || ''; for (const l of lines) inHandle(ch, l, false); }catch(e){} } }
+  finally{ IN.busy = false; }
+}
+function inStart(){
+  if (IN.timer) IN.timer.terminate(); clearInterval(IN.scanT);
+  try{ IN.timer = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1500)'], { type:'text/javascript' }))); IN.timer.onmessage = inPoll; }
+  catch(e){ const id = setInterval(inPoll, 1500); IN.timer = { terminate:() => clearInterval(id) }; }
+  IN.scanT = setInterval(() => inScan(false), 30000); inRender();
+}
+const inAgo = tt => { const s = Math.max(0, Math.round((Date.now() - tt) / 1000)); return s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h'; };
+function inList(){
+  const el = $('#inList'); if (!el) return;
+  el.innerHTML = IN.rep.slice(0, 6).map(r => `<div class="ir${r.clear ? ' cl' : ''}${r.sys.some(i => ZSET.has(i)) && !r.clear ? ' al' : ''}" title="${esc(r.ch + ' · ' + r.who + ' : ' + r.text)}"><span class="a">${r.sys.map(i => `<b data-i="${i}" style="color:${colorOf(i)}">${esc(NAMES[i])}</b>`).join(' ')}${r.clear ? ` <span class="clr">${esc(t('clear'))}</span>` : ''} <small>${esc(r.who)}</small></span><span class="w">${esc(inAgo(r.t))}</span><span class="x">${esc(r.text)}</span></div>`).join('')
+    || (IN.timer && cfg.inChans.length ? `<p class="hint">${esc(t('Waiting for intel…'))}</p>` : '');
+}
+function inRender(){
+  const src = $('#inSrc'); if (!src) return;
+  if (!INTEL_OK) src.innerHTML = `<p class="hint">${esc(t('Reading EVE chat logs needs Chrome or Edge on a computer.'))}</p>`;
+  else if (!IN.dir) src.innerHTML = `<button type="button" id="inPick">📂 ${esc(t('Choose the EVE chat logs folder'))}</button><p class="hint">${esc(t('Usually Documents\\EVE\\logs\\Chatlogs. In EVE, Settings › Chat › Log chat to file must be ticked. The logs stay on your computer.'))}</p>`;
+  else if (!IN.timer) src.innerHTML = `<button type="button" id="inResume">▶ ${esc(t('Resume reading intel'))}</button><p class="hint">${esc(t('The browser asks again for the folder after a restart.'))}</p>`;
+  else src.innerHTML = `<p class="hint">${esc(t('Reading'))} <code>${esc(IN.dir.name)}</code> · <button type="button" class="plink" id="inPick">${esc(t('change folder'))}</button></p>`;
+  $('#inChans').innerHTML = IN.timer ? (IN.list.length ? IN.list.map(ch => `<label class="${cfg.inChans.includes(ch) ? 'on' : ''}"><input type="checkbox" data-ch="${esc(ch)}"${cfg.inChans.includes(ch) ? ' checked' : ''}>${esc(ch)}</label>`).join('')
+    : `<span class="hint">${esc(t('No chat log from the last 36 h in this folder.'))}</span>`) : '';
+  const st = IN.err ? t(IN.err) : !IN.timer ? '' : !cfg.zones.length ? t('Add an alert zone: a system reported in the intel inside a zone raises the alarm.')
+    : !cfg.inChans.length ? t('Tick the intel channels to watch.') : t('A system reported in these channels inside an alert zone raises the alarm. Reported systems are marked on the map for 15 min.');
+  $('#inSt').textContent = st; $('#inSt').hidden = !st; inList();
+}
+function inTip(i){
+  const r = IN.rep.find(x => x.sys.includes(i) && Date.now() - x.t < IN_KEEP); if (!r) return '';
+  return `<div class="more" style="color:${r.clear ? '#5fd36a' : '#ff6b78'}">${r.clear ? '✓' : '🚨'} ${esc(t('Intel report'))} · ${esc(inAgo(r.t))} · ${esc(r.who)} : ${esc(r.text.slice(0, 120))}</div>`;
+}
+function drawIntel(now){
+  if (!IN.rep.length) return false; let anim = false; const done = new Set();
+  ctx.font = '700 9.5px "IBM Plex Mono",monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  for (const r of IN.rep){ const age = Date.now() - r.t; if (age > IN_KEEP || age < -120000) continue;
+    for (const i of r.sys){ if (done.has(i) || !SOK[i]) continue; done.add(i);
+      const c = r.clear ? '#5fd36a' : '#ff3b4e', X = SX[i] - 22, Y = SY[i] - 12;
+      if (!r.clear && age < 120000){ anim = true; const f = (now / 900) % 1; ctx.strokeStyle = hexA(c, 0.85 * (1 - f)); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(SX[i], SY[i], 5 + f * 20, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = hexA(c, 0.9); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(X - 17, Y - 6.5, 34, 13, 4) : ctx.rect(X - 17, Y - 6.5, 34, 13); ctx.fill();
+      ctx.fillStyle = r.clear ? '#06140a' : '#fff'; ctx.fillText(r.clear ? 'CLR' : 'INTEL', X, Y + 0.5); } }
+  ctx.textBaseline = 'alphabetic';
+  return anim;
+}
+$('#inSrc').addEventListener('click', ev => { if (ev.target.closest('#inPick')) inPick(); else if (ev.target.closest('#inResume')) inResume(); });
+$('#inChans').addEventListener('change', ev => { const ch = ev.target.dataset.ch; if (ch == null) return;
+  cfg.inChans = ev.target.checked ? [...new Set([...cfg.inChans, ch])] : cfg.inChans.filter(c => c !== ch); saveCfg(); inRender(); });
+$('#inList').addEventListener('click', ev => { const b = ev.target.closest('b[data-i]'); if (b) focusSys(+b.dataset.i); });
+setInterval(() => { if (IN.rep.length) inList(); }, 15000);
+(async () => { if (!INTEL_OK) return inRender();
+  try{ IN.dir = await inIdb('readonly', st => st.get('dir')) || null; }catch(e){}
+  if (IN.dir) try{ if (await IN.dir.queryPermission({ mode:'read' }) === 'granted'){ await inScan(true); inStart(); return; } }catch(e){}
+  inRender(); })();
+window.KillMapIntel = Object.freeze({ _feed:(ch, line) => inHandle(ch, line, false) });   // essais
 
 /* ---------- départ ---------- */
 if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; }
