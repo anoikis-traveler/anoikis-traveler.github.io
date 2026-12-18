@@ -1645,6 +1645,7 @@ function ownPrompt(){
   m.querySelector('.ook').onclick = ok; inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') ok(); });
 }
 if (location.hash === '#owner') ownPrompt();
+addEventListener('hashchange', () => { if (location.hash === '#owner' && !document.getElementById('ownAsk')) ownPrompt(); });   // #owner tapé dans un onglet déjà ouvert
 if (OWN.key) ownStart();
 
 /* ---------- départ ---------- */
