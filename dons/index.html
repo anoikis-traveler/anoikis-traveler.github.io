@@ -119,7 +119,7 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 .mapi .side{text-align:right;font-size:12px;color:var(--dim)}
 .mapi .side b{display:block;font:700 13px var(--mono);color:var(--ok)}
 .empty{color:var(--dim);font-size:13px;padding:6px 0}
-.tabs.t2{grid-template-columns:1.45fr 1fr 1fr}
+.tabs.t2{grid-template-columns:1.45fr 1fr 1fr 1fr}
 #liveNames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:10px}
 #liveNames .card{margin:0;overflow-wrap:anywhere}
 #liveNames li{padding:9px 0;border-top:1px solid var(--line);list-style:none}
@@ -207,6 +207,7 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <button role="tab" data-tab="dash" aria-selected="true">Tableau de bord</button>
       <button role="tab" data-tab="maps" aria-selected="false">Cartes</button>
       <button role="tab" data-tab="live" aria-selected="false">En direct</button>
+      <button role="tab" data-tab="videos" aria-selected="false">Vidéos</button>
     </nav>
     <section data-panel="live" hidden>
       <h2>Pilotes connectés</h2>
@@ -215,6 +216,9 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <p class="note">Connexions aux applications, actualisées toutes les 10 secondes. Chaque personnage apparaît une fois par application, même avec plusieurs onglets ouverts.</p>
     </section>
     <section data-panel="dash">
+    <div id="dash"><p class="note">Chargement…</p></div></section>
+    <section data-panel="maps" hidden><div id="maps"><p class="note">Chargement…</p></div></section>
+    <section data-panel="videos" hidden>
     <div class="card ytCard" data-video="t1exODORdMc">
       <a href="https://youtu.be/t1exODORdMc" target="_blank" rel="noopener noreferrer">
         <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/t1exODORdMc/hqdefault.jpg" alt="">
@@ -239,8 +243,7 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <div class="kpis k3 ytStats"></div>
       <p class="ytStatus" role="status"></p>
     </div>
-    <div id="dash"><p class="note">Chargement…</p></div></section>
-    <section data-panel="maps" hidden><div id="maps"><p class="note">Chargement…</p></div></section>
+    </section>
   </div>
   <p class="note bad" id="err"></p>
 </main>
@@ -501,7 +504,8 @@ async function refreshLive(){
 }
 setInterval(refreshLive,10000);
 document.addEventListener('visibilitychange',refreshLive);
-let TAB = ['dash', 'maps','live'].includes(location.hash.slice(1)) ? location.hash.slice(1) : (store.get('dons.tab2', 'dash')), MAPF = 'all', MAPQ = '';
+const TABS = ['dash', 'maps', 'live', 'videos'];
+let TAB = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : (TABS.includes(store.get('dons.tab2', 'dash')) ? store.get('dons.tab2', 'dash') : 'dash'), MAPF = 'all', MAPQ = '';
 function showTab(t){ TAB = t; store.set('dons.tab2', t);
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t);
