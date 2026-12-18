@@ -201,6 +201,9 @@ const D = {
   'Capsule':['Capsule','Kapsel','Cápsula'],
   'Notifications are blocked by the browser.':['Les notifications sont bloquées par le navigateur.','Benachrichtigungen sind im Browser blockiert.','Las notificaciones están bloqueadas por el navegador.'],
   'Frame the zone':['Cadrer la zone','Zone einrahmen','Encuadrar la zona'],
+  'Region…':['Région…','Region…','Región…'],
+  'Highlight a region (or click its name on the map)':['Mettre une région en avant (ou cliquer sur son nom sur la carte)','Eine Region hervorheben (oder ihren Namen auf der Karte anklicken)','Destacar una región (o hacer clic en su nombre en el mapa)'],
+  'Leave the region (Esc)':['Quitter la région (Échap)','Region verlassen (Esc)','Salir de la región (Esc)'],
   'Intel chat':['Chat d\'intel','Intel-Chat','Chat de intel'],
   'Reading EVE chat logs needs Chrome or Edge on a computer.':['La lecture des journaux de chat d\'EVE demande Chrome ou Edge sur un ordinateur.','Zum Lesen der EVE-Chatlogs braucht es Chrome oder Edge auf einem Computer.','Leer los registros de chat de EVE requiere Chrome o Edge en un ordenador.'],
   'Choose the EVE chat logs folder':['Choisir le dossier des journaux de chat d\'EVE','Ordner der EVE-Chatlogs wählen','Elegir la carpeta de registros de chat de EVE'],
@@ -227,7 +230,7 @@ function applyLang(){
   for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
   $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#glow').setAttribute('aria-label', t('Brightness of the systems')); $('#bSide').setAttribute('aria-label', t('Panel'));
   for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
-  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI(); topRender(); zRender(); inRender();
+  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI(); topRender(); zRender(); inRender(); regUI();
 }
 for (const b of $$('[data-lang]')) b.onclick = () => { LANG = b.dataset.lang; try{ localStorage.setItem('at.lang', LANG); }catch(e){} applyLang(); };
 
@@ -245,7 +248,7 @@ let toastT = 0;
 function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
 
 /* ---------- réglages ---------- */
-const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100, top:true, topMin:false, zones:[], zj:3, zPods:true, zSound:true, zNotif:false, inChans:[] };
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100, top:true, topMin:false, zones:[], zj:3, zPods:true, zSound:true, zNotif:false, inChans:[], reg:-1 };
 const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {})); cfg.zones = Array.isArray(cfg.zones) ? cfg.zones.slice(0, 5) : [];
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
@@ -268,6 +271,9 @@ const REG_C = (() => { const acc = REGN.map(() => [0, 0, 0, 0]);
   return acc.map((a, k) => a[3] && !REGN[k][3] ? { k, x:a[0] / a[3], y:a[1] / a[3], h:a[2] / a[3] } : null).filter(Boolean); })();
 const WCENT = (() => { let x = 0, y = 0, h = 0, n = 0; for (let i = 0; i < N; i++) if (isWh(i)){ x += G.x[i]; y += G.y[i]; h += G.h[i] * VEX; n++; } return { x:x / n, y:y / n, h:h / n }; })();
 // couleur de chaque système, regroupés par couleur pour un tracé rapide
+/* systèmes de chaque région ; régions k-space (W-space exclu) triées pour la liste « Région… » */
+const REG_SYS = (() => { const a = REGN.map(() => []); for (let i = 0; i < N; i++) a[G.r[i]].push(i); return a; })();
+const REG_LIST = REGN.map((r, k) => k).filter(k => !REGN[k][3] && REG_SYS[k].length).sort((a, b) => REGN[a][0].localeCompare(REGN[b][0]));
 const BYCOL = (() => { const m = new Map(); for (let i = 0; i < N; i++){ const c = colorOf(i); (m.get(c) || m.set(c, []).get(c)).push(i); } return [...m]; })();
 
 /* ---------- noms (ESI /universe/names/, cache killmap.names) ---------- */
@@ -799,7 +805,7 @@ function focusSys(i){
 let HOT = -1, MOUSE = null;
 function resize(){
   DPR = Math.min(2, devicePixelRatio || 1); const r = cv.getBoundingClientRect(), first = !W; W = r.width; Hh = r.height;
-  if (!touched && !first) fitAll(true);   // fenêtre redimensionnée avant toute manipulation : on recadre
+  if (!touched && !first){ if (cfg.reg >= 0 && REG_SYS[cfg.reg]) frame(REG_SYS[cfg.reg], true); else fitAll(true); }   // fenêtre redimensionnée avant toute manipulation : on recadre (sur la région mise en avant s'il y en a une)
   cv.width = Math.round(W * DPR); cv.height = Math.round(Hh * DPR); dirty = true;
   const tc = $('#tlc'), tr = tc.getBoundingClientRect(); tc.width = Math.round(tr.width * DPR); tc.height = Math.round(tr.height * DPR); renderTl();
 }
@@ -808,30 +814,51 @@ function drawBack(){
   // portes : un seul tracé ; plus visibles quand on est près
   const s = cam.s, k = Math.max(0, (cfg.glow ?? 100) / 100);   // intensité des systèmes et des portes (curseur ☀, 0 à 300 %)
   if (k <= 0) return drawRegions(s);
+  // région mise en avant (cfg.reg, 18/12/2026) : le reste de New Eden estompé, ses portes et systèmes plus vifs, noms de ses systèmes toujours écrits
+  const F = cfg.reg >= 0 && REG_SYS[cfg.reg] ? cfg.reg : -1, inF = i => G.r[i] === F, dim = F < 0 ? 1 : 0.22;
+  const ga = Math.min(0.9, Math.min(0.35, 0.07 + s * 0.12) * k);
+  ctx.lineWidth = k > 1.5 ? 1.4 : 1;
   ctx.beginPath();
-  for (let k = 0; k < G.g.length; k += 2){ const a = G.g[k], b = G.g[k + 1]; if (!(SOK[a] || SOK[b])) continue; ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); }
-  ctx.strokeStyle = `rgba(120,140,185,${Math.min(0.9, Math.min(0.35, 0.07 + s * 0.12) * k)})`; ctx.lineWidth = k > 1.5 ? 1.4 : 1; ctx.stroke();
+  for (let q = 0; q < G.g.length; q += 2){ const a = G.g[q], b = G.g[q + 1]; if (!(SOK[a] || SOK[b]) || (F >= 0 && (inF(a) || inF(b)))) continue; ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); }
+  ctx.strokeStyle = `rgba(120,140,185,${ga * dim})`; ctx.stroke();
+  if (F >= 0){ ctx.beginPath();
+    for (let q = 0; q < G.g.length; q += 2){ const a = G.g[q], b = G.g[q + 1]; if (!(SOK[a] || SOK[b]) || !(inF(a) || inF(b))) continue; ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); }
+    ctx.strokeStyle = `rgba(150,172,220,${Math.min(0.85, Math.max(0.4, ga * 2))})`; ctx.lineWidth = k > 1.5 ? 1.8 : 1.3; ctx.stroke(); }
   const r = Math.max(0.8, Math.min(2.6, 0.9 + s * 1.2)) * (k > 1 ? 1 + (k - 1) * 0.35 : 1), a = Math.min(1, Math.min(0.75, 0.28 + s * 0.35) * k);
-  ctx.globalAlpha = a;
-  for (const [c, list] of BYCOL){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) if (SOK[i]) ctx.rect(SX[i] - r / 2, SY[i] - r / 2, r, r); ctx.fill(); }
+  ctx.globalAlpha = a * dim;
+  for (const [c, list] of BYCOL){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) if (SOK[i] && !(F >= 0 && inF(i))) ctx.rect(SX[i] - r / 2, SY[i] - r / 2, r, r); ctx.fill(); }
+  if (F >= 0){ ctx.globalAlpha = Math.min(1, Math.max(0.85, a * 1.5)); const rr = Math.max(2.6, r * 1.5);
+    for (const i of REG_SYS[F]) if (SOK[i]){ ctx.fillStyle = colorOf(i); ctx.beginPath(); ctx.arc(SX[i], SY[i], rr / 2 + 0.6, 0, 7); ctx.fill(); } }
   ctx.globalAlpha = 1;
   drawRegions(s);
+  if (cfg.labels !== false && F >= 0){
+    ctx.font = '500 10.5px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,6,10,.85)';
+    const taken = [];   // pas de chevauchement : un nom qui en recouvre un autre n'est pas écrit (il apparaît en zoomant)
+    for (const i of REG_SYS[F]) if (SOK[i] && SX[i] > 0 && SX[i] < W && SY[i] > 0 && SY[i] < Hh && !GROUPS.has(i)){
+      const txt = NAMES[i], y = SY[i] - 6, w = ctx.measureText(txt).width / 2 + 2;
+      if (taken.some(b => Math.abs(b[0] - SX[i]) < w + b[2] && Math.abs(b[1] - y) < 11)) continue; taken.push([SX[i], y, w]);
+      ctx.strokeText(txt, SX[i], y); ctx.fillStyle = 'rgba(225,232,245,.92)'; ctx.fillText(txt, SX[i], y); }
+  }
   if (s > 1.1 && cfg.labels !== false){
-    ctx.font = '500 10px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(190,200,220,${Math.min(1, Math.min(0.7, (s - 1.1) * 0.8) * k)})`;
-    for (let i = 0; i < N; i++) if (SOK[i] && SX[i] > 0 && SX[i] < W && SY[i] > 0 && SY[i] < Hh && !GROUPS.has(i)) ctx.fillText(NAMES[i], SX[i], SY[i] - 5);
+    ctx.font = '500 10px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(190,200,220,${Math.min(1, Math.min(0.7, (s - 1.1) * 0.8) * k) * (F >= 0 ? 0.35 : 1)})`;
+    for (let i = 0; i < N; i++) if (SOK[i] && SX[i] > 0 && SX[i] < W && SY[i] > 0 && SY[i] < Hh && !GROUPS.has(i) && !(F >= 0 && inF(i))) ctx.fillText(NAMES[i], SX[i], SY[i] - 5);
   }
 }
 /* noms des régions de loin (ne dépendent pas du curseur d'intensité) */
+const REG_HIT = [];   // noms de régions écrits à l'écran : clic = mettre la région en avant
 function drawRegions(s){
+  REG_HIT.length = 0;
   if (cfg.labels === false) return;   // bouton Aa : noms des régions, « W-SPACE » et noms des systèmes de près masqués
   ctx.textAlign = 'center';
   if (s < 0.5){
     ctx.font = '600 11px "IBM Plex Sans",sans-serif'; ctx.fillStyle = `rgba(175,190,220,${Math.min(0.42, (0.5 - s) * 1.4)})`;
     const taken = [];   // pas de chevauchement : une région cachée par une autre n'est pas écrite
+    REG_HIT.length = 0;
     for (const rg of REG_C){ const p = projAt(rg.x, rg.y, rg.h); if (!(p.x > -80 && p.x < W + 80 && p.y > -20 && p.y < Hh + 20)) continue;
       const txt = REGN[rg.k][0].toUpperCase(), w = ctx.measureText(txt).width / 2 + 3;
-      if (taken.some(b => Math.abs(b[0] - p.x) < w + b[2] && Math.abs(b[1] - p.y) < 13)) continue; taken.push([p.x, p.y, w]); ctx.fillText(txt, p.x, p.y); }
-    const p = projAt(WCENT.x, WCENT.y - 2100, WCENT.h); ctx.fillText('W-SPACE', p.x, p.y);
+      if (taken.some(b => Math.abs(b[0] - p.x) < w + b[2] && Math.abs(b[1] - p.y) < 13)) continue; taken.push([p.x, p.y, w]); REG_HIT.push({ x:p.x, y:p.y, w, k:rg.k });
+      ctx.fillStyle = rg.k === cfg.reg ? 'rgba(124,196,255,.95)' : `rgba(175,190,220,${Math.min(0.42, (0.5 - s) * 1.4)})`; ctx.fillText(txt, p.x, p.y); }
+    const p = projAt(WCENT.x, WCENT.y - 2100, WCENT.h); ctx.fillStyle = `rgba(175,190,220,${Math.min(0.42, (0.5 - s) * 1.4)})`; ctx.fillText('W-SPACE', p.x, p.y);
   }
 }
 const radius = g => Math.min(22, 3.2 + 2.3 * Math.sqrt(g.list.length)) * Math.max(0.75, Math.min(1.5, 0.8 + cam.s * 0.25));
@@ -960,7 +987,9 @@ function pickAt(ev){
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = Math.abs(SX[i] - x) + Math.abs(SY[i] - y); if (d < 9 && d < bd){ bd = d; best = i; } }
   return best;
 }
-function clickAt(ev){ const i = pickAt(ev); if (i == null){ kmClose(); if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); } kmOpen(i, ev); }   // menu sur tout système : kills et zone d'alerte (18/12/2026)
+function clickAt(ev){
+  if (REG_HIT.length){ const b = cv.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top, h = REG_HIT.find(q => Math.abs(q.x - x) < q.w && Math.abs(q.y - 4 - y) < 9); if (h){ kmClose(); regFocus(h.k); return; } }
+  const i = pickAt(ev); if (i == null){ kmClose(); if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); } kmOpen(i, ev); }   // menu sur tout système : kills et zone d'alerte (18/12/2026)
 /* menu des kills d'un système (clic ou clic droit) : chacun s'ouvre sur zKillboard (17/12/2026, demande du propriétaire) */
 const km = document.createElement('div'); km.id = 'kmenu'; km.hidden = true; document.body.appendChild(km);
 function kmClose(){ km.hidden = true; }
@@ -1223,13 +1252,25 @@ $('#bLabels').onclick = () => set('labels', cfg.labels === false);
 $('#oSound').onchange = e => { set('sound', e.target.checked); if (e.target.checked) beep(); };
 $('#liveMin').onchange = e => set('liveMin', +e.target.value);
 $('#period').onchange = e => { cfg.period = +e.target.value; saveCfg(); };
-$('#bView').onclick = () => { cfg.view = is3d() ? '2d' : '3d'; saveCfg(); if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; } else cam.pitch = 1.05; cam.cy = 0; syncUI(); fitAll(false); };
+$('#bView').onclick = () => { cfg.view = is3d() ? '2d' : '3d'; saveCfg(); if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; } else cam.pitch = 1.05; cam.cy = 0; syncUI(); if (cfg.reg >= 0) frame(REG_SYS[cfg.reg], false); else fitAll(false); };
 $('#glow').oninput = e => { cfg.glow = +e.target.value; $('#glowV').textContent = cfg.glow + ' %'; dirty = true; saveCfg(); };
 $('#glow').ondblclick = () => { cfg.glow = 100; saveCfg(); dirty = true; syncUI(); };
-$('#bFit').onclick = () => fitAll(false);
+$('#bFit').onclick = () => { if (cfg.reg >= 0) regFocus(-1); fitAll(false); };
 $('#bFitK').onclick = () => fitKills();
 $('#bSide').onclick = () => document.body.classList.toggle('side-open');
-addEventListener('keydown', ev => { if (ev.key === 'Escape'){ HOT = -1; LSYS = 0; dirty = true; renderList(); } });
+addEventListener('keydown', ev => { if (ev.key === 'Escape'){ HOT = -1; LSYS = 0; dirty = true; renderList(); if (cfg.reg >= 0 && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName)) regFocus(-1); } });
+/* région mise en avant (18/12/2026, demande du propriétaire) : liste « Région… » de la barre du haut ou clic sur le nom d'une région de la carte ; ✕ / Échap / New Eden pour sortir */
+function regUI(){
+  const sel = $('#reg'); if (!sel) return;
+  sel.innerHTML = `<option value="-1">${esc(t('Region…'))}</option>` + REG_LIST.map(k => `<option value="${k}"${k === cfg.reg ? ' selected' : ''}>${esc(REGN[k][0])}</option>`).join('');
+  sel.classList.toggle('on', cfg.reg >= 0); $('#regX').hidden = !(cfg.reg >= 0);
+}
+function regFocus(k){
+  cfg.reg = k >= 0 && REG_SYS[k] ? k : -1; saveCfg(); regUI(); dirty = true;
+  if (cfg.reg >= 0) frame(REG_SYS[cfg.reg], false);
+}
+$('#reg').onchange = e => regFocus(+e.target.value);
+$('#regX').onclick = () => regFocus(-1);
 
 /* ---------- direct : derniers kills de chaque suivi lus tout de suite (API zKillboard, page 1 des kills et des pertes) ----------
    Le flux R2Z2 n'apporte que les kills publiés depuis l'ouverture de la page : sans cette lecture, un suivi ajouté restait vide jusqu'à son prochain kill.
@@ -1535,7 +1576,7 @@ window.KillMapIntel = Object.freeze({ _feed:(ch, line) => inHandle(ch, line, fal
 /* ---------- départ ---------- */
 if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; }
 resize(); syncUI(); applyLang();
-fitAll(true);
+if (cfg.reg >= 0 && REG_SYS[cfg.reg]) frame(REG_SYS[cfg.reg], true); else { cfg.reg = -1; fitAll(true); }
 want(cfg.ents.filter(e => !e.name).map(e => e.id));
 requestAnimationFrame(loop);
 backfill(); setInterval(() => { if (cfg.mode === 'live') backfill(); }, 5 * 60e3);
