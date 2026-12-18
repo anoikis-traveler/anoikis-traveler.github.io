@@ -410,6 +410,9 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   `inHandle()` : systèmes cités (nom complet de 1 à 3 mots, ou abréviation avec chiffre / tiret unique parmi les systèmes des zones), vaisseaux (`roamer/dscan-types.json` `s`), « clr » / « nv » = clear.
   Système cité dans une zone (le plus proche du centre) = alerte INTEL : `zFire()` (même message, son et notification que les kills, son toutes les 3 s au plus), ligne `kind:'intel'` dans `ZLOG`.
   Tous les systèmes cités : étiquette INTEL (rouge) ou CLR (verte) 15 min sur la carte (`drawIntel()`, onde 2 min), bulle `inTip()`, 6 derniers messages dans `#inList`. Essai : `KillMapIntel._feed(canal, ligne)`.
+- **Région mise en avant** (18/12/2026, demande du propriétaire : « effet loupe sur une région ») : liste « Region… » `#reg` de la barre du haut (régions k-space, `REG_LIST`) ou clic sur le nom d'une région écrit sur la carte (`REG_HIT`) → `regFocus(k)`, `cfg.reg`.
+  La carte cadre la région (`frame(REG_SYS[k])`, aussi au chargement, au redimensionnement et au passage 2D / 3D) ; `drawBack()` estompe le reste de New Eden (×0,22), ses portes et systèmes plus vifs, noms de ses systèmes toujours écrits (sans chevauchement).
+  Sortie : ✕ `#regX`, Échap (hors d'un champ) ou New Eden. Les kills ne sont pas filtrés.
 - Pages ouvertes (18/12/2026, onglet En direct de l'appli Dons) : `alive()` envoie POST `/alive` « `killmap:<id de page>:<l|h|x>:<suivis>` » à `anoikis-live` toutes les 3 min (`x` = page fermée, `sendBeacon`) ; aucun nom.
   Serveur (`anoikis-live` b1f59b7) : table `live_pages` (ligne réécrite au plus toutes les 2 min, retirée après 7,5 min), action `presence` → `killmap:{open, live, hist, follow, ents}` ; carte « Kill Map » de l'onglet (`killmapLive()` dans `dons/index.html`).
 - Légende dans son encadré en bas à gauche (`#legend`, repliable, `cfg.legMin`, `legUI()`) ; le panneau de gauche s'arrête au-dessus (`--legb`).

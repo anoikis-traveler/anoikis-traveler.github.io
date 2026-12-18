@@ -149,6 +149,9 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 
 #tools{position:absolute;top:10px;right:10px;z-index:11;display:flex;gap:4px}
 #tools button{background:rgba(14,18,27,.94)}
+#tools #reg{background:rgba(14,18,27,.94);max-width:150px}
+#tools #reg.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+#tools #regX[hidden]{display:none}
 #tools button[aria-pressed="true"]{background:var(--accent);color:#06121e}
 #tools .glow{display:flex;align-items:center;gap:6px;background:rgba(14,18,27,.94);border:1px solid var(--line);border-radius:6px;padding:0 8px;cursor:default}
 #tools .glow input{width:110px;accent-color:var(--accent)}
@@ -397,6 +400,8 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
     <label class="glow" data-tt="Brightness of the systems (double-click: 100 %)" title="Brightness of the systems (double-click: 100 %)">☀ <input type="range" id="glow" min="0" max="300" step="5" aria-label="Brightness of the systems"><output id="glowV"></output></label>
     <button type="button" id="bLabels" data-tt="Show or hide the names of the regions and systems on the background" title="Show or hide the names of the regions and systems on the background">Aa</button>
     <button type="button" id="bView" title="2D / 3D">3D</button>
+    <select id="reg" data-tt="Highlight a region (or click its name on the map)" title="Highlight a region (or click its name on the map)" aria-label="Region"></select>
+    <button type="button" id="regX" data-tt="Leave the region (Esc)" title="Leave the region (Esc)" hidden>✕</button>
     <button type="button" id="bFitK" data-t="Zoom on kills" data-tt="Frame the systems with kills">Zoom on kills</button>
     <button type="button" id="bFit" data-t="New Eden" data-tt="Show all of New Eden">New Eden</button>
   </div>
@@ -424,7 +429,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=18"></script>
+<script src="killmap.js?v=19"></script>
 <script src="/ads.js?v=8"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 </body>
