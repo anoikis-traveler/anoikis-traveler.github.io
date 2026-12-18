@@ -206,6 +206,8 @@ const D = {
   'Leave the region (Esc)':['Quitter la région (Échap)','Region verlassen (Esc)','Salir de la región (Esc)'],
   'Intel chat':['Chat d\'intel','Intel-Chat','Chat de intel'],
   'Reading EVE chat logs needs Chrome or Edge on a computer.':['La lecture des journaux de chat d\'EVE demande Chrome ou Edge sur un ordinateur.','Zum Lesen der EVE-Chatlogs braucht es Chrome oder Edge auf einem Computer.','Leer los registros de chat de EVE requiere Chrome o Edge en un ordenador.'],
+  'Tutorial':['Tutoriel','Anleitung','Tutorial'],
+  'Every feature, step by step':['Chaque fonction, pas à pas','Jede Funktion, Schritt für Schritt','Cada función, paso a paso'],
   'Choose the EVE chat logs folder':['Choisir le dossier des journaux de chat d\'EVE','Ordner der EVE-Chatlogs wählen','Elegir la carpeta de registros de chat de EVE'],
   'Usually Documents\\EVE\\logs\\Chatlogs. In EVE, Settings › Chat › Log chat to file must be ticked. The logs stay on your computer.':['En général Documents\\EVE\\logs\\Chatlogs. Dans EVE, Paramètres › Chat › « Log chat to file » doit être coché. Les journaux restent sur ton ordinateur.','Meist Documents\\EVE\\logs\\Chatlogs. In EVE muss Einstellungen › Chat › « Log chat to file » aktiviert sein. Die Logs bleiben auf deinem Computer.','Normalmente Documents\\EVE\\logs\\Chatlogs. En EVE, Ajustes › Chat › « Log chat to file » debe estar marcado. Los registros se quedan en tu ordenador.'],
   'Resume reading intel':['Reprendre la lecture de l\'intel','Intel weiterlesen','Reanudar la lectura del intel'],

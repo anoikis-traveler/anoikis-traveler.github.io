@@ -29,6 +29,10 @@ input[type=text]:focus,select:focus{outline:none;border-color:var(--accent)}
 .logo{width:28px;height:28px;flex:none}
 .tag{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow{flex:1}
+#tuto{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--kill);color:#fff;font:600 13px var(--body);text-decoration:none;white-space:nowrap;box-shadow:0 0 14px rgba(255,77,94,.45);animation:tutoGlow 2.6s ease-in-out infinite}
+#tuto:hover{filter:brightness(1.12)}
+@keyframes tutoGlow{50%{box-shadow:0 0 22px rgba(255,77,94,.8)}}
+@media (max-width:700px){#tuto{padding:4px 9px} #tuto span{display:none}}
 #feed{display:inline-flex;align-items:center;gap:6px;color:var(--dim);font-size:12px;white-space:nowrap}
 #feed i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
 #uses{margin-left:10px;color:var(--dim);font:12px ui-monospace,Consolas,monospace;white-space:nowrap}
@@ -306,6 +310,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
   </div>
   <span class="tag" data-t="Kills and losses of the pilots, corporations and alliances you follow, live and in the past.">Kills and losses of the pilots, corporations and alliances you follow, live and in the past.</span>
   <span class="grow"></span>
+  <a id="tuto" href="/killmap/tutorial/" data-tt="Every feature, step by step" title="Every feature, step by step">📖 <span data-t="Tutorial">Tutorial</span></a>
   <span id="feed" title=""><i></i><span data-t="Live feed">Live feed</span></span><span id="uses" hidden></span>
   <div class="langs" data-langs><button type="button" data-lang="en">EN</button><button type="button" data-lang="fr">FR</button><button type="button" data-lang="de">DE</button><button type="button" data-lang="es">ES</button></div>
 </header>
@@ -442,7 +447,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=22"></script>
+<script src="killmap.js?v=23"></script>
 <script src="/ads.js?v=8"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 </body>
