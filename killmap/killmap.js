@@ -1627,8 +1627,11 @@ const ownEl = document.createElement('span'); ownEl.id = 'own'; ownEl.hidden = t
 const ownBox = document.createElement('div'); ownBox.id = 'ownBox'; ownBox.hidden = true; document.body.appendChild(ownBox);
 function ownUI(){
   ownEl.hidden = !OWN.key; if (!OWN.key){ ownBox.hidden = true; return; }
-  const L = OWN.live, km = L && L.killmap ? L.killmap.open || 0 : 0, tot = L ? L.traveler.length + L.roamer.length + km : null;
-  ownEl.innerHTML = (L ? `<button type="button" class="olv" title="En direct : ${L.traveler.length} pilote(s) connecté(s) sur Traveler, ${L.roamer.length} sur Roamer, ${km} page(s) Kill Map ouverte(s) (dont la tienne)">🟢 ${tot}</button> ` : '')
+  const L = OWN.live, km = L && L.killmap ? L.killmap.open || 0 : 0;
+  const pill = (lab, n, tip) => `<button type="button" class="olv" title="${tip}"><i></i>${lab} <b>${n}</b></button>`;
+  ownEl.innerHTML = (L ? pill('Traveler', L.traveler.length, 'Traveler en direct : pilotes connectés' + (L.traveler.length ? ' · ' + esc(L.traveler.join(', ')) : ''))
+    + pill('Roamer', L.roamer.length, 'Roamer en direct : pilotes connectés' + (L.roamer.length ? ' · ' + esc(L.roamer.join(', ')) : ''))
+    + pill('Kill Map', km, 'Kill Map en direct : pages ouvertes, dont la tienne (une page fermée peut rester comptée 7 min)') : '')
     + `<button type="button" title="Alertes d'arrivée (toi seul) : arrivées pas encore vues (remis à 0 en ouvrant la liste)${OWN.err ? ' · ' + esc(OWN.err) : ''}">👁 ${OWN.n}${OWN.err ? ' ⚠' : ''}</button>`;
   if (!ownBox.hidden) ownList();
 }
