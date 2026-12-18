@@ -199,6 +199,37 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 #kmenu b{flex:none;padding:3px 8px;border-radius:4px;background:#e8a33d;color:#1a0f00;font:700 11px var(--mono)}
 #kmenu a:hover b{background:#ffc266}
 #kmenu .kmm{padding:6px 10px;color:var(--dim)}#kmenu .kmm a{display:inline-block;margin-top:2px;padding:3px 8px;border:0;border-radius:4px;background:#e8a33d;color:#1a0f00;font-weight:700}#kmenu .kmm a:hover{background:#ffc266}
+#danger{left:330px;top:48px;width:290px;max-height:calc(100% - 58px - var(--tlh,0px));overflow:auto;font-size:12px}
+#danger[hidden]{display:none}
+#danger .dh{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;user-select:none;font:600 11px var(--body);letter-spacing:.14em;text-transform:uppercase;color:#ff8c96}
+#danger .dh b{flex:1;font-weight:inherit}
+#danger.min .dbody{display:none}
+#danger .dbody{padding:0 10px 9px;border-top:1px solid var(--line)}
+#danger .dim{color:var(--dim)}
+#dHours{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+#dHours .dnow{align-self:flex-start;padding:2px 9px;font-size:11.5px}
+.dbars{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;align-items:end;height:32px}
+.dbars button{border:0;border-radius:2px;padding:0;background:transparent;height:100%;display:flex;align-items:flex-end;min-width:0}
+.dbars button i{display:block;width:100%;background:#7a3340;border-radius:2px 2px 0 0}
+.dbars button:hover i{background:#ff8c96}
+.dbars button[aria-pressed="true"]{background:rgba(124,196,255,.16)}
+.dbars button[aria-pressed="true"] i{background:var(--accent)}
+.dbars button.off i{background:#2a303c}
+.dax{display:flex;justify-content:space-between;font:500 10px var(--mono);color:var(--dim)}
+#dWhen{margin:8px 0 2px;font:600 12px var(--mono)}
+.dr{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:5px 2px;border-bottom:1px solid #161c27;cursor:pointer}
+.dr:hover{background:#141a26}
+.dn{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:700 11px var(--mono);color:#12060a;vertical-align:middle}
+.dn.d1{background:#ff2a3d}.dn.d2{background:#ff8a2a}.dn.d3{background:#f2c94b}
+.dr .a{min-width:0}.dr .a div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dr .s{font:11px var(--mono);color:var(--dim)}
+.dr .sc{font:700 13px var(--mono);color:#ff8c96}
+#dNote{margin:6px 0 0;font-size:11px;color:var(--warn)}
+#dNote[hidden]{display:none}
+#danger .dfx{margin:6px 0 0;font-size:10.5px}
+#tip .dgt{margin-top:7px;padding-top:6px;border-top:1px solid #2a3346}#tip .dgh{color:#ff8c96;font-weight:600;margin-bottom:3px}#tip .dgt .dn{width:16px;height:16px;font-size:10px}
+@media (max-width:900px){ #danger{left:10px;top:48px;width:270px;max-height:max(90px,calc(100% - 56px - var(--dgb,10px)))} }
+@media (max-width:620px){ #danger{right:10px;width:auto;top:auto;bottom:var(--dgb,10px);max-height:max(90px,calc(60% - 66px - var(--dgb,10px)))} }
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#121826;border:1px solid var(--accent);border-radius:8px;padding:8px 14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #toast[hidden]{display:none}
 #toast.bad{border-color:var(--kill)}
@@ -241,6 +272,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
         <p class="hint" style="margin:0 0 2px 22px" data-t="Droppers and ganks of all players are shown even without following anyone; the history loads them for the period too.">Droppers and ganks of all players are shown even without following anyone; the history loads them for the period too.</p>
         <label><input type="checkbox" id="oNpc"> <span data-t="Include losses to NPCs">Include losses to NPCs</span></label>
         <label><input type="checkbox" id="oOthers"> <span data-t="Other live kills in New Eden (faint dots)">Other live kills in New Eden (faint dots)</span></label>
+        <label><input type="checkbox" id="oTop"> <span data-t="Top 3 most dangerous systems, hour by hour">Top 3 most dangerous systems, hour by hour</span></label>
         <label><input type="checkbox" id="oNames"> <span data-t="Names of the systems with kills">Names of the systems with kills</span></label>
         <label><input type="checkbox" id="oSound"> <span data-t="Sound for each new live kill">Sound for each new live kill</span></label>
       </div>
@@ -271,6 +303,16 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
   <!-- Zone publicitaire AdSense (comme #adZone de la v3 et #adBox de Roamer) : fixe en bas à gauche, 300×100, réglages dans /ads.js (rien sur test.*, pas de rafraîchissement) -->
   <aside id="adBox" data-ad="v3" data-ad-w="300" data-ad-h="100" aria-label="Advertisement" hidden><span class="adl" data-t="Advertisement">Advertisement</span><div class="ad-in"></div></aside>
   <section id="prof" class="panel" hidden aria-label="Profile"><div class="profh"><b data-t="Profile">Profile</b><span id="profX" title="Esc">✕</span></div><div id="profBody"></div></section>
+  <section id="danger" class="panel" hidden>
+    <div class="dh" id="dHead"><b data-t="Most dangerous systems">Most dangerous systems</b><span id="dFold">▾</span></div>
+    <div class="dbody">
+      <div id="dHours"></div>
+      <div id="dWhen"></div>
+      <div id="dRows"></div>
+      <p class="hint" id="dNote" hidden></p>
+      <p class="hint dfx" data-t="Score: ships destroyed + ½ per pod + 5 per dropper + 3 per gank + 1 per billion ISK (5 max). Player kills of all New Eden from the live feed, kept 24 h in this browser.">Score: ships destroyed + ½ per pod + 5 per dropper + 3 per gank + 1 per billion ISK (5 max). Player kills of all New Eden from the live feed, kept 24 h in this browser.</p>
+    </div>
+  </section>
   <section id="legend" class="panel">
     <div class="lgh" id="legHead"><b data-t="Legend">Legend</b><span id="legFold">▾</span></div>
     <div class="legend" id="legBody">
@@ -279,6 +321,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
         <svg width="22" height="16"><path d="M11 1.5 18 14.5H4z" fill="#ffd21f" stroke="#ff3c1e" stroke-width="1.6" stroke-linejoin="round"/><text x="11" y="13" font-size="9" font-weight="700" text-anchor="middle" fill="#111">!</text></svg><span data-t="Dropper (cyno ship with black ops or capitals)">Dropper (cyno ship with black ops or capitals)</span>
         <svg width="22" height="16"><rect x="1" y="3" width="20" height="10" rx="5" fill="#46062a" stroke="#ff4fa3" stroke-width="1.3"/></svg><span data-t="Suicide gank in high-sec">Suicide gank in high-sec</span>
         <svg width="22" height="16"><circle cx="11" cy="8" r="2" fill="#c9d2e3" opacity=".6"/></svg><span data-t="Other kills in New Eden">Other kills in New Eden</span>
+        <svg width="22" height="16"><circle cx="11" cy="8" r="6.5" fill="#ff2a3d" stroke="#04060a" stroke-width="1.5"/><text x="11" y="11.5" font-size="9" font-weight="700" text-anchor="middle" fill="#12060a">1</text></svg><span data-t="Most dangerous systems (1, 2, 3), hour by hour">Most dangerous systems (1, 2, 3), hour by hour</span>
       </div>
   </section>
   <div id="tools">
@@ -312,7 +355,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=14"></script>
+<script src="killmap.js?v=15"></script>
 <script src="/ads.js?v=8"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 </body>
