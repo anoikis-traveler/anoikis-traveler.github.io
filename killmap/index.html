@@ -88,6 +88,25 @@ h2:first-child{margin-top:2px}
 #zLog .a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #zLog small{color:var(--dim)}
 #zLog .w{font:500 10.5px var(--mono);color:var(--dim);white-space:nowrap}
+#inSrc button:not(.plink){width:100%;margin-top:4px}
+#inSrc code{font:500 11px var(--mono);color:var(--accent)}
+.plink{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font-size:inherit}
+#inChans{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#inChans label{display:flex;align-items:center;gap:5px;font:500 11px var(--mono);border:1px solid var(--line);border-radius:6px;padding:2px 7px;cursor:pointer}
+#inChans label.on{border-color:var(--accent);color:#fff;background:rgba(124,196,255,.1)}
+#inChans input{margin:0}
+#inList{display:grid;gap:3px;margin-top:6px}
+#inList .ir{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;padding:3px 6px;border-left:2px solid var(--line);background:rgba(255,255,255,.02);font-size:11.5px}
+#inList .ir.al{border-left-color:#ff3b4e;background:rgba(255,59,78,.1)}
+#inList .ir.cl{border-left-color:#5fd36a}
+#inList .a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#inList b{cursor:pointer}#inList small{color:var(--dim)}
+#inList .clr{color:#5fd36a;font:600 10px var(--mono)}
+#inList .w{font:500 10.5px var(--mono);color:var(--dim)}
+#inList .x{grid-column:1 / -1;color:#c9d4e6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#zLog .zi{display:flex;align-items:center;gap:7px;padding:4px 2px;font-size:11.5px;border-bottom:1px solid rgba(42,51,70,.5);cursor:pointer}
+#zLog .zi:hover{background:#121a27}
+.tagi{display:inline-block;margin-right:5px;padding:0 4px;border-radius:3px;background:#ff3b4e;color:#fff;font:700 9.5px var(--mono)}
 #kmenu .kmz{display:block;width:100%;text-align:left;border:0;border-top:1px solid #2a3346;border-radius:0;background:#0e1420;padding:7px 10px;color:#ffd84d;font-weight:600;cursor:pointer}
 #kmenu .kmz:hover{background:#16202f}
 .ent{display:grid;grid-template-columns:4px 30px 1fr auto;align-items:center;gap:8px;padding:5px 6px 5px 0;background:#0b0f16;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -302,6 +321,11 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
         <label><input type="checkbox" id="zNotif"> <span data-t="Desktop notification">Desktop notification</span></label>
       </div>
       <p class="hint" data-t="Alerts stay on while the page is in the background (the browser must stay open).">Alerts stay on while the page is in the background (the browser must stay open).</p>
+      <div class="zlh"><b data-t="Intel chat">Intel chat</b></div>
+      <div id="inSrc"></div>
+      <div id="inChans"></div>
+      <p class="hint" id="inSt" hidden></p>
+      <div id="inList"></div>
       <div class="zlh" id="zLogH" hidden><b data-t="Recent alerts">Recent alerts</b><button type="button" id="zClr" data-t="Clear">Clear</button></div>
       <div id="zLog"></div>
 
@@ -400,7 +424,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=17"></script>
+<script src="killmap.js?v=18"></script>
 <script src="/ads.js?v=8"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 </body>
