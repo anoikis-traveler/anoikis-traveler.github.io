@@ -112,6 +112,11 @@ h2:first-child{margin-top:2px}
 #zLog .zi:hover{background:#121a27}
 .tagi{display:inline-block;margin-right:5px;padding:0 4px;border-radius:3px;background:#ff3b4e;color:#fff;font:700 9.5px var(--mono)}
 #own button{padding:1px 7px;font:600 11px var(--mono);background:rgba(124,196,255,.12);border-color:var(--accent);color:var(--accent)}
+#own{display:inline-flex;gap:4px;align-items:center}
+#own .olv{background:rgba(69,227,138,.1);border-color:rgba(69,227,138,.55);color:#cfe;font-weight:500;white-space:nowrap}
+#own .olv b{color:#45e38a}
+#own .olv i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#45e38a;margin-right:4px;vertical-align:1px}
+@media(max-width:900px){#own .olv{font-size:10px;padding:1px 5px}}
 #ownBox{position:fixed;top:44px;right:12px;z-index:70;width:280px;max-height:60vh;overflow:auto;background:rgba(9,12,18,.98);border:1px solid #33405a;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.55);font-size:12px;padding:0 10px 10px}
 #ownBox[hidden]{display:none}
 #ownBox .oh{position:sticky;top:0;display:flex;align-items:center;padding:8px 0;background:rgba(9,12,18,.98);border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -447,7 +452,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=26"></script>
+<script src="killmap.js?v=27"></script>
 <script src="/ads.js?v=8"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 </body>
