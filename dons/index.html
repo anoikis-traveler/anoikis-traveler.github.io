@@ -215,6 +215,10 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <p class="note" id="liveTime" role="status"></p>
       <div id="liveNames"></div>
       <p class="note">Connexions aux applications, actualisées toutes les 10 secondes. Chaque personnage apparaît une fois par application, même avec plusieurs onglets ouverts. La Kill Map, sans connexion EVE, ne donne que des nombres.</p>
+      <div class="card" id="ownCard"><h3>👁 Alertes d'arrivée sur ton PC</h3>
+        <p class="note">Pour être prévenu dans la Kill Map à chaque visiteur (Traveler, Roamer, Kill Map) : copie la clé de ce téléphone, ouvre <b>anoikistraveler.com/killmap/#owner</b> sur ton PC et colle-la. Elle reste dans ce navigateur, toi seul reçois les alertes. Ne la donne à personne.</p>
+        <button class="primary" id="btnOwnKey">Copier la clé</button> <span class="note" id="ownKeyMsg" role="status"></span>
+      </div>
     </section>
     <section data-panel="dash">
     <div id="dash"><p class="note">Chargement…</p></div></section>
@@ -656,6 +660,11 @@ $('#btnLogin').addEventListener('click', () => login());
 $('#btnNotif').addEventListener('click', enableNotif);
 $('#btnResub').addEventListener('click', enableNotif);
 $('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); for (const video of videoCounters) video.refreshVideo(true); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
+$('#btnOwnKey').addEventListener('click', async () => {
+  const m = $('#ownKeyMsg'); if (!dev?.appKey){ m.textContent = 'Téléphone pas encore inscrit.'; return; }
+  try{ await navigator.clipboard.writeText(dev.appKey); m.textContent = 'Clé copiée.'; }
+  catch(e){ prompt('Copie la clé :', dev.appKey); }
+});
 $('#btnTest').addEventListener('click', async () => { err(''); try{ const r = await api('/test', { appKey:dev.appKey }); if (!r.sent) err('Aucun téléphone abonné : touchez 📲 pour réactiver les notifications.'); }catch(e){ err(e.message); } });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#maps' || location.hash === '#demandes'){ showTab('maps'); refreshDash(true).then(render); }
