@@ -1574,6 +1574,79 @@ setInterval(() => { if (IN.rep.length) inList(); }, 15000);
   inRender(); })();
 window.KillMapIntel = Object.freeze({ _feed:(ch, line) => inHandle(ch, line, false) });   // essais
 
+/* ---------- alertes d'arrivée pour le propriétaire (18/12/2026, demande du propriétaire) ----------
+   Seulement dans le navigateur où la clé de l'appli Dons a été collée (localStorage killmap.owner ; lien /killmap/#owner, textes en français : lui seul les voit).
+   Toutes les 30 s : POST /map-requests {action:'arrivals', since} sur anoikis-live, clé vérifiée par le serveur comme pour l'appli Dons.
+   Chaque visite comptée sur Traveler, Roamer ou la Kill Map = message, petit son, notification du bureau (page sans le focus), liste sous 👁 dans l'en-tête.
+   Ce navigateur ne compte plus ses propres visites (at.nocount, comme le téléphone). Clé refusée (401) = alertes coupées et clé oubliée. */
+const OWN = { key:localStorage.getItem('killmap.owner') || '', since:0, url:null, list:[], n:0, busy:false, timer:0 };
+const APPN = { traveler:'Traveler', roamer:'Roamer', killmap:'Kill Map' };
+async function ownUrl(){ if (OWN.url) return OWN.url; const c = await (await fetch('/site.json', { cache:'no-store' })).json(); return (OWN.url = c.live.replace(/\/+$/, '') + '/map-requests'); }
+async function ownAsk(key, since){
+  const r = await fetch(await ownUrl(), { method:'POST', headers:{ Authorization:'Bearer ' + key, 'Content-Type':'application/json' }, body:JSON.stringify({ action:'arrivals', since }) });
+  if (r.status === 401) throw Object.assign(new Error('Clé refusée'), { bad:true });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Serveur ' + r.status);
+  return r.json();
+}
+function ownBeep(){
+  try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(1040, t0 + 0.18);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+    o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + 0.5); }catch(e){}
+}
+const ownTxt = a => APPN[a.app] + ' · ' + (a.first ? 'première venue' : 'déjà venu');
+function ownArrive(a){
+  OWN.list.unshift(a); if (OWN.list.length > 30) OWN.list.length = 30; OWN.n++;
+  const msg = '👤 Nouveau visiteur sur ' + ownTxt(a); toast(msg); ownBeep();
+  if ('Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())){
+    try{ const n = new Notification('Anoikis · nouveau visiteur', { body:ownTxt(a), tag:'kmown', renotify:true }); n.onclick = () => { focus(); n.close(); }; }catch(e){} }
+  ownUI();
+}
+async function ownPoll(){
+  if (!OWN.key || OWN.busy) return; OWN.busy = true;
+  try{ const d = await ownAsk(OWN.key, OWN.since || Date.now());
+    if (!OWN.since) OWN.since = d.now;   // départ : les visites d'avant l'ouverture ne sont pas annoncées
+    else for (const a of d.list || []){ OWN.since = Math.max(OWN.since, a.t); ownArrive(a); }
+    OWN.err = '';
+  }catch(e){ if (e.bad){ ownOff(); toast('Clé refusée : alertes d\'arrivée coupées.', true); } else OWN.err = e.message; }
+  OWN.busy = false; ownUI();
+}
+function ownStart(){ clearInterval(OWN.timer); OWN.since = 0; ownPoll(); OWN.timer = setInterval(ownPoll, 30000); try{ localStorage.setItem('at.nocount', '1'); }catch(e){} ownUI(); }
+function ownOff(){ clearInterval(OWN.timer); OWN.key = ''; try{ localStorage.removeItem('killmap.owner'); }catch(e){} ownUI(); }
+const ownEl = document.createElement('span'); ownEl.id = 'own'; ownEl.hidden = true; $('#uses').after(ownEl);
+const ownBox = document.createElement('div'); ownBox.id = 'ownBox'; ownBox.hidden = true; document.body.appendChild(ownBox);
+function ownUI(){
+  ownEl.hidden = !OWN.key; if (!OWN.key){ ownBox.hidden = true; return; }
+  ownEl.innerHTML = `<button type="button" title="Alertes d'arrivée (toi seul) : visites depuis l'ouverture de la page${OWN.err ? ' · ' + esc(OWN.err) : ''}">👁 ${OWN.n}${OWN.err ? ' ⚠' : ''}</button>`;
+  if (!ownBox.hidden) ownList();
+}
+function ownList(){
+  const hm = tt => new Date(tt).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  ownBox.innerHTML = `<div class="oh"><b>Arrivées sur le site</b><span class="ox">✕</span></div>`
+    + (OWN.list.length ? OWN.list.map(a => `<div class="or"><span>${hm(a.t)}</span><b>${esc(APPN[a.app] || a.app)}</b><small>${a.first ? 'première venue' : 'déjà venu'}</small></div>`).join('') : '<p class="hint">Aucune arrivée depuis l\'ouverture de la page.</p>')
+    + `<p class="hint">Vérifié toutes les 30 s. Visible seulement dans ce navigateur.${OWN.err ? '<br>⚠ ' + esc(OWN.err) : ''}</p><button type="button" class="ooff">Couper et oublier la clé</button>`;
+}
+ownEl.addEventListener('click', () => { ownBox.hidden = !ownBox.hidden; if (!ownBox.hidden) ownList(); });
+ownBox.addEventListener('click', ev => { if (ev.target.closest('.ox')) ownBox.hidden = true; else if (ev.target.closest('.ooff') && confirm('Couper les alertes d\'arrivée et oublier la clé dans ce navigateur ?')) ownOff(); });
+// activation : /killmap/#owner → coller la clé de l'appli Dons
+function ownPrompt(){
+  const m = document.createElement('div'); m.id = 'ownAsk';
+  m.innerHTML = `<div class="ob"><h3>Alertes d'arrivée · propriétaire</h3><p>Colle la clé de l'appli Dons (Tableau de bord › Alertes d'arrivée › Copier la clé). Elle reste dans ce navigateur.</p>
+    <input type="password" autocomplete="off" spellcheck="false" placeholder="Clé de l'appli Dons"><p class="oe"></p><div class="oa"><button type="button" class="ocan">Annuler</button><button type="button" class="ook primary">Activer</button></div></div>`;
+  document.body.appendChild(m); const inp = m.querySelector('input'); inp.focus();
+  const close = () => { m.remove(); history.replaceState(null, '', location.pathname + location.search); };
+  m.querySelector('.ocan').onclick = close;
+  const ok = async () => { const k = inp.value.trim(); if (!k) return; m.querySelector('.oe').textContent = 'Vérification…';
+    try{ await ownAsk(k, Date.now()); OWN.key = k; localStorage.setItem('killmap.owner', k);
+      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+      try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); }catch(e){}
+      close(); ownStart(); toast('Alertes d\'arrivée activées : toi seul les reçois, dans ce navigateur.'); }
+    catch(e){ m.querySelector('.oe').textContent = e.bad ? 'Clé refusée.' : 'Erreur : ' + e.message; } };
+  m.querySelector('.ook').onclick = ok; inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') ok(); });
+}
+if (location.hash === '#owner') ownPrompt();
+if (OWN.key) ownStart();
+
 /* ---------- départ ---------- */
 if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; }
 resize(); syncUI(); applyLang();
