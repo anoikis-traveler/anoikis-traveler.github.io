@@ -1555,7 +1555,8 @@ function drawIntel(now){
   ctx.font = '700 9.5px "IBM Plex Mono",monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   for (const r of IN.rep){ const age = Date.now() - r.t; if (age > IN_KEEP || age < -120000) continue;
     for (const i of r.sys){ if (done.has(i) || !SOK[i]) continue; done.add(i);
-      const c = r.clear ? '#5fd36a' : '#ff3b4e', X = SX[i] - 22, Y = SY[i] - 12;
+      ctx.font = '500 10.5px "IBM Plex Sans",sans-serif'; const nw = ctx.measureText(NAMES[i]).width; ctx.font = '700 9.5px "IBM Plex Mono",monospace';
+      const c = r.clear ? '#5fd36a' : '#ff3b4e', X = SX[i] - nw / 2 - 22, Y = SY[i] - 7;   // à gauche du nom du système, sans le recouvrir
       if (!r.clear && age < 120000){ anim = true; const f = (now / 900) % 1; ctx.strokeStyle = hexA(c, 0.85 * (1 - f)); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(SX[i], SY[i], 5 + f * 20, 0, 7); ctx.stroke(); }
       ctx.fillStyle = hexA(c, 0.9); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(X - 17, Y - 6.5, 34, 13, 4) : ctx.rect(X - 17, Y - 6.5, 34, 13); ctx.fill();
       ctx.fillStyle = r.clear ? '#06140a' : '#fff'; ctx.fillText(r.clear ? 'CLR' : 'INTEL', X, Y + 0.5); } }
