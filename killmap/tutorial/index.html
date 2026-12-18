@@ -176,5 +176,17 @@ for (const b of document.querySelectorAll('.langs button')){
 }
 </script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
+<script>
+// compteur à part du tutoriel (19/12/2026) : une fois par onglet (sessionStorage), même venu du bouton de la Kill Map ; « 1 » = premier passage de ce navigateur
+(function(){ try{
+  if (window.top !== window || /^test\./.test(location.hostname) || localStorage.getItem('at.nocount') === '1' || sessionStorage.getItem('at.kmtuto')) return;
+  sessionStorage.setItem('at.kmtuto', '1');
+  const first = !localStorage.getItem('at.counted.kmtuto'), id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+  fetch('/site.json', { cache:'no-store' }).then(r => r.json()).then(c => { if (!c || !c.live) return;
+    const u = c.live.replace(/\/+$/, '') + '/visit', body = 'kmtuto:' + (first ? '1:' : '0:') + id;
+    if (!(navigator.sendBeacon && navigator.sendBeacon(u, new Blob([body], { type:'text/plain' })))) fetch(u, { method:'POST', body, headers:{ 'Content-Type':'text/plain' }, keepalive:true }).catch(() => {});
+    localStorage.setItem('at.counted.kmtuto', new Date().toISOString().slice(0, 10)); }).catch(() => {});
+}catch(e){} })();
+</script>
 </body>
 </html>
