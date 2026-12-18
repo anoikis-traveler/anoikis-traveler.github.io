@@ -63,6 +63,33 @@ h2:first-child{margin-top:2px}
 #sugg .none{padding:8px 10px;color:var(--dim)}
 .hint{color:var(--dim);font-size:12px;margin:6px 0 0}
 #ents{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+#zsugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:#0d1119;border:1px solid var(--line);border-radius:8px;max-height:320px;overflow:auto;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+#zsugg[hidden]{display:none}
+#zsugg button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:6px 9px}
+#zsugg button:hover,#zsugg button.sel{background:#1a2232}
+#zsugg .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
+#zsugg .ty{font:500 10.5px var(--mono);color:var(--dim)}
+#zj{flex:none;width:auto;max-width:96px}
+#zones{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.zn{display:grid;grid-template-columns:4px 1fr auto auto;align-items:center;gap:7px;padding:5px 6px 5px 0;background:#0b0f16;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
+.zn.off{opacity:.45}
+.zn .bar{align-self:stretch}
+.zn .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zn .st{font:500 11px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zn select{font-size:11px;padding:2px 4px;max-width:92px}
+.zn .act{display:flex;gap:3px}
+.zn .act button{padding:2px 6px;font-size:12px;line-height:1.2}
+.zlh{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font:600 10.5px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.zlh[hidden]{display:none}
+.zlh b{flex:1;font-weight:inherit}.zlh button{padding:1px 7px;font-size:11px;letter-spacing:0;text-transform:none}
+#zLog a{display:flex;align-items:center;gap:7px;padding:4px 2px;font-size:11.5px;color:var(--text);text-decoration:none;border-bottom:1px solid rgba(42,51,70,.5)}
+#zLog a:hover{background:#121a27}
+#zLog i{width:7px;height:7px;border-radius:50%;flex:none}
+#zLog .a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#zLog small{color:var(--dim)}
+#zLog .w{font:500 10.5px var(--mono);color:var(--dim);white-space:nowrap}
+#kmenu .kmz{display:block;width:100%;text-align:left;border:0;border-top:1px solid #2a3346;border-radius:0;background:#0e1420;padding:7px 10px;color:#ffd84d;font-weight:600;cursor:pointer}
+#kmenu .kmz:hover{background:#16202f}
 .ent{display:grid;grid-template-columns:4px 30px 1fr auto;align-items:center;gap:8px;padding:5px 6px 5px 0;background:#0b0f16;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .ent.off{opacity:.45}
 .ent .bar{align-self:stretch}
@@ -260,6 +287,24 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
       <p class="hint" id="entHint" data-t="Type at least 3 letters, then pick a name. A zKillboard link works too.">Type at least 3 letters, then pick a name. A zKillboard link works too.</p>
       <div id="ents"></div>
 
+      <h2 data-t="Alert zones">Alert zones</h2>
+      <div class="search">
+        <input id="zq" type="text" autocomplete="off" spellcheck="false" placeholder="System" data-tp="System">
+        <select id="zj" data-tt="Range in jumps through gates" title="Range in jumps through gates"></select>
+        <button type="button" id="zAdd" data-t="Add">Add</button>
+        <div id="zsugg" hidden></div>
+      </div>
+      <p class="hint" data-t="Every player kill within range of a chosen system, from the live feed: message, sound and, if allowed, a desktop notification. You can also click a system on the map.">Every player kill within range of a chosen system, from the live feed: message, sound and, if allowed, a desktop notification. You can also click a system on the map.</p>
+      <div id="zones"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="zPods"> <span data-t="Pods too">Pods too</span></label>
+        <label><input type="checkbox" id="zSound"> <span data-t="Alarm sound">Alarm sound</span></label>
+        <label><input type="checkbox" id="zNotif"> <span data-t="Desktop notification">Desktop notification</span></label>
+      </div>
+      <p class="hint" data-t="Alerts stay on while the page is in the background (the browser must stay open).">Alerts stay on while the page is in the background (the browser must stay open).</p>
+      <div class="zlh" id="zLogH" hidden><b data-t="Recent alerts">Recent alerts</b><button type="button" id="zClr" data-t="Clear">Clear</button></div>
+      <div id="zLog"></div>
+
       <h2 data-t="Show">Show</h2>
       <div class="seg" id="sideSeg">
         <button type="button" data-side="both" data-t="Kills and losses">Kills and losses</button>
@@ -355,7 +400,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=16"></script>
+<script src="killmap.js?v=17"></script>
 <script src="/ads.js?v=8"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 </body>

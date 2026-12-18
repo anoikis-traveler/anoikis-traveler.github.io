@@ -175,7 +175,33 @@ const D = {
   'Partial: live feed heard {n} of {m} min.':['Partiel : flux en direct écouté {n} min sur {m}.','Teilweise: Live-Feed {n} von {m} Min. empfangen.','Parcial: directo escuchado {n} de {m} min.'],
   'The page has been open for less than an hour: EVE\'s counts for the last hour are used as a minimum.':['La page est ouverte depuis moins d\'une heure : les chiffres d\'EVE de la dernière heure servent de minimum.','Die Seite ist seit weniger als einer Stunde offen: Die Zahlen von EVE für die letzte Stunde dienen als Minimum.','La página lleva abierta menos de una hora: las cifras de EVE de la última hora sirven de mínimo.'],
   'Score: ships destroyed + ½ per pod + 5 per dropper + 3 per gank + 1 per billion ISK (5 max). Player kills of all New Eden from the live feed, kept 24 h in this browser.':['Note : vaisseaux détruits + ½ par capsule + 5 par dropper + 3 par gank + 1 par milliard d\'ISK (5 au plus). Kills de joueurs de tout New Eden d\'après le flux en direct, gardés 24 h dans ce navigateur.','Wert: zerstörte Schiffe + ½ pro Kapsel + 5 pro Dropper + 3 pro Gank + 1 pro Milliarde ISK (max. 5). Spieler-Kills in ganz New Eden aus dem Live-Feed, 24 h in diesem Browser gespeichert.','Puntuación: naves destruidas + ½ por cápsula + 5 por dropper + 3 por gank + 1 por cada mil millones de ISK (máx. 5). Kills de jugadores de todo New Eden del directo, guardados 24 h en este navegador.'],
-  'Most dangerous systems (1, 2, 3), hour by hour':['Systèmes les plus dangereux (1, 2, 3), heure par heure','Gefährlichste Systeme (1, 2, 3), Stunde für Stunde','Sistemas más peligrosos (1, 2, 3), hora por hora']
+  'Most dangerous systems (1, 2, 3), hour by hour':['Systèmes les plus dangereux (1, 2, 3), heure par heure','Gefährlichste Systeme (1, 2, 3), Stunde für Stunde','Sistemas más peligrosos (1, 2, 3), hora por hora'],
+  'Alert zones':['Zones d\'alerte','Alarmzonen','Zonas de alerta'],
+  'System':['Système','System','Sistema'],
+  'Add':['Ajouter','Hinzufügen','Añadir'],
+  'system only':['système seul','nur das System','solo el sistema'],
+  'jump':['saut','Sprung','salto'],
+  'jumps':['sauts','Sprünge','saltos'],
+  'Range in jumps through gates':['Portée en sauts par les portes','Reichweite in Sprüngen über Gates','Alcance en saltos por puertas'],
+  'Every player kill within range of a chosen system, from the live feed: message, sound and, if allowed, a desktop notification. You can also click a system on the map.':['Chaque kill de joueur à portée d\'un système choisi, d\'après le flux en direct : message, son et, si tu l\'autorises, notification du bureau. Tu peux aussi cliquer sur un système de la carte.','Jeder Spieler-Kill in Reichweite eines gewählten Systems, aus dem Live-Feed: Meldung, Ton und, falls erlaubt, Desktop-Benachrichtigung. Du kannst auch auf ein System der Karte klicken.','Cada kill de jugadores al alcance de un sistema elegido, del directo: mensaje, sonido y, si lo permites, notificación de escritorio. También puedes hacer clic en un sistema del mapa.'],
+  'Pods too':['Capsules aussi','Kapseln auch','Cápsulas también'],
+  'Alarm sound':['Son d\'alarme','Alarmton','Sonido de alarma'],
+  'Desktop notification':['Notification du bureau','Desktop-Benachrichtigung','Notificación de escritorio'],
+  'Recent alerts':['Dernières alertes','Letzte Alarme','Últimas alertas'],
+  'No alert yet.':['Aucune alerte pour l\'instant.','Noch kein Alarm.','Ninguna alerta por ahora.'],
+  'Clear':['Effacer','Leeren','Borrar'],
+  'Alert zone here':['Zone d\'alerte ici','Alarmzone hier','Zona de alerta aquí'],
+  'Remove the alert zone':['Retirer la zone d\'alerte','Alarmzone entfernen','Quitar la zona de alerta'],
+  'Alert zone':['Zone d\'alerte','Alarmzone','Zona de alerta'],
+  'Already an alert zone.':['C\'est déjà une zone d\'alerte.','Schon eine Alarmzone.','Ya es una zona de alerta.'],
+  'At most 5 alert zones.':['5 zones d\'alerte au plus.','Höchstens 5 Alarmzonen.','5 zonas de alerta como máximo.'],
+  'Unknown system.':['Système inconnu.','Unbekanntes System.','Sistema desconocido.'],
+  'systems':['systèmes','Systeme','sistemas'],
+  'from':['de','von','de'],
+  'Capsule':['Capsule','Kapsel','Cápsula'],
+  'Notifications are blocked by the browser.':['Les notifications sont bloquées par le navigateur.','Benachrichtigungen sind im Browser blockiert.','Las notificaciones están bloqueadas por el navegador.'],
+  'Frame the zone':['Cadrer la zone','Zone einrahmen','Encuadrar la zona'],
+  'Alerts stay on while the page is in the background (the browser must stay open).':['Les alertes marchent aussi quand la page est en arrière-plan (le navigateur doit rester ouvert).','Alarme laufen auch, wenn die Seite im Hintergrund ist (der Browser muss offen bleiben).','Las alertas siguen con la página en segundo plano (el navegador debe seguir abierto).']
 };
 const t = s => { if (LANG === 'en') return s; const r = D[s]; return r ? r[LANGS.indexOf(LANG) - 1] || s : s; };
 function applyLang(){
@@ -185,7 +211,7 @@ function applyLang(){
   for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
   $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#glow').setAttribute('aria-label', t('Brightness of the systems')); $('#bSide').setAttribute('aria-label', t('Panel'));
   for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
-  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI(); topRender();
+  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI(); topRender(); zRender();
 }
 for (const b of $$('[data-lang]')) b.onclick = () => { LANG = b.dataset.lang; try{ localStorage.setItem('at.lang', LANG); }catch(e){} applyLang(); };
 
@@ -203,8 +229,8 @@ let toastT = 0;
 function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
 
 /* ---------- réglages ---------- */
-const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100, top:true, topMin:false };
-const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {}));
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100, top:true, topMin:false, zones:[], zj:3, zPods:true, zSound:true, zNotif:false };
+const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {})); cfg.zones = Array.isArray(cfg.zones) ? cfg.zones.slice(0, 5) : [];
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
 const PALETTE = ['#7cc4ff', '#ffb547', '#c38bff', '#5ff29a', '#ff7ac2', '#f2ec6a', '#6f8cff', '#ff9a5c', '#4ee6e0', '#d6ff6a', '#ff6b6b', '#b8c2d6'];
@@ -245,7 +271,7 @@ async function flushNames(){
   const parts = []; for (let k = 0; k < ids.length; k += 250) parts.push(namesBatch(ids.slice(k, k + 250)));   // lots de 250 en parallèle : un identifiant inconnu ne bloque que son lot
   await Promise.all(parts);
   if (NEED.size) nmT = setTimeout(flushNames, 100);
-  renderList(); renderEnts(); tipAgain();
+  renderList(); renderEnts(); tipAgain(); zRender();
   clearTimeout(nmSaveT); nmSaveT = setTimeout(() => { const o = {}; [...NM].filter(([, v]) => v[0] !== '#').slice(-6000).forEach(([k, v]) => { o[k] = v; }); store.set('killmap.names', o); }, 2000);
 }
 
@@ -427,7 +453,8 @@ function drawTop(now){
 }
 let lastFlash = 0;
 function onKill(j){
-  const r = rec(j); if (!r || LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) return;
+  const r = rec(j); if (!r) return; zCheck(r);
+  if (LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) return;
   r.seen = performance.now(); LIVE.set(r.id, r); hotAdd(r);
   if (LIVE.size > 30000){ const lim = Date.now() - LIVE_KEEP; for (const [k, x] of LIVE) if (x.t < lim || (!anyEnt(x) && Date.now() - x.t > 3600e3)) LIVE.delete(k); }
   if (addAlert(r)){ alertSoon(); if (LSYS === r.sys) listDirty = true; }
@@ -873,7 +900,7 @@ function loop(now){
   if (dirty){ compute(); lastCompute = now; if (listDirty || H.playing || cfg.mode === 'live') { if (listDirty || now - listAt > 1000){ listAt = now; renderList(); renderEnts(); } } }
   dirty = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, Hh);
-  projectAll(); drawBack(); ANIM = drawKills(now); if (drawTop(now)) ANIM = true;
+  projectAll(); drawBack(); drawZones(); ANIM = drawKills(now); if (drawTop(now)) ANIM = true; if (drawZoneHits(now)) ANIM = true;
 }
 let ANIM = false, listAt = 0;
 
@@ -917,7 +944,7 @@ function pickAt(ev){
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = Math.abs(SX[i] - x) + Math.abs(SY[i] - y); if (d < 9 && d < bd){ bd = d; best = i; } }
   return best;
 }
-function clickAt(ev){ const i = pickAt(ev); if (i == null){ kmClose(); if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); kmOpen(i, ev); } else kmClose(); }
+function clickAt(ev){ const i = pickAt(ev); if (i == null){ kmClose(); if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); } kmOpen(i, ev); }   // menu sur tout système : kills et zone d'alerte (18/12/2026)
 /* menu des kills d'un système (clic ou clic droit) : chacun s'ouvre sur zKillboard (17/12/2026, demande du propriétaire) */
 const km = document.createElement('div'); km.id = 'kmenu'; km.hidden = true; document.body.appendChild(km);
 function kmClose(){ km.hidden = true; }
@@ -930,12 +957,15 @@ function kmOpen(i, ev){
     h += `<a href="${ZKB}/kill/${r.id}/" target="_blank" rel="noopener"><img src="${IMG}/types/${r.vs}/icon?size=32" alt=""><span class="kmn">${w ? `<span class="tagk">${esc(t('Kill'))}</span>` : ''}${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : ''}${r.hv && r.cy && r.cy.length ? '<span class="tagd">DROP</span>' : ''}${r.gk ? '<span class="tagg">GANK</span>' : ''}${esc(nm(r.vs) || '…')}<small>${esc(nm(r.vc) || '')}</small></span><span class="kmr">${isk(r.isk)}<small>${esc(when(r.t))}</small></span><b>zKillboard ↗</b></a>`; }
   if (list.length > 20) h += `<div class="kmm">+ ${list.length - 20} ${esc(t('more'))} · <a href="${ZKB}/system/${G.id[i]}/" target="_blank" rel="noopener">${esc(t('All kills of this system on zKillboard'))} ↗</a></div>`;
   else h += `<div class="kmm"><a href="${ZKB}/system/${G.id[i]}/" target="_blank" rel="noopener">${esc(t('All kills of this system on zKillboard'))} ↗</a></div>`;
+  h += cfg.zones.some(z => z.id === G.id[i]) ? `<button type="button" class="kmz" data-zdel="${G.id[i]}">✕ ${esc(t('Remove the alert zone'))}</button>`
+    : `<button type="button" class="kmz" data-zadd="${G.id[i]}">◎ ${esc(t('Alert zone here'))} · ${esc(jtxt(cfg.zj))}</button>`;
   km.innerHTML = h; km.hidden = false; want(want_);
   const w = km.offsetWidth, hh = km.offsetHeight; let x = ev.clientX + 12, y = ev.clientY + 12;
   if (x + w > innerWidth - 8) x = ev.clientX - w - 12; x = Math.max(8, Math.min(x, innerWidth - w - 8)); if (y + hh > innerHeight - 8) y = Math.max(8, innerHeight - hh - 8);
   km.style.left = x + 'px'; km.style.top = y + 'px';
 }
-km.addEventListener('click', ev => { if (ev.target.closest('.kmx')) kmClose(); });
+km.addEventListener('click', ev => { if (ev.target.closest('.kmx')) kmClose();
+  const b = ev.target.closest('.kmz'); if (b){ if (b.dataset.zadd) zAdd(+b.dataset.zadd); else zDel(cfg.zones.findIndex(z => z.id === +b.dataset.zdel)); kmClose(); } });
 addEventListener('keydown', ev => { if (ev.key === 'Escape') kmClose(); });
 cv.addEventListener('wheel', kmClose, { passive:true });
 
@@ -956,7 +986,7 @@ function tipHtml(){
       h += `<div class="tk"><i style="background:${m[0] ? m[0].e.c : '#888'}"></i><span>${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : `<span class="tagk">${esc(t('Kill'))}</span>`}${esc(nm(r.vs) || '…')}${r.vc ? ' · ' + esc(nm(r.vc) || '') : ''}</span><span>${isk(r.isk)} · ${esc(when(r.t))}</span></div>`; }
     if (g.list.length > 10) h += `<div class="more">+ ${g.list.length - 10} ${esc(t('more'))}</div>`;
     want(ids); }
-  h += topTip(i) + alertTip(i);
+  h += topTip(i) + alertTip(i) + zTip(i);
   if (g || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)) h += `<div class="more">🖱 ${esc(t('Click: open the kills on zKillboard'))}</div>`;
   tip.innerHTML = h; tip.hidden = false;
 }
@@ -1211,6 +1241,146 @@ async function backfill(){
   bfSay(''); bfBusy = false;
   if (bfAgain){ bfAgain = false; backfill(); }
 }
+
+/* ---------- zones d'alerte (18/12/2026, demande du propriétaire) ----------
+   cfg.zones = [{id (système), j (sauts 0-10), on, c}] (5 au plus) ; systèmes à portée par les portes (ZSET : index → [n° de zone, sauts], la zone la plus proche).
+   Chaque kill de joueur du flux en direct (tout New Eden, suivi ou pas ; capsules selon cfg.zPods) dans une zone = alerte : message, son (cfg.zSound),
+   notification du bureau (cfg.zNotif, quand la page n'a pas le focus) ; journal ZLOG (killmap.zlog, 24 h, 40 au plus).
+   Page cachée : horloge d'un Worker → AtZkill.pump() (comme Roamer). Kills reçus dans les 6 s après l'ouverture (rattrapage du flux) : notés sans bruit. */
+const ZMAX = 5, ZCOL = ['#ffd84d', '#4de1ff', '#ff7ad9', '#9dff6a', '#ffa24d'], ZT0 = Date.now();
+const ADJ = (() => { const a = Array.from({ length:N }, () => []); for (let k = 0; k < G.g.length; k += 2){ a[G.g[k]].push(G.g[k + 1]); a[G.g[k + 1]].push(G.g[k]); } return a; })();
+const jtxt = n => n ? n + ' ' + t(n === 1 ? 'jump' : 'jumps') : t('system only');
+let ZSET = new Map();
+function zBuild(){
+  ZSET = new Map();
+  cfg.zones.forEach((z, k) => { if (!z.on) return; const s = IDX.get(z.id); if (s == null) return;
+    const seen = new Map([[s, 0]]), qq = [s];
+    for (let h = 0; h < qq.length; h++){ const i = qq[h], d = seen.get(i); if (d >= z.j) continue; for (const n of ADJ[i]) if (!seen.has(n)){ seen.set(n, d + 1); qq.push(n); } }
+    for (const [i, d] of seen){ const o = ZSET.get(i); if (!o || d < o[1]) ZSET.set(i, [k, d]); } });
+  dirty = true; if (ZSET.size) zTicker();
+}
+const zCount = k => { let n = 0; for (const m of ZSET.values()) if (m[0] === k) n++; return n; };
+function zSave(){ saveCfg(); zBuild(); zRender(); }
+function zAdd(id){
+  if (!IDX.has(id)){ toast(t('Unknown system.'), true); return; }
+  if (cfg.zones.some(z => z.id === id)){ toast(t('Already an alert zone.')); return; }
+  if (cfg.zones.length >= ZMAX){ toast(t('At most 5 alert zones.'), true); return; }
+  const used = new Set(cfg.zones.map(z => z.c));
+  cfg.zones.push({ id, j:cfg.zj, on:true, c:ZCOL.find(c => !used.has(c)) || ZCOL[0] }); zSave();
+  try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); }catch(e){}
+}
+function zDel(k){ if (k < 0 || !cfg.zones[k]) return; cfg.zones.splice(k, 1); zSave(); }
+const ZLOG = (store.get('killmap.zlog', []) || []).filter(x => x && Date.now() - x.t < LIVE_KEEP);
+const ZSEEN = new Set(ZLOG.map(x => x.id));
+function zMsg(x){
+  return '◎ ' + sysName(x.sys) + (x.d ? ' (' + jtxt(x.d) + ' ' + t('from') + ' ' + sysName(x.z) + ')' : '') + ' · ' + (x.pod ? t('Capsule') : nm(x.vs) || t('Kill'))
+    + (nm(x.vc) ? ' · ' + nm(x.vc) : '') + (x.isk ? ' · ' + isk(x.isk) + ' ISK' : '');
+}
+function alarm(){
+  try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume();
+    [0, 0.22].forEach((d, k) => { const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime + d;
+      o.type = 'triangle'; o.frequency.setValueAtTime(k ? 1180 : 880, t0);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+      o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + 0.22); }); }catch(e){}
+}
+function zCheck(r){
+  if (!ZSET.size || r.npc || ZSEEN.has(r.id) || Date.now() - r.t > 20 * 60e3) return;
+  const i = IDX.get(r.sys), m = i == null ? null : ZSET.get(i); if (!m) return;
+  const pod = PODS.has(r.vs); if (pod && !cfg.zPods) return;
+  const z = cfg.zones[m[0]]; ZSEEN.add(r.id);
+  const x = { id:r.id, t:r.t, at:Date.now(), sys:r.sys, z:z.id, c:z.c, d:m[1], vs:r.vs, vc:r.vc, isk:r.isk, pod };
+  ZLOG.unshift(x); if (ZLOG.length > 40) ZLOG.length = 40; store.set('killmap.zlog', ZLOG); want([r.vs, r.vc]); dirty = true;
+  if (Date.now() - ZT0 < 6000){ zRender(); return; }   // rattrapage du flux à l'ouverture : pas de bruit
+  setTimeout(() => {   // laisse le temps aux noms d'arriver
+    const msg = zMsg(x); toast(msg); if (cfg.zSound && Date.now() - zBeepAt > 10000){ zBeepAt = Date.now(); alarm(); }   // son : un toutes les 10 s au plus
+    if (cfg.zNotif && 'Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())){
+      try{ const n = new Notification('Anoikis Kill Map', { body:msg, tag:'kmz' + z.id, renotify:true, icon:IMG + '/types/' + r.vs + '/icon?size=64' }); n.onclick = () => { focus(); focusSys(i); n.close(); }; }catch(e){} }
+    zRender();
+  }, 1500);
+}
+function zTip(i){
+  const m = ZSET.get(i); if (!m) return ''; const z = cfg.zones[m[0]];
+  return `<div class="more" style="color:${z.c}">◎ ${esc(t('Alert zone'))} ${esc(sysName(z.id))}${m[1] ? ' · ' + esc(jtxt(m[1])) : ''}</div>`;
+}
+let zTick = null, zBeepAt = 0;
+function zTicker(){
+  if (zTick || !ZK || !ZK.pump) return; const f = () => { if (document.hidden && ZSET.size) ZK.pump(); };
+  try{ zTick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type:'text/javascript' }))); zTick.onmessage = f; }catch(e){ zTick = setInterval(f, 1000); }
+}
+function drawZones(){
+  if (!ZSET.size) return;
+  ctx.lineWidth = 1;
+  for (const [i, m] of ZSET){ if (!SOK[i] || !m[1]) continue; ctx.strokeStyle = hexA(cfg.zones[m[0]].c, 0.5); ctx.beginPath(); ctx.arc(SX[i], SY[i], 4.5, 0, 7); ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.font = '700 11px "IBM Plex Sans",sans-serif';
+  for (const z of cfg.zones){ if (!z.on) continue; const i = IDX.get(z.id); if (i == null || !SOK[i]) continue;
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = z.c; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(SX[i], SY[i], 11, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    const txt = '◎ ' + NAMES[i] + ' · ' + jtxt(z.j); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,6,10,.92)'; ctx.strokeText(txt, SX[i], SY[i] + 26); ctx.fillStyle = z.c; ctx.fillText(txt, SX[i], SY[i] + 26); }   // sous le système : la médaille du top 3 est au-dessus à droite
+}
+function drawZoneHits(now){
+  if (!ZLOG.length) return false;
+  const lim = Date.now() - (cfg.mode === 'live' ? cfg.liveMin * 60000 : 3600e3); let anim = false;
+  for (const x of ZLOG){ if (x.at < lim) continue; const i = IDX.get(x.sys); if (i == null || !SOK[i]) continue; const c = x.c || ZCOL[0];
+    if (Date.now() - x.at < 5 * 60e3){ anim = true; const f = (now / 1200) % 1; ctx.strokeStyle = hexA(c, 0.9 * (1 - f)); ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(SX[i], SY[i], 6 + f * 26, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(SX[i], SY[i], 3.4, 0, 7); ctx.fill(); }
+  return anim;
+}
+function zRender(){
+  const sel = $('#zj'); if (!sel) return;
+  sel.innerHTML = Array.from({ length:11 }, (_, n) => `<option value="${n}"${n === cfg.zj ? ' selected' : ''}>${esc(jtxt(n))}</option>`).join('');
+  $('#zPods').checked = cfg.zPods; $('#zSound').checked = cfg.zSound; $('#zNotif').checked = cfg.zNotif && 'Notification' in window && Notification.permission === 'granted';
+  $('#zones').innerHTML = cfg.zones.map((z, k) => { const i = IDX.get(z.id); if (i == null) return '';
+    return `<div class="zn${z.on ? '' : ' off'}" data-k="${k}"><span class="bar" style="background:${z.c}"></span><div style="min-width:0"><div class="nm"><span style="color:${colorOf(i)}">${secTxt(i)}</span> ${esc(NAMES[i])}</div>
+      <div class="st">${esc(regName(i))} · ${z.on ? zCount(k) + ' ' + esc(t('systems')) : '—'}</div></div>
+      <select data-a="j" title="${esc(t('Range in jumps through gates'))}">${Array.from({ length:11 }, (_, n) => `<option value="${n}"${n === z.j ? ' selected' : ''}>${esc(jtxt(n))}</option>`).join('')}</select>
+      <div class="act"><button type="button" data-a="fit" title="${esc(t('Frame the zone'))}">◎</button><button type="button" data-a="eye" title="${esc(t(z.on ? 'Hide' : 'Show again'))}">${z.on ? '👁' : '⊘'}</button><button type="button" data-a="del" title="${esc(t('Remove'))}">×</button></div></div>`; }).join('');
+  const lg = $('#zLog'); $('#zLogH').hidden = !cfg.zones.length && !ZLOG.length;
+  lg.innerHTML = ZLOG.length ? ZLOG.slice(0, 12).map(x => `<a href="${ZKB}/kill/${x.id}/" target="_blank" rel="noopener"><i style="background:${x.c || ZCOL[0]}"></i><span class="a"><b>${esc(sysName(x.sys))}</b>${x.d ? ' <small>' + esc(jtxt(x.d)) + '</small>' : ''} · ${esc(x.pod ? t('Capsule') : nm(x.vs) || '…')}</span><span class="w">${x.isk ? isk(x.isk) + ' · ' : ''}${esc(when(x.t))}</span></a>`).join('')
+    : (cfg.zones.length ? `<p class="hint">${esc(t('No alert yet.'))}</p>` : '');
+  $('#zClr').hidden = !ZLOG.length;
+}
+let ZSG = [], zSel = -1;
+const zq = $('#zq'), zsugg = $('#zsugg');
+function zFind(v){
+  v = v.trim().toLowerCase(); if (!v) return [];
+  const a = [], b = [], c = [];
+  for (let i = 0; i < N; i++){ const n = NAMES[i].toLowerCase(); if (n === v) a.push(i); else if (n.startsWith(v)) b.push(i); else if (v.length >= 2 && n.includes(v)) c.push(i); }
+  return a.concat(b, c).slice(0, 10);
+}
+function zSugg(){
+  zsugg.innerHTML = ZSG.map((i, k) => `<button type="button" data-k="${k}" class="${k === zSel ? 'sel' : ''}"><span style="color:${colorOf(i)};font:600 11px var(--mono)">${secTxt(i)}</span><span class="nm">${esc(NAMES[i])}</span><span class="ty">${esc(regName(i))}</span></button>`).join('');
+  zsugg.hidden = !ZSG.length;
+}
+function zPick(k){ const i = ZSG[k == null || k < 0 ? 0 : k]; if (i == null){ if (zq.value.trim()) toast(t('Unknown system.'), true); return; } zAdd(G.id[i]); zq.value = ''; ZSG = []; zSugg(); }
+zq.addEventListener('input', () => { ZSG = zFind(zq.value); zSel = -1; zSugg(); });
+zq.addEventListener('keydown', ev => {
+  if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && ZSG.length){ ev.preventDefault(); zSel = (zSel + (ev.key === 'ArrowDown' ? 1 : -1) + ZSG.length) % ZSG.length; zSugg(); }
+  else if (ev.key === 'Enter'){ ev.preventDefault(); zPick(zSel); }
+  else if (ev.key === 'Escape'){ ZSG = []; zSugg(); }
+});
+zq.addEventListener('blur', () => setTimeout(() => { zsugg.hidden = true; }, 150));
+zsugg.addEventListener('mousedown', ev => { const b = ev.target.closest('button[data-k]'); if (b){ ev.preventDefault(); zPick(+b.dataset.k); } });
+$('#zAdd').onclick = () => { ZSG = zFind(zq.value); zPick(zSel); };
+$('#zj').onchange = e => { cfg.zj = +e.target.value; saveCfg(); };
+$('#zPods').onchange = e => { cfg.zPods = e.target.checked; saveCfg(); };
+$('#zSound').onchange = e => { cfg.zSound = e.target.checked; saveCfg(); if (cfg.zSound) alarm(); };
+$('#zNotif').onchange = async e => {
+  cfg.zNotif = e.target.checked; saveCfg();
+  if (cfg.zNotif && 'Notification' in window && Notification.permission !== 'granted'){
+    const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (p !== 'granted'){ cfg.zNotif = false; saveCfg(); toast(t('Notifications are blocked by the browser.'), true); }
+  }
+  zRender();
+};
+$('#zClr').onclick = () => { ZLOG.length = 0; store.set('killmap.zlog', []); zRender(); dirty = true; };
+$('#zones').addEventListener('change', ev => { const s = ev.target.closest('select[data-a="j"]'), row = ev.target.closest('.zn'); if (!s || !row) return; const z = cfg.zones[+row.dataset.k]; if (z){ z.j = +s.value; zSave(); } });
+$('#zones').addEventListener('click', ev => {
+  const b = ev.target.closest('button[data-a]'), row = ev.target.closest('.zn'); if (!row) return; const k = +row.dataset.k, z = cfg.zones[k]; if (!z) return;
+  if (!b){ const i = IDX.get(z.id); if (i != null) focusSys(i); return; }
+  if (b.dataset.a === 'del') zDel(k);
+  else if (b.dataset.a === 'eye'){ z.on = !z.on; zSave(); }
+  else if (b.dataset.a === 'fit'){ const list = []; for (const [i, m] of ZSET) if (m[0] === k) list.push(i); frame(list.length ? list : [IDX.get(z.id)], false); }
+});
+zBuild();
 
 /* ---------- départ ---------- */
 if (!is3d()){ cam.yaw = 0; cam.pitch = Math.PI / 2; }
