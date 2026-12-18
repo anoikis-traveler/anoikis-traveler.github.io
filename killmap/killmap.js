@@ -455,6 +455,21 @@ function usesLoad(){
     }).catch(() => {});
 }
 usesLoad(); setInterval(usesLoad, 10 * 60e3);
+/* Page ouverte en ce moment (onglet « En direct » de l'appli Dons, 18/12/2026) : POST /alive « killmap:<page>:<l|h|x>:<suivis> » toutes les 3 min,
+   x = page fermée. Aucun nom : seulement le mode (direct / historique) et le nombre de suivis. */
+const ALIVE_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+let aliveUrl = null;
+function alive(bye){
+  if (window.top !== window) return;
+  const send = u => { const body = 'killmap:' + ALIVE_ID + ':' + (bye ? 'x' : cfg.mode === 'hist' ? 'h' : 'l') + ':' + Math.min(12, cfg.ents.filter(e => e.on).length);
+    if (bye && navigator.sendBeacon && navigator.sendBeacon(u, new Blob([body], { type:'text/plain' }))) return;
+    fetch(u, { method:'POST', body, headers:{ 'Content-Type':'text/plain' }, keepalive:true }).catch(() => {}); };
+  if (aliveUrl) send(aliveUrl);
+  else if (!bye) fetch('/site.json', { cache:'no-store' }).then(r => r.json()).then(c => { if (c && c.live){ aliveUrl = c.live.replace(/\/+$/, '') + '/alive'; send(aliveUrl); } }).catch(() => {});
+}
+alive(); setInterval(() => alive(), 3 * 60e3);
+addEventListener('pagehide', () => alive(true));
+addEventListener('pageshow', e => { if (e.persisted) alive(); });
 if (ZK){ ZK.subscribe(onKill); ZK.onStatus(feedState);
   // un kill déjà reçu reconnu plus tard comme gank (ganker abattu par CONCORD après coup)
   if (ZK.onGank) ZK.onGank((id, gk) => { const r = LIVE.get(id); if (!r || r.npc) return; r.gk = { ...gk }; addAlert(r); alertSoon(); hotAdd(r); dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000); }); }

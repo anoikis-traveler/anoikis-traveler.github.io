@@ -122,6 +122,7 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
 .tabs.t2{grid-template-columns:1.45fr 1fr 1fr 1fr}
 #liveNames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:10px}
 #liveNames .card{margin:0;overflow-wrap:anywhere}
+#liveNames .line{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);padding:5px 0;border-top:1px solid var(--line)}#liveNames .line b{color:var(--text);font:600 13px var(--mono)}
 #liveNames li{padding:9px 0;border-top:1px solid var(--line);list-style:none}
 #liveNames ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;margin:0;padding:0}
 #liveNames li{min-width:0;font-size:clamp(12px,3vw,14px);line-height:1.35}
@@ -213,7 +214,7 @@ input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid va
       <h2>Pilotes connectés</h2>
       <p class="note" id="liveTime" role="status"></p>
       <div id="liveNames"></div>
-      <p class="note">Connexions aux applications, actualisées toutes les 10 secondes. Chaque personnage apparaît une fois par application, même avec plusieurs onglets ouverts.</p>
+      <p class="note">Connexions aux applications, actualisées toutes les 10 secondes. Chaque personnage apparaît une fois par application, même avec plusieurs onglets ouverts. La Kill Map, sans connexion EVE, ne donne que des nombres.</p>
     </section>
     <section data-panel="dash">
     <div id="dash"><p class="note">Chargement…</p></div></section>
@@ -494,13 +495,22 @@ async function refreshLive(){
         '<span class="r">' + list.length + '</span></h3>' +
         (list.length ? '<ul>' + list.map(n => '<li>'+esc(n)+'</li>').join('') + '</ul>' :
         '<p class="note">Aucun pilote connecté</p>') + '</div>';
-    }).join('');
+    }).join('') + killmapLive(data.killmap);
     time.textContent = 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR');
   } catch (error) {
     names.replaceChildren();
     const reason = error.message === 'Action inconnue' ? 'Le serveur ne prend pas encore en charge la liste en direct' : error.message;
     time.textContent = 'Direct indisponible · ' + (reason || 'Erreur réseau') + ' · Nouvelle tentative dans 10 s';
   } finally { liveBusy = false; }
+}
+// Kill Map : pas de connexion EVE, donc pas de noms ; pages ouvertes en ce moment (battement toutes les 3 min, serveur /alive)
+function killmapLive(k){
+  if (!k) return '<div class="card"><h3>Kill Map<span class="r">–</span></h3><p class="note">Le serveur ne remonte pas encore la Kill Map.</p></div>';
+  const row = (l, v) => '<div class="line"><span>' + l + '</span><b>' + num(v) + '</b></div>';
+  return '<div class="card"><h3>Kill Map<span class="r">' + num(k.open) + '</span></h3>' +
+    (k.open ? row('Pages ouvertes', k.open) + row('En direct', k.live) + row('Historique', k.hist) + row('Pages avec des suivis', k.follow) + row('Suivis au total', k.ents) :
+    '<p class="note">Aucune page ouverte</p>') +
+    '<p class="note" style="margin:6px 0 0">Sans connexion EVE : pas de noms. Une page fermée disparaît après quelques minutes.</p></div>';
 }
 setInterval(refreshLive,10000);
 document.addEventListener('visibilitychange',refreshLive);
