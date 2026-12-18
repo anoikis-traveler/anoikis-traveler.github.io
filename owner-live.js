@@ -15,7 +15,7 @@
     del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   const OWN = { key:ls.get('killmap.owner') || '', since:0, url:null, list:[], n:0, busy:false, timer:0, seen:Number(ls.get('killmap.ownSeen')) || 0, grey:0, live:null, err:'', ok:0 };
-  const APPN = { traveler:'Traveler', roamer:'Roamer', killmap:'Kill Map' };
+  const APPN = { traveler:'Traveler', roamer:'Roamer', killmap:'Kill Map', kmtuto:'Tuto Kill Map' };
   const ownCount = () => { OWN.n = OWN.list.filter(a => a.t > OWN.seen).length; };
   let AC = null, el = null, box = null;
 

@@ -603,7 +603,8 @@ function renderDash(){
   const kmCard = () => { const a = 'killmap', A = APPS[a], v30 = sum(days, vg, a), r30 = sum(days, vg, a, 'ret');
     return `<div class="app wide" style="--c:${A.c}"><h4><i></i>${A.n}</h4>
       <div><div class="big">${num(vg(today, a))}</div><div class="lbl">visites aujourd'hui</div>
-        <div class="line"><span>7 jours</span><b>${num(sum(d7, vg, a))}</b></div><div class="line"><span>30 jours</span><b>${num(v30)}</b></div></div>
+        <div class="line"><span>7 jours</span><b>${num(sum(d7, vg, a))}</b></div><div class="line"><span>30 jours</span><b>${num(v30)}</b></div>
+        <div class="line" title="Ouvertures du tutoriel Kill Map (une par onglet), comptées depuis le 19/12/2026"><span>📖 Tutoriel auj. · 7 j · 30 j</span><b>${num(vg(today, 'kmtuto'))} · ${num(sum(d7, vg, 'kmtuto'))} · ${num(sum(days, vg, 'kmtuto'))}</b></div></div>
       <div class="ring">${ring(pct(r30, v30), A.c)}<span class="lbl">déjà venus<br>(30 jours)</span></div>
       <p class="note" style="margin:4px 0 0">Sans connexion EVE : seulement les visites. Comptées depuis le 17/12/2026.</p></div>`; };
   const L = D.live || {}, ds = data && data.donations ? data.donations.map(d => ({ ...d, t:Date.parse(d.date) || 0 })) : [];
