@@ -1581,7 +1581,9 @@ window.KillMapIntel = Object.freeze({ _feed:(ch, line) => inHandle(ch, line, fal
    Toutes les 30 s : POST /map-requests {action:'arrivals', since} sur anoikis-live, clé vérifiée par le serveur comme pour l'appli Dons.
    Chaque visite comptée sur Traveler, Roamer ou la Kill Map = message, petit son, notification du bureau (page sans le focus), liste sous 👁 dans l'en-tête.
    Ce navigateur ne compte plus ses propres visites (at.nocount, comme le téléphone). Clé refusée (401) = alertes coupées et clé oubliée. */
-const OWN = { key:localStorage.getItem('killmap.owner') || '', since:0, url:null, list:[], n:0, busy:false, timer:0 };
+const OWN = { key:localStorage.getItem('killmap.owner') || '', since:0, url:null, list:[], n:0, busy:false, timer:0, seen:Number(localStorage.getItem('killmap.ownSeen')) || 0, grey:0 };
+// 👁 = arrivées pas encore vues : celles d'après la dernière ouverture de la liste (killmap.ownSeen), gardé d'un rechargement à l'autre
+const ownCount = () => { OWN.n = OWN.list.filter(a => a.t > OWN.seen).length; };
 const APPN = { traveler:'Traveler', roamer:'Roamer', killmap:'Kill Map' };
 async function ownUrl(){ if (OWN.url) return OWN.url; const c = await (await fetch('/site.json', { cache:'no-store' })).json(); return (OWN.url = c.live.replace(/\/+$/, '') + '/map-requests'); }
 async function ownAsk(key, since){
@@ -1598,7 +1600,7 @@ function ownBeep(){
 }
 const ownTxt = a => APPN[a.app] + ' · ' + (a.first ? 'première venue' : 'déjà venu');
 function ownArrive(a){
-  OWN.list.unshift(a); if (OWN.list.length > 30) OWN.list.length = 30; OWN.n++;
+  OWN.list.unshift(a); if (OWN.list.length > 30) OWN.list.length = 30; ownCount();
   const msg = '👤 Nouveau visiteur sur ' + ownTxt(a); toast(msg); ownBeep();
   if ('Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())){
     try{ const n = new Notification('Anoikis · nouveau visiteur', { body:ownTxt(a), tag:'kmown', renotify:true }); n.onclick = () => { focus(); n.close(); }; }catch(e){} }
@@ -1609,28 +1611,34 @@ async function ownPoll(){
   try{ const d = await ownAsk(OWN.key, OWN.since || 1);
     if (!OWN.since){   // départ : les arrivées des 2 derniers jours vont dans la liste, sans message ni son
       OWN.list = (d.list || []).slice().reverse().slice(0, 30); OWN.since = Math.max(d.now - 5000, ...(d.list || []).map(a => a.t));
+      if (!OWN.seen){ OWN.seen = d.now; try{ localStorage.setItem('killmap.ownSeen', String(d.now)); }catch(e){} }
+      ownCount();
     }
     else for (const a of d.list || []){ OWN.since = Math.max(OWN.since, a.t); ownArrive(a); }
     OWN.err = ''; OWN.ok = Date.now();
   }catch(e){ if (e.bad){ ownOff(); toast('Clé refusée : alertes d\'arrivée coupées.', true); } else OWN.err = e.message; }
   OWN.busy = false; ownUI();
 }
-function ownStart(){ clearInterval(OWN.timer); OWN.since = 0; OWN.t0 = Date.now(); ownPoll(); OWN.timer = setInterval(ownPoll, 30000); try{ localStorage.setItem('at.nocount', '1'); }catch(e){} ownUI(); }
+function ownStart(){ clearInterval(OWN.timer); OWN.since = 0; ownPoll(); OWN.timer = setInterval(ownPoll, 30000); try{ localStorage.setItem('at.nocount', '1'); }catch(e){} ownUI(); }
 function ownOff(){ clearInterval(OWN.timer); OWN.key = ''; try{ localStorage.removeItem('killmap.owner'); }catch(e){} ownUI(); }
 const ownEl = document.createElement('span'); ownEl.id = 'own'; ownEl.hidden = true; $('#uses').after(ownEl);
 const ownBox = document.createElement('div'); ownBox.id = 'ownBox'; ownBox.hidden = true; document.body.appendChild(ownBox);
 function ownUI(){
   ownEl.hidden = !OWN.key; if (!OWN.key){ ownBox.hidden = true; return; }
-  ownEl.innerHTML = `<button type="button" title="Alertes d'arrivée (toi seul) : visites depuis l'ouverture de la page${OWN.err ? ' · ' + esc(OWN.err) : ''}">👁 ${OWN.n}${OWN.err ? ' ⚠' : ''}</button>`;
+  ownEl.innerHTML = `<button type="button" title="Alertes d'arrivée (toi seul) : arrivées pas encore vues (remis à 0 en ouvrant la liste)${OWN.err ? ' · ' + esc(OWN.err) : ''}">👁 ${OWN.n}${OWN.err ? ' ⚠' : ''}</button>`;
   if (!ownBox.hidden) ownList();
 }
 function ownList(){
   const hm = tt => { const d = new Date(tt), h = d.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' }); return new Date().toDateString() === d.toDateString() ? h : d.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) + ' ' + h; };
   ownBox.innerHTML = `<div class="oh"><b>Arrivées sur le site</b><span class="ox">✕</span></div>`
-    + (OWN.list.length ? OWN.list.map(a => `<div class="or"${a.t <= OWN.t0 ? ' style="opacity:.55"' : ''}><span>${hm(a.t)}</span><b>${esc(APPN[a.app] || a.app)}</b><small>${a.first ? 'première venue' : 'déjà venu'}</small></div>`).join('') : '<p class="hint">Aucune arrivée enregistrée par le serveur ces 2 derniers jours.</p>')
-    + `<p class="hint">En gris : arrivées d'avant l'ouverture de la page. 👁 compte celles d'après. Vérifié toutes les 30 s${OWN.ok ? ', dernière fois à ' + new Date(OWN.ok).toLocaleTimeString('fr-FR') : ''}. Visible seulement dans ce navigateur.${OWN.err ? '<br>⚠ ' + esc(OWN.err) : ''}</p><button type="button" class="ooff">Couper et oublier la clé</button>`;
+    + (OWN.list.length ? OWN.list.map(a => `<div class="or"${a.t <= OWN.grey ? ' style="opacity:.55"' : ''}><span>${hm(a.t)}</span><b>${esc(APPN[a.app] || a.app)}</b><small>${a.first ? 'première venue' : 'déjà venu'}</small></div>`).join('') : '<p class="hint">Aucune arrivée enregistrée par le serveur ces 2 derniers jours.</p>')
+    + `<p class="hint">En gris : arrivées déjà vues. 👁 compte les nouvelles, même après un rechargement, et revient à 0 quand tu ouvres cette liste. Vérifié toutes les 30 s${OWN.ok ? ', dernière fois à ' + new Date(OWN.ok).toLocaleTimeString('fr-FR') : ''}. Visible seulement dans ce navigateur.${OWN.err ? '<br>⚠ ' + esc(OWN.err) : ''}</p><button type="button" class="ooff">Couper et oublier la clé</button>`;
 }
-ownEl.addEventListener('click', () => { ownBox.hidden = !ownBox.hidden; if (!ownBox.hidden) ownList(); });
+ownEl.addEventListener('click', () => { ownBox.hidden = !ownBox.hidden; if (ownBox.hidden) return;
+  OWN.grey = OWN.seen; ownList();   // les nouvelles restent vives pendant cette lecture
+  OWN.seen = Math.max(OWN.seen, OWN.list.length ? OWN.list[0].t : 0, OWN.since || 0); try{ localStorage.setItem('killmap.ownSeen', String(OWN.seen)); }catch(e){}
+  ownCount(); ownUI(); });
+ownBox.addEventListener('click', ev => { if (ev.target.closest('.ox')) OWN.grey = OWN.seen; }, true);
 ownBox.addEventListener('click', ev => { if (ev.target.closest('.ox')) ownBox.hidden = true; else if (ev.target.closest('.ooff') && confirm('Couper les alertes d\'arrivée et oublier la clé dans ce navigateur ?')) ownOff(); });
 // activation : /killmap/#owner → coller la clé de l'appli Dons
 function ownPrompt(){
