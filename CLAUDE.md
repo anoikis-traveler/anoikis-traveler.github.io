@@ -429,7 +429,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 ## Appli Dons ISK (`dons/`, PWA du propriétaire)
 - Worker `petit-poucet-dons` (`config.json`) : endpoints `/stats`, `/subs`, `/donations`, `/check`, `/test`, `/register`, `/subscribe`, `/vapid`, `/decide`.
   Clé du téléphone : `localStorage` `dons.dev` (ne pas renommer). Onglets Aperçu · Dons · Cartes · Demandes · Visites.
-- **Écran refait le 12/12/2026** : deux onglets, Tableau de bord et Cartes, lus sur le serveur de la carte `anoikis-live` (`/map-requests` action `dash`, clé du téléphone) :
+- **Écran refait le 12/12/2026** : onglets Tableau de bord, Cartes et (18/12/2026) Vidéos (cartes `.ytCard` des vidéos YouTube avec leur compteur de vues, `data-panel="videos"`) ; Tableau de bord et Cartes lus sur le serveur de la carte `anoikis-live` (`/map-requests` action `dash`, clé du téléphone) :
   nombre de cartes, par appli (Traveler = carte v3 et outils, Roamer) visites du jour / 7 j / 30 j, % de visiteurs déjà venus, persos connectés et **nouveaux connectés**
   (première connexion EVE), barres empilées sur 30 jours, derniers nouveaux, Roamer en direct, petit résumé des dons (`/donations` du worker Dons).
   Onglet Cartes = **historique** : chaque carte avec le nom du joueur, son type, la date de prise, « Revient » (le joueur a rouvert sa carte un autre jour, `stats_map_days.owner_visited`),
