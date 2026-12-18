@@ -160,7 +160,22 @@ const D = {
   'Reading the latest kills from zKillboard:':['Lecture des derniers kills sur zKillboard :','Lese die letzten Kills von zKillboard:','Leyendo los últimos kills de zKillboard:'],
   'Live kills come from zKillboard as they are posted (usually within a minute). On opening, the latest kills of each one you follow are read first. They are kept 24 hours in this browser.':['Les kills en direct viennent de zKillboard dès leur publication (en général en moins d\'une minute). À l\'ouverture, les derniers kills de chaque suivi sont lus d\'abord. Ils sont gardés 24 h dans ce navigateur.','Live-Kills kommen von zKillboard, sobald sie veröffentlicht werden (meist binnen einer Minute). Beim Öffnen werden zuerst die letzten Kills jedes Verfolgten gelesen. Sie bleiben 24 h in diesem Browser.','Los kills en directo vienen de zKillboard en cuanto se publican (normalmente en menos de un minuto). Al abrir, se leen primero los últimos kills de cada seguido. Se guardan 24 h en este navegador.'],
   'Brightness of the systems (double-click: 100 %)':['Intensité des systèmes (double-clic : 100 %)','Helligkeit der Systeme (Doppelklick: 100 %)','Intensidad de los sistemas (doble clic: 100 %)'],
-  'Brightness of the systems':['Intensité des systèmes','Helligkeit der Systeme','Intensidad de los sistemas']
+  'Brightness of the systems':['Intensité des systèmes','Helligkeit der Systeme','Intensidad de los sistemas'],
+  'Most dangerous systems':['Systèmes les plus dangereux','Gefährlichste Systeme','Sistemas más peligrosos'],
+  'Top 3 most dangerous systems, hour by hour':['Les 3 systèmes les plus dangereux, heure par heure','Die 3 gefährlichsten Systeme, Stunde für Stunde','Los 3 sistemas más peligrosos, hora por hora'],
+  'Most dangerous system':['Système le plus dangereux','Gefährlichstes System','Sistema más peligroso'],
+  'Last 60 min':['60 dernières min','Letzte 60 Min.','Últimos 60 min'],
+  'page closed':['page fermée','Seite geschlossen','página cerrada'],
+  'ships':['vaisseaux','Schiffe','naves'],
+  'pods':['capsules','Kapseln','cápsulas'],
+  'Danger score':['Note de danger','Gefahrenwert','Puntuación de peligro'],
+  'Click a bar to see that hour.':['Clique sur une barre pour voir cette heure.','Klicke auf einen Balken, um diese Stunde zu sehen.','Haz clic en una barra para ver esa hora.'],
+  'No player kill in this hour.':['Aucun kill de joueur dans cette heure.','Kein Spieler-Kill in dieser Stunde.','Ningún kill de jugadores en esta hora.'],
+  'No data: the page was closed during this hour.':['Pas de données : la page était fermée pendant cette heure.','Keine Daten: Die Seite war in dieser Stunde geschlossen.','Sin datos: la página estaba cerrada durante esta hora.'],
+  'Partial: live feed heard {n} of {m} min.':['Partiel : flux en direct écouté {n} min sur {m}.','Teilweise: Live-Feed {n} von {m} Min. empfangen.','Parcial: directo escuchado {n} de {m} min.'],
+  'The page has been open for less than an hour: EVE\'s counts for the last hour are used as a minimum.':['La page est ouverte depuis moins d\'une heure : les chiffres d\'EVE de la dernière heure servent de minimum.','Die Seite ist seit weniger als einer Stunde offen: Die Zahlen von EVE für die letzte Stunde dienen als Minimum.','La página lleva abierta menos de una hora: las cifras de EVE de la última hora sirven de mínimo.'],
+  'Score: ships destroyed + ½ per pod + 5 per dropper + 3 per gank + 1 per billion ISK (5 max). Player kills of all New Eden from the live feed, kept 24 h in this browser.':['Note : vaisseaux détruits + ½ par capsule + 5 par dropper + 3 par gank + 1 par milliard d\'ISK (5 au plus). Kills de joueurs de tout New Eden d\'après le flux en direct, gardés 24 h dans ce navigateur.','Wert: zerstörte Schiffe + ½ pro Kapsel + 5 pro Dropper + 3 pro Gank + 1 pro Milliarde ISK (max. 5). Spieler-Kills in ganz New Eden aus dem Live-Feed, 24 h in diesem Browser gespeichert.','Puntuación: naves destruidas + ½ por cápsula + 5 por dropper + 3 por gank + 1 por cada mil millones de ISK (máx. 5). Kills de jugadores de todo New Eden del directo, guardados 24 h en este navegador.'],
+  'Most dangerous systems (1, 2, 3), hour by hour':['Systèmes les plus dangereux (1, 2, 3), heure par heure','Gefährlichste Systeme (1, 2, 3), Stunde für Stunde','Sistemas más peligrosos (1, 2, 3), hora por hora']
 };
 const t = s => { if (LANG === 'en') return s; const r = D[s]; return r ? r[LANGS.indexOf(LANG) - 1] || s : s; };
 function applyLang(){
@@ -170,7 +185,7 @@ function applyLang(){
   for (const el of $$('[data-tt]')) el.title = t(el.dataset.tt);
   $('#map').setAttribute('aria-label', t('Map of New Eden')); $('#glow').setAttribute('aria-label', t('Brightness of the systems')); $('#bSide').setAttribute('aria-label', t('Panel'));
   for (const b of $$('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === LANG));
-  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI();
+  FMT = null; winSel(); renderEnts(); renderList(); renderTl(); feedState(); legUI(); topRender();
 }
 for (const b of $$('[data-lang]')) b.onclick = () => { LANG = b.dataset.lang; try{ localStorage.setItem('at.lang', LANG); }catch(e){} applyLang(); };
 
@@ -188,7 +203,7 @@ let toastT = 0;
 function toast(msg, bad){ const el = $('#toast'); el.textContent = msg; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000); }
 
 /* ---------- réglages ---------- */
-const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100 };
+const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:false, drops:true, ganks:true, labels:true, mode:'live', liveMin:60, period:7, win:21600000, speed:3600000, view:'3d', listMin:false, glow:100, top:true, topMin:false };
 const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {}));
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
@@ -303,10 +318,117 @@ function beep(){
     g.gain.value = 0.0001; g.gain.exponentialRampToValueAtTime(0.18, AC.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + 0.35);
     o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.4); }catch(e){}
 }
+/* ---------- systèmes les plus dangereux, heure par heure (18/12/2026, demande du propriétaire) ----------
+   Tous les kills de joueurs du flux en direct (pas les NPC, pas ceux lus sur l'API pour les suivis), comptés par système et par heure :
+   note = vaisseaux détruits + ½ par capsule + 5 par dropper + 3 par gank + 1 par milliard d'ISK détruit (5 au plus) (score()).
+   HK : kills des 2 dernières heures (killmap.hk, sert aussi à ne pas compter deux fois un kill reçu de nouveau après un rechargement) ;
+   HB : totaux par heure et par système sur 25 h (killmap.hb) ; COV : minutes où la page écoutait le flux (killmap.cov, couverture de chaque heure).
+   « 60 dernières min » : si la page n'a pas écouté au moins 50 min, les chiffres d'EVE (ESI /universe/system_kills/) servent de plancher. */
+const HK_KEEP = 2 * 3600e3, HB_KEEP = 25 * 3600e3, HOUR = 3600e3, PODS = new Set([670, 33328]);
+const HK = new Map((store.get('killmap.hk', []) || []).filter(a => Array.isArray(a) && Date.now() - a[1] < HK_KEEP).map(a => [a[0], a]));   // [id, t, sys, capsule, isk, dropper, gank]
+const HB = store.get('killmap.hb', {}) || {};   // {heure: {sys: [vaisseaux, capsules, isk, droppers, ganks]}}
+const COV = new Set((store.get('killmap.cov', []) || []).filter(m => Date.now() - m * 60000 < HB_KEEP));
+let SELH = 0, TOP = [], TOPI = new Map(), TOPR = { agg:{}, cov:0, lo:0, hi:0 }, ESIK = null, TOPV = 1, hotSaveT = 0;
+function hotSave(){
+  const now = Date.now();
+  for (const [k, a] of HK) if (now - a[1] > HK_KEEP) HK.delete(k);
+  for (const h in HB) if (now - +h > HB_KEEP) delete HB[h];
+  for (const m of COV) if (now - m * 60000 > HB_KEEP) COV.delete(m);
+  store.set('killmap.hk', [...HK.values()]); store.set('killmap.hb', HB); store.set('killmap.cov', [...COV]);
+}
+const hotSoon = () => { if (!hotSaveT) hotSaveT = setTimeout(() => { hotSaveT = 0; hotSave(); }, 5000); };
+addEventListener('pagehide', () => hotSave());
+function hotAdd(r){
+  if (!r || r.npc || !r.sys || Date.now() - r.t > HB_KEEP) return;
+  const o = HK.get(r.id), drop = r.hv && r.cy && r.cy.length ? 1 : 0, gank = r.gk ? 1 : 0;
+  if (o && (o[6] || !gank)) return;
+  const hk = Math.floor(r.t / HOUR) * HOUR, b = HB[hk] || (HB[hk] = {}), a = b[r.sys] || (b[r.sys] = [0, 0, 0, 0, 0]);
+  if (o){ o[6] = 1; a[4]++; }   // reconnu comme gank après coup
+  else { const pod = PODS.has(r.vs) ? 1 : 0; HK.set(r.id, [r.id, r.t, r.sys, pod, Math.round(r.isk || 0), drop, gank]); a[pod]++; a[2] += Math.round(r.isk || 0); a[3] += drop; a[4] += gank; }
+  TOPV++; hotSoon();
+}
+const score = a => a[0] + 0.5 * a[1] + 5 * a[3] + 3 * a[4] + Math.min(5, a[2] / 1e9);
+const covIn = (lo, hi) => { let n = 0; for (let m = Math.floor(lo / 60000); m < Math.ceil(hi / 60000); m++) if (COV.has(m)) n++; return n; };
+function hotAgg(){
+  const now = Date.now();
+  if (SELH) return { agg:HB[SELH] || {}, cov:covIn(SELH, Math.min(now, SELH + HOUR)), lo:SELH, hi:Math.min(now, SELH + HOUR) };
+  const lo = now - HOUR, agg = {};
+  for (const a of HK.values()) if (a[1] >= lo){ const x = agg[a[2]] || (agg[a[2]] = [0, 0, 0, 0, 0]); x[a[3] ? 1 : 0]++; x[2] += a[4]; x[3] += a[5]; x[4] += a[6]; }
+  const cov = covIn(lo, now), esi = cov < 50 && !!ESIK;
+  if (esi) for (const [s, k] of ESIK){ const x = agg[s] || (agg[s] = [0, 0, 0, 0, 0]); x[0] = Math.max(x[0], k[0]); x[1] = Math.max(x[1], k[1]); }
+  return { agg, cov, lo, hi:now, esi };
+}
+function topCompute(){
+  if (SELH && Date.now() - SELH > 24 * HOUR) SELH = 0;
+  const R = hotAgg(), list = [];
+  for (const s in R.agg){ const a = R.agg[s], sc = score(a), i = IDX.get(+s); if (sc > 0 && i != null) list.push({ i, a, sc }); }
+  list.sort((x, y) => y.sc - x.sc || y.a[2] - x.a[2]);
+  TOP = list.slice(0, 3); TOPI = new Map(TOP.map((x, k) => [x.i, k])); TOPR = R;
+}
+const topParts = a => `${a[0]} ${esc(t('ships'))} · ${a[1]} ${esc(t('pods'))}${a[2] ? ' · ' + isk(a[2]) + ' ISK' : ''}${a[3] ? ` <span class="tagd">DROP${a[3] > 1 ? ' ×' + a[3] : ''}</span>` : ''}${a[4] ? ` <span class="tagg">GANK${a[4] > 1 ? ' ×' + a[4] : ''}</span>` : ''}`;
+const topWhen = () => SELH ? fmt().h.format(SELH) + ' – ' + fmt().h.format(SELH + HOUR) : t('Last 60 min');
+function topRender(){
+  const el = $('#danger'); if (!el) return;
+  el.hidden = !cfg.top || cfg.mode !== 'live'; el.classList.toggle('min', !!cfg.topMin); $('#dFold').textContent = cfg.topMin ? '▸' : '▾';
+  if (el.hidden || cfg.topMin) return;
+  const now = Date.now(), cur = Math.floor(now / HOUR) * HOUR, hs = [];
+  for (let k = 23; k >= 0; k--) hs.push(cur - k * HOUR);
+  const vals = hs.map(h => { const b = HB[h]; let n = 0; if (b) for (const s in b) n += b[s][0] + b[s][1]; return n; }), mx = Math.max(1, ...vals);
+  $('#dHours').innerHTML = `<button type="button" class="dnow" data-h="0" aria-pressed="${!SELH}">${esc(t('Last 60 min'))}</button>`
+    + `<div class="dbars" title="${esc(t('Click a bar to see that hour.'))}">` + hs.map((h, k) => { const c = covIn(h, Math.min(now, h + HOUR));
+      return `<button type="button" data-h="${h}" class="${c ? '' : 'off'}" aria-pressed="${SELH === h}" title="${esc(fmt().h.format(h))} · ${vals[k]} ${esc(t('kills'))}${c ? '' : ' · ' + esc(t('page closed'))}"><i style="height:${vals[k] ? Math.round(3 + 27 * Math.sqrt(vals[k] / mx)) : 2}px"></i></button>`; }).join('')
+    + `</div><div class="dax"><span>${esc(fmt().h.format(hs[0]))}</span><span>${esc(fmt().h.format(cur))}</span></div>`;
+  const R = TOPR, M = Math.max(1, Math.round((R.hi - R.lo) / 60000));
+  $('#dWhen').textContent = topWhen();
+  $('#dRows').innerHTML = TOP.length ? TOP.map((x, k) => `<div class="dr" data-i="${x.i}"><span class="dn d${k + 1}">${k + 1}</span><div class="a"><div><span style="color:${colorOf(x.i)}">${secTxt(x.i)}</span> <b>${esc(NAMES[x.i])}</b> <span class="dim">${esc(regName(x.i))}</span></div><div class="s">${topParts(x.a)}</div></div><div class="sc" title="${esc(t('Danger score'))}">${Math.round(x.sc)}</div></div>`).join('')
+    : `<div class="empty">${esc(R.cov || R.esi ? t('No player kill in this hour.') : t('No data: the page was closed during this hour.'))}</div>`;
+  const note = R.esi ? t('The page has been open for less than an hour: EVE\'s counts for the last hour are used as a minimum.')
+    : R.cov && R.cov < M - 2 ? t('Partial: live feed heard {n} of {m} min.').replace('{n}', R.cov).replace('{m}', M) : '';
+  $('#dNote').textContent = note; $('#dNote').hidden = !note;
+}
+function topTip(i){
+  const k = TOPI.get(i); if (k == null) return '';
+  const x = TOP[k]; return `<div class="dgt"><div class="dgh"><span class="dn d${k + 1}">${k + 1}</span> ${esc(t('Most dangerous system'))} · ${esc(topWhen())}</div><div class="dim">${topParts(x.a)}</div></div>`;
+}
+let topSeen = 0, topT = 0;
+function topTick(force){
+  if (!force && TOPV === topSeen && Date.now() - topT < 30000) return;
+  topSeen = TOPV; topT = Date.now(); topCompute(); topRender(); dirty = true;
+}
+function covTick(){ if (ZK && !feedErr){ COV.add(Math.floor(Date.now() / 60000)); hotSoon(); } }
+let esiAt = 0;
+async function esiKills(){
+  if (Date.now() - esiAt < 10 * 60e3 || (ESIK && covIn(Date.now() - HOUR, Date.now()) >= 50)) return; esiAt = Date.now();
+  try{ const r = await fetch(ESI + '/universe/system_kills/?datasource=tranquility'); if (!r.ok) return;
+    const m = new Map(); for (const x of await r.json()) if (x.ship_kills || x.pod_kills) m.set(x.system_id, [x.ship_kills || 0, x.pod_kills || 0]);
+    ESIK = m; TOPV++; }catch(e){}
+}
+/* kills du système choisi pendant la période du classement (menu du clic) */
+const topKills = i => { if (!TOPI.has(i)) return []; const id = G.id[i], out = [];
+  for (const r of LIVE.values()) if (r.sys === id && !r.npc && r.t >= TOPR.lo && r.t <= TOPR.hi) out.push(r); return out; };
+/* les 3 systèmes sur la carte : anneau à la couleur du rang qui pulse, médaille numérotée et nom */
+const TOP_COL = ['#ff2a3d', '#ff8a2a', '#f2c94b'];
+function drawTop(now){
+  if (!cfg.top || cfg.mode !== 'live' || !TOP.length) return false;
+  let anim = false;
+  ctx.textBaseline = 'middle';
+  TOP.forEach((x, k) => { const i = x.i; if (!SOK[i]) return; anim = true;
+    const g = GROUPS.get(i), r = g ? radius(g) : 3, c = TOP_COL[k], X = SX[i] + r + 10, Y = SY[i] - r - 10, f = (now / 1600 + k * 0.33) % 1;
+    ctx.strokeStyle = hexA(c, 0.8 * (1 - f)); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(SX[i], SY[i], r + 5 + f * 22, 0, 7); ctx.stroke();
+    ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(SX[i], SY[i], r + 3.5, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X, Y, 9, 0, 7); ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(4,6,10,.9)'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.font = '700 11px "IBM Plex Mono",monospace'; ctx.fillStyle = '#12060a'; ctx.fillText(String(k + 1), X, Y + 0.5);
+    ctx.textAlign = 'left'; ctx.font = '700 11px "IBM Plex Sans",sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,6,10,.92)';
+    ctx.strokeText(NAMES[i], X + 13, Y); ctx.fillStyle = c; ctx.fillText(NAMES[i], X + 13, Y);
+    BADGES.push({ x:X, y:Y, r:11, i });
+  });
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  return anim;
+}
 let lastFlash = 0;
 function onKill(j){
   const r = rec(j); if (!r || LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) return;
-  r.seen = performance.now(); LIVE.set(r.id, r);
+  r.seen = performance.now(); LIVE.set(r.id, r); hotAdd(r);
   if (LIVE.size > 30000){ const lim = Date.now() - LIVE_KEEP; for (const [k, x] of LIVE) if (x.t < lim || (!anyEnt(x) && Date.now() - x.t > 3600e3)) LIVE.delete(k); }
   if (addAlert(r)){ alertSoon(); if (LSYS === r.sys) listDirty = true; }
   if (shown(r) && (cfg.npc || !r.npc)){
@@ -335,7 +457,7 @@ function usesLoad(){
 usesLoad(); setInterval(usesLoad, 10 * 60e3);
 if (ZK){ ZK.subscribe(onKill); ZK.onStatus(feedState);
   // un kill déjà reçu reconnu plus tard comme gank (ganker abattu par CONCORD après coup)
-  if (ZK.onGank) ZK.onGank((id, gk) => { const r = LIVE.get(id); if (!r || r.npc) return; r.gk = { ...gk }; addAlert(r); alertSoon(); dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000); }); }
+  if (ZK.onGank) ZK.onGank((id, gk) => { const r = LIVE.get(id); if (!r || r.npc) return; r.gk = { ...gk }; addAlert(r); alertSoon(); hotAdd(r); dirty = listDirty = true; clearTimeout(liveSaveT); liveSaveT = setTimeout(liveSave, 3000); }); }
 addEventListener('pagehide', liveSave);
 
 /* historique */
@@ -555,6 +677,7 @@ function legUI(){
   const el = $('#legend'); el.classList.toggle('min', !!cfg.legMin); $('#legFold').textContent = cfg.legMin ? '▸' : '▾';
   const ad = $('#adBox'), adH = ad && !ad.hidden ? ad.offsetHeight + 12 : 0;
   document.documentElement.style.setProperty('--legb', innerWidth > 900 ? (el.offsetHeight + 20 + adH) + 'px' : '10px');
+  document.documentElement.style.setProperty('--dgb', ((parseFloat(getComputedStyle(el).bottom) || 10) + el.offsetHeight + 8) + 'px');   // panneau des systèmes dangereux au-dessus de la légende (petits écrans)
   if (ad && !legUI.mo){ legUI.mo = new MutationObserver(legUI); legUI.mo.observe(ad, { attributes:true, attributeFilter:['hidden'] }); }
 }
 $('#legHead').onclick = () => { cfg.legMin = !cfg.legMin; saveCfg(); legUI(); };
@@ -735,7 +858,7 @@ function loop(now){
   if (dirty){ compute(); lastCompute = now; if (listDirty || H.playing || cfg.mode === 'live') { if (listDirty || now - listAt > 1000){ listAt = now; renderList(); renderEnts(); } } }
   dirty = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, Hh);
-  projectAll(); drawBack(); ANIM = drawKills(now);
+  projectAll(); drawBack(); ANIM = drawKills(now); if (drawTop(now)) ANIM = true;
 }
 let ANIM = false, listAt = 0;
 
@@ -779,13 +902,13 @@ function pickAt(ev){
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = Math.abs(SX[i] - x) + Math.abs(SY[i] - y); if (d < 9 && d < bd){ bd = d; best = i; } }
   return best;
 }
-function clickAt(ev){ const i = pickAt(ev); if (i == null){ kmClose(); if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); kmOpen(i, ev); } else kmClose(); }
+function clickAt(ev){ const i = pickAt(ev); if (i == null){ kmClose(); if (HOT >= 0){ HOT = -1; dirty = true; } return; } HOT = i; dirty = true; if (GROUPS.has(i) || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)){ LSYS = G.id[i]; if (cfg.listMin){ cfg.listMin = false; listUI(); } renderList(); kmOpen(i, ev); } else kmClose(); }
 /* menu des kills d'un système (clic ou clic droit) : chacun s'ouvre sur zKillboard (17/12/2026, demande du propriétaire) */
 const km = document.createElement('div'); km.id = 'kmenu'; km.hidden = true; document.body.appendChild(km);
 function kmClose(){ km.hidden = true; }
 function kmOpen(i, ev){
   const ids = new Set(), list = [];
-  for (const a of [GROUPS.get(i) && GROUPS.get(i).list, DROPS.get(i), GANKS.get(i)]) for (const r of a || []) if (!ids.has(r.id)){ ids.add(r.id); list.push(r); }
+  for (const a of [GROUPS.get(i) && GROUPS.get(i).list, DROPS.get(i), GANKS.get(i), topKills(i)]) for (const r of a || []) if (!ids.has(r.id)){ ids.add(r.id); list.push(r); }
   list.sort((a, b) => b.t - a.t); hideTip();
   const want_ = []; let h = `<div class="kmh"><span style="color:${colorOf(i)}">${secTxt(i)}</span> ${esc(NAMES[i])}<span class="kmx">✕</span></div>`;
   for (const r of list.slice(0, 20)){ const m = roles(r), l = m.some(x => x.l), w = m.some(x => x.w); want_.push(r.vs, r.vc);
@@ -807,7 +930,7 @@ function hideTip(){ tip.hidden = true; TIPI = null; cv.classList.remove('hot'); 
 function hover(ev){
   if (drag) return; MOUSE = { x:ev.clientX, y:ev.clientY };
   const i = pickAt(ev); if (i == null){ hideTip(); return; }
-  cv.classList.toggle('hot', GROUPS.has(i) || DROPS.has(i) || GANKS.has(i)); TIPI = i; tipHtml(); placeTip();
+  cv.classList.toggle('hot', GROUPS.has(i) || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)); TIPI = i; tipHtml(); placeTip();
 }
 function tipAgain(){ if (PROF && !$('#prof').hidden){ clearTimeout(profT); profT = setTimeout(profRender, 400); } if (TIPI != null && !tip.hidden) tipHtml(); }
 function tipHtml(){
@@ -818,8 +941,8 @@ function tipHtml(){
       h += `<div class="tk"><i style="background:${m[0] ? m[0].e.c : '#888'}"></i><span>${l ? `<span class="tagl">${esc(t('Loss'))}</span>` : `<span class="tagk">${esc(t('Kill'))}</span>`}${esc(nm(r.vs) || '…')}${r.vc ? ' · ' + esc(nm(r.vc) || '') : ''}</span><span>${isk(r.isk)} · ${esc(when(r.t))}</span></div>`; }
     if (g.list.length > 10) h += `<div class="more">+ ${g.list.length - 10} ${esc(t('more'))}</div>`;
     want(ids); }
-  h += alertTip(i);
-  if (g || DROPS.has(i) || GANKS.has(i)) h += `<div class="more">🖱 ${esc(t('Click: open the kills on zKillboard'))}</div>`;
+  h += topTip(i) + alertTip(i);
+  if (g || DROPS.has(i) || GANKS.has(i) || TOPI.has(i)) h += `<div class="more">🖱 ${esc(t('Click: open the kills on zKillboard'))}</div>`;
   tip.innerHTML = h; tip.hidden = false;
 }
 const hvKind = r => { const b = r.hv.some(x => ZK && ZK.cls(x) === 'B'), c = r.hv.some(x => !ZK || ZK.cls(x) !== 'B'); return b && c ? t('Black ops + capitals') : b ? t('Black ops') : t('Capitals'); };
@@ -1017,11 +1140,11 @@ function syncUI(){
   $('#glow').value = String(cfg.glow ?? 100); $('#glowV').textContent = (cfg.glow ?? 100) + ' %';
   for (const b of $$('#sideSeg button')) b.setAttribute('aria-pressed', String(b.dataset.side === cfg.side));
   for (const b of $$('#modeSeg button')) b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode));
-  $('#oDrops').checked = cfg.drops; $('#oGanks').checked = cfg.ganks; $('#bLabels').setAttribute('aria-pressed', String(cfg.labels !== false)); $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound;
+  $('#oDrops').checked = cfg.drops; $('#oGanks').checked = cfg.ganks; $('#bLabels').setAttribute('aria-pressed', String(cfg.labels !== false)); $('#oNpc').checked = cfg.npc; $('#oOthers').checked = cfg.others; $('#oNames').checked = cfg.names; $('#oSound').checked = cfg.sound; $('#oTop').checked = cfg.top !== false;
   $('#liveMin').value = String(cfg.liveMin); $('#period').value = String(cfg.period); winSel(); $('#speed').value = String(cfg.speed);
   $('#liveBox').hidden = cfg.mode !== 'live'; $('#histBox').hidden = cfg.mode !== 'hist';
   $('#bView').textContent = is3d() ? '3D' : '2D';
-  listUI(); legUI(); renderTl();
+  listUI(); legUI(); renderTl(); topRender();
 }
 const set = (k, v) => { cfg[k] = v; saveCfg(); EV++; dirty = listDirty = true; syncUI(); renderEnts(); };
 for (const b of $$('#sideSeg button')) b.onclick = () => set('side', b.dataset.side);
@@ -1029,6 +1152,10 @@ for (const b of $$('#modeSeg button')) b.onclick = () => { H.playing = false; LS
 $('#oNpc').onchange = e => set('npc', e.target.checked);
 $('#oOthers').onchange = e => set('others', e.target.checked);
 $('#oNames').onchange = e => set('names', e.target.checked);
+$('#oTop').onchange = e => { set('top', e.target.checked); topTick(true); };
+$('#dHead').onclick = () => { cfg.topMin = !cfg.topMin; saveCfg(); topRender(); };
+$('#dHours').addEventListener('click', ev => { const b = ev.target.closest('button[data-h]'); if (!b) return; SELH = +b.dataset.h; topTick(true); });
+$('#dRows').addEventListener('click', ev => { const row = ev.target.closest('.dr'); if (row) focusSys(+row.dataset.i); });
 $('#oDrops').onchange = e => { set('drops', e.target.checked); if (e.target.checked){ alertAt = 0; backfill(); } };
 $('#oGanks').onchange = e => { set('ganks', e.target.checked); if (e.target.checked){ alertAt = 0; backfill(); } };
 $('#bLabels').onclick = () => set('labels', cfg.labels === false);
@@ -1078,4 +1205,5 @@ want(cfg.ents.filter(e => !e.name).map(e => e.id));
 requestAnimationFrame(loop);
 backfill(); setInterval(() => { if (cfg.mode === 'live') backfill(); }, 5 * 60e3);
 setInterval(() => { if (cfg.mode === 'live'){ dirty = true; } }, 15000);
+covTick(); setInterval(covTick, 20000); esiKills(); setInterval(esiKills, 60e3); topTick(true); setInterval(topTick, 5000);
 })();
