@@ -1,6 +1,6 @@
 /* Petit Poucet · Dons : service worker (notifications + offline shell) */
-const CACHE = 'dons-v5';   // v5: the page is always read fresh (no 10-min HTTP cache), new dashboard
-const SHELL = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icon-192.png?v=4', 'badge-96.png?v=4', '../img/finale-face.jpg', '../img/neweden.jpg'];
+const CACHE = 'dons-v6';   // v6: dashboard rebuilt (19/12/2026); the page is always read fresh
+const SHELL = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icon-192.png?v=4', 'badge-96.png?v=4'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

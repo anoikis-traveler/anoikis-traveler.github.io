@@ -4,10 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Petit Poucet · Dons ISK</title>
-<meta name="theme-color" content="#03050b">
+<meta name="theme-color" content="#07090f">
 <meta name="robots" content="noindex">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,249 +15,277 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=4">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <style>
-/* the site's charter (home page): space black, translucent panels, orange accent */
-@font-face{font-family:"Exo2T";src:url(../fonts/exo2-200.woff2) format("woff2");font-weight:200;font-display:swap}
-@font-face{font-family:"Michroma";src:url(../fonts/michroma.woff2) format("woff2");font-display:swap}
-:root{--bg:#03050b;--panel:rgba(14,20,36,.78);--panel2:rgba(3,5,11,.55);--line:rgba(80,104,150,.35);--text:#e2e8f3;--dim:#9aa6bd;--gold:#f2a74b;--ok:#5fd68a;--bad:#ff6b6b;--wh:#8fb0ff;
-  --display:"Saira Condensed","Arial Narrow",sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+/* Refonte du 19/12/2026 : écran sombre et sobre, une couleur par appli, graphiques lisibles au doigt */
+:root{--bg:#07090f;--s1:#0f131c;--s2:#161b27;--s3:#1d2432;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+  --text:#eef1f7;--dim:#8d97ab;--dim2:#5f687a;--acc:#f2a74b;--ok:#3ddc84;--bad:#ff5c63;--warn:#f5c04a;
+  --tc:#f2a74b;--rc:#4fc3ff;--kc:#ff5a6a;--nc:#a78bfa;
+  --r:16px;--font:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --navh:64px}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--body);-webkit-tap-highlight-color:transparent}
-body{background:radial-gradient(ellipse 90% 60% at 50% 0,rgba(40,60,110,.25),transparent 70%),var(--bg);min-height:100vh}
-main{max-width:560px;margin:auto;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
-
-/* hero: the portrait on the galaxy (kept as it was) */
-.hero{position:relative;overflow:hidden;height:min(58vh,420px);margin:0 -16px 0;padding-top:env(safe-area-inset-top)}
-.hero .map{position:absolute;inset:-6%;background:url(../img/neweden.jpg) center/cover no-repeat;opacity:.75;transform:scale(1.05);animation:drift 30s ease-in-out infinite alternate}
-@keyframes drift{to{transform:scale(1.14) translate(-2%,1%)}}
-.hero .flare{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(circle at 34% 30%,rgba(255,220,170,.45) 0,rgba(255,150,60,.25) 8%,transparent 32%)}
-.hero .face{position:absolute;left:50%;top:4%;height:74%;transform:translateX(-50%);-webkit-mask:radial-gradient(ellipse 48% 52% at 50% 48%,#000 55%,transparent 100%);mask:radial-gradient(ellipse 48% 52% at 50% 48%,#000 55%,transparent 100%);filter:contrast(1.3) brightness(.6) saturate(.85)}
-.hero .veil{position:absolute;inset:0;background:linear-gradient(0deg,var(--bg) 0%,rgba(3,5,11,.2) 38%,rgba(3,5,11,0) 60%)}
-.hero .t{position:absolute;left:0;right:0;bottom:14px;text-align:center}
-.hero .big{font:200 clamp(44px,14vw,72px)/1 "Exo2T",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-shadow:0 0 30px rgba(0,0,0,.6),0 0 2px rgba(255,255,255,.6)}
-.hero .big b{font-weight:200;color:var(--gold)}
-.hero .sub{margin:6px 0 0;color:var(--dim);font-size:13px}
-.hero .sum{margin-top:8px;font:500 13px var(--mono);color:var(--dim)}
-.hero .sum b{font:700 22px var(--mono);color:var(--gold);display:block;letter-spacing:.02em}
-
-/* status + actions */
-.status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0 10px;font-size:12.5px;color:var(--dim)}
-.acts{display:flex;gap:6px}
-.ib{width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:17px;border-radius:50%}
-.ib.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-
-/* tabs */
-.tabs{position:sticky;top:var(--sbh,0px);z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:8px 0 calc(8px);margin:0 -16px 6px;padding-left:16px;padding-right:16px;
-  background:linear-gradient(180deg,rgba(3,5,11,.96) 70%,rgba(3,5,11,0));backdrop-filter:blur(6px)}
-.tabs button{border-radius:99px;padding:8px 4px;font:600 clamp(9px,2.45vw,13px) var(--display);letter-spacing:.025em;text-transform:uppercase;color:var(--dim);background:var(--panel2)}
-.tabs button[aria-selected="true"]{background:var(--gold);color:#1b1206;border-color:var(--gold)}
-.tabs .dot{display:inline-block;min-width:16px;padding:0 4px;margin-left:3px;border-radius:99px;background:var(--bad);color:#fff;font:700 10px/16px var(--mono)}
-
-.card,.kpi{backdrop-filter:blur(8px)}
-h3{font:700 15px var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 6px;display:flex;align-items:center;gap:6px}
-h3 .r{margin-left:auto;font:500 12px var(--body);letter-spacing:0;text-transform:none;color:var(--dim)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
-.card > b:first-child{font:700 17px var(--display);letter-spacing:.06em;text-transform:uppercase}
-button{font:inherit;border-radius:6px;border:1px solid var(--line);background:rgba(3,5,11,.5);color:var(--text);padding:10px 14px;cursor:pointer}
-button.primary{background:var(--gold);color:#1b1206;border-color:var(--gold);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-family:var(--display);font-size:17px}
-button.small{padding:6px 10px;font-size:13px}
-button:disabled{opacity:.5}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.note{color:var(--dim);font-size:13px}
-.bad{color:var(--bad)}.ok{color:var(--ok)}.gold{color:var(--gold)}
-.steps{margin:6px 0 0 18px;padding:0;color:var(--dim);font-size:14px}
-.pill{display:inline-block;font:600 11px var(--mono);padding:2px 8px;border-radius:99px;background:#123222;color:var(--ok)}
-.pill.off{background:#3a1717;color:var(--bad)}
-.pill.wait{background:#3a2e10;color:var(--gold)}
-
-/* kpis */
-.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:4px 0}
-.kpis.k3{grid-template-columns:repeat(3,1fr)}.kpis.k4{grid-template-columns:repeat(4,1fr)}
-.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 8px;text-align:center;min-width:0}
-.kpi b{display:block;font:700 20px var(--mono);color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpi span{display:block;font-size:11.5px;color:var(--dim);line-height:1.25}
-.kpi i{display:block;font:600 11px var(--mono);font-style:normal;margin-top:2px}
-.kpis.big .kpi b{font-size:24px}
-.up{color:var(--ok)}.down{color:var(--bad)}.flat{color:var(--dim)}
-
-/* charts */
-.bars{display:flex;align-items:flex-end;gap:3px;height:84px;margin:10px 0 2px}
-.bars div{flex:1;background:linear-gradient(180deg,var(--gold),rgba(242,167,75,.55));border-radius:3px 3px 0 0;min-height:2px;position:relative}
-.bars div.now{background:linear-gradient(180deg,var(--ok),rgba(95,214,138,.55))}
-.bars div.zero{background:rgba(154,166,189,.25)}
-.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
-.hbar{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:13px;margin:5px 0}
-.hbar .tr{height:8px;border-radius:99px;background:rgba(154,166,189,.18);overflow:hidden}
-.hbar .tr i{display:block;height:100%;background:var(--gold);border-radius:99px}
-.hbar .v{font:600 12px var(--mono);color:var(--dim);text-align:right}
-.split{display:flex;height:12px;border-radius:99px;overflow:hidden;margin:8px 0 4px;background:rgba(154,166,189,.18)}
-.split i{display:block;height:100%}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim)}
-.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c)}
-svg.spark{width:100%;height:70px;display:block;margin:8px 0 0}
-
-/* lists */
-.don{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}
-.don:first-child{border-top:0}
-.don .amt{font:700 15px var(--mono);color:var(--ok);text-align:right}
-.don .when,.don .why{color:var(--dim);font-size:12.5px}
-.don .tag{font:600 10.5px var(--mono);padding:1px 6px;border-radius:99px;background:#1b2a4a;color:var(--wh);margin-left:6px;vertical-align:1px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
-.chips button{padding:5px 10px;border-radius:99px;font-size:12.5px}
-.chips button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
-.req{padding:10px 0;border-top:1px solid var(--line)}.req:first-of-type{border-top:0}
-.req .nm{font-weight:700}.req .co{color:var(--dim);font-size:13px}
-.req .row{margin-top:8px}
-button.ok{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:700}
-button.no{background:transparent;border-color:var(--bad);color:var(--bad)}
-.hist{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0;color:var(--dim)}
-input[type=search]{width:100%;font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 12px;margin:4px 0 6px}
-.mapi{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}
-.mapi:first-of-type{border-top:0}
-.mapi .nm{font-weight:700}.mapi .co{color:var(--dim);font-size:12.5px}
-.mapi .side{text-align:right;font-size:12px;color:var(--dim)}
-.mapi .side b{display:block;font:700 13px var(--mono);color:var(--ok)}
-.empty{color:var(--dim);font-size:13px;padding:6px 0}
-.tabs.t2{grid-template-columns:1.45fr 1fr 1fr 1fr}
-#liveNames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:10px}
-#liveNames .card{margin:0;overflow-wrap:anywhere}
-#liveNames .line{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);padding:5px 0;border-top:1px solid var(--line)}#liveNames .line b{color:var(--text);font:600 13px var(--mono)}
-#liveNames li{padding:9px 0;border-top:1px solid var(--line);list-style:none}
-#liveNames ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;margin:0;padding:0}
-#liveNames li{min-width:0;font-size:clamp(12px,3vw,14px);line-height:1.35}
-#liveNames li::before{content:"●";color:#55dfae;margin-right:4px;font-size:9px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.app{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
-.app h4{margin:0 0 6px;font:700 13px var(--display);letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
-.app h4 i{width:9px;height:9px;border-radius:2px;background:var(--c)}
-.app .big{font:700 26px var(--mono);color:var(--c);line-height:1.1}
-.app .lbl{font-size:11.5px;color:var(--dim)}
-.app .line{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-top:3px}.app .line b{color:var(--text);font:600 12.5px var(--mono)}
-.stack{display:flex;align-items:flex-end;gap:3px;height:90px;margin:10px 0 2px}
-.stack div{flex:1;display:flex;flex-direction:column-reverse;min-height:2px;border-radius:3px 3px 0 0;overflow:hidden;background:rgba(154,166,189,.18)}
-.stack div i{display:block;width:100%}
-.ring{display:flex;align-items:center;gap:10px}
-.ring svg{width:54px;height:54px;flex:none}
-#pilotVisits{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
-#pilotVisits table{width:100%;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
-#pilotVisits th,#pilotVisits td{text-align:right;padding:8px 6px}
-#pilotVisits th:first-child{text-align:left}
-#pilotVisits thead th{position:sticky;top:0;background:#101626;font-size:12px}
-#pilotVisits tbody th{font-weight:500;max-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
-#pilotVisits tbody tr+tr>*{border-top:1px solid var(--line)}
-.who{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.who:first-child{border-top:0}
-.who small{color:var(--dim)}
-.tag2{display:inline-block;font:600 10.5px var(--mono);padding:1px 7px;border-radius:99px;margin:2px 4px 0 0}
-.app.wide{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:8px}.app.wide h4,.app.wide .note{grid-column:1/-1}
-.tag2.K{background:rgba(255,90,106,.14);color:#ff8f9a}.tag2.T{background:rgba(242,167,75,.16);color:var(--gold)}.tag2.R{background:rgba(110,200,255,.14);color:#7fd0ff}
-.tag2.back{background:#123222;color:var(--ok)}.tag2.once{background:#3a2e10;color:var(--gold)}.tag2.never{background:#3a1717;color:var(--bad)}.tag2.gst{background:#1b2a4a;color:var(--wh)}
-.mp{padding:10px 0;border-top:1px solid var(--line)}.mp:first-of-type{border-top:0}
-.mp .nm{font-weight:700;font-size:15px}.mp .co{color:var(--dim);font-size:12.5px}
-:root{--tc:#f2a74b;--rc:#6ec8ff;--kc:#ff5a6a}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--font);-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+body{min-height:100vh;background:radial-gradient(120% 50% at 50% -10%,rgba(242,167,75,.10),transparent 60%),var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
 [hidden]{display:none!important}
-@media (max-width:380px){.kpis.k4{grid-template-columns:repeat(2,1fr)}.tabs button{font-size:12px}}
-.ytCard a{display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;margin-bottom:10px}
-.ytCard img{width:30%;max-width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:7px}
-.ytCard small{display:block;color:#ff9090;font-size:12px;margin-bottom:4px}
-.ytStatus{font-size:11px;color:var(--dim);margin:8px 0 0}
-.ytStats .kpi{padding:9px 2px}
-.ytStats .kpi span{font-size:clamp(9px,2.7vw,12px)}
+
+/* en-tête */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background:rgba(7,9,15,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top .logo{width:36px;height:36px;border-radius:11px;flex:none;box-shadow:0 0 0 1px var(--line2)}
+.top .tt{min-width:0;flex:1}
+.top .tt b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.top .tt span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:pulse 2s infinite}
+.dot.off{background:var(--dim2);animation:none}.dot.err{background:var(--bad);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+.ib{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--s1);display:grid;place-items:center;padding:0;flex:none}
+.ib svg{width:18px;height:18px}
+.ib:active{transform:scale(.94)}
+.ib.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.ib.on{color:var(--ok)}.ib.off{color:var(--bad)}
+
+main{max-width:1040px;margin:auto;padding:14px 16px calc(var(--navh) + 28px + env(safe-area-inset-bottom))}
+.banner{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,92,99,.1);border:1px solid rgba(255,92,99,.3);color:#ffb3b6;font-size:13px}
+.banner:empty{display:none}
+
+/* navigation du bas */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(10,13,20,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
+.nav div{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-width:560px}
+.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:12px;color:var(--dim);font-size:11px;font-weight:500;position:relative}
+.nav svg{width:22px;height:22px}
+.nav button[aria-selected="true"]{color:var(--text)}
+.nav button[aria-selected="true"] svg{color:var(--acc)}
+.nav button[aria-selected="true"]::before{content:"";position:absolute;top:-6px;width:26px;height:3px;border-radius:0 0 3px 3px;background:var(--acc)}
+.nav .badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--ok);color:#04210f;font:700 10px/16px var(--font)}
+
+/* titres de section */
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:22px 2px 10px}
+.sh:first-child{margin-top:4px}
+.sh h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}
+.sh small{color:var(--dim);font-size:12px}
+
+/* cartes */
+.grid{display:grid;gap:12px}
+@media (min-width:760px){.grid.g2{grid-template-columns:1fr 1fr}.grid.g3{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.card + .card,.grid + .card,.card + .grid,.grid + .grid{margin-top:12px}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+.ch h3{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.ch small{color:var(--dim);font-size:12px}
+.ch .seg{margin-left:auto}
+.note{color:var(--dim);font-size:12.5px;margin:10px 0 0}
+.empty{color:var(--dim);font-size:13px;padding:6px 0}
+
+/* indicateurs */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:760px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:14px;min-width:0;position:relative;overflow:hidden}
+.kpi .kl{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.kpi .kv{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .ks{font-size:12px;color:var(--dim);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kpi .spark{position:absolute;left:0;bottom:0;width:100%;height:34px;opacity:.9;pointer-events:none}
+.kpi.hasSpark{padding-bottom:38px}
+.dl{display:inline-flex;align-items:center;gap:2px;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:99px}
+.dl.up{color:var(--ok);background:rgba(61,220,132,.12)}.dl.down{color:var(--bad);background:rgba(255,92,99,.12)}.dl.flat{color:var(--dim);background:var(--s3)}
+.sw{width:8px;height:8px;border-radius:3px;background:var(--c);flex:none;display:inline-block}
+
+/* en direct (bandeau) */
+.liveStrip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.lv{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:2px;text-align:left;border-left:3px solid var(--c)}
+.lv .n{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.lv .l{font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:6px}
+
+/* boutons segmentés, puces */
+.seg{display:inline-flex;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg button{border:0;background:none;color:var(--dim);font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px}
+.seg button[aria-pressed="true"]{background:var(--s3);color:var(--text)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.chips button{border:1px solid var(--line);background:var(--s2);color:var(--dim);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:500}
+.chips button[aria-pressed="true"]{border-color:var(--acc);color:var(--acc);background:rgba(242,167,75,.08)}
+.btn{border:1px solid var(--line2);background:var(--s2);border-radius:12px;padding:11px 16px;font-weight:600}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#1d1205}
+.btn:disabled{opacity:.5}
+input[type=search]{width:100%;font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--text);padding:10px 14px;margin:0 0 10px;outline:none}
+input[type=search]:focus{border-color:var(--line2)}
+
+/* graphique en barres */
+.chart{position:relative}
+.chart .area{position:relative;height:var(--h,140px);border-bottom:1px solid var(--line2)}
+.chart .gl{position:absolute;left:0;right:0;border-top:1px dashed var(--line);font-size:10px;color:var(--dim2)}
+.chart .gl span{position:absolute;right:0;top:-14px}
+.chart .cols{position:absolute;inset:0;display:flex;align-items:flex-end;gap:var(--gap,3px)}
+.chart .col{flex:1;height:100%;display:flex;align-items:flex-end;min-width:0;cursor:pointer}
+.chart .bar{width:100%;display:flex;flex-direction:column-reverse;border-radius:4px 4px 1px 1px;overflow:hidden;min-height:2px;background:var(--s3);transition:opacity .15s}
+.chart .bar i{display:block;width:100%}
+.chart.hov .col:not(.on) .bar{opacity:.45}
+.chart .col.today .bar{box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.chart .axis{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim2);margin-top:5px}
+.chart .tip{margin-top:10px;min-height:38px;padding:8px 10px;border-radius:10px;background:var(--s2);font-size:12.5px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.chart .tip b{color:var(--text)}
+.tk{display:inline-flex;align-items:center;gap:5px}
+.tk::before{content:"";width:8px;height:8px;border-radius:3px;background:var(--c)}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:10px}
+.legend .tk b{color:var(--text);font-weight:600}
+
+/* tableau des applis */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-size:11px;font-weight:500;color:var(--dim);text-align:right;padding:0 6px 8px}
+.tbl th:first-child,.tbl td:first-child{text-align:left;padding-left:0}
+.tbl td{text-align:right;padding:10px 6px;border-top:1px solid var(--line);white-space:nowrap}
+.tbl td.nm{font-weight:600}
+.tbl td small{display:block;font-size:11px;font-weight:500}
+.tbl .sp{width:30%;min-width:70px;padding-right:0}
+.tbl .sp svg{width:100%;height:28px;display:block}
+
+/* applis en détail */
+.app{border-top:3px solid var(--c)}
+.app .hd{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.app .big{display:flex;align-items:baseline;gap:8px;margin:10px 0 2px}
+.app .big b{font-size:32px;letter-spacing:-.03em;line-height:1}
+.app .big span{color:var(--dim);font-size:12.5px}
+.rows{margin-top:10px}
+.rw{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+.rw b{color:var(--text);font-weight:600}
+.split{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--s3);margin:12px 0 6px}
+.split i{display:block;height:100%}
+.ring{display:flex;align-items:center;gap:12px;margin-top:12px}
+.ring svg{width:56px;height:56px;flex:none}
+.ring span{font-size:12px;color:var(--dim)}
+
+/* entonnoir des cartes */
+.fun{display:grid;gap:8px}
+.fun .fr{display:grid;grid-template-columns:110px 1fr 64px;align-items:center;gap:10px;font-size:13px}
+.fun .fr .tr{height:26px;border-radius:8px;background:var(--s2);overflow:hidden}
+.fun .fr .tr i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 60%,transparent))}
+.fun .fr b{text-align:right;font-size:14px}
+.fun .fr b small{display:block;color:var(--dim);font-size:11px;font-weight:500}
+
+/* listes */
+.list{display:flex;flex-direction:column}
+.it{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);min-width:0}
+.it:first-child{border-top:0}
+.av{width:40px;height:40px;border-radius:12px;flex:none;background:var(--s3);object-fit:cover}
+.av.sm{width:30px;height:30px;border-radius:9px}
+.it .mid{flex:1;min-width:0}
+.it .t1{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .t2{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .end{text-align:right;flex:none;font-size:12px;color:var(--dim)}
+.it .end b{display:block;font-size:14px;color:var(--text)}
+.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--s3);color:var(--dim)}
+.tag.back{background:rgba(61,220,132,.12);color:var(--ok)}.tag.once{background:rgba(245,192,74,.12);color:var(--warn)}.tag.never{background:rgba(255,92,99,.12);color:var(--bad)}
+.tag.T{background:rgba(242,167,75,.14);color:var(--tc)}.tag.R{background:rgba(79,195,255,.14);color:var(--rc)}.tag.K{background:rgba(255,90,106,.14);color:var(--kc)}
+.scroll{max-height:420px;overflow:auto;margin:0 -4px;padding:0 4px}
+.ptbl{width:100%;border-collapse:collapse;font-size:13px}
+.ptbl th{position:sticky;top:0;background:var(--s1);font-size:11px;font-weight:500;color:var(--dim);text-align:right;padding:6px;cursor:pointer;user-select:none}
+.ptbl th:first-child,.ptbl td:first-child{text-align:left}
+.ptbl th[aria-sort]{color:var(--text)}
+.ptbl td{padding:7px 6px;border-top:1px solid var(--line);text-align:right}
+.ptbl td:first-child{display:flex;align-items:center;gap:8px;max-width:0;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptbl td:first-child span{overflow:hidden;text-overflow:ellipsis}
+.ptbl .rk{color:var(--dim2);width:22px;flex:none;font-size:11px}
+
+/* en direct (onglet) */
+.names{display:flex;flex-wrap:wrap;gap:6px}
+.names span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:99px;background:var(--s2);font-size:12.5px}
+.names img{width:22px;height:22px;border-radius:50%}
+.lvBig{display:flex;align-items:baseline;gap:8px;margin:0 0 12px}
+.lvBig b{font-size:34px;letter-spacing:-.03em;line-height:1}
+.lvBig span{color:var(--dim);font-size:12.5px}
+
+/* dons */
+.donHero{background:linear-gradient(135deg,rgba(242,167,75,.18),rgba(242,167,75,.02) 60%),var(--s1);border-color:rgba(242,167,75,.25)}
+.donHero .kv{font-size:36px;font-weight:700;letter-spacing:-.03em;color:var(--acc)}
+.hb{display:grid;grid-template-columns:minmax(0,1fr) 2fr auto;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.hb .tr{height:8px;border-radius:99px;background:var(--s3);overflow:hidden}.hb .tr i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.hb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb b{font-weight:600}
+.why{font-size:12px;color:var(--dim);font-style:italic}
+
+/* vidéos */
+.vid a{display:flex;gap:12px;align-items:center;text-decoration:none}
+.vid img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;flex:none;background:var(--s3)}
+.vid .vt{font-weight:600}
+.vid .vs{font-size:11.5px;color:var(--dim)}
+.vstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.vstats div{background:var(--s2);border-radius:10px;padding:8px 10px}
+.vstats b{display:block;font-size:18px;letter-spacing:-.02em}
+.vstats span{font-size:11px;color:var(--dim)}
+
+/* accueil sans connexion */
+.onb{max-width:460px;margin:24px auto 0;display:grid;gap:12px}
+.onb .card h3{margin:0 0 6px;font-size:16px}
+.onb ol{margin:6px 0 0 18px;padding:0;color:var(--dim)}
+.hello{text-align:center;margin:20px 0 8px}
+.hello img{width:72px;height:72px;border-radius:20px}
+.hello h1{margin:12px 0 4px;font-size:24px;letter-spacing:-.02em}
+.hello p{margin:0;color:var(--dim)}
+details.how{margin-top:16px;color:var(--dim);font-size:12.5px}
+details.how summary{cursor:pointer;color:var(--text);font-weight:600;font-size:13px}
+details.how p{margin:8px 0 0}
+.skel{height:120px;border-radius:var(--r);background:linear-gradient(90deg,var(--s1),var(--s2),var(--s1));background-size:200% 100%;animation:sk 1.4s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (max-width:380px){.kpi .kv{font-size:24px}.liveStrip .lv .n{font-size:20px}.vid img{width:96px}}
 </style>
 </head>
 <body>
+<header class="top">
+  <img class="logo" src="icon-192.png?v=4" alt="">
+  <div class="tt"><b id="title">Anoikis Traveler</b><span><i class="dot off" id="sDot"></i><span id="status">Chargement…</span></span></div>
+  <div id="acts" hidden style="display:flex;gap:6px">
+    <button class="ib" id="btnResub" title="Notifications de dons sur ce téléphone" aria-label="Notifications de dons sur ce téléphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+    <button class="ib" id="btnTest" title="Envoyer une notification de test" aria-label="Envoyer une notification de test"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg></button>
+    <button class="ib" id="btnCheck" title="Actualiser" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+  </div>
+</header>
+
 <main>
-  <header class="hero" aria-label="Anoikis Traveler · Dons">
-    <div class="map"></div><div class="flare"></div><img class="face" src="../img/finale-face.jpg" alt=""><div class="veil"></div>
-    <div class="t"><div class="big">Dons <b>ISK</b></div><p class="sub" id="who">Dons en ISK reçus par votre personnage</p>
-      <div class="sum" id="heroSum" hidden></div></div>
-  </header>
+  <p class="banner" id="err" role="alert"></p>
 
-  <div class="card" id="installCard" hidden>
-    <b>Installez l'appli d'abord</b>
-    <p class="note">Sur iPhone, les notifications ne marchent que depuis l'écran d'accueil :</p>
-    <ol class="steps"><li>Touchez <b>Partager</b> (le carré avec une flèche) en bas de Safari.</li><li>Choisissez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ouvrez l'appli <b>Dons ISK</b> depuis l'écran d'accueil.</li></ol>
+  <div class="onb" id="onb" hidden>
+    <div class="hello" id="hello"><img src="icon-192.png?v=4" alt=""><h1>Dons ISK</h1><p>Dons, cartes et visites d'Anoikis Traveler</p></div>
+    <div class="card" id="installCard" hidden><h3>Installez l'appli d'abord</h3>
+      <p class="note" style="margin:0">Sur iPhone, les notifications ne marchent que depuis l'écran d'accueil :</p>
+      <ol><li>Touchez <b>Partager</b> en bas de Safari.</li><li>Choisissez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ouvrez <b>Dons ISK</b> depuis l'écran d'accueil.</li></ol></div>
+    <div class="card" id="androidCard" hidden><h3>Installer sur le téléphone</h3>
+      <p class="note" style="margin:0 0 12px">Plein écran, avec son icône, et une notification à chaque don.</p>
+      <button class="btn primary" id="btnInstall">Installer l'appli</button></div>
+    <div class="card" id="loginCard" hidden><h3>1. Connexion EVE</h3>
+      <p class="note" style="margin:0 0 12px">Connectez-vous avec le personnage qui reçoit les dons. L'appli lit son portefeuille et ses mails (demandes de carte), et peut répondre par mail.</p>
+      <button class="btn primary" id="btnLogin">Se connecter avec EVE</button></div>
+    <div class="card" id="notifCard" hidden><h3>2. Notifications</h3>
+      <p class="note" id="notifText" style="margin:0 0 12px">Autorisez les notifications pour être prévenu à chaque don.</p>
+      <button class="btn primary" id="btnNotif">Activer les notifications</button></div>
   </div>
 
-  <div class="card" id="androidCard" hidden>
-    <b>Installer sur le téléphone</b>
-    <p class="note">Ajoutez l'appli à l'écran d'accueil : elle s'ouvre en plein écran, avec son icône, et reçoit les notifications de dons.</p>
-    <button class="primary" id="btnInstall">Installer l'appli</button>
-  </div>
-
-  <div class="card" id="loginCard" hidden>
-    <b>1. Connexion EVE</b>
-    <p class="note">Connectez-vous avec le personnage qui reçoit les dons. L'appli demande à lire son portefeuille et ses mails (pour les demandes de carte), et à répondre par mail.</p>
-    <button class="primary" id="btnLogin">Se connecter avec EVE</button>
-  </div>
-
-  <div class="card" id="notifCard" hidden>
-    <b>2. Notifications</b>
-    <p class="note" id="notifText">Autorisez les notifications pour être prévenu à chaque don.</p>
-    <button class="primary" id="btnNotif">Activer les notifications</button>
-  </div>
-
-  <div id="mainView" hidden>
-    <div class="status"><span id="status"></span>
-      <span class="acts">
-        <button class="ib" id="btnCheck" title="Actualiser" aria-label="Actualiser">↻</button>
-        <button class="ib" id="btnTest" title="Notification de test" aria-label="Notification de test">🔔</button>
-        <button class="ib" id="btnResub" title="Réactiver les notifications sur ce téléphone" aria-label="Réactiver les notifications sur ce téléphone">📲</button>
-      </span></div>
-    <nav class="tabs t2" role="tablist" aria-label="Sections">
-      <button role="tab" data-tab="dash" aria-selected="true">Tableau de bord</button>
-      <button role="tab" data-tab="maps" aria-selected="false">Cartes</button>
-      <button role="tab" data-tab="live" aria-selected="false">En direct</button>
-      <button role="tab" data-tab="videos" aria-selected="false">Vidéos</button>
-    </nav>
+  <div id="app" hidden>
+    <section data-panel="dash"></section>
+    <section data-panel="audience" hidden></section>
+    <section data-panel="maps" hidden></section>
     <section data-panel="live" hidden>
-      <h2>Pilotes connectés</h2>
-      <p class="note" id="liveTime" role="status"></p>
-      <div id="liveNames"></div>
-      <p class="note">Connexions aux applications, actualisées toutes les 10 secondes. Chaque personnage apparaît une fois par application, même avec plusieurs onglets ouverts. La Kill Map, sans connexion EVE, ne donne que des nombres.</p>
-      <div class="card" id="ownCard"><h3>👁 Alertes d'arrivée sur ton PC</h3>
-        <p class="note">Pour être prévenu dans la Kill Map à chaque visiteur (Traveler, Roamer, Kill Map) : copie la clé de ce téléphone, ouvre <b>anoikistraveler.com/killmap/#owner</b> sur ton PC et colle-la. Elle reste dans ce navigateur, toi seul reçois les alertes. Ne la donne à personne.</p>
-        <button class="primary" id="btnOwnKey">Copier la clé</button> <span class="note" id="ownKeyMsg" role="status"></span>
-      </div>
+      <div class="sh"><h2>En direct</h2><small id="liveTime" role="status"></small></div>
+      <div id="liveBox"></div>
+      <div class="card" id="ownCard"><div class="ch"><h3>👁 Alertes d'arrivée sur ton PC</h3></div>
+        <p class="note" style="margin:0 0 12px">Pour être prévenu dans la Kill Map à chaque visiteur (Traveler, Roamer, Kill Map) : copie la clé de ce téléphone, ouvre <b>anoikistraveler.com/killmap/#owner</b> sur ton PC et colle-la. Elle reste dans ce navigateur, toi seul reçois les alertes. Ne la donne à personne.</p>
+        <button class="btn primary" id="btnOwnKey">Copier la clé</button> <span class="note" id="ownKeyMsg" role="status"></span></div>
     </section>
-    <section data-panel="dash">
-    <div id="dash"><p class="note">Chargement…</p></div></section>
-    <section data-panel="maps" hidden><div id="maps"><p class="note">Chargement…</p></div></section>
-    <section data-panel="videos" hidden>
-    <div class="card ytCard" data-video="t1exODORdMc">
-      <a href="https://youtu.be/t1exODORdMc" target="_blank" rel="noopener noreferrer">
-        <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/t1exODORdMc/hqdefault.jpg" alt="">
-        <span><small>YouTube · Cloporte</small><b>Anoikis Traveler ↗</b></span>
-      </a>
-      <div class="kpis k3 ytStats"></div>
-      <p class="ytStatus" role="status"></p>
-    </div>
-    <div class="card ytCard" data-video="Z6Bq7AOrJK8">
-      <a href="https://youtu.be/Z6Bq7AOrJK8" target="_blank" rel="noopener noreferrer">
-        <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/Z6Bq7AOrJK8/hqdefault.jpg" alt="">
-        <span><small>YouTube · Cloporte</small><b>Roamer SOV Alliances ↗</b></span>
-      </a>
-      <div class="kpis k3 ytStats"></div>
-      <p class="ytStatus" role="status"></p>
-    </div>
-    <div class="card ytCard" data-video="CN6feDxf5VM">
-      <a href="https://youtu.be/CN6feDxf5VM" target="_blank" rel="noopener noreferrer">
-        <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/CN6feDxf5VM/hqdefault.jpg" alt="">
-        <span><small>YouTube · Cloporte</small><b>Anoikis Kill Map ↗</b></span>
-      </a>
-      <div class="kpis k3 ytStats"></div>
-      <p class="ytStatus" role="status"></p>
-    </div>
-    <div class="card ytCard" data-video="TxUeIVa2npA">
-      <a href="https://youtu.be/TxUeIVa2npA" target="_blank" rel="noopener noreferrer">
-        <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/TxUeIVa2npA/hqdefault.jpg" alt="">
-        <span><small>YouTube · Cloporte</small><b>killmap ↗</b></span>
-      </a>
-      <div class="kpis k3 ytStats"></div>
-      <p class="ytStatus" role="status"></p>
-    </div>
+    <section data-panel="dons" hidden>
+      <div id="donBox"></div>
+      <div class="sh"><h2>Vidéos YouTube</h2><small>relevé toutes les 15 min</small></div>
+      <div class="grid g2" id="vids"></div>
     </section>
   </div>
-  <p class="note bad" id="err"></p>
 </main>
+
+<nav class="nav" id="nav" hidden><div role="tablist" aria-label="Sections">
+  <button role="tab" data-tab="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>Aperçu</button>
+  <button role="tab" data-tab="audience"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Audience</button>
+  <button role="tab" data-tab="maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Cartes</button>
+  <button role="tab" data-tab="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Direct<span class="badge" id="liveBadge" hidden></span></button>
+  <button role="tab" data-tab="dons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>Dons</button>
+</div></nav>
+
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -268,22 +294,22 @@ const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const SCOPE = 'esi-wallet.read_character_wallet.v1 esi-mail.read_mail.v1 esi-mail.send_mail.v1';
 const redirect = location.origin + location.pathname.replace(/index\.html$/, '');
-let CFG = null, dev = store.get('dons.dev', null);   // { appKey, name } — kept as before: the phone stays registered
+let CFG = null, dev = store.get('dons.dev', null);   // { appKey, name } : clé du téléphone, ne pas renommer
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const err = m => { $('#err').textContent = m || ''; };
 const isk = n => n >= 1e12 ? (n / 1e12).toLocaleString('fr-FR', { maximumFractionDigits:2 }) + ' T' : n >= 1e9 ? (n / 1e9).toLocaleString('fr-FR', { maximumFractionDigits:2 }) + ' Md' : n >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits:1 }) + ' M' : Math.round(n).toLocaleString('fr-FR');
-const num = n => Math.round(n).toLocaleString('fr-FR');
+const num = n => Math.round(n || 0).toLocaleString('fr-FR');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-const DAY = 864e5, WEEK = 7 * DAY;
+const DAY = 864e5;
 async function api(path, body){
   const r = await fetch(CFG.worker.replace(/\/+$/, '') + path, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) } : {});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('Erreur ' + r.status));
   return j;
 }
-/* ---------- EVE login (PKCE, no secret) ---------- */
+/* ---------- Connexion EVE (PKCE, sans secret) ---------- */
 async function login(){
   const verifier = b64u(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
@@ -300,9 +326,9 @@ async function handleCallback(){
     body:new URLSearchParams({ grant_type:'authorization_code', code:q.get('code'), client_id:CFG.clientId, code_verifier:saved.verifier }) });
   if (!r.ok){ err('CCP a refusé la connexion (' + r.status + ').'); return; }
   const j = await r.json();
-  sessionStorage.setItem('dons.refresh', j.refresh_token);   // handed to the server once notifications are allowed
+  sessionStorage.setItem('dons.refresh', j.refresh_token);   // remis au serveur une fois les notifications autorisées
 }
-/* ---------- Notifications ---------- */
+/* ---------- Notifications de dons ---------- */
 async function subscribe(){
   const reg = await navigator.serviceWorker.register('sw.js');
   await navigator.serviceWorker.ready;
@@ -323,15 +349,17 @@ async function enableNotif(){
     else if (dev) await api('/subscribe', { appKey:dev.appKey, subscription:sub });
     await idbSet('appKey', dev.appKey);
     await refreshList(); render();
+    toastOk('Notifications actives sur ce téléphone.');
   }catch(e){ err(e.message); }
   $('#btnNotif').disabled = false;
 }
-/* the service worker reads the device key from IndexedDB (it has no access to localStorage) */
+/* le service worker lit la clé dans IndexedDB (il n'a pas accès au localStorage) */
 function idbSet(k, v){ return new Promise(res => { const o = indexedDB.open('dons', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onsuccess = () => { const tx = o.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => res(); }; o.onerror = () => res(); }); }
+let okTimer = 0;
+function toastOk(m){ const s = $('#status'); const old = s.textContent; s.textContent = m; clearTimeout(okTimer); okTimer = setTimeout(renderStatus, 3000); }
 
-/* ---------- Data from the server (unchanged endpoints) ---------- */
-let data = null, stats = null, subs = null;
-let webRequests = null, webRequestsError = '', requestsWorker = null;
+/* ---------- Notifications « nouvelle carte » (map-request-push.js) ---------- */
+let data = null, requestsWorker = null;
 let requestPush = null, requestPushSetup = null, requestPushError = '';
 function waitForRequestPushWorker(registration){
   if (registration.active?.state === 'activated') return Promise.resolve();
@@ -362,7 +390,7 @@ function prepareRequestPush(){
     return { registration, key:unb64u(result.key), active:false };
   })().then(state => { requestPush = state; requestPushError = ''; })
     .catch(e => { requestPushError = e.message; })
-    .finally(() => { requestPushSetup = null; renderRequests(); });
+    .finally(() => { requestPushSetup = null; renderMaps(); });
 }
 async function enableRequestPush(){
   if (!requestPush || requestPush.active) return;
@@ -372,7 +400,7 @@ async function enableRequestPush(){
     await requestApi({ action:'push-subscribe', endpoint:subscription.endpoint });
     state.active = true; requestPushError = '';
   }catch(e){ requestPushError = Notification.permission === 'denied' ? 'Autorisez les notifications dans les réglages du téléphone.' : e.message; }
-  renderRequests();
+  renderMaps();
 }
 async function requestApi(body){
   if (!requestsWorker){
@@ -390,19 +418,21 @@ async function requestApi(body){
   if (!response.ok) throw new Error(result.error || ('Erreur ' + response.status));
   return result;
 }
-/* ---------- Tableau de bord (serveur de la carte anoikis-live, action « dash ») ----------
-   Cartes (les demandes sont acceptées automatiquement), visites et persos connectés par appli : Anoikis Traveler (carte et outils) et Anoikis Roamer. */
+
+/* ---------- Données du tableau de bord (anoikis-live, action « dash ») : les compteurs restent ceux du serveur ---------- */
 let D = store.get('dons.dash', null), dashErr = '', dashAt = 0;
-/* noms des persos : le serveur ne garde parfois que l'identifiant EVE (« eve-123… ») ; l'appli demande le nom à EVE et le garde sur le téléphone */
 const NAMES = store.get('dons.names', {});
 const isId = v => !v || /^(eve-)?\d+$/.test(String(v).trim());
 const idOf = v => String(v || '').replace(/^eve-/, '');
 const nameOf = (v, uid) => !isId(v) ? v : NAMES[idOf(isId(v) && v ? v : uid)] || NAMES[idOf(uid)] || 'Perso ' + idOf(uid || v);
+const portrait = (uid, size = 64) => /^\d+$/.test(idOf(uid)) ? `https://images.evetech.net/characters/${idOf(uid)}/portrait?size=${size}` : '';
+const avatar = (uid, cls = '') => { const u = portrait(uid); return u ? `<img class="av ${cls}" loading="lazy" referrerpolicy="no-referrer" src="${u}" alt="">` : `<span class="av ${cls}"></span>`; };
 async function resolveNames(){
   if (!D) return;
   const want = new Set();
   for (const m of D.maps || []){ if (isId(m.name)) want.add(idOf(m.owner)); }
   for (const x of D.newest || []){ if (isId(x.name)) want.add(idOf(x.uid)); }
+  for (const x of D.personal || []){ if (isId(x.name)) want.add(idOf(x.uid)); }
   const ids = [...want].filter(i => /^\d+$/.test(i) && !NAMES[i]).map(Number);
   for (let i = 0; i < ids.length; i += 500){
     try{
@@ -413,52 +443,8 @@ async function resolveNames(){
       }
     }catch(e){}
   }
-  if (ids.length){ store.set('dons.names', NAMES); render(); }
+  if (ids.length){ store.set('dons.names', NAMES); renderPanels(); }
 }
-function videoCounter(card){
-  const ytId = card.dataset.video, ytKey = 'dons.youtube.' + ytId;
-  const ytInterval = 15 * 60000;
-  let ytHistory = store.get(ytKey, []);
-  if (!Array.isArray(ytHistory)) ytHistory = [];
-  const validCount = n => Number.isSafeInteger(n) && n >= 0;
-  ytHistory = ytHistory.filter(x => x && validCount(x.views) && validCount(x.at) && x.at <= Date.now());
-  let ytBusy = false, ytFailed = false, ytAttempt = 0;
-  function renderVideo(){
-    if (!dev) return;
-    const last = ytHistory[ytHistory.length-1], dash = card.querySelector('.ytStats');
-    const shown = n => validCount(n) ? num(n) : '—';
-    const base = last && ytHistory.slice().reverse().find(x => x.at <= last.at - DAY);
-    const delta = base && last.at - base.at <= DAY + ytInterval ? last.views - base.views : null;
-    const variation = delta == null ? '' : '<i>' + (delta > 0 ? '+' : '') + num(delta) + ' en 24 h</i>';
-    dash.innerHTML = kpi(shown(last?.views),last?.views === 1 ? 'vue' : 'vues',variation)
-      + kpi(shown(last?.likes),'J’aime') + kpi(shown(last?.comments),'Commentaires');
-    const date = last ? new Date(last.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
-    card.querySelector('.ytStatus').textContent = ytFailed ? (last ? 'Dernier relevé le ' + date + ' · hors ligne ou service indisponible' : 'Compteur temporairement indisponible')
-      : last ? 'Relevé le ' + date + ' · SocialCounts' : 'Chargement du compteur…';
-  }
-  async function refreshVideo(force=false){
-    if (!dev || document.hidden || ytBusy) return;
-    const now = Date.now(), last = ytHistory[ytHistory.length-1];
-    if (now - ytAttempt < 30000 || (!force && (now - ytAttempt < (ytFailed ? 300000 : ytInterval) || (last && now-last.at < ytInterval)))) return;
-    ytBusy = true; ytAttempt = now;
-    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(),10000);
-    try{
-      const r = await fetch('https://api.socialcounts.org/youtube-video-live-view-count/' + ytId,
-        {signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
-      if (!r.ok) throw Error();
-      const counts = (await r.json())?.counters?.api;
-      if (!validCount(counts?.viewCount)) throw Error();
-      const at = Date.now();
-      ytHistory = ytHistory.filter(x => at-x.at <= DAY + ytInterval);
-      ytHistory.push({at,views:counts.viewCount,likes:counts.likeCount,comments:counts.commentCount});
-      store.set(ytKey,ytHistory); ytFailed = false;
-    }catch{ ytFailed = true; }
-    finally{ clearTimeout(timer); ytBusy = false; renderVideo(); }
-  }
-  return { renderVideo, refreshVideo };
-}
-const videoCounters = Array.from(document.querySelectorAll('.ytCard'), videoCounter);
-
 async function refreshDash(force){
   if (!dev || (!force && Date.now() - dashAt < 30000)) return;
   dashAt = Date.now();
@@ -473,74 +459,159 @@ async function refreshList(){
 }
 (() => { const c = store.get('dons.cache', null); if (c && dev) data = c.data; })();
 
-/* ---------- Aides ---------- */
+/* ---------- Aides de calcul ---------- */
 const when = d => new Date(d).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
 const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit' }).format(d);
-const lastDays = n => Array.from({ length:n }, (_, i) => dayKey(new Date(Date.now() - (n - 1 - i) * DAY)));
+const lastDays = n => { const out = []; for (let i = n - 1; i >= 0; i--) out.push(dayKey(new Date(Date.now() - i * DAY))); return [...new Set(out)]; };
 const lab = k => k ? `${k.slice(8)}/${k.slice(5, 7)}` : '';
+const labL = k => new Date(k + 'T12:00:00').toLocaleDateString('fr-FR', { weekday:'short', day:'numeric', month:'short' });
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-const APPS = { traveler:{ n:'Traveler', c:'var(--tc)', k:'T' }, roamer:{ n:'Roamer', c:'var(--rc)', k:'R' }, killmap:{ n:'Kill Map', c:'var(--kc)', k:'K' } };
-const VAPPS = ['traveler', 'roamer', 'killmap'];   // visites : les 3 applis (la Kill Map n'a pas de connexion EVE)
-function stackHtml(days, get, apps = ['traveler', 'roamer']){   // barres empilées par appli
-  const tot = days.map(k => apps.reduce((t, a) => t + get(k, a), 0)), max = Math.max(1, ...tot);
-  return `<div class="stack">${days.map((k, i) => `<div style="height:${Math.max(2, tot[i] / max * 100)}%" title="${lab(k)} : ${apps.map(a => APPS[a].n + ' ' + get(k, a)).join(' · ')}">` +
-    (tot[i] ? apps.map(a => `<i style="height:${get(k, a) / tot[i] * 100}%;background:${APPS[a].c}"></i>`).join('') : '') + '</div>').join('')}</div>
-    <div class="axis"><span>${lab(days[0])}</span><span>aujourd'hui</span></div>`;
+const APPS = { traveler:{ n:'Traveler', c:'var(--tc)', k:'T' }, roamer:{ n:'Roamer', c:'var(--rc)', k:'R' }, killmap:{ n:'Kill Map', c:'var(--kc)', k:'K' },
+  maps:{ n:'Cartes', c:'var(--acc)' }, isk:{ n:'ISK', c:'var(--acc)' }, newv:{ n:'Nouveaux', c:'var(--nc)' }, retv:{ n:'Habitués', c:'var(--s3)' } };
+const VAPPS = ['traveler', 'roamer', 'killmap'];
+let V = {}, C = {}, firstV = '', firstC = '';
+function index(){
+  V = {}; C = {}; firstV = ''; firstC = '';
+  for (const v of D.visits || []){ V[v.day + v.app] = v; if (VAPPS.includes(v.app) && (!firstV || v.day < firstV)) firstV = v.day; }
+  for (const c of D.chars || []){ C[c.day + c.app] = c; if (!firstC || c.day < firstC) firstC = c.day; }
 }
-function ring(p, c){ const r = 22, L = 2 * Math.PI * r;
-  return `<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="${r}" fill="none" stroke="rgba(154,166,189,.2)" stroke-width="6"/><circle cx="27" cy="27" r="${r}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${L * p / 100} ${L}" transform="rotate(-90 27 27)"/><text x="27" y="31" text-anchor="middle" font-family="IBM Plex Mono" font-size="12" font-weight="700" fill="#e2e8f3">${p}%</text></svg>`; }
+const vg = (k, a, f = 'n') => (V[k + a] || {})[f] || 0, cg = (k, a, f = 'n') => (C[k + a] || {})[f] || 0;
+const sum = (ks, g, a, f) => ks.reduce((t, k) => t + g(k, a, f), 0);
+const sumA = (ks, g, apps, f) => apps.reduce((t, a) => t + sum(ks, g, a, f), 0);
+function delta(cur, prev, ok = true){
+  if (!ok || prev == null) return '';
+  if (!prev) return cur ? '<span class="dl up">nouveau</span>' : '';
+  const p = Math.round((cur - prev) / prev * 100);
+  return `<span class="dl ${p > 0 ? 'up' : p < 0 ? 'down' : 'flat'}" title="par rapport à la période précédente">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)} %</span>`;
+}
 
-/* ---------- Écran ---------- */
-let liveBusy = false;
-async function refreshLive(){
-  if (TAB !== 'live' || !dev?.appKey || document.hidden || liveBusy) return;
-  liveBusy = true;
-  const time = $('#liveTime'), names = $('#liveNames'), key = dev.appKey;
-  if (!names.childElementCount) time.textContent = 'Chargement…';
-  try {
-    const [data, arr] = await Promise.all([requestApi({action:'presence'}), requestApi({action:'arrivals', since:1}).catch(() => null)]);
-    if (TAB !== 'live' || dev?.appKey !== key) return;
-    if (!Array.isArray(data.roamer) || !Array.isArray(data.traveler)) throw Error('Réponse du serveur incomplète');
-    names.innerHTML = ['roamer','traveler'].map(app => {
-      const list = data[app];
-      return '<div class="card"><h3>' + (app === 'roamer' ? 'Roamer' : 'Traveler') +
-        '<span class="r">' + list.length + '</span></h3>' +
-        (list.length ? '<ul>' + list.map(n => '<li>'+esc(n)+'</li>').join('') + '</ul>' :
-        '<p class="note">Aucun pilote connecté</p>') + '</div>';
-    }).join('') + killmapLive(data.killmap, arr);
-    time.textContent = 'Actualisé à ' + new Date().toLocaleTimeString('fr-FR');
-  } catch (error) {
-    names.replaceChildren();
-    const reason = error.message === 'Action inconnue' ? 'Le serveur ne prend pas encore en charge la liste en direct' : error.message;
-    time.textContent = 'Direct indisponible · ' + (reason || 'Erreur réseau') + ' · Nouvelle tentative dans 10 s';
-  } finally { liveBusy = false; }
+/* ---------- Petits graphiques ---------- */
+const TIPS = {}; let chartN = 0;
+function chart(keys, apps, get, o = {}){
+  const id = 'c' + (++chartN), fmt = o.fmt || num, unit = o.unit || '', label = o.label || labL;
+  const tot = keys.map(k => apps.reduce((t, a) => t + get(k, a), 0)), max = Math.max(1, ...tot), all = tot.reduce((a, b) => a + b, 0);
+  const nice = (() => { const p = Math.pow(10, Math.floor(Math.log10(max))), m = max / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
+  TIPS[id] = keys.map((k, i) => `<b>${esc(label(k))}</b><span>${fmt(tot[i])} ${unit}</span>` + (apps.length > 1 ? apps.map(a => `<span class="tk" style="--c:${APPS[a].c}">${APPS[a].n} ${fmt(get(k, a))}</span>`).join('') : ''));
+  TIPS[id].def = o.def || `<span>Total <b>${fmt(all)}</b> ${unit}</span><span>Moyenne <b>${fmt(all / keys.length)}</b> / ${o.per || 'jour'}</span><span style="color:var(--dim2)">Touchez une barre</span>`;
+  const gl = [nice / 2, nice].map(v => `<div class="gl" style="bottom:${v / nice * 100}%"><span>${fmt(v)}</span></div>`).join('');
+  const last = keys.length - 1, mid = Math.floor(last / 2);
+  return `<div class="chart" data-chart="${id}" style="--h:${o.h || 140}px;--gap:${keys.length > 45 ? 1 : keys.length > 20 ? 3 : 6}px"><div class="area">${gl}<div class="cols">${keys.map((k, i) =>
+    `<div class="col${o.today !== false && i === last ? ' today' : ''}" data-i="${i}"><div class="bar" style="height:${tot[i] ? Math.max(2, tot[i] / nice * 100) : 0}%">${apps.map(a => { const v = get(k, a); return v ? `<i style="flex:${v};background:${APPS[a].c}"></i>` : ''; }).join('')}</div></div>`).join('')}</div></div>
+    <div class="axis"><span>${esc(o.axis ? o.axis(keys[0]) : lab(keys[0]))}</span><span>${esc(o.axis ? o.axis(keys[mid]) : lab(keys[mid]))}</span><span>${esc(o.axis ? o.axis(keys[last]) : "auj.")}</span></div>
+    <div class="tip">${TIPS[id].def}</div></div>`;
 }
-// Kill Map : pas de connexion EVE, donc pas de noms ; pages ouvertes en ce moment (battement toutes les 3 min, serveur /alive)
-function killmapLive(k, arr){
-  // arrivées comptées par le serveur (2 derniers jours, action « arrivals », même clé) : se met à jour toutes les 10 s comme le reste de l'onglet
-  const day = new Date().toDateString(), A = arr && Array.isArray(arr.list) ? arr.list.filter(a => a.app === 'killmap') : null;
+function chartHover(e){
+  const col = e.target.closest && e.target.closest('.chart .col'), ch = col && col.closest('.chart');
+  if (!ch) return;
+  ch.classList.add('hov'); ch.querySelectorAll('.col.on').forEach(c => c.classList.remove('on')); col.classList.add('on');
+  ch.querySelector('.tip').innerHTML = TIPS[ch.dataset.chart][col.dataset.i];
+}
+document.addEventListener('pointerover', chartHover);
+document.addEventListener('click', chartHover);
+document.addEventListener('pointerout', e => {
+  const ch = e.target.closest && e.target.closest('.chart');
+  if (!ch || e.pointerType === 'touch' || (e.relatedTarget && ch.contains(e.relatedTarget))) return;
+  ch.classList.remove('hov'); ch.querySelectorAll('.col.on').forEach(c => c.classList.remove('on'));
+  ch.querySelector('.tip').innerHTML = TIPS[ch.dataset.chart].def;
+});
+function spark(vals, c){
+  const n = vals.length, max = Math.max(1, ...vals);
+  if (n < 2) return '';
+  const pts = vals.map((v, i) => `${(i / (n - 1) * 100).toFixed(2)},${(29 - v / max * 25).toFixed(2)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,30 ${pts} 100,30" style="fill:${c};opacity:.16"/><polyline points="${pts}" style="fill:none;stroke:${c};stroke-width:1.8;stroke-linejoin:round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function ring(p, c){ const r = 23, L = 2 * Math.PI * r;
+  return `<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${r}" style="fill:none;stroke:var(--s3);stroke-width:6"/><circle cx="28" cy="28" r="${r}" style="fill:none;stroke:${c};stroke-width:6;stroke-linecap:round" stroke-dasharray="${L * p / 100} ${L}" transform="rotate(-90 28 28)"/><text x="28" y="32" text-anchor="middle" style="fill:var(--text);font:700 12px var(--font)">${p}%</text></svg>`; }
+const kpi = (label, value, sub = '', extra = '') => `<div class="kpi${extra ? ' hasSpark' : ''}"><div class="kl">${label}</div><div class="kv">${value}</div>${sub ? `<div class="ks">${sub}</div>` : ''}${extra}</div>`;
+const sh = (t, s = '') => `<div class="sh"><h2>${t}</h2>${s ? `<small>${s}</small>` : ''}</div>`;
+const seg = (name, cur, opts) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`;
+
+/* ---------- En direct (action « presence », « arrivals ») ---------- */
+let P = null, PA = null, presAt = 0, liveBusy = false, liveErr = '';
+async function refreshLive(force){
+  if (!dev?.appKey || document.hidden || liveBusy) return;
+  const every = TAB === 'live' ? 10000 : 30000;
+  if (!force && Date.now() - presAt < every - 500) return;
+  liveBusy = true; presAt = Date.now();
+  const key = dev.appKey;
+  try{
+    const [p, a] = await Promise.all([requestApi({ action:'presence' }), requestApi({ action:'arrivals', since:1 }).catch(() => null)]);
+    if (dev?.appKey !== key) return;
+    if (!Array.isArray(p.roamer) || !Array.isArray(p.traveler)) throw Error('Réponse du serveur incomplète');
+    P = p; PA = a; liveErr = '';
+  }catch(e){ liveErr = e.message === 'Action inconnue' ? 'Le serveur ne prend pas encore en charge la liste en direct' : (e.message || 'Erreur réseau'); }
+  finally{ liveBusy = false; }
+  renderLiveBadge();
+  if (TAB === 'live') renderLive();
+  if (TAB === 'dash') renderLiveStrip();
+}
+setInterval(() => { if (TAB === 'live' || TAB === 'dash') refreshLive(); }, 10000);
+function onlineCounts(){
+  return { traveler:P ? P.traveler.length : D?.travelerLive?.pilots ?? null, roamer:P ? P.roamer.length : null, killmap:P?.killmap ? P.killmap.open : null };
+}
+function renderLiveBadge(){
+  const o = onlineCounts(), n = (o.traveler || 0) + (o.roamer || 0) + (o.killmap || 0), b = $('#liveBadge');
+  b.hidden = !P || !n; b.textContent = n;
+}
+function liveStripHtml(){
+  const o = onlineCounts(), cell = (a, v, l) => `<button type="button" class="lv" data-go="live" style="--c:${APPS[a].c}"><span class="l"><i class="dot${v ? '' : ' off'}"></i>${APPS[a].n}</span><span class="n">${v == null ? '–' : num(v)}</span><span class="l">${l}</span></button>`;
+  return `<div class="liveStrip" id="liveStrip">${cell('traveler', o.traveler, 'pilotes en ligne')}${cell('roamer', o.roamer, 'pilotes en ligne')}${cell('killmap', o.killmap, 'pages ouvertes')}</div>`;
+}
+function renderLiveStrip(){ const s = $('#liveStrip'); if (s) s.outerHTML = liveStripHtml(); }
+function renderLive(){
+  const box = $('#liveBox');
+  $('#liveTime').textContent = liveErr ? 'Indisponible · nouvel essai dans 10 s' : P ? 'Actualisé à ' + new Date(presAt).toLocaleTimeString('fr-FR') : 'Chargement…';
+  if (!P){ box.innerHTML = liveErr ? `<p class="banner">${esc(liveErr)}</p>` : '<div class="skel"></div>'; return; }
+  const people = (app, list) => `<div class="card app" style="--c:${APPS[app].c}"><div class="hd"><i class="sw" style="--c:${APPS[app].c}"></i>${APPS[app].n}</div>
+    <div class="lvBig" style="margin-top:10px"><b>${num(list.length)}</b><span>pilote${list.length > 1 ? 's' : ''} connecté${list.length > 1 ? 's' : ''}</span></div>
+    ${list.length ? `<div class="names">${list.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : '<p class="empty">Aucun pilote connecté</p>'}
+    ${extra(app)}</div>`;
+  const row = (l, v) => `<div class="rw"><span>${l}</span><b>${num(v)}</b></div>`;
+  const extra = app => {
+    if (app === 'traveler' && D?.travelerLive){ const t = D.travelerLive; return `<div class="rows">${row('Pages ouvertes', t.open)}${row('Cartes actives', t.maps)}${row('Pilotes distincts (relevé serveur)', t.pilots)}</div>`; }
+    if (app === 'roamer' && D?.live){ const L = D.live; return `<div class="rows">${row('Pages ouvertes', L.open)}${row('Fleets partagées', L.fleets)}${row('Membres', L.members)}</div>`; }
+    return '';
+  };
+  const k = P.killmap, day = new Date().toDateString(), A = PA && Array.isArray(PA.list) ? PA.list.filter(a => a.app === 'killmap') : null;
   const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
-  const arrH = !A ? '' : '<div class="line"><span>Arrivées aujourd\'hui</span><b>' + num(A.filter(a => new Date(a.t).toDateString() === day).length) + '</b></div>' +
-    (A.length ? '<p class="note" style="margin:4px 0 0">Dernières : ' + A.slice(-6).reverse().map(a => (new Date(a.t).toDateString() === day ? '' : new Date(a.t).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) + ' ') + hm(a.t) + (a.first ? ' (nouveau)' : '')).join(' · ') + '</p>' : '');
-  if (!k) return '<div class="card"><h3>Kill Map<span class="r">–</span></h3><p class="note">Le serveur ne remonte pas encore la Kill Map.</p></div>';
-  const row = (l, v) => '<div class="line"><span>' + l + '</span><b>' + num(v) + '</b></div>';
-  return '<div class="card"><h3>Kill Map<span class="r">' + num(k.open) + '</span></h3>' +
-    (k.open ? row('Pages ouvertes', k.open) + row('En direct', k.live) + row('Historique', k.hist) + row('Pages avec des suivis', k.follow) + row('Suivis au total', k.ents) :
-    '<p class="note">Aucune page ouverte</p>') + arrH +
-    '<p class="note" style="margin:6px 0 0">Sans connexion EVE : pas de noms. Une page fermée disparaît après quelques minutes.</p></div>';
+  const km = `<div class="card app" style="--c:var(--kc)"><div class="hd"><i class="sw" style="--c:var(--kc)"></i>Kill Map</div>
+    ${!k ? '<p class="empty">Le serveur ne remonte pas encore la Kill Map.</p>' : `<div class="lvBig" style="margin-top:10px"><b>${num(k.open)}</b><span>page${k.open > 1 ? 's' : ''} ouverte${k.open > 1 ? 's' : ''}</span></div>
+    ${k.open ? `<div class="rows">${row('En direct', k.live)}${row('Historique', k.hist)}${row('Pages avec des suivis', k.follow)}${row('Suivis au total', k.ents)}</div>` : ''}`}
+    ${A ? `<div class="rows">${row("Arrivées aujourd'hui", A.filter(a => new Date(a.t).toDateString() === day).length)}</div>
+      ${A.length ? `<div class="tags" style="margin-top:8px">${A.slice(-8).reverse().map(a => `<span class="tag${a.first ? ' back' : ''}">${new Date(a.t).toDateString() === day ? '' : new Date(a.t).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) + ' '}${hm(a.t)}${a.first ? ' · nouveau' : ''}</span>`).join('')}</div>` : ''}` : ''}
+    <p class="note">Sans connexion EVE : pas de noms. Une page fermée disparaît après quelques minutes.</p></div>`;
+  box.innerHTML = `<div class="grid g3">${people('traveler', P.traveler)}${people('roamer', P.roamer)}${km}</div>
+    <p class="note" style="margin-bottom:12px">Actualisé toutes les 10 secondes. Chaque personnage apparaît une fois par application, même avec plusieurs onglets ouverts.</p>`;
 }
-setInterval(refreshLive,10000);
-document.addEventListener('visibilitychange',refreshLive);
-const TABS = ['dash', 'maps', 'live', 'videos'];
-let TAB = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : (TABS.includes(store.get('dons.tab2', 'dash')) ? store.get('dons.tab2', 'dash') : 'dash'), MAPF = 'all', MAPQ = '';
-function showTab(t){ TAB = t; store.set('dons.tab2', t);
+
+/* ---------- Onglets ---------- */
+const TABS = ['dash', 'audience', 'maps', 'live', 'dons'];
+const HASH = { dash:'dash', apercu:'dash', audience:'audience', visits:'audience', maps:'maps', demandes:'maps', live:'live', dons:'dons', videos:'dons' };
+let TAB = HASH[location.hash.slice(1)] || (TABS.includes(store.get('dons.tab3', 'dash')) ? store.get('dons.tab3', 'dash') : 'dash');
+function showTab(t, scroll){
+  TAB = t; store.set('dons.tab3', t);
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== t);
-  if (t === 'live') refreshLive();
-  else $('#liveNames').replaceChildren();
+  if (t === 'maps') prepareRequestPush();
+  if (t === 'live'){ renderLive(); refreshLive(true); }
+  if (t === 'dash') refreshLive();
+  if (scroll) scrollTo({ top:0, behavior:'smooth' });
 }
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { showTab(b.dataset.tab); if (b.dataset.tab === 'maps') prepareRequestPush(); scrollTo({ top:$('.tabs').offsetTop - 2, behavior:'smooth' }); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab, true));
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) showTab(g.dataset.go, true); });
 
+/* ---------- Rendu général ---------- */
+let VR = store.get('dons.vr', 30), NR = store.get('dons.nr', 30);
+function renderStatus(){
+  const dot = $('#sDot'), s = $('#status');
+  if (!dev){ dot.className = 'dot off'; s.textContent = 'Non connecté'; return; }
+  const ago = D ? Math.round((Date.now() - (D.now || 0)) / 60000) : null;
+  const bad = dashErr || (data && data.lastError);
+  dot.className = 'dot' + (bad ? ' err' : ago == null || ago > 5 ? ' off' : '');
+  s.textContent = bad ? (dashErr || data.lastError) : ago == null ? 'Chargement…' : ago < 1 ? 'À jour' : `Mis à jour il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`;
+  const on = pushOK && Notification.permission === 'granted', bn = $('#btnResub');
+  bn.className = 'ib ' + (on ? 'on' : 'off'); bn.title = on ? 'Notifications de dons actives (toucher pour les réactiver)' : 'Notifications de dons coupées : toucher pour les activer';
+}
 function render(){
   const waitingNotif = !!sessionStorage.getItem('dons.refresh');
   $('#installCard').hidden = !(isIOS && !standalone);
@@ -548,123 +619,266 @@ function render(){
   $('#notifCard').hidden = !(waitingNotif || (dev && pushOK && Notification.permission !== 'granted'));
   $('#androidCard').hidden = !installEvt || standalone;
   if (!pushOK) $('#notifText').textContent = 'Ce navigateur ne gère pas les notifications. Sur iPhone, ouvrez l\'appli depuis l\'écran d\'accueil.';
-  $('#mainView').hidden = !dev;
+  $('#hello').hidden = !!dev;
+  $('#onb').hidden = !!dev && $('#notifCard').hidden && $('#androidCard').hidden;
+  $('#app').hidden = $('#nav').hidden = $('#acts').hidden = !dev;
+  renderStatus();
   if (!dev) return;
-  $('#who').textContent = 'Anoikis Traveler · tableau de bord';
-  const n = D ? D.maps.length : null;
-  $('#heroSum').hidden = n == null;
-  if (n != null) $('#heroSum').innerHTML = `<b>${num(n)} cartes</b>${num(D.maps.filter(m => m.created > Date.now() - 7 * DAY).length)} cette semaine`;
-  const ago = D ? Math.round((Date.now() - (D.now || 0)) / 60000) : null;
-  $('#status').innerHTML = `${ago == null ? 'Chargement…' : ago < 1 ? 'À jour' : `Mis à jour il y a ${ago < 60 ? ago + ' min' : Math.round(ago / 60) + ' h'}`} · <span class="pill${Notification.permission === 'granted' ? '' : ' off'}">${Notification.permission === 'granted' ? 'notifications actives' : 'notifications coupées'}</span>${dashErr ? `<br><span class="bad">${esc(dashErr)}</span>` : ''}${data && data.lastError ? `<br><span class="bad">${esc(data.lastError)}</span>` : ''}`;
-  for (const video of videoCounters){ video.renderVideo(); video.refreshVideo(); }
-  renderDash(); renderMaps();
+  renderPanels();
   showTab(TAB);
 }
-let pilotSearch = '';
+function renderPanels(){
+  chartN = 0; for (const k in TIPS) delete TIPS[k];
+  if (D) index();
+  renderDash(); renderAudience(); renderMaps(); renderDons(); renderLiveBadge();
+  if (TAB === 'live') renderLive();
+}
+const loading = msg => `<div class="${msg ? 'banner' : 'skel'}">${msg ? esc(msg) : ''}</div>`;
+const donList = () => (data && data.donations ? data.donations : []).map(d => ({ ...d, amount:Number(d.amount) || 0, t:Date.parse(d.date) || 0 })).sort((a, b) => b.t - a.t);
+
+/* Aperçu */
+function renderDash(){
+  const box = $('[data-panel="dash"]');
+  if (!D){ box.innerHTML = sh('Aperçu') + loading(dashErr); return; }
+  const d14 = lastDays(14), d7 = d14.slice(7), p7 = d14.slice(0, 7), today = d7[d7.length - 1], yest = d7[d7.length - 2];
+  const okPrev = firstV && firstV <= p7[0], okPrevC = firstC && firstC <= p7[0];
+  const vToday = sumA([today], vg, VAPPS), vYest = sumA([yest], vg, VAPPS);
+  const v7 = sumA(d7, vg, VAPPS), vp7 = sumA(p7, vg, VAPPS);
+  const n7 = sumA(d7, cg, ['traveler', 'roamer'], 'nw'), np7 = sumA(p7, cg, ['traveler', 'roamer'], 'nw');
+  const M = D.maps || [], now = Date.now(), m7 = M.filter(m => m.created > now - 7 * DAY).length, mp7 = M.filter(m => m.created > now - 14 * DAY && m.created <= now - 7 * DAY).length;
+  const daily = d14.map(k => sumA([k], vg, VAPPS)), dailyN = d14.map(k => sumA([k], cg, ['traveler', 'roamer'], 'nw'));
+  const mapsDaily = d14.map(k => M.filter(m => m.created && dayKey(new Date(m.created)) === k).length);
+  // graphique des visites : 7, 30 ou toutes les journées connues (90 au plus)
+  const span = firstV ? Math.min(90, Math.round((Date.parse(today) - Date.parse(firstV)) / DAY) + 1) : 30;
+  const range = VR === 'all' ? Math.max(30, span) : VR;
+  const days = lastDays(range), tot = a => sum(days, vg, a);
+  const ds = donList(), s30 = ds.filter(d => d.t > now - 30 * DAY).reduce((t, d) => t + d.amount, 0);
+  const rowApp = a => { const A = APPS[a], t7 = sum(d7, vg, a), tp = sum(p7, vg, a);
+    return `<tr><td class="nm"><span style="display:inline-flex;align-items:center;gap:8px"><i class="sw" style="--c:${A.c}"></i>${A.n}</span></td><td>${num(vg(today, a))}</td><td>${num(t7)}<small>${delta(t7, tp, okPrev)}</small></td><td>${num(sum(lastDays(30), vg, a))}</td><td class="sp">${spark(d14.map(k => vg(k, a)), A.c)}</td></tr>`; };
+  box.innerHTML = sh('Aperçu', new Date().toLocaleDateString('fr-FR', { weekday:'long', day:'numeric', month:'long' })) + liveStripHtml() +
+    `<div class="kpis">
+      ${kpi("Visites aujourd'hui", num(vToday), `hier ${num(vYest)}`, spark(daily, 'var(--acc)'))}
+      ${kpi('Visites · 7 jours', num(v7), `${delta(v7, vp7, okPrev)}<span>vs 7 j avant</span>`, spark(daily, 'var(--rc)'))}
+      ${kpi('Nouveaux pilotes · 7 j', num(n7), `${delta(n7, np7, okPrevC)}<span>1re connexion EVE</span>`, spark(dailyN, 'var(--nc)'))}
+      ${kpi('Cartes', num(M.length), `<span class="dl up">+${num(m7)} en 7 j</span>${delta(m7, mp7)}`, spark(mapsDaily, 'var(--ok)'))}
+    </div>
+    <div class="card"><div class="ch"><h3>Visites par jour</h3>${seg('vr', VR, [[7, '7 j'], [30, '30 j'], ['all', 'Tout']])}</div>
+      ${chart(days, VAPPS, vg, { unit:'visites', h:160 })}
+      <div class="legend">${VAPPS.map(a => `<span class="tk" style="--c:${APPS[a].c}">${APPS[a].n} <b>${num(tot(a))}</b></span>`).join('')}</div></div>
+    <div class="grid g2">
+      <div class="card"><div class="ch"><h3>Par application</h3><small>visites</small></div>
+        <table class="tbl"><thead><tr><th>Appli</th><th>Auj.</th><th>7 j</th><th>30 j</th><th>14 j</th></tr></thead><tbody>${VAPPS.map(rowApp).join('')}</tbody></table></div>
+      <div class="card donHero" data-go="dons" style="cursor:pointer"><div class="ch"><h3>💰 Dons · 30 jours</h3><small>voir tout ›</small></div>
+        <div class="kv">${isk(s30)} ISK</div>
+        ${ds[0] ? `<div class="it" style="margin-top:8px">${avatar(ds[0].fromId || '', 'sm')}<div class="mid"><div class="t1">${esc(ds[0].from || 'Pilote')}</div><div class="t2">dernier don · ${when(ds[0].t)}</div></div><div class="end"><b style="color:var(--ok)">+${isk(ds[0].amount)}</b></div></div>` : '<p class="note">Aucun don pour l\'instant.</p>'}</div>
+    </div>`;
+}
+
+/* Audience */
+function renderAudience(){
+  const box = $('[data-panel="audience"]');
+  if (!D){ box.innerHTML = sh('Audience') + loading(dashErr); return; }
+  const days = lastDays(30), today = days[days.length - 1], d7 = days.slice(-7);
+  const appCard = a => { const A = APPS[a], v30 = sum(days, vg, a), r30 = sum(days, vg, a, 'ret'), T = (D.totals || {})[a] || {};
+    return `<div class="card app" style="--c:${A.c}"><div class="hd"><i class="sw" style="--c:${A.c}"></i>${A.n}</div>
+      <div class="big"><b>${num(cg(today, a))}</b><span>pilotes connectés aujourd'hui</span></div>
+      ${spark(days.map(k => cg(k, a)), A.c).replace('class="spark"', 'class="spark" style="width:100%;height:40px;display:block;margin-top:8px"')}
+      <div class="rows">
+        <div class="rw"><span>Nouveaux pilotes auj.</span><b>${num(cg(today, a, 'nw'))}</b></div>
+        <div class="rw"><span>Pilotes distincts · 30 j</span><b>${num(T.u30)}</b></div>
+        <div class="rw"><span>Pilotes au total</span><b>${num(T.all)}</b></div>
+        <div class="rw"><span>Visites auj. · 7 j · 30 j</span><b>${num(vg(today, a))} · ${num(sum(d7, vg, a))} · ${num(v30)}</b></div>
+      </div>
+      <div class="ring">${ring(pct(r30, v30), A.c)}<span>des visites sur 30 jours viennent<br>de navigateurs déjà venus</span></div></div>`; };
+  const kmCard = () => { const a = 'killmap', A = APPS[a], v30 = sum(days, vg, a), r30 = sum(days, vg, a, 'ret');
+    return `<div class="card app" style="--c:${A.c}"><div class="hd"><i class="sw" style="--c:${A.c}"></i>${A.n}</div>
+      <div class="big"><b>${num(vg(today, a))}</b><span>visites aujourd'hui</span></div>
+      ${spark(days.map(k => vg(k, a)), A.c).replace('class="spark"', 'class="spark" style="width:100%;height:40px;display:block;margin-top:8px"')}
+      <div class="rows">
+        <div class="rw"><span>Visites 7 j · 30 j</span><b>${num(sum(d7, vg, a))} · ${num(v30)}</b></div>
+        <div class="rw" title="Ouvertures du tutoriel Kill Map (une par onglet), comptées depuis le 19/12/2026"><span>📖 Tutoriel auj. · 7 j · 30 j</span><b>${num(vg(today, 'kmtuto'))} · ${num(sum(d7, vg, 'kmtuto'))} · ${num(sum(days, vg, 'kmtuto'))}</b></div>
+      </div>
+      <div class="ring">${ring(pct(r30, v30), A.c)}<span>des visites sur 30 jours viennent<br>de navigateurs déjà venus</span></div>
+      <p class="note">Sans connexion EVE : seulement les visites. Comptées depuis le 17/12/2026.</p></div>`; };
+  // nouveaux visiteurs / habitués (toutes applis)
+  const nv = (k, a) => a === 'newv' ? VAPPS.reduce((t, x) => t + Math.max(0, vg(k, x) - vg(k, x, 'ret')), 0) : VAPPS.reduce((t, x) => t + vg(k, x, 'ret'), 0);
+  const nDays = lastDays(NR);
+  const tNew = sum(days, nv, 'newv'), tRet = sum(days, nv, 'retv');
+  box.innerHTML = sh('Audience', '30 derniers jours') +
+    `<div class="grid g3">${appCard('traveler')}${appCard('roamer')}${kmCard()}</div>
+    <div class="grid g2">
+      <div class="card"><div class="ch"><h3>Nouveaux pilotes par jour</h3>${seg('nr', NR, [[7, '7 j'], [30, '30 j']])}</div>
+        ${chart(nDays, ['traveler', 'roamer'], (k, a) => cg(k, a, 'nw'), { unit:'nouveaux', h:120 })}
+        <div class="legend"><span class="tk" style="--c:var(--tc)">Traveler <b>${num(sum(nDays, cg, 'traveler', 'nw'))}</b></span><span class="tk" style="--c:var(--rc)">Roamer <b>${num(sum(nDays, cg, 'roamer', 'nw'))}</b></span></div></div>
+      <div class="card"><div class="ch"><h3>Nouveaux visiteurs et habitués</h3><small>toutes applis</small></div>
+        ${chart(days, ['newv', 'retv'], nv, { unit:'visites', h:120 })}
+        <div class="split"><i style="width:${pct(tNew, tNew + tRet)}%;background:var(--nc)"></i><i style="width:${pct(tRet, tNew + tRet)}%;background:#4b5568"></i></div>
+        <div class="legend" style="margin-top:4px"><span class="tk" style="--c:var(--nc)">Nouveaux <b>${pct(tNew, tNew + tRet)} %</b> (${num(tNew)})</span><span class="tk" style="--c:#4b5568">Habitués <b>${pct(tRet, tNew + tRet)} %</b> (${num(tRet)})</span></div></div>
+    </div>
+    ${D.newest && D.newest.length ? `<div class="card"><div class="ch"><h3>🆕 Derniers nouveaux pilotes</h3><small>7 jours</small></div><div class="list">${D.newest.slice(0, 15).map(x => `<div class="it">${avatar(x.uid, 'sm')}<div class="mid"><div class="t1">${esc(nameOf(x.name, x.uid))}</div></div><span class="tag ${APPS[x.app]?.k || ''}">${APPS[x.app]?.n || esc(x.app)}</span><div class="end">${lab(x.day)}</div></div>`).join('')}</div></div>` : ''}
+    ${Array.isArray(D.personal) ? `<div class="card"><div class="ch"><h3>Visites par pilote</h3><small id="pCount"></small></div>
+      <input id="pilotSearch" type="search" aria-label="Chercher un pilote" placeholder="Chercher un pilote…">
+      <div class="scroll" id="pilotVisits"></div>
+      <p class="note">Une visite est attribuée au premier personnage connecté dans l'appli. L'historique d'avant le suivi individuel compte une visite par jour de présence.</p></div>` : ''}
+    <details class="how"><summary>Comment c'est compté</summary>
+      <p>Chaque nouvelle entrée dans une appli compte, même le même jour. Les rechargements et la navigation interne ne comptent pas. Ce téléphone est exclu. Un pilote qui revient ajoute une visite, mais compte une seule fois dans les connectés du jour. Nouveau pilote = sa première connexion EVE.${D.since && D.since.visits ? ' Visites séparées par appli depuis le ' + lab(D.since.visits) + '.' : ''}</p></details>`;
+  const search = $('#pilotSearch');
+  if (search){ search.value = pilotSearch; search.oninput = () => { pilotSearch = search.value; renderPersonal(); }; renderPersonal(); }
+}
+let pilotSearch = '', pilotSort = store.get('dons.psort', 'tot');
 function renderPersonal(){
-  const list = $('#pilotVisits');
-  if (!list) return;
-  const query = pilotSearch.trim().toLowerCase();
-  const grouped = new Map();
+  const list = $('#pilotVisits'); if (!list) return;
+  const q = pilotSearch.trim().toLowerCase(), grouped = new Map();
   for (const p of D.personal){
     const id = idOf(p.uid);
     if (!grouped.has(id)) grouped.set(id, { uid:p.uid, name:p.name, apps:{} });
-    const pilot = grouped.get(id);
-    if (isId(pilot.name) && !isId(p.name)) pilot.name = p.name;
-    pilot.apps[p.app] = p;
+    const g = grouped.get(id);
+    if (isId(g.name) && !isId(p.name)) g.name = p.name;
+    g.apps[p.app] = p;
   }
-  const rows = Array.from(grouped.values()).map(p => {
-    const name = nameOf(p.name,p.uid);
-    const active = Object.keys(p.apps).map(a => APPS[a].n).join(' ');
-    if (!(name+' '+active).toLowerCase().includes(query)) return '';
-    return `<tr><th scope="row" title="${esc(name)}">${esc(name)}</th><td>${num(p.apps.roamer?.n || 0)}</td><td>${num(p.apps.traveler?.n || 0)}</td></tr>`;
-  }).join('');
-  list.innerHTML = rows ? `<table><thead><tr><th scope="col">Personnage</th><th scope="col" style="color:var(--rc)">Roamer</th><th scope="col" style="color:var(--tc)">Traveler</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">Aucun personnage trouvé.</p>';
+  let rows = [...grouped.values()].map(p => ({ uid:p.uid, name:nameOf(p.name, p.uid), t:p.apps.traveler?.n || 0, r:p.apps.roamer?.n || 0 })).map(p => ({ ...p, tot:p.t + p.r }));
+  const all = rows.length;
+  rows = rows.filter(p => !q || p.name.toLowerCase().includes(q));
+  rows.sort(pilotSort === 'name' ? (a, b) => a.name.localeCompare(b.name, 'fr') : (a, b) => b[pilotSort] - a[pilotSort] || a.name.localeCompare(b.name, 'fr'));
+  $('#pCount').textContent = `${num(rows.length)} / ${num(all)} pilotes`;
+  const th = (k, t, c = '') => `<th data-ps="${k}"${pilotSort === k ? ' aria-sort="descending"' : ''}${c ? ` style="color:${c}"` : ''}>${t}${pilotSort === k ? ' ↓' : ''}</th>`;
+  list.innerHTML = rows.length ? `<table class="ptbl"><thead><tr>${th('name', 'Pilote')}${th('t', 'Traveler', 'var(--tc)')}${th('r', 'Roamer', 'var(--rc)')}${th('tot', 'Total')}</tr></thead><tbody>${rows.slice(0, 300).map((p, i) =>
+    `<tr><td><span class="rk">${i + 1}</span>${avatar(p.uid, 'sm').replace('class="av sm"', 'class="av sm" style="width:24px;height:24px;border-radius:7px"')}<span title="${esc(p.name)}">${esc(p.name)}</span></td><td>${num(p.t)}</td><td>${num(p.r)}</td><td><b>${num(p.tot)}</b></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Aucun pilote trouvé.</p>';
+  list.querySelectorAll('[data-ps]').forEach(h => h.onclick = () => { pilotSort = h.dataset.ps; store.set('dons.psort', pilotSort); renderPersonal(); });
 }
-function renderDash(){
-  const box = $('#dash');
-  if (!D){ box.innerHTML = `<p class="note${dashErr ? ' bad' : ''}">${dashErr ? esc(dashErr) : 'Chargement…'}</p>`; return; }
-  const days = lastDays(30), today = days[29], d7 = days.slice(23);
-  const V = {}, C = {}; for (const v of D.visits) V[v.day + v.app] = v; for (const c of D.chars) C[c.day + c.app] = c;
-  const vg = (k, a, f = 'n') => (V[k + a] || {})[f] || 0, cg = (k, a, f = 'n') => (C[k + a] || {})[f] || 0;
-  const sum = (ks, g, a, f) => ks.reduce((t, k) => t + g(k, a, f), 0);
-  const M = D.maps, m7 = M.filter(m => m.created > Date.now() - 7 * DAY).length, m30 = M.filter(m => m.created > Date.now() - 30 * DAY).length;
-  const back = M.filter(m => m.odays >= 2).length, opened = M.filter(m => m.days > 0).length;
-  const appCard = a => { const A = APPS[a], v30 = sum(days, vg, a), r30 = sum(days, vg, a, 'ret'), T = D.totals[a] || {};
-    return `<div class="app" style="--c:${A.c}"><h4><i></i>${A.n}</h4>
-      <div class="big">${num(vg(today, a))}</div><div class="lbl">visites aujourd'hui</div>
-      <div class="line"><span>7 jours</span><b>${num(sum(d7, vg, a))}</b></div><div class="line"><span>30 jours</span><b>${num(v30)}</b></div>
-      <div class="ring" style="margin-top:8px">${ring(pct(r30, v30), A.c)}<span class="lbl">déjà venus<br>(30 jours)</span></div>
-      <div class="line" style="margin-top:8px"><span>Nouveaux connectés auj.</span><b>${num(cg(today, a, 'nw'))}</b></div>
-      <div class="line"><span>Connectés auj.</span><b>${num(cg(today, a))}</b></div>
-      <div class="line"><span>Connectés 30 j</span><b>${num(T.u30 || 0)}</b></div>
-      <div class="line"><span>Persos au total</span><b>${num(T.all || 0)}</b></div></div>`; };
-  // Kill Map : visites seulement (pas de connexion EVE), sur toute la largeur
-  const kmCard = () => { const a = 'killmap', A = APPS[a], v30 = sum(days, vg, a), r30 = sum(days, vg, a, 'ret');
-    return `<div class="app wide" style="--c:${A.c}"><h4><i></i>${A.n}</h4>
-      <div><div class="big">${num(vg(today, a))}</div><div class="lbl">visites aujourd'hui</div>
-        <div class="line"><span>7 jours</span><b>${num(sum(d7, vg, a))}</b></div><div class="line"><span>30 jours</span><b>${num(v30)}</b></div>
-        <div class="line" title="Ouvertures du tutoriel Kill Map (une par onglet), comptées depuis le 19/12/2026"><span>📖 Tutoriel auj. · 7 j · 30 j</span><b>${num(vg(today, 'kmtuto'))} · ${num(sum(d7, vg, 'kmtuto'))} · ${num(sum(days, vg, 'kmtuto'))}</b></div></div>
-      <div class="ring">${ring(pct(r30, v30), A.c)}<span class="lbl">déjà venus<br>(30 jours)</span></div>
-      <p class="note" style="margin:4px 0 0">Sans connexion EVE : seulement les visites. Comptées depuis le 17/12/2026.</p></div>`; };
-  const L = D.live || {}, ds = data && data.donations ? data.donations.map(d => ({ ...d, t:Date.parse(d.date) || 0 })) : [];
-  const s30 = ds.filter(d => d.t > Date.now() - 30 * DAY).reduce((t, d) => t + (Number(d.amount) || 0), 0), lastDon = ds.slice().sort((a, b) => b.t - a.t)[0];
-  box.innerHTML = `<div class="kpis k3">${kpi(num(M.length), 'cartes', `<i class="up">+${m7} en 7 j</i>`)}${kpi(pct(back, opened) + ' %', 'cartes où le joueur revient')}${kpi(num(m30), 'cartes · 30 j')}</div>
-    <div class="two" style="margin-top:10px">${appCard('traveler')}${appCard('roamer')}</div>
-    ${kmCard()}
-    <div class="card"><h3>📊 Visites par jour <span class="r">30 jours</span></h3>${stackHtml(days, vg, VAPPS)}
-      <div class="legend" style="margin-top:6px"><span style="--c:var(--tc)">Traveler</span><span style="--c:var(--rc)">Roamer</span><span style="--c:var(--kc)">Kill Map</span></div></div>
-    ${Array.isArray(D.personal) ? `<div class="card"><h3>Visites par personnage <span class="r">Cumul</span></h3>
-      <input id="pilotSearch" type="search" aria-label="Chercher un personnage ou une appli" placeholder="Personnage, Traveler ou Roamer…">
-      <div id="pilotVisits"></div>
-      <p class="note">Une visite est attribuée au premier personnage connecté dans l’appli. Historique inclus à raison d’une visite par jour de présence enregistré avant le suivi individuel.</p></div>` : ''}
-    <div class="card"><h3>🆕 Nouveaux connectés par jour <span class="r">30 jours</span></h3>${stackHtml(days, (k, a) => cg(k, a, 'nw'))}
-      ${D.newest && D.newest.length ? `<h3 style="margin-top:12px">Derniers nouveaux <span class="r">7 jours</span></h3>` + D.newest.slice(0, 12).map(x => `<div class="who"><span>${esc(nameOf(x.name, x.uid))} <span class="tag2 ${APPS[x.app].k}">${APPS[x.app].n}</span></span><small>${lab(x.day)}</small></div>`).join('') : ''}</div>
-    <div class="card"><h3>✦ Traveler en direct <span class="r">${D.travelerLive ? when(D.now) : ''}</span></h3>
-      ${D.travelerLive ? `<div class="kpis k3">${kpi(num(D.travelerLive.open), 'pages ouvertes')}${kpi(num(D.travelerLive.maps), 'cartes actives')}${kpi(num(D.travelerLive.pilots), 'pilotes distincts')}</div>` : '<p class="note">En attente du prochain relevé…</p>'}
-    </div>
-    <div class="card"><h3>✦ Roamer en direct</h3><div class="kpis k3">${kpi(num(L.open || 0), 'pages ouvertes')}${kpi(num(L.fleets || 0), 'fleets partagées')}${kpi(num(L.members || 0), 'membres')}</div></div>
-    <div class="card"><h3>💰 Dons <span class="r">30 jours</span></h3><div style="font:700 22px var(--mono);color:var(--gold)">${isk(s30)} ISK</div>
-      ${lastDon ? `<p class="note" style="margin:4px 0 0">Dernier : <b>${esc(lastDon.from || 'Pilote')}</b> +${isk(Number(lastDon.amount) || 0)} ISK · ${when(lastDon.date)}</p>` : '<p class="note" style="margin:4px 0 0">Aucun don pour l\'instant.</p>'}</div>
-    <p class="note">Chaque nouvelle entrée dans une appli compte, même le même jour. Les rechargements et la navigation interne ne comptent pas. Ce navigateur est exclu. Un personnage qui revient ajoute une visite, mais compte une seule fois dans « Connectés auj. ». Nouveau = sa première connexion.${D.since && D.since.visits ? ' Visites séparées depuis le ' + lab(D.since.visits) + '.' : ''}</p>`;
-  const search = $('#pilotSearch');
-  if (search){
-    search.value = pilotSearch;
-    search.oninput = () => { pilotSearch = search.value; renderPersonal(); };
-    renderPersonal();
-  }
-}
+
+/* Cartes */
+let MAPF = 'all', MAPQ = '';
 function renderMaps(){
-  const box = $('#maps');
-  if (!D){ box.innerHTML = `<p class="note">${dashErr ? esc(dashErr) : 'Chargement…'}</p>`; return; }
+  const box = $('[data-panel="maps"]');
+  if (!D){ box.innerHTML = sh('Cartes') + loading(dashErr); return; }
   const types = { character:'Personnage', corporation:'Corporation', alliance:'Alliance' };
-  const personal = new Map((D.personal || []).filter(p => p.app === 'traveler').map(p => [p.uid,p.n]));
+  const personal = new Map((D.personal || []).filter(p => p.app === 'traveler').map(p => [p.uid, p.n]));
   const kind = m => m.odays >= 2 ? 'back' : m.days > 0 ? 'once' : 'never';
-  const M = D.maps, cnt = k => M.filter(m => kind(m) === k).length, q = MAPQ.toLowerCase();
-  const shown = M.filter(m => (MAPF === 'all' || kind(m) === MAPF) && (!q || `${nameOf(m.name, m.owner)} ${m.entity} ${m.title}`.toLowerCase().includes(q)));
-  const pushStatus = !pushOK ? '' : requestPush?.active ? '<p class="note">🔔 Une notification arrive à chaque nouvelle carte, avec le nom du joueur.</p>'
-    : Notification.permission === 'denied' ? '<p class="note">Autorisez les notifications dans les réglages du téléphone.</p>'
-    : requestPush ? '<button type="button" class="primary" data-request-push>Me prévenir des nouvelles cartes</button>'
-    : requestPushError ? `<button type="button" data-request-push>Réessayer les notifications</button><p class="note bad">${esc(requestPushError)}</p>` : '';
+  const M = D.maps || [], cnt = k => M.filter(m => kind(m) === k).length, q = MAPQ.toLowerCase();
+  const opened = M.filter(m => m.days > 0).length, back = cnt('back'), guests = M.filter(m => m.guests > 0).length;
+  const shown = M.filter(m => (MAPF === 'all' || kind(m) === MAPF) && (!q || `${nameOf(m.name, m.owner)} ${m.entity} ${m.title}`.toLowerCase().includes(q)))
+    .sort((a, b) => (b.created || 0) - (a.created || 0));
+  const days = lastDays(30), per = {}; for (const m of M) if (m.created){ const k = dayKey(new Date(m.created)); per[k] = (per[k] || 0) + 1; }
+  const byType = Object.keys(types).map(t => [t, M.filter(m => m.type === t).length]);
+  const pushStatus = !pushOK ? '' : requestPush?.active ? '<p class="note" style="margin:0 0 10px">🔔 Une notification arrive à chaque nouvelle carte, avec le nom du joueur.</p>'
+    : Notification.permission === 'denied' ? '<p class="note" style="margin:0 0 10px">Autorisez les notifications dans les réglages du téléphone.</p>'
+    : requestPush ? '<button type="button" class="btn primary" data-request-push style="margin:0 0 12px">🔔 Me prévenir des nouvelles cartes</button>'
+    : requestPushError ? `<button type="button" class="btn" data-request-push style="margin:0 0 6px">Réessayer les notifications</button><p class="note" style="color:var(--bad);margin:0 0 10px">${esc(requestPushError)}</p>` : '';
+  const fr = (l, v, of, c) => `<div class="fr" style="--c:${c}"><span>${l}</span><div class="tr"><i style="width:${of ? Math.max(2, v / of * 100) : 0}%"></i></div><b>${num(v)}<small>${of && v !== of ? pct(v, of) + ' %' : ''}</small></b></div>`;
   const chip = (k, t) => `<button type="button" data-f="${k}" aria-pressed="${MAPF === k}">${t}</button>`;
-  box.innerHTML = `<div class="card"><h3>🗺️ Historique des cartes <span class="r">${shown.length} / ${M.length}</span></h3>${pushStatus}
-    <p class="note">Les demandes sont acceptées automatiquement. « Revient » = le joueur a rouvert sa carte un autre jour.</p>
-    <div class="chips">${chip('all', 'Toutes')}${chip('back', `Reviennent (${cnt('back')})`)}${chip('once', `Un seul jour (${cnt('once')})`)}${chip('never', `Jamais ouvertes (${cnt('never')})`)}</div>
-    <input type="search" id="mapQ" placeholder="Chercher un joueur, une corporation…" value="${esc(MAPQ)}" aria-label="Chercher une carte">
-    ${shown.length ? shown.slice(0, 150).map(m => { const k = kind(m);
-      return `<div class="mp"><div class="nm">${esc(nameOf(m.name, m.owner))}</div>
-        <div class="co">${esc(types[m.type] || 'Carte')}${m.entity && m.entity !== m.name ? ' · ' + esc(m.entity) : ''}${m.title ? ' · « ' + esc(m.title) + ' »' : ''}</div>
-        <div class="co">${m.created ? 'Prise le ' + when(m.created) : 'Carte ancienne'}${m.olast ? ' · joueur vu le ' + lab(m.olast) : ''}${m.last && m.last !== m.olast ? ' · carte utilisée le ' + lab(m.last) : ''}</div>
-        <div><span class="tag2 ${k}">${k === 'back' ? `Revient · ${m.odays} jours` : k === 'once' ? 'Ouverte un seul jour' : 'Jamais ouverte'}</span>${personal.has(m.owner) ? `<span class="tag2 gst">Visites Traveler du joueur · ${num(personal.get(m.owner))}</span>` : ''}${m.days ? `<span class="tag2 gst">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag2 gst">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}</div></div>`; }).join('')
-      + (shown.length > 150 ? `<p class="note">… et ${shown.length - 150} autre(s) : affinez la recherche.</p>` : '')
-      : '<p class="note">Aucune carte ne correspond.</p>'}</div>`;
+  box.innerHTML = sh('Cartes', `${num(M.length)} au total`) +
+    `<div class="grid g2">
+      <div class="card"><div class="ch"><h3>Que deviennent les cartes ?</h3></div>
+        <div class="fun">${fr('Prises', M.length, M.length, 'var(--acc)')}${fr('Ouvertes', opened, M.length, 'var(--rc)')}${fr('Le joueur revient', back, M.length, 'var(--ok)')}${fr('Avec des invités', guests, M.length, 'var(--nc)')}</div>
+        <p class="note">« Revient » = le joueur a rouvert sa carte un autre jour. ${pct(back, opened)} % des cartes ouvertes sont réutilisées.</p></div>
+      <div class="card"><div class="ch"><h3>Nouvelles cartes par jour</h3><small>30 jours</small></div>
+        ${chart(days, ['maps'], k => per[k] || 0, { unit:'cartes', h:110 })}
+        <div class="legend">${byType.map(([t, n]) => `<span>${types[t]} <b style="color:var(--text)">${num(n)}</b></span>`).join('')}</div></div>
+    </div>
+    <div class="card"><div class="ch"><h3>🗺️ Historique</h3><small>${num(shown.length)} / ${num(M.length)}</small></div>${pushStatus}
+      <div class="chips">${chip('all', 'Toutes')}${chip('back', `Reviennent · ${cnt('back')}`)}${chip('once', `Un seul jour · ${cnt('once')}`)}${chip('never', `Jamais ouvertes · ${cnt('never')}`)}</div>
+      <input type="search" id="mapQ" placeholder="Chercher un joueur, une corporation…" value="${esc(MAPQ)}" aria-label="Chercher une carte">
+      <div class="list">${shown.length ? shown.slice(0, 150).map(m => { const k = kind(m);
+        return `<div class="it" style="align-items:flex-start">${avatar(m.owner)}<div class="mid">
+          <div class="t1">${esc(nameOf(m.name, m.owner))}</div>
+          <div class="t2">${esc(types[m.type] || 'Carte')}${m.entity && m.entity !== m.name ? ' · ' + esc(m.entity) : ''}${m.title ? ' · « ' + esc(m.title) + ' »' : ''}</div>
+          <div class="t2">${m.olast ? 'Joueur vu le ' + lab(m.olast) : ''}${m.last && m.last !== m.olast ? (m.olast ? ' · ' : '') + 'carte utilisée le ' + lab(m.last) : ''}</div>
+          <div class="tags"><span class="tag ${k}">${k === 'back' ? `Revient · ${m.odays} j` : k === 'once' ? 'Un seul jour' : 'Jamais ouverte'}</span>${m.days ? `<span class="tag">utilisée ${m.days} j</span>` : ''}${m.guests ? `<span class="tag">${m.guests} invité${m.guests > 1 ? 's' : ''}</span>` : ''}${personal.has(m.owner) ? `<span class="tag T">${num(personal.get(m.owner))} visites</span>` : ''}</div></div>
+          <div class="end">${m.created ? `<b>${lab(dayKey(new Date(m.created)))}</b>${new Date(m.created).getFullYear()}` : 'ancienne'}</div></div>`; }).join('')
+        + (shown.length > 150 ? `<p class="note">… et ${shown.length - 150} autre(s) : affinez la recherche.</p>` : '')
+        : '<p class="empty">Aucune carte ne correspond.</p>'}</div></div>`;
   box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { MAPF = b.dataset.f; renderMaps(); });
   const qi = $('#mapQ'); qi.oninput = () => { MAPQ = qi.value; const pos = qi.selectionStart; renderMaps(); const n = $('#mapQ'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(e){} };
   const en = box.querySelector('[data-request-push]'); if (en) en.onclick = async () => { en.disabled = true; if (requestPush) await enableRequestPush(); else prepareRequestPush(); };
 }
-function renderRequests(){ renderMaps(); }
-const kpi = (v, label, extra = '') => `<div class="kpi"><b>${v}</b><span>${label}</span>${extra}</div>`;
-/* ---------- Install on Android (Chrome's install prompt) ---------- */
+
+/* Dons */
+function renderDons(){
+  const box = $('#donBox'), ds = donList(), now = Date.now();
+  const total = ds.reduce((t, d) => t + d.amount, 0), s30 = ds.filter(d => d.t > now - 30 * DAY).reduce((t, d) => t + d.amount, 0);
+  const n30 = ds.filter(d => d.t > now - 30 * DAY).length, best = ds.reduce((b, d) => d.amount > (b?.amount || 0) ? d : b, null);
+  const months = []; { const d = new Date(); for (let i = 11; i >= 0; i--){ const x = new Date(d.getFullYear(), d.getMonth() - i, 1); months.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`); } }
+  const byM = {}; for (const d of ds){ const x = new Date(d.t), k = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; byM[k] = (byM[k] || 0) + d.amount; }
+  const mLab = k => new Date(k + '-15T12:00:00').toLocaleDateString('fr-FR', { month:'short', year:'2-digit' });
+  const donors = {}; for (const d of ds){ const k = d.from || 'Pilote'; donors[k] = (donors[k] || 0) + d.amount; }
+  const top = Object.entries(donors).sort((a, b) => b[1] - a[1]).slice(0, 6), topMax = top[0]?.[1] || 1;
+  box.innerHTML = sh('Dons', data ? `${num(ds.length)} reçu${ds.length > 1 ? 's' : ''}` : '') +
+    `<div class="kpis">
+      <div class="kpi donHero"><div class="kl">Total reçu</div><div class="kv">${isk(total)}</div><div class="ks">ISK</div></div>
+      ${kpi('30 derniers jours', isk(s30), `${num(n30)} don${n30 > 1 ? 's' : ''}`)}
+      ${kpi('Don moyen', ds.length ? isk(total / ds.length) : '–', 'ISK')}
+      ${kpi('Plus gros don', best ? isk(best.amount) : '–', best ? esc(best.from || 'Pilote') : '')}
+    </div>
+    ${ds.length ? `<div class="grid g2">
+      <div class="card"><div class="ch"><h3>Dons par mois</h3><small>12 mois</small></div>
+        ${chart(months, ['isk'], k => byM[k] || 0, { fmt:isk, unit:'ISK', h:120, label:mLab, axis:mLab, per:'mois', today:false })}</div>
+      <div class="card"><div class="ch"><h3>Meilleurs donateurs</h3></div>
+        ${top.map(([n, v]) => `<div class="hb"><span>${esc(n)}</span><div class="tr"><i style="width:${v / topMax * 100}%"></i></div><b>${isk(v)}</b></div>`).join('')}</div>
+    </div>
+    <div class="card"><div class="ch"><h3>Derniers dons</h3></div><div class="list">${ds.slice(0, 50).map(d => `<div class="it">${avatar(d.fromId || '', 'sm')}<div class="mid"><div class="t1">${esc(d.from || 'Pilote')}</div>
+      <div class="t2">${when(d.t)}</div>${d.reason ? `<div class="why">« ${esc(d.reason)} »</div>` : ''}</div><div class="end"><b style="color:var(--ok)">+${isk(d.amount)}</b>ISK</div></div>`).join('')}</div></div>`
+    : `<div class="card"><p class="empty">Aucun don reçu pour l'instant.</p></div>`}
+    <p class="note">CCP met à jour le portefeuille environ une fois par heure : un don peut mettre jusqu'à une heure à apparaître.</p>`;
+}
+
+/* ---------- Vidéos YouTube (SocialCounts, historique gardé sur le téléphone : dons.youtube.<id>) ---------- */
+const VIDEOS = [['t1exODORdMc', 'Anoikis Traveler'], ['Z6Bq7AOrJK8', 'Roamer SOV Alliances'], ['CN6feDxf5VM', 'Anoikis Kill Map'], ['TxUeIVa2npA', 'killmap']];
+$('#vids').innerHTML = VIDEOS.map(([id, t]) => `<div class="card vid" data-video="${id}"><a href="https://youtu.be/${id}" target="_blank" rel="noopener noreferrer">
+  <img loading="lazy" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt=""><div><div class="vs">YouTube · Cloporte</div><div class="vt">${esc(t)} ↗</div></div></a>
+  <div class="vstats"></div><p class="note ytStatus" role="status"></p></div>`).join('');
+function videoCounter(card){
+  const ytId = card.dataset.video, ytKey = 'dons.youtube.' + ytId;
+  const ytInterval = 15 * 60000;
+  let ytHistory = store.get(ytKey, []);
+  if (!Array.isArray(ytHistory)) ytHistory = [];
+  const validCount = n => Number.isSafeInteger(n) && n >= 0;
+  ytHistory = ytHistory.filter(x => x && validCount(x.views) && validCount(x.at) && x.at <= Date.now());
+  let ytBusy = false, ytFailed = false, ytAttempt = 0;
+  function renderVideo(){
+    if (!dev) return;
+    const last = ytHistory[ytHistory.length - 1];
+    const shown = n => validCount(n) ? num(n) : '—';
+    const base = last && ytHistory.slice().reverse().find(x => x.at <= last.at - DAY);
+    const d = base && last.at - base.at <= DAY + ytInterval ? last.views - base.views : null;
+    card.querySelector('.vstats').innerHTML = `<div><b>${shown(last?.views)}</b><span>vues${d == null ? '' : ` · <span style="color:${d > 0 ? 'var(--ok)' : 'var(--dim)'}">${d > 0 ? '+' : ''}${num(d)} en 24 h</span>`}</span></div><div><b>${shown(last?.likes)}</b><span>J'aime</span></div><div><b>${shown(last?.comments)}</b><span>commentaires</span></div>`;
+    const date = last ? new Date(last.at).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+    card.querySelector('.ytStatus').textContent = ytFailed ? (last ? 'Dernier relevé le ' + date + ' · service indisponible' : 'Compteur temporairement indisponible')
+      : last ? 'Relevé le ' + date : 'Chargement du compteur…';
+  }
+  async function refreshVideo(force = false){
+    if (!dev || document.hidden || ytBusy) return;
+    const now = Date.now(), last = ytHistory[ytHistory.length - 1];
+    if (now - ytAttempt < 30000 || (!force && (now - ytAttempt < (ytFailed ? 300000 : ytInterval) || (last && now - last.at < ytInterval)))) return;
+    ytBusy = true; ytAttempt = now;
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 10000);
+    try{
+      const r = await fetch('https://api.socialcounts.org/youtube-video-live-view-count/' + ytId, { signal:ctrl.signal, credentials:'omit', referrerPolicy:'no-referrer', cache:'no-store' });
+      if (!r.ok) throw Error();
+      const counts = (await r.json())?.counters?.api;
+      if (!validCount(counts?.viewCount)) throw Error();
+      const at = Date.now();
+      ytHistory = ytHistory.filter(x => at - x.at <= DAY + ytInterval);
+      ytHistory.push({ at, views:counts.viewCount, likes:counts.likeCount, comments:counts.commentCount });
+      store.set(ytKey, ytHistory); ytFailed = false;
+    }catch{ ytFailed = true; }
+    finally{ clearTimeout(timer); ytBusy = false; renderVideo(); }
+  }
+  return { renderVideo, refreshVideo };
+}
+const videoCounters = Array.from(document.querySelectorAll('.vid'), videoCounter);
+function renderVideos(){ for (const v of videoCounters){ v.renderVideo(); v.refreshVideo(); } }
+
+/* boutons segmentés (périodes) */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-seg]'); if (!b) return;
+  const v = b.dataset.v === 'all' ? 'all' : Number(b.dataset.v);
+  if (b.dataset.seg === 'vr'){ VR = v; store.set('dons.vr', v); }
+  if (b.dataset.seg === 'nr'){ NR = v; store.set('dons.nr', v); }
+  renderPanels();
+});
+
+/* ---------- Installation Android ---------- */
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
 addEventListener('appinstalled', () => { installEvt = null; render(); });
@@ -673,28 +887,27 @@ $('#btnInstall').addEventListener('click', async () => { if (!installEvt) return
 $('#btnLogin').addEventListener('click', () => login());
 $('#btnNotif').addEventListener('click', enableNotif);
 $('#btnResub').addEventListener('click', enableNotif);
-$('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); for (const video of videoCounters) video.refreshVideo(true); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); render(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
+$('#btnCheck').addEventListener('click', async () => { err(''); const b = $('#btnCheck'); b.disabled = true; b.classList.add('spin'); for (const v of videoCounters) v.refreshVideo(true); try{ const r = await api('/check', { appKey:dev.appKey }); await refreshList(); refreshLive(true); render(); renderVideos(); if (r.lastError) err(r.lastError); }catch(e){ err(e.message); } b.disabled = false; b.classList.remove('spin'); });
 $('#btnOwnKey').addEventListener('click', async () => {
   const m = $('#ownKeyMsg'); if (!dev?.appKey){ m.textContent = 'Téléphone pas encore inscrit.'; return; }
   try{ await navigator.clipboard.writeText(dev.appKey); m.textContent = 'Clé copiée.'; }
   catch(e){ prompt('Copie la clé :', dev.appKey); }
 });
-$('#btnTest').addEventListener('click', async () => { err(''); try{ const r = await api('/test', { appKey:dev.appKey }); if (!r.sent) err('Aucun téléphone abonné : touchez 📲 pour réactiver les notifications.'); }catch(e){ err(e.message); } });
-window.addEventListener('hashchange', () => {
-  if (location.hash === '#maps' || location.hash === '#demandes'){ showTab('maps'); refreshDash(true).then(render); }
-});
-document.addEventListener('visibilitychange', async () => { if (!document.hidden && dev){ await refreshList(); render(); } });
-try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // the owner's phone is not counted in the visits
+$('#btnTest').addEventListener('click', async () => { err(''); try{ const r = await api('/test', { appKey:dev.appKey }); if (!r.sent) err('Aucun téléphone abonné : touchez la cloche pour réactiver les notifications.'); else toastOk('Notification de test envoyée.'); }catch(e){ err(e.message); } });
+window.addEventListener('hashchange', () => { const t = HASH[location.hash.slice(1)]; if (t){ showTab(t, true); if (t === 'maps') refreshDash(true).then(render); } });
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && dev){ await refreshList(); render(); renderVideos(); } });
+try{ localStorage.setItem('at.nocount', '1'); }catch(e){}   // le téléphone du propriétaire n'est pas compté dans les visites
 (async () => {
-  render(); resolveNames();   // the figures kept on the phone, at once
+  render(); renderVideos(); resolveNames();   // les chiffres gardés sur le téléphone, tout de suite
   try{ CFG = await (await fetch('config.json', { cache:'no-store' })).json(); }catch(e){}
   if (!CFG || !CFG.worker || !CFG.clientId){ err('config.json incomplet : indiquez l\'adresse du serveur et le Client ID.'); return; }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   await handleCallback();
-  await refreshList(); render();
-  if (location.hash === '#demandes' || location.hash === '#maps'){ showTab('maps'); }
+  await refreshList(); render(); renderVideos();
+  refreshLive(true);
   prepareRequestPush();
   setInterval(async () => { if (!document.hidden && dev){ await refreshDash(); render(); } }, 60000);
+  setInterval(() => { if (!document.hidden && dev) renderVideos(); }, 60000);
 })();
 </script>
 </body>
