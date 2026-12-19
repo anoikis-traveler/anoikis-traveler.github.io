@@ -51,8 +51,8 @@ main{max-width:1040px;margin:auto;padding:14px 16px calc(var(--navh) + 28px + en
 /* navigation du bas */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
   background:rgba(10,13,20,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
-.nav div{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-width:560px}
-.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:12px;color:var(--dim);font-size:11px;font-weight:500;position:relative}
+.nav div{display:grid;grid-template-columns:repeat(6,1fr);width:100%;max-width:600px}
+.nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:12px;color:var(--dim);font-size:10.5px;min-width:0;font-weight:500;position:relative}
 .nav svg{width:22px;height:22px}
 .nav button[aria-selected="true"]{color:var(--text)}
 .nav button[aria-selected="true"] svg{color:var(--acc)}
@@ -272,8 +272,11 @@ details.how p{margin:8px 0 0}
     </section>
     <section data-panel="dons" hidden>
       <div id="donBox"></div>
+    </section>
+    <section data-panel="videos" hidden>
       <div class="sh"><h2>Vidéos YouTube</h2><small>relevé toutes les 15 min</small></div>
-      <div class="grid g2" id="vids"></div>
+      <div class="kpis" id="vidSum"></div>
+      <div class="grid g2" id="vids" style="margin-top:12px"></div>
     </section>
   </div>
 </main>
@@ -284,6 +287,7 @@ details.how p{margin:8px 0 0}
   <button role="tab" data-tab="maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Cartes</button>
   <button role="tab" data-tab="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Direct<span class="badge" id="liveBadge" hidden></span></button>
   <button role="tab" data-tab="dons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></svg>Dons</button>
+  <button role="tab" data-tab="videos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg>Vidéos</button>
 </div></nav>
 
 <script>
@@ -585,8 +589,8 @@ function renderLive(){
 }
 
 /* ---------- Onglets ---------- */
-const TABS = ['dash', 'audience', 'maps', 'live', 'dons'];
-const HASH = { dash:'dash', apercu:'dash', audience:'audience', visits:'audience', maps:'maps', demandes:'maps', live:'live', dons:'dons', videos:'dons' };
+const TABS = ['dash', 'audience', 'maps', 'live', 'dons', 'videos'];
+const HASH = { dash:'dash', apercu:'dash', audience:'audience', visits:'audience', maps:'maps', demandes:'maps', live:'live', dons:'dons', videos:'videos' };
 let TAB = HASH[location.hash.slice(1)] || (TABS.includes(store.get('dons.tab3', 'dash')) ? store.get('dons.tab3', 'dash') : 'dash');
 function showTab(t, scroll){
   TAB = t; store.set('dons.tab3', t);
@@ -595,6 +599,7 @@ function showTab(t, scroll){
   if (t === 'maps') prepareRequestPush();
   if (t === 'live'){ renderLive(); refreshLive(true); }
   if (t === 'dash') refreshLive();
+  if (t === 'videos') renderVideos();
   if (scroll) scrollTo({ top:0, behavior:'smooth' });
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab, true));
@@ -862,12 +867,26 @@ function videoCounter(card){
       ytHistory.push({ at, views:counts.viewCount, likes:counts.likeCount, comments:counts.commentCount });
       store.set(ytKey, ytHistory); ytFailed = false;
     }catch{ ytFailed = true; }
-    finally{ clearTimeout(timer); ytBusy = false; renderVideo(); }
+    finally{ clearTimeout(timer); ytBusy = false; renderVideo(); renderVidSum(); }
   }
   return { renderVideo, refreshVideo };
 }
 const videoCounters = Array.from(document.querySelectorAll('.vid'), videoCounter);
-function renderVideos(){ for (const v of videoCounters){ v.renderVideo(); v.refreshVideo(); } }
+function renderVideos(){ for (const v of videoCounters){ v.renderVideo(); v.refreshVideo(); } renderVidSum(); }
+/* résumé de toutes les vidéos : vues au total, gagnées en 24 h, J'aime, commentaires */
+function renderVidSum(){
+  let views = 0, d24 = 0, has24 = false, likes = 0, com = 0, n = 0;
+  for (const [id] of VIDEOS){
+    const h = store.get('dons.youtube.' + id, []), last = Array.isArray(h) && h[h.length - 1];
+    if (!last) continue; n++;
+    views += last.views || 0; likes += last.likes || 0; com += last.comments || 0;
+    const base = h.slice().reverse().find(x => x.at <= last.at - DAY);
+    if (base && last.at - base.at <= DAY + 15 * 60000){ d24 += last.views - base.views; has24 = true; }
+  }
+  $('#vidSum').innerHTML = kpi('Vues au total', n ? num(views) : '–', `${VIDEOS.length} vidéos`)
+    + kpi('Vues en 24 h', has24 ? (d24 > 0 ? '+' : '') + num(d24) : '–', has24 ? 'toutes vidéos' : 'après 24 h de relevés')
+    + kpi("J'aime", n ? num(likes) : '–') + kpi('Commentaires', n ? num(com) : '–');
+}
 
 /* boutons segmentés (périodes) */
 document.addEventListener('click', e => {
