@@ -11,7 +11,7 @@ const tick = () => { const d = new Date(); clock.textContent = String(d.getUTCHo
 tick(); setInterval(tick, 10e3);
 
 /* ---------- réglages (localStorage v4.cfg) et menu Carte ---------- */
-const CFG = Object.assign({ glow:1 }, (() => { try{ return JSON.parse(localStorage.getItem('v4.cfg') || '{}'); }catch(e){ return {}; } })());
+const CFG = Object.assign({ glow:1, thera:true }, (() => { try{ return JSON.parse(localStorage.getItem('v4.cfg') || '{}'); }catch(e){ return {}; } })());
 const saveCfg = () => { try{ localStorage.setItem('v4.cfg', JSON.stringify(CFG)); }catch(e){} };
 const tabMap = document.getElementById('tabMap'), menu = document.getElementById('mapMenu'), glow = document.getElementById('glow'), glowV = document.getElementById('glowV');
 const showGlow = () => { glow.value = Math.round(CFG.glow * 100); glowV.textContent = Math.round(CFG.glow * 100) + ' %'; };
@@ -22,6 +22,8 @@ document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contai
 addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(false); });
 glow.addEventListener('input', () => { CFG.glow = +glow.value / 100; showGlow(); saveCfg(); draw(); });
 glow.addEventListener('dblclick', () => { CFG.glow = 1; showGlow(); saveCfg(); draw(); });
+const theraBox = document.getElementById('theraOn'); theraBox.checked = CFG.thera;
+theraBox.addEventListener('change', () => { CFG.thera = theraBox.checked; saveCfg(); if (CFG.thera) loadThera(true); draw(); });
 document.getElementById('recenter').addEventListener('click', () => { reset(); openMenu(false); });
 
 /* ---------- New Eden (k-space seulement) ---------- */
@@ -38,6 +40,78 @@ const GATES = []; for (let q = 0; q < G.g.length; q += 2){ const a = G.g[q], b =
 const REG_C = (() => { const acc = REGN.map(() => [0, 0, 0, 0]);
   for (let i = 0; i < N; i++) if (SHOW[i]){ const a = acc[G.r[i]]; a[0] += G.x[i]; a[1] += G.y[i]; a[2] += G.h[i] * VEX; a[3]++; }
   return acc.map((a, k) => a[3] ? { k, x:a[0] / a[3], y:a[1] / a[3], h:a[2] / a[3] } : null).filter(Boolean); })();
+
+/* ---------- Thera : même point fixe que la galaxie de la v3 et Roamer (theraAnchor / THERA_AT), au-dessus du centre du k-space, sur une place libre ;
+   rendu de la galaxie de Traveler v3 (choix du propriétaire) : point jaune --thera, losange en contour, nom en capitales ;
+   connexions d'EVE-Scout (public, relues toutes les 5 min) : arc vers chaque sortie k-space, couleur de la sortie (vert HS, orange LS, rouge 0.0 et Pochven, secLk de la v3),
+   anneau sur la sortie, clignote à moins de 4 h ---------- */
+const THERA_COL = '#e8d25a', THERA_ID = 31000005;
+const LK = { hs:'#4fc36b', ls:'#e0a43a', ns:'#e05a4f' };
+const exitCol = i => REGN[G.r[i]][0] === 'Pochven' ? LK.ns : secRound(G.sec[i]) >= 0.5 ? LK.hs : secRound(G.sec[i]) > 0 ? LK.ls : LK.ns;
+const THERA_AT = (() => {
+  const K = []; for (let i = 0; i < N; i++) if (SHOW[i]) K.push(i);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, kh = 0;
+  for (const i of K){ x0 = Math.min(x0, G.x[i]); x1 = Math.max(x1, G.x[i]); y0 = Math.min(y0, G.y[i]); y1 = Math.max(y1, G.y[i]); kh += G.h[i] * VEX; }
+  kh /= K.length; const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, height = kh + 950, maxOffset = 640, clearance = 200;
+  const near = K.filter(i => Math.abs(G.x[i] - cx) <= maxOffset + clearance && Math.abs(G.y[i] - cy) <= maxOffset + clearance);
+  let best = [cx, cy, height], bestGap = -1;
+  for (let off = 0; off <= maxOffset; off += 80){ const count = off ? 16 : 1;
+    for (let j = 0; j < count; j++){ const a = j * 2 * Math.PI / count, x = cx + off * Math.cos(a), y = cy + off * Math.sin(a);
+      let gap = Infinity; for (const i of near) gap = Math.min(gap, (G.x[i] - x) ** 2 + (G.y[i] - y) ** 2);
+      if (gap >= clearance ** 2) return [x, y, height]; if (gap > bestGap){ bestGap = gap; best = [x, y, height]; } } }
+  return best;
+})();
+const IDX = new Map(); for (let i = 0; i < N; i++) IDX.set(G.id[i], i);
+const SIZE = { small:'S', medium:'M', large:'L', xlarge:'XL', capital:'XL' };
+let TH = [], thAt = 0, thErr = false;
+async function loadThera(force){
+  if (!CFG.thera || (!force && Date.now() - thAt < 300e3)) return; thAt = Date.now();
+  try{
+    const r = await fetch('https://api.eve-scout.com/v2/public/signatures'); if (!r.ok) throw r;
+    const j = await r.json();
+    TH = (Array.isArray(j) ? j : []).filter(c => c && (c.signature_type || 'wormhole') === 'wormhole' && Number(c.out_system_id) === THERA_ID && c.in_system_id)
+      .map(c => ({ i:IDX.get(Number(c.in_system_id)), size:SIZE[String(c.max_ship_size || '').toLowerCase()] || '?', exp:Date.parse(c.expires_at) || null, inSig:c.in_signature || '', outSig:c.out_signature || '' }))
+      .filter(c => c.i != null && SHOW[c.i]);
+    thErr = false;
+  }catch(e){ thErr = true; }
+  draw();
+}
+const thLive = () => { const now = Date.now(); return CFG.thera ? TH.filter(c => !c.exp || c.exp > now) : []; };
+const left = ms => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
+let TP = null;   // position de Thera à l'écran
+let blinkT = 0;
+function drawThera(){
+  if (!CFG.thera){ TP = null; return; }
+  const a = TP = projAt(THERA_AT[0], THERA_AT[1], THERA_AT[2]), now = Date.now(), live = thLive();
+  const pulse = 0.2 + 0.8 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI));
+  let blinking = false;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const c of live){
+    const bx = SX[c.i], by = SY[c.i], dx = bx - a.x, rise = Math.max(25, Math.min(115, Math.hypot(dx, by - a.y) * 0.24)), crest = Math.min(a.y, by) - rise;
+    const eol = c.exp && c.exp - now < 4 * 3600e3; if (eol) blinking = true;
+    const hot = HOV === c.i || HOV === -2;
+    ctx.globalAlpha = eol ? pulse : 1;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x + dx * 0.18, crest, bx - dx * 0.22, crest, bx, by);
+    ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = hot ? 5.5 : 4.5; ctx.stroke();
+    ctx.strokeStyle = exitCol(c.i); ctx.lineWidth = hot ? 3 : 2.2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, 6.2832); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // comme les hubs de la galaxie v3 : point plein, losange en contour, nom en capitales espacées
+  if (a.x > -60 && a.x < W + 60 && a.y > -30 && a.y < H + 30){
+    const ri = Math.max(1.6, Math.min(3.2, 1 + cam.s * 1.6)) + 0.6, d = ri + 5;
+    ctx.fillStyle = THERA_COL; ctx.beginPath(); ctx.arc(a.x, a.y, ri, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = THERA_COL; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y - d); ctx.lineTo(a.x + d, a.y); ctx.lineTo(a.x, a.y + d); ctx.lineTo(a.x - d, a.y); ctx.closePath(); ctx.stroke();
+    if (HOV === -2){ ctx.strokeStyle = '#9db8e8'; ctx.beginPath(); ctx.arc(a.x, a.y, d + 4, 0, 6.2832); ctx.stroke(); }
+    ctx.font = '700 12px Inter,"Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '.12em';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText('THERA', a.x + ri + 9, a.y); ctx.fillStyle = THERA_COL; ctx.fillText('THERA', a.x + ri + 9, a.y);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }
+  ctx.restore();
+  clearTimeout(blinkT); if (blinking) blinkT = setTimeout(draw, 66);   // fin de vie : on redessine ~15 fois par seconde tant qu'une connexion clignote
+}
 
 /* ---------- caméra ---------- */
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), tip = document.getElementById('tip');
@@ -93,6 +167,7 @@ function paint(){
   if (k > 0) for (const [t, list] of BYTONE){ ctx.fillStyle = TONE[t]; ctx.globalAlpha = al; ctx.beginPath();
     for (const i of list) if (SOK[i]){ ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, 6.2832); } ctx.fill(); }
   ctx.globalAlpha = 1;
+  drawThera();
   // noms des régions, discrets ; noms des systèmes quand on est assez près
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const taken = [];
@@ -145,10 +220,19 @@ function hover(e){
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   let best = -1, bd = 100;
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = (SX[i] - x) ** 2 + (SY[i] - y) ** 2; if (d < bd){ bd = d; best = i; } }
+  { let ed = 81; for (const c of thLive()){ const d = (SX[c.i] - x) ** 2 + (SY[c.i] - y) ** 2; if (d < ed){ ed = d; best = c.i; } } }   // une sortie de Thera passe avant ses voisins
+  if (TP && (TP.x - x) ** 2 + (TP.y - y) ** 2 < Math.max(bd, 64)) best = -2;   // Thera
   if (best !== HOV){ HOV = best; draw(); }
-  if (best < 0){ tip.style.display = 'none'; return; }
+  if (best === -1){ tip.style.display = 'none'; return; }
+  const live = thLive(), now = Date.now();
+  if (best === -2){
+    const n = live.length;
+    tip.innerHTML = `Thera <b style="color:${THERA_COL}">W-space</b><i>${thErr && !n ? 'EVE-Scout ne répond pas' : n + (n > 1 ? ' connexions' : ' connexion') + ' (EVE-Scout)'}</i>`;
+    tip.style.left = TP.x + 'px'; tip.style.top = TP.y + 'px'; tip.style.display = 'block'; return;
+  }
   const sec = secRound(G.sec[best]);
-  tip.innerHTML = `${NAMES[best]} <b style="color:${SEC_COL[Math.round(sec * 10)]}">${sec.toFixed(1)}</b><i>${REGN[G.r[best]][0]}</i>`;
+  const th = live.filter(c => c.i === best).map(c => `<div class="th" style="color:${exitCol(best)}">↔ Thera · ${c.size} · ${c.exp ? 'encore ' + left(c.exp - now) : 'durée inconnue'}${c.inSig ? ' · sig ' + c.inSig : ''}</div>`).join('');
+  tip.innerHTML = `${NAMES[best]} <b style="color:${SEC_COL[Math.round(sec * 10)]}">${sec.toFixed(1)}</b><i>${REGN[G.r[best]][0]}</i>${th}`;
   tip.style.left = SX[best] + 'px'; tip.style.top = SY[best] + 'px'; tip.style.display = 'block';
 }
 function hide(){ tip.style.display = 'none'; if (HOV >= 0){ HOV = -1; draw(); } }
@@ -164,4 +248,5 @@ function resize(){
 }
 addEventListener('resize', resize);
 resize();
+loadThera(true); setInterval(() => { if (!document.hidden) loadThera(); }, 60e3);
 })();

@@ -20,7 +20,7 @@
   if (!ok) document.documentElement.className = 'locked';
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div id="lock">
@@ -44,6 +44,8 @@
         <input type="range" id="glow" min="0" max="300" step="5" value="100" title="Double-clic : 100 %">
         <div class="scale"><span>Éteint</span><span>Normal</span><span>Lumineux</span></div>
         <div class="div"></div>
+        <label class="check"><input type="checkbox" id="theraOn"><span>Connexions de Thera</span><i>EVE-Scout</i></label>
+        <div class="div"></div>
         <button type="button" class="item" id="recenter">Recentrer la carte <kbd>Double-clic</kbd></button>
       </div>
     </div>
@@ -65,6 +67,6 @@
 </main>
 
 <script src="/v3/galaxy-data.js?v=2"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

@@ -53,3 +53,7 @@ nav .tab>button.open svg{transform:rotate(180deg)}
 #tip i{font-style:normal;color:var(--mute);margin-left:6px}
 #hint{position:absolute;left:18px;bottom:14px;color:var(--faint);font-size:11px;user-select:none}
 @media (max-width:640px){ #bar{gap:14px;padding:0 12px} nav>span{display:none} .brand span,.lang,.sep{display:none} #hint{display:none} }
+.menu .check{display:flex;align-items:center;gap:9px;cursor:pointer;color:var(--text);padding:2px 0}
+.menu .check input{margin:0;accent-color:var(--accent)}
+.menu .check i{font-style:normal;color:var(--faint);font-size:11px;margin-left:auto}
+#tip .th{font-size:11px;margin-top:2px}
