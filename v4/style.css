@@ -57,3 +57,7 @@ nav .tab>button.open svg{transform:rotate(180deg)}
 .menu .check input{margin:0;accent-color:var(--accent)}
 .menu .check i{font-style:normal;color:var(--faint);font-size:11px;margin-left:auto}
 #tip .th{font-size:11px;margin-top:2px}
+.menu .head{display:flex;justify-content:space-between;color:var(--text);margin-bottom:8px}
+.menu .head i{font-style:normal;color:var(--faint);font-size:11px}
+.menu .check+.check{margin-top:6px}
+.menu .dia{width:8px;height:8px;border:1.2px solid currentColor;transform:rotate(45deg);display:inline-block;margin:0 2px}

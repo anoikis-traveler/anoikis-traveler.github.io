@@ -10,21 +10,22 @@ const clock = document.getElementById('clock');
 const tick = () => { const d = new Date(); clock.textContent = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
 tick(); setInterval(tick, 10e3);
 
-/* ---------- réglages (localStorage v4.cfg) et menu Carte ---------- */
-const CFG = Object.assign({ glow:1, thera:true }, (() => { try{ return JSON.parse(localStorage.getItem('v4.cfg') || '{}'); }catch(e){ return {}; } })());
+/* ---------- réglages (localStorage v4.cfg) et menus du bandeau (Carte, Galaxie) ---------- */
+const CFG = Object.assign({ glow:1, thera:true, turnur:true }, (() => { try{ return JSON.parse(localStorage.getItem('v4.cfg') || '{}'); }catch(e){ return {}; } })());
 const saveCfg = () => { try{ localStorage.setItem('v4.cfg', JSON.stringify(CFG)); }catch(e){} };
-const tabMap = document.getElementById('tabMap'), menu = document.getElementById('mapMenu'), glow = document.getElementById('glow'), glowV = document.getElementById('glowV');
+const MENUS = [['tabMap', 'mapMenu'], ['tabGal', 'galMenu']].map(([b, m]) => [document.getElementById(b), document.getElementById(m)]);
+const openMenu = (btn, on) => { for (const [b, m] of MENUS){ const o = b === btn && on; m.hidden = !o; b.classList.toggle('open', o); b.setAttribute('aria-expanded', o); } };
+for (const [b, m] of MENUS) b.addEventListener('click', e => { e.stopPropagation(); openMenu(b, m.hidden); });
+document.addEventListener('pointerdown', e => { if (!MENUS.some(([b, m]) => m.contains(e.target) || b.contains(e.target))) openMenu(null, false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(null, false); });
+const glow = document.getElementById('glow'), glowV = document.getElementById('glowV');
 const showGlow = () => { glow.value = Math.round(CFG.glow * 100); glowV.textContent = Math.round(CFG.glow * 100) + ' %'; };
 showGlow();
-const openMenu = on => { menu.hidden = !on; tabMap.classList.toggle('open', on); tabMap.setAttribute('aria-expanded', on); };
-tabMap.addEventListener('click', e => { e.stopPropagation(); openMenu(menu.hidden); });
-document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== tabMap) openMenu(false); });
-addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(false); });
 glow.addEventListener('input', () => { CFG.glow = +glow.value / 100; showGlow(); saveCfg(); draw(); });
 glow.addEventListener('dblclick', () => { CFG.glow = 1; showGlow(); saveCfg(); draw(); });
-const theraBox = document.getElementById('theraOn'); theraBox.checked = CFG.thera;
-theraBox.addEventListener('change', () => { CFG.thera = theraBox.checked; saveCfg(); if (CFG.thera) loadThera(true); draw(); });
-document.getElementById('recenter').addEventListener('click', () => { reset(); openMenu(false); });
+for (const k of ['thera', 'turnur']){ const box = document.getElementById(k + 'On'); box.checked = CFG[k];
+  box.addEventListener('change', () => { CFG[k] = box.checked; saveCfg(); if (box.checked) loadHubs(true); draw(); }); }
+document.getElementById('recenter').addEventListener('click', () => { reset(); openMenu(null, false); });
 
 /* ---------- New Eden (k-space seulement) ---------- */
 const N = G.id.length, NAMES = G.n.split('|'), REGN = G.regions, VEX = 1.5;
@@ -41,11 +42,10 @@ const REG_C = (() => { const acc = REGN.map(() => [0, 0, 0, 0]);
   for (let i = 0; i < N; i++) if (SHOW[i]){ const a = acc[G.r[i]]; a[0] += G.x[i]; a[1] += G.y[i]; a[2] += G.h[i] * VEX; a[3]++; }
   return acc.map((a, k) => a[3] ? { k, x:a[0] / a[3], y:a[1] / a[3], h:a[2] / a[3] } : null).filter(Boolean); })();
 
-/* ---------- Thera : même point fixe que la galaxie de la v3 et Roamer (theraAnchor / THERA_AT), au-dessus du centre du k-space, sur une place libre ;
-   rendu de la galaxie de Traveler v3 (choix du propriétaire) : point jaune --thera, losange en contour, nom en capitales ;
-   connexions d'EVE-Scout (public, relues toutes les 5 min) : arc vers chaque sortie k-space, couleur de la sortie (vert HS, orange LS, rouge 0.0 et Pochven, secLk de la v3),
-   anneau sur la sortie, clignote à moins de 4 h ---------- */
-const THERA_COL = '#e8d25a', THERA_ID = 31000005;
+/* ---------- Thera et Turnur, rendu de la galaxie de Traveler v3 (choix du propriétaire) : point plein, losange en contour, nom en capitales espacées.
+   Thera (W-space, sans vraie place) au même point fixe que la v3 et Roamer (theraAnchor / THERA_AT), au-dessus du centre du k-space ; Turnur à sa place, couleur de sa sécurité.
+   Connexions d'EVE-Scout (public, relues toutes les 5 min) : arc vers chaque sortie k-space, couleur de la sortie (vert HS, orange LS, rouge 0.0 et Pochven, secLk de la v3),
+   anneau sur la sortie, clignote à moins de 4 h. Affichage de chacun : menu Galaxie (CFG.thera, CFG.turnur). ---------- */
 const LK = { hs:'#4fc36b', ls:'#e0a43a', ns:'#e05a4f' };
 const exitCol = i => REGN[G.r[i]][0] === 'Pochven' ? LK.ns : secRound(G.sec[i]) >= 0.5 ? LK.hs : secRound(G.sec[i]) > 0 ? LK.ls : LK.ns;
 const THERA_AT = (() => {
@@ -62,34 +62,45 @@ const THERA_AT = (() => {
   return best;
 })();
 const IDX = new Map(); for (let i = 0; i < N; i++) IDX.set(G.id[i], i);
+const TU = IDX.get(30002086);
+/* hov : valeur de HOV quand le hub est survolé (-2 = Thera, qui n'a pas de place ; Turnur = son système) */
+const HUBS = [
+  { key:'thera', id:31000005, name:'Thera', col:'#e8d25a', hov:-2, at:() => projAt(THERA_AT[0], THERA_AT[1], THERA_AT[2]) },
+  { key:'turnur', id:30002086, name:'Turnur', col:TU != null ? SEC_COL[toneOf(TU)] : '#dc6d07', hov:TU, at:() => ({ x:SX[TU], y:SY[TU] }) }
+].filter(h => h.key === 'thera' || TU != null);
 const SIZE = { small:'S', medium:'M', large:'L', xlarge:'XL', capital:'XL' };
-let TH = [], thAt = 0, thErr = false;
-async function loadThera(force){
-  if (!CFG.thera || (!force && Date.now() - thAt < 300e3)) return; thAt = Date.now();
+let CONN = [], hubAt = 0, hubErr = false;
+async function loadHubs(force){
+  if (!HUBS.some(h => CFG[h.key]) || (!force && Date.now() - hubAt < 300e3)) return; hubAt = Date.now();
   try{
     const r = await fetch('https://api.eve-scout.com/v2/public/signatures'); if (!r.ok) throw r;
     const j = await r.json();
-    TH = (Array.isArray(j) ? j : []).filter(c => c && (c.signature_type || 'wormhole') === 'wormhole' && Number(c.out_system_id) === THERA_ID && c.in_system_id)
-      .map(c => ({ i:IDX.get(Number(c.in_system_id)), size:SIZE[String(c.max_ship_size || '').toLowerCase()] || '?', exp:Date.parse(c.expires_at) || null, inSig:c.in_signature || '', outSig:c.out_signature || '' }))
+    CONN = (Array.isArray(j) ? j : []).filter(c => c && (c.signature_type || 'wormhole') === 'wormhole' && c.in_system_id && HUBS.some(h => h.id === Number(c.out_system_id)))
+      .map(c => ({ hub:HUBS.find(h => h.id === Number(c.out_system_id)), i:IDX.get(Number(c.in_system_id)), size:SIZE[String(c.max_ship_size || '').toLowerCase()] || '?',
+        exp:Date.parse(c.expires_at) || null, inSig:c.in_signature || '' }))
       .filter(c => c.i != null && SHOW[c.i]);
-    thErr = false;
-  }catch(e){ thErr = true; }
+    hubErr = false;
+  }catch(e){ hubErr = true; }
   draw();
 }
-const thLive = () => { const now = Date.now(); return CFG.thera ? TH.filter(c => !c.exp || c.exp > now) : []; };
+const connLive = () => { const now = Date.now(); return CONN.filter(c => CFG[c.hub.key] && (!c.exp || c.exp > now)); };
 const left = ms => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
-let TP = null;   // position de Thera à l'écran
+let TP = null;   // position de Thera à l'écran (survol)
 let blinkT = 0;
-function drawThera(){
-  if (!CFG.thera){ TP = null; return; }
-  const a = TP = projAt(THERA_AT[0], THERA_AT[1], THERA_AT[2]), now = Date.now(), live = thLive();
+function drawHubs(){
+  TP = null;
+  const now = Date.now(), live = connLive(), shown = HUBS.filter(h => CFG[h.key]);
+  if (!shown.length) return;
   const pulse = 0.2 + 0.8 * (0.5 + 0.5 * Math.cos(performance.now() / 1000 * 2 * Math.PI));
   let blinking = false;
   ctx.save(); ctx.lineCap = 'round';
+  const pos = new Map(shown.map(h => [h, h.at()]));
+  if (CFG.thera) TP = pos.get(HUBS[0]);
   for (const c of live){
+    const a = pos.get(c.hub); if (!a) continue;
     const bx = SX[c.i], by = SY[c.i], dx = bx - a.x, rise = Math.max(25, Math.min(115, Math.hypot(dx, by - a.y) * 0.24)), crest = Math.min(a.y, by) - rise;
     const eol = c.exp && c.exp - now < 4 * 3600e3; if (eol) blinking = true;
-    const hot = HOV === c.i || HOV === -2;
+    const hot = HOV === c.i || HOV === c.hub.hov;
     ctx.globalAlpha = eol ? pulse : 1;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x + dx * 0.18, crest, bx - dx * 0.22, crest, bx, by);
     ctx.strokeStyle = 'rgba(2,4,8,.85)'; ctx.lineWidth = hot ? 5.5 : 4.5; ctx.stroke();
@@ -97,16 +108,20 @@ function drawThera(){
     ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, 6.2832); ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  // comme les hubs de la galaxie v3 : point plein, losange en contour, nom en capitales espacées
-  if (a.x > -60 && a.x < W + 60 && a.y > -30 && a.y < H + 30){
+  const t0 = TP;
+  for (const h of shown){
+    const a = pos.get(h); if (a.x < -60 || a.x > W + 60 || a.y < -30 || a.y > H + 30) continue;
     const ri = Math.max(1.6, Math.min(3.2, 1 + cam.s * 1.6)) + 0.6, d = ri + 5;
-    ctx.fillStyle = THERA_COL; ctx.beginPath(); ctx.arc(a.x, a.y, ri, 0, 6.2832); ctx.fill();
-    ctx.strokeStyle = THERA_COL; ctx.lineWidth = 1.2;
+    ctx.fillStyle = h.col; ctx.beginPath(); ctx.arc(a.x, a.y, ri, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = h.col; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(a.x, a.y - d); ctx.lineTo(a.x + d, a.y); ctx.lineTo(a.x, a.y + d); ctx.lineTo(a.x - d, a.y); ctx.closePath(); ctx.stroke();
-    if (HOV === -2){ ctx.strokeStyle = '#9db8e8'; ctx.beginPath(); ctx.arc(a.x, a.y, d + 4, 0, 6.2832); ctx.stroke(); }
-    ctx.font = '700 12px Inter,"Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    if (HOV === h.hov){ ctx.strokeStyle = '#9db8e8'; ctx.beginPath(); ctx.arc(a.x, a.y, d + 4, 0, 6.2832); ctx.stroke(); }
+    ctx.font = '700 12px Inter,"Segoe UI",system-ui,sans-serif'; ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '.12em';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText('THERA', a.x + ri + 9, a.y); ctx.fillStyle = THERA_COL; ctx.fillText('THERA', a.x + ri + 9, a.y);
+    // Turnur trop près de Thera : son nom passe à gauche (comme Roamer)
+    const lf = h.key === 'turnur' && t0 && Math.abs(a.y - t0.y) < 18 && Math.abs(a.x - t0.x) < 110, tx = lf ? a.x - ri - 9 : a.x + ri + 9, nm = h.name.toUpperCase();
+    ctx.textAlign = lf ? 'right' : 'left';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(3,5,10,.9)'; ctx.strokeText(nm, tx, a.y); ctx.fillStyle = h.col; ctx.fillText(nm, tx, a.y);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   }
   ctx.restore();
@@ -167,7 +182,7 @@ function paint(){
   if (k > 0) for (const [t, list] of BYTONE){ ctx.fillStyle = TONE[t]; ctx.globalAlpha = al; ctx.beginPath();
     for (const i of list) if (SOK[i]){ ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, 6.2832); } ctx.fill(); }
   ctx.globalAlpha = 1;
-  drawThera();
+  drawHubs();
   // noms des régions, discrets ; noms des systèmes quand on est assez près
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const taken = [];
@@ -220,18 +235,18 @@ function hover(e){
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   let best = -1, bd = 100;
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = (SX[i] - x) ** 2 + (SY[i] - y) ** 2; if (d < bd){ bd = d; best = i; } }
-  { let ed = 81; for (const c of thLive()){ const d = (SX[c.i] - x) ** 2 + (SY[c.i] - y) ** 2; if (d < ed){ ed = d; best = c.i; } } }   // une sortie de Thera passe avant ses voisins
+  { let ed = 81; for (const c of connLive()){ const d = (SX[c.i] - x) ** 2 + (SY[c.i] - y) ** 2; if (d < ed){ ed = d; best = c.i; } } }   // une sortie de Thera / Turnur passe avant ses voisins
   if (TP && (TP.x - x) ** 2 + (TP.y - y) ** 2 < Math.max(bd, 64)) best = -2;   // Thera
   if (best !== HOV){ HOV = best; draw(); }
   if (best === -1){ tip.style.display = 'none'; return; }
-  const live = thLive(), now = Date.now();
+  const live = connLive(), now = Date.now();
+  const count = h => { const n = live.filter(c => c.hub === h).length; return hubErr && !n ? 'EVE-Scout ne répond pas' : n + (n > 1 ? ' connexions' : ' connexion') + ' (EVE-Scout)'; };
   if (best === -2){
-    const n = live.length;
-    tip.innerHTML = `Thera <b style="color:${THERA_COL}">W-space</b><i>${thErr && !n ? 'EVE-Scout ne répond pas' : n + (n > 1 ? ' connexions' : ' connexion') + ' (EVE-Scout)'}</i>`;
+    tip.innerHTML = `Thera <b style="color:${HUBS[0].col}">W-space</b><i>${count(HUBS[0])}</i>`;
     tip.style.left = TP.x + 'px'; tip.style.top = TP.y + 'px'; tip.style.display = 'block'; return;
   }
-  const sec = secRound(G.sec[best]);
-  const th = live.filter(c => c.i === best).map(c => `<div class="th" style="color:${exitCol(best)}">↔ Thera · ${c.size} · ${c.exp ? 'encore ' + left(c.exp - now) : 'durée inconnue'}${c.inSig ? ' · sig ' + c.inSig : ''}</div>`).join('');
+  const sec = secRound(G.sec[best]), tu = HUBS.find(h => h.key === 'turnur' && h.hov === best && CFG.turnur);
+  const th = (tu ? `<div class="th">${count(tu)}</div>` : '') + live.filter(c => c.i === best).map(c => `<div class="th" style="color:${exitCol(best)}">↔ ${c.hub.name} · ${c.size} · ${c.exp ? 'encore ' + left(c.exp - now) : 'durée inconnue'}${c.inSig ? ' · sig ' + c.inSig : ''}</div>`).join('');
   tip.innerHTML = `${NAMES[best]} <b style="color:${SEC_COL[Math.round(sec * 10)]}">${sec.toFixed(1)}</b><i>${REGN[G.r[best]][0]}</i>${th}`;
   tip.style.left = SX[best] + 'px'; tip.style.top = SY[best] + 'px'; tip.style.display = 'block';
 }
@@ -248,5 +263,5 @@ function resize(){
 }
 addEventListener('resize', resize);
 resize();
-loadThera(true); setInterval(() => { if (!document.hidden) loadThera(); }, 60e3);
+loadHubs(true); setInterval(() => { if (!document.hidden) loadHubs(); }, 60e3);
 })();
