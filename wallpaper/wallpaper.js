@@ -5,7 +5,8 @@
      fade=30    minutes avant qu'un kill s'éteigne (5 à 240)       fps=20    images par seconde au plus (5 à 60)
      glow=100   intensité des systèmes et des portes (0 à 300 %)  npc=0     1 = kills de PNJ aussi
      wh=0       1 = W-space aussi                                   region=   nom d'une région (ex. Delve) : cadrée et mise en avant
-     names=0    1 = nom du système à l'arrivée d'un kill           alerts=1  0 = sans panneaux dropper ni pastilles GANK
+     names=0    1 = nom du système à l'arrivée d'un kill           alerts=0  1 = panneaux dropper et pastilles GANK
+     labels=0   1 = noms des régions
      zoom=100   agrandissement en %                                  2d=0      1 = carte à plat
    Kills gardés dans localStorage wall.kills (rechargement de la page par le logiciel de fond d'écran). */
 (function(){
@@ -17,7 +18,7 @@ const num = (k, d, lo, hi) => { const v = parseFloat(Q.get(k)); return isFinite(
 const OPT = {
   spin:num('spin', 2, -60, 60), tilt:num('tilt', 55, 10, 90), fade:num('fade', 30, 5, 240) * 60e3, fps:num('fps', 20, 5, 60),
   glow:num('glow', 100, 0, 300) / 100, npc:Q.get('npc') === '1', wh:Q.get('wh') === '1', names:Q.get('names') === '1',
-  alerts:Q.get('alerts') !== '0', zoom:num('zoom', 100, 30, 500) / 100, flat:Q.get('2d') === '1', region:(Q.get('region') || '').trim().toLowerCase()
+  alerts:Q.get('alerts') === '1', labels:Q.get('labels') === '1', zoom:num('zoom', 100, 30, 500) / 100, flat:Q.get('2d') === '1', region:(Q.get('region') || '').trim().toLowerCase()
 };
 
 /* ---------- New Eden ---------- */
@@ -132,7 +133,8 @@ function drawBack(){
       for (const [c, list] of BYCOL){ ctx.fillStyle = c; ctx.beginPath(); for (const i of list) if (SOK[i] && inReg(i)){ ctx.moveTo(SX[i] + 1.6, SY[i]); ctx.arc(SX[i], SY[i], 1.6, 0, 7); } ctx.fill(); } }
     ctx.globalAlpha = 1;
   }
-  // noms des régions, très discrets
+  // noms des régions, très discrets (labels=1 ; par défaut ni nom ni icône, choix du propriétaire 20/12/2026)
+  if (!OPT.labels) return;
   ctx.font = '600 11px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center';
   const taken = [];   // pas de chevauchement : une région cachée par une autre n'est pas écrite
   for (const rg of REG_C){ if (REG >= 0 && rg.k !== REG) continue; const p = projAt(rg.x, rg.y, rg.h);

@@ -374,8 +374,8 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Fond d'écran animé (`wallpaper/`, 20/12/2026, demande du propriétaire, sur `test`)
 - Page plein écran pour Lively Wallpaper (gratuit) ou Wallpaper Engine : galaxie 3D (`/v3/galaxy-data.js`, même projection que la Kill Map) et kills de joueurs en direct (`/zkill-feed.js`)
-  en points lumineux (couleur et taille selon la valeur, onde à l'arrivée, s'éteignent en `fade` minutes), panneau dropper et pastille GANK pendant 1 h. Aucune interface, aucune publicité, pas de `visit.js`, `noindex` + `robots.txt`.
-- Réglages dans l'adresse (commentaire en tête de `wallpaper/wallpaper.js`) : `spin` (degrés / min, 0 = fixe), `tilt`, `fade`, `fps` (20 par défaut), `glow`, `zoom`, `npc`, `wh`, `region`, `names`, `alerts`, `2d`.
+  en points lumineux (couleur et taille selon la valeur, onde à l'arrivée, s'éteignent en `fade` minutes). Aucune interface, aucune publicité, pas de `visit.js`, `noindex` + `robots.txt`.
+- Réglages dans l'adresse (commentaire en tête de `wallpaper/wallpaper.js`) : `spin` (degrés / min, 0 = fixe), `tilt`, `fade`, `fps` (20 par défaut), `glow`, `zoom`, `npc`, `wh`, `region`, `names`, `alerts`, `labels`, `2d`. Par défaut ni nom ni icône (choix du propriétaire) : `labels=1` noms des régions, `alerts=1` droppers et ganks.
   Vue fixe sans kill qui arrive = une image par seconde ; page cachée = pas de dessin, `AtZkill.pump()` toutes les 5 s. Kills gardés dans `localStorage` `wall.kills`.
 - Pas encore lié depuis l'accueil, le guide ni `sitemap.xml`.
 
