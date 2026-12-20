@@ -372,6 +372,13 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Connexion depuis ce cadre : tout l'onglet part chez EVE et revient sur `/v3/?open=roam` (`sessionStorage` `roam.back`).
 - Textes traduits dans `v3/i18n.js` (bloc « Anoikis Roamer »). Ne pas nommer un élément `#stage` : `site-nav.js` le décale (`body.sb-stage #stage`).
 
+## Fond d'écran animé (`wallpaper/`, 20/12/2026, demande du propriétaire, sur `test`)
+- Page plein écran pour Lively Wallpaper (gratuit) ou Wallpaper Engine : galaxie 3D (`/v3/galaxy-data.js`, même projection que la Kill Map) et kills de joueurs en direct (`/zkill-feed.js`)
+  en points lumineux (couleur et taille selon la valeur, onde à l'arrivée, s'éteignent en `fade` minutes), panneau dropper et pastille GANK pendant 1 h. Aucune interface, aucune publicité, pas de `visit.js`, `noindex` + `robots.txt`.
+- Réglages dans l'adresse (commentaire en tête de `wallpaper/wallpaper.js`) : `spin` (degrés / min, 0 = fixe), `tilt`, `fade`, `fps` (20 par défaut), `glow`, `zoom`, `npc`, `wh`, `region`, `names`, `alerts`, `2d`.
+  Vue fixe sans kill qui arrive = une image par seconde ; page cachée = pas de dessin, `AtZkill.pump()` toutes les 5 s. Kills gardés dans `localStorage` `wall.kills`.
+- Pas encore lié depuis l'accueil, le guide ni `sitemap.xml`.
+
 ## Anoikis Kill Map (`killmap/`, page autonome, 17/12/2026, en ligne sur `main` le 17/12/2026)
 - Nom choisi par le propriétaire : « Anoikis Kill Map », adresse `/killmap/`. Page **indépendante** de Traveler et Roamer : son propre en-tête, pas de `site-nav.js`, aucun lien vers la v3 ni Roamer.
   Réutilise seulement `/v3/galaxy-data.js` (galaxie 3D, même projection que Roamer), `/zkill-feed.js` (flux R2Z2 commun) et `/esi-en.js`. Dans `sitemap.xml` ; pas encore dans l'accueil ni le guide. Vidéo de présentation (anglais) `killmap/video/killmap-promo-en.mp4`, hors de git (pour la chaîne du propriétaire) ; refaite le 18/12/2026 (3 min : aucune connexion, droppers / ganks, top 3, région, zone d'alerte, alarme du chan d'intel pas à pas, suivis, historique, fiche). Filmée sur test.anoikistraveler.com avec Playwright et un faux dossier de journaux de chat (`showDirectoryPicker` remplacé, `IDBObjectStore.put` qui ignore l'erreur de copie) ; la sirène est ajoutée au montage (le son de la page n'est pas capturé).
