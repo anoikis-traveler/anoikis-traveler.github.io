@@ -28,8 +28,8 @@ document.getElementById('recenter').addEventListener('click', () => { reset(); o
 const N = G.id.length, NAMES = G.n.split('|'), REGN = G.regions, VEX = 1.5;
 const isWh = i => !!REGN[G.r[i]][3];
 const SHOW = new Uint8Array(N); for (let i = 0; i < N; i++) SHOW[i] = isWh(i) ? 0 : 1;
-/* palette de sécurité du client EVE, de 0.0 (et moins, Pochven compris) à 1.0 ; arrondi comme dans le jeu (0.0x positif = 0.1) */
-const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
+/* palette de sécurité du client EVE, de 0.0 (et moins, Pochven compris : rouge vif #ff2020, choix du propriétaire comme Roamer) à 1.0 ; arrondi comme dans le jeu (0.0x positif = 0.1) */
+const SEC_COL = ['#ff2020','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
 const secRound = v => (v > 0 && v < 0.05) ? 0.1 : Math.max(0, Math.round(v * 10) / 10);
 const TONE = SEC_COL;
 const toneOf = i => Math.round(secRound(G.sec[i]) * 10);
