@@ -1,0 +1,39 @@
+/* Maquette sobre de Traveler : une seule couleur d'accent, gris neutres, pas de capitales ni de lueurs. */
+:root{
+  --bg:#0a0b0d; --bar:#0d0f12; --line:#1c1f25; --text:#d4d8de; --mute:#6c727d; --faint:#3a3f48; --accent:#9db8e8;
+  --barh:44px;
+  font:13px/1.4 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden}
+
+#lock{display:none}
+html.locked #bar, html.locked #map{display:none}
+html.locked #lock{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;text-align:center}
+#lock .mark{font-size:18px;letter-spacing:.02em}
+#lock p{color:var(--mute);margin:8px 0 18px}
+#lock a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--faint)}
+
+#bar{position:fixed;top:0;left:0;right:0;height:var(--barh);display:flex;align-items:center;gap:28px;padding:0 18px;
+  background:var(--bar);border-bottom:1px solid var(--line);z-index:10;user-select:none}
+.brand{display:flex;align-items:center;gap:9px;color:var(--text);text-decoration:none;font-size:14px;letter-spacing:.01em}
+.brand svg{color:var(--accent)}
+.brand b{font-weight:600}
+nav{display:flex;gap:4px}
+nav span{padding:6px 10px;border-radius:6px;color:var(--mute);cursor:default}
+nav span:hover{color:var(--text);background:#14171b}
+nav span.on{color:var(--text)}
+.right{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--mute)}
+.clock{font-variant-numeric:tabular-nums;color:var(--text)}
+.sep{width:1px;height:16px;background:var(--line)}
+.lang{font-size:12px}
+.who{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:default}
+
+#map{position:fixed;top:var(--barh);left:0;right:0;bottom:0}
+#cv{display:block;width:100%;height:100%;cursor:grab}
+#cv.drag{cursor:grabbing}
+#tip{position:absolute;pointer-events:none;padding:3px 7px;border-radius:4px;background:rgba(13,15,18,.92);border:1px solid var(--line);
+  font-size:12px;white-space:nowrap;display:none;transform:translate(10px,-50%)}
+#tip i{font-style:normal;color:var(--mute);margin-left:6px}
+#hint{position:absolute;left:18px;bottom:14px;color:var(--faint);font-size:11px;user-select:none}
+@media (max-width:640px){ nav{display:none} #hint{display:none} }

@@ -379,6 +379,10 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Vue fixe sans kill qui arrive = une image par seconde ; page cachée = pas de dessin, `AtZkill.pump()` toutes les 5 s. Kills gardés dans `localStorage` `wall.kills`.
 - Pas encore lié depuis l'accueil, le guide ni `sitemap.xml`.
 
+## Traveler sobre (`v4/`, 20/12/2026, demande du propriétaire, **seulement sur `test`**)
+- Nouvelle refonte de Traveler, tout en sobriété : pour l'instant une maquette sans fonctionnalité, bandeau du haut (`#bar` : logo, onglets factices Carte / Galaxie / Outils, heure d'EVE, langue, « Se connecter » inactif) et galaxie 3D (`v4/app.js`, `/v3/galaxy-data.js`, k-space seul, 3 teintes de sécurité, glisser = tourner, clic droit = déplacer, molette = zoom vers le pointeur, double-clic = recadrer).
+- Réservée au propriétaire : vérification dans le navigateur (perso du propriétaire dans `whmap.tok.*` ou `fit.chars`, ou clé `killmap.owner`), redirection vers `/v3/` sur le site officiel, `noindex`. Ne jamais la fusionner dans `main` sans l'accord du propriétaire.
+
 ## Anoikis Kill Map (`killmap/`, page autonome, 17/12/2026, en ligne sur `main` le 17/12/2026)
 - Nom choisi par le propriétaire : « Anoikis Kill Map », adresse `/killmap/`. Page **indépendante** de Traveler et Roamer : son propre en-tête, pas de `site-nav.js`, aucun lien vers la v3 ni Roamer.
   Réutilise seulement `/v3/galaxy-data.js` (galaxie 3D, même projection que Roamer), `/zkill-feed.js` (flux R2Z2 commun) et `/esi-en.js`. Dans `sitemap.xml` ; pas encore dans l'accueil ni le guide. Vidéo de présentation (anglais) `killmap/video/killmap-promo-en.mp4`, hors de git (pour la chaîne du propriétaire) ; refaite le 18/12/2026 (3 min : aucune connexion, droppers / ganks, top 3, région, zone d'alerte, alarme du chan d'intel pas à pas, suivis, historique, fiche). Filmée sur test.anoikistraveler.com avec Playwright et un faux dossier de journaux de chat (`showDirectoryPicker` remplacé, `IDBObjectStore.put` qui ignore l'erreur de copie) ; la sirène est ajoutée au montage (le son de la page n'est pas capturé).
