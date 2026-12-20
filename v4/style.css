@@ -20,9 +20,24 @@ html.locked #lock{display:flex;position:fixed;inset:0;align-items:center;justify
 .brand svg{color:var(--accent)}
 .brand b{font-weight:600}
 nav{display:flex;gap:4px}
-nav span{padding:6px 10px;border-radius:6px;color:var(--mute);cursor:default}
-nav span:hover{color:var(--text);background:#14171b}
-nav span.on{color:var(--text)}
+nav>span,nav .tab>button{padding:6px 10px;border-radius:6px;color:var(--mute);cursor:default}
+nav>span:hover{color:var(--text);background:#14171b}
+nav>span.on,nav .tab>button.on{color:var(--text)}
+nav .tab{position:relative}
+nav .tab>button{font:inherit;background:transparent;border:0;display:flex;align-items:center;gap:6px;cursor:pointer}
+nav .tab>button:hover,nav .tab>button.open{background:#14171b}
+nav .tab>button svg{color:var(--mute);transition:transform .15s}
+nav .tab>button.open svg{transform:rotate(180deg)}
+.menu{position:absolute;top:calc(100% + 8px);left:0;width:250px;padding:12px;background:var(--bar);border:1px solid var(--line);border-radius:8px;
+  box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.menu .row{display:flex;justify-content:space-between;color:var(--text);margin-bottom:8px}
+.menu output{color:var(--mute);font-variant-numeric:tabular-nums}
+.menu input[type=range]{width:100%;margin:0;accent-color:var(--accent);height:16px}
+.menu .scale{display:flex;justify-content:space-between;color:var(--faint);font-size:11px;margin-top:3px}
+.menu .div{height:1px;background:var(--line);margin:12px -12px 8px}
+.menu .item{width:100%;display:flex;justify-content:space-between;align-items:center;font:inherit;color:var(--text);background:transparent;border:0;border-radius:6px;padding:7px 8px;margin:0 -8px;width:calc(100% + 16px);cursor:pointer;text-align:left}
+.menu .item:hover{background:#14171b}
+.menu kbd{font:11px inherit;font-family:inherit;color:var(--faint)}
 .right{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--mute)}
 .clock{font-variant-numeric:tabular-nums;color:var(--text)}
 .sep{width:1px;height:16px;background:var(--line)}
@@ -36,4 +51,4 @@ nav span.on{color:var(--text)}
   font-size:12px;white-space:nowrap;display:none;transform:translate(10px,-50%)}
 #tip i{font-style:normal;color:var(--mute);margin-left:6px}
 #hint{position:absolute;left:18px;bottom:14px;color:var(--faint);font-size:11px;user-select:none}
-@media (max-width:640px){ nav{display:none} #hint{display:none} }
+@media (max-width:640px){ #bar{gap:14px;padding:0 12px} nav>span{display:none} .brand span,.lang,.sep{display:none} #hint{display:none} }

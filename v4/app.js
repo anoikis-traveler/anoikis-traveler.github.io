@@ -10,6 +10,20 @@ const clock = document.getElementById('clock');
 const tick = () => { const d = new Date(); clock.textContent = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
 tick(); setInterval(tick, 10e3);
 
+/* ---------- réglages (localStorage v4.cfg) et menu Carte ---------- */
+const CFG = Object.assign({ glow:1 }, (() => { try{ return JSON.parse(localStorage.getItem('v4.cfg') || '{}'); }catch(e){ return {}; } })());
+const saveCfg = () => { try{ localStorage.setItem('v4.cfg', JSON.stringify(CFG)); }catch(e){} };
+const tabMap = document.getElementById('tabMap'), menu = document.getElementById('mapMenu'), glow = document.getElementById('glow'), glowV = document.getElementById('glowV');
+const showGlow = () => { glow.value = Math.round(CFG.glow * 100); glowV.textContent = Math.round(CFG.glow * 100) + ' %'; };
+showGlow();
+const openMenu = on => { menu.hidden = !on; tabMap.classList.toggle('open', on); tabMap.setAttribute('aria-expanded', on); };
+tabMap.addEventListener('click', e => { e.stopPropagation(); openMenu(menu.hidden); });
+document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== tabMap) openMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(false); });
+glow.addEventListener('input', () => { CFG.glow = +glow.value / 100; showGlow(); saveCfg(); draw(); });
+glow.addEventListener('dblclick', () => { CFG.glow = 1; showGlow(); saveCfg(); draw(); });
+document.getElementById('recenter').addEventListener('click', () => { reset(); openMenu(false); });
+
 /* ---------- New Eden (k-space seulement) ---------- */
 const N = G.id.length, NAMES = G.n.split('|'), REGN = G.regions, VEX = 1.5;
 const isWh = i => !!REGN[G.r[i]][3];
@@ -68,8 +82,13 @@ function paint(){
   for (let q = 0; q < GATES.length; q += 2){ const a = GATES[q], b = GATES[q + 1]; if (!(SOK[a] || SOK[b])) continue; ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); }
   ctx.strokeStyle = `rgba(120,132,150,${Math.min(0.32, 0.08 + s * 0.12)})`; ctx.stroke();
   // systèmes : petits points, trois teintes
-  const r = Math.max(1.2, Math.min(3.2, 1 + s * 1.6)), al = Math.min(0.9, 0.5 + s * 0.4);
-  for (const [t, list] of BYTONE){ ctx.fillStyle = TONE[t]; ctx.globalAlpha = al; ctx.beginPath();
+  // intensité réglée dans le menu Carte (CFG.glow, 0 à 3) : en dessous de 100 % les points pâlissent, au-dessus un halo doux s'ajoute
+  const k = CFG.glow, r = Math.max(1.2, Math.min(3.2, 1 + s * 1.6)), al = Math.min(1, Math.min(0.9, 0.5 + s * 0.4) * Math.min(1, k) + Math.max(0, k - 1) * 0.1);
+  if (k > 1){ const hr = r * (1.8 + 1.4 * (k - 1)); ctx.globalCompositeOperation = 'lighter';
+    for (const [t, list] of BYTONE){ ctx.fillStyle = TONE[t]; ctx.globalAlpha = Math.min(0.35, 0.13 * (k - 1)); ctx.beginPath();
+      for (const i of list) if (SOK[i]){ ctx.moveTo(SX[i] + hr, SY[i]); ctx.arc(SX[i], SY[i], hr, 0, 6.2832); } ctx.fill(); }
+    ctx.globalCompositeOperation = 'source-over'; }
+  if (k > 0) for (const [t, list] of BYTONE){ ctx.fillStyle = TONE[t]; ctx.globalAlpha = al; ctx.beginPath();
     for (const i of list) if (SOK[i]){ ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, 6.2832); } ctx.fill(); }
   ctx.globalAlpha = 1;
   // noms des régions, discrets ; noms des systèmes quand on est assez près
