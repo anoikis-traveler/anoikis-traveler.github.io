@@ -28,10 +28,12 @@ document.getElementById('recenter').addEventListener('click', () => { reset(); o
 const N = G.id.length, NAMES = G.n.split('|'), REGN = G.regions, VEX = 1.5;
 const isWh = i => !!REGN[G.r[i]][3];
 const SHOW = new Uint8Array(N); for (let i = 0; i < N; i++) SHOW[i] = isWh(i) ? 0 : 1;
-/* sécurité en trois teintes douces seulement : haute, basse, nulle (Pochven à part) */
-const TONE = { hs:'#8fa9c9', ls:'#c9a77a', ns:'#b9767a', pv:'#a07aa6' };
-const toneOf = i => REGN[G.r[i]][0] === 'Pochven' ? 'pv' : G.sec[i] >= 0.45 ? 'hs' : G.sec[i] > 0 ? 'ls' : 'ns';
-const BYTONE = (() => { const m = { hs:[], ls:[], ns:[], pv:[] }; for (let i = 0; i < N; i++) if (SHOW[i]) m[toneOf(i)].push(i); return Object.entries(m); })();
+/* palette de sécurité du client EVE, de 0.0 (et moins, Pochven compris) à 1.0 ; arrondi comme dans le jeu (0.0x positif = 0.1) */
+const SEC_COL = ['#8d3264','#722020','#bb1116','#ce440f','#dc6d07','#f3fd82','#71e554','#60dba3','#4ecef8','#399aeb','#2c75e1'];
+const secRound = v => (v > 0 && v < 0.05) ? 0.1 : Math.max(0, Math.round(v * 10) / 10);
+const TONE = SEC_COL;
+const toneOf = i => Math.round(secRound(G.sec[i]) * 10);
+const BYTONE = (() => { const m = SEC_COL.map(() => []); for (let i = 0; i < N; i++) if (SHOW[i]) m[toneOf(i)].push(i); return m.map((l, k) => [k, l]); })();
 const GATES = []; for (let q = 0; q < G.g.length; q += 2){ const a = G.g[q], b = G.g[q + 1]; if (SHOW[a] && SHOW[b]) GATES.push(a, b); }
 const REG_C = (() => { const acc = REGN.map(() => [0, 0, 0, 0]);
   for (let i = 0; i < N; i++) if (SHOW[i]){ const a = acc[G.r[i]]; a[0] += G.x[i]; a[1] += G.y[i]; a[2] += G.h[i] * VEX; a[3]++; }
@@ -145,8 +147,8 @@ function hover(e){
   for (let i = 0; i < N; i++){ if (!SOK[i]) continue; const d = (SX[i] - x) ** 2 + (SY[i] - y) ** 2; if (d < bd){ bd = d; best = i; } }
   if (best !== HOV){ HOV = best; draw(); }
   if (best < 0){ tip.style.display = 'none'; return; }
-  const sec = Math.max(0, Math.round(G.sec[best] * 10) / 10);
-  tip.innerHTML = `${NAMES[best]}<i>${sec.toFixed(1)} · ${REGN[G.r[best]][0]}</i>`;
+  const sec = secRound(G.sec[best]);
+  tip.innerHTML = `${NAMES[best]} <b style="color:${SEC_COL[Math.round(sec * 10)]}">${sec.toFixed(1)}</b><i>${REGN[G.r[best]][0]}</i>`;
   tip.style.left = SX[best] + 'px'; tip.style.top = SY[best] + 'px'; tip.style.display = 'block';
 }
 function hide(){ tip.style.display = 'none'; if (HOV >= 0){ HOV = -1; draw(); } }

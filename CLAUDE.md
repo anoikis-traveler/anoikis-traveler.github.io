@@ -380,7 +380,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Pas encore lié depuis l'accueil, le guide ni `sitemap.xml`.
 
 ## Traveler sobre (`v4/`, 20/12/2026, demande du propriétaire, **seulement sur `test`**)
-- Nouvelle refonte de Traveler, tout en sobriété : pour l'instant une maquette sans fonctionnalité, bandeau du haut (`#bar` : logo, onglets factices Carte / Galaxie / Outils, heure d'EVE, langue, « Se connecter » inactif) et galaxie 3D (`v4/app.js`, `/v3/galaxy-data.js`, k-space seul, 3 teintes de sécurité, glisser = tourner, clic droit = déplacer, molette = zoom vers le pointeur, double-clic = recadrer).
+- Nouvelle refonte de Traveler, tout en sobriété : pour l'instant une maquette sans fonctionnalité, bandeau du haut (`#bar` : logo, onglets factices Carte / Galaxie / Outils, heure d'EVE, langue, « Se connecter » inactif) et galaxie 3D (`v4/app.js`, `/v3/galaxy-data.js`, k-space seul, palette de sécurité du client EVE (`SEC_COL`, 0.0 et moins = `#8d3264` comme dans le jeu), glisser = tourner, clic droit = déplacer, molette = zoom vers le pointeur, double-clic = recadrer).
 - Onglet Carte (20/12/2026) = menu `#mapMenu` : curseur « Intensité des systèmes » (`#glow`, 0 à 300 %, double-clic = 100 %, `CFG.glow` dans `localStorage` `v4.cfg` ; au-dessus de 100 % un halo doux s'ajoute) et « Recentrer la carte » (`reset()`, comme le double-clic sur la carte). Sur un écran étroit, seuls les onglets factices sont cachés.
 - Réservée au propriétaire : vérification dans le navigateur (perso du propriétaire dans `whmap.tok.*` ou `fit.chars`, ou clé `killmap.owner`), redirection vers `/v3/` sur le site officiel, `noindex`. Ne jamais la fusionner dans `main` sans l'accord du propriétaire.
 

@@ -49,6 +49,7 @@ nav .tab>button.open svg{transform:rotate(180deg)}
 #cv.drag{cursor:grabbing}
 #tip{position:absolute;pointer-events:none;padding:3px 7px;border-radius:4px;background:rgba(13,15,18,.92);border:1px solid var(--line);
   font-size:12px;white-space:nowrap;display:none;transform:translate(10px,-50%)}
+#tip b{font-weight:600;margin-left:4px}
 #tip i{font-style:normal;color:var(--mute);margin-left:6px}
 #hint{position:absolute;left:18px;bottom:14px;color:var(--faint);font-size:11px;user-select:none}
 @media (max-width:640px){ #bar{gap:14px;padding:0 12px} nav>span{display:none} .brand span,.lang,.sep{display:none} #hint{display:none} }
