@@ -1,7 +1,7 @@
 /* Anoikis live wallpaper (/wallpaper/, 20/12/2026, demande du propriétaire) : fond d'écran Windows animé (Lively Wallpaper, Wallpaper Engine).
    Galaxie 3D de New Eden (/v3/galaxy-data.js, même projection que la Kill Map) et kills en direct du flux R2Z2 (/zkill-feed.js) en points lumineux
    qui s'éteignent peu à peu. Aucune interface, aucune publicité, aucun compteur. Réglages dans l'adresse :
-     spin=2     rotation en degrés par minute (0 = vue fixe)        tilt=55   inclinaison en degrés (90 = vue de dessus)
+     spin=6     rotation en degrés par minute (un tour par heure ; 0 = vue fixe)        tilt=55   inclinaison en degrés (90 = vue de dessus)
      fade=30    minutes avant qu'un kill s'éteigne (5 à 240)       fps=20    images par seconde au plus (5 à 60)
      glow=100   intensité des systèmes et des portes (0 à 300 %)  npc=0     1 = kills de PNJ aussi
      wh=0       1 = W-space aussi                                   region=   nom d'une région (ex. Delve) : cadrée et mise en avant
@@ -16,7 +16,7 @@ if (!G) return;
 const Q = new URLSearchParams(location.search);
 const num = (k, d, lo, hi) => { const v = parseFloat(Q.get(k)); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 const OPT = {
-  spin:num('spin', 2, -60, 60), tilt:num('tilt', 55, 10, 90), fade:num('fade', 30, 5, 240) * 60e3, fps:num('fps', 20, 5, 60),
+  spin:num('spin', 6, -60, 60), tilt:num('tilt', 55, 10, 90), fade:num('fade', 30, 5, 240) * 60e3, fps:num('fps', 20, 5, 60),
   glow:num('glow', 100, 0, 300) / 100, npc:Q.get('npc') === '1', wh:Q.get('wh') === '1', names:Q.get('names') === '1',
   alerts:Q.get('alerts') === '1', labels:Q.get('labels') === '1', zoom:num('zoom', 100, 30, 500) / 100, flat:Q.get('2d') === '1', region:(Q.get('region') || '').trim().toLowerCase()
 };
