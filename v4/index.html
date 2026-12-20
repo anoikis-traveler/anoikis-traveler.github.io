@@ -20,7 +20,7 @@
   if (!ok) document.documentElement.className = 'locked';
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="lock">
@@ -50,6 +50,9 @@
     <div class="tab">
       <button type="button" id="tabGal" aria-haspopup="true" aria-expanded="false">Galaxie <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
       <div class="menu" id="galMenu" hidden>
+        <div class="opt"><span>Vue</span><div class="seg" data-k="flat"><button type="button" data-v="true">2D</button><button type="button" data-v="false">3D</button></div></div>
+        <div class="opt"><span>Noms des régions</span><div class="seg" data-k="regNames"><button type="button" data-v="true">ON</button><button type="button" data-v="false">OFF</button></div></div>
+        <div class="div"></div>
         <div class="head">Thera / Turnur <i>connexions EVE-Scout</i></div>
         <label class="check"><input type="checkbox" id="theraOn"><b class="dia" style="color:#e8d25a"></b><span>Thera</span></label>
         <label class="check"><input type="checkbox" id="turnurOn"><b class="dia" style="color:#dc6d07"></b><span>Turnur</span></label>
@@ -72,6 +75,6 @@
 </main>
 
 <script src="/v3/galaxy-data.js?v=2"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

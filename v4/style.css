@@ -61,3 +61,10 @@ nav .tab>button.open svg{transform:rotate(180deg)}
 .menu .head i{font-style:normal;color:var(--faint);font-size:11px}
 .menu .check+.check{margin-top:6px}
 .menu .dia{width:8px;height:8px;border:1.2px solid currentColor;transform:rotate(45deg);display:inline-block;margin:0 2px}
+.menu .opt{display:flex;align-items:center;justify-content:space-between;color:var(--text)}
+.menu .opt+.opt{margin-top:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:12px;min-width:38px;padding:3px 9px;background:transparent;color:var(--mute);border:0;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:#1a1e24;color:var(--accent)}

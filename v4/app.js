@@ -11,7 +11,7 @@ const tick = () => { const d = new Date(); clock.textContent = String(d.getUTCHo
 tick(); setInterval(tick, 10e3);
 
 /* ---------- réglages (localStorage v4.cfg) et menus du bandeau (Carte, Galaxie) ---------- */
-const CFG = Object.assign({ glow:1, thera:true, turnur:true }, (() => { try{ return JSON.parse(localStorage.getItem('v4.cfg') || '{}'); }catch(e){ return {}; } })());
+const CFG = Object.assign({ glow:1, thera:true, turnur:true, flat:false, regNames:true }, (() => { try{ return JSON.parse(localStorage.getItem('v4.cfg') || '{}'); }catch(e){ return {}; } })());
 const saveCfg = () => { try{ localStorage.setItem('v4.cfg', JSON.stringify(CFG)); }catch(e){} };
 const MENUS = [['tabMap', 'mapMenu'], ['tabGal', 'galMenu']].map(([b, m]) => [document.getElementById(b), document.getElementById(m)]);
 const openMenu = (btn, on) => { for (const [b, m] of MENUS){ const o = b === btn && on; m.hidden = !o; b.classList.toggle('open', o); b.setAttribute('aria-expanded', o); } };
@@ -25,6 +25,14 @@ glow.addEventListener('input', () => { CFG.glow = +glow.value / 100; showGlow();
 glow.addEventListener('dblclick', () => { CFG.glow = 1; showGlow(); saveCfg(); draw(); });
 for (const k of ['thera', 'turnur']){ const box = document.getElementById(k + 'On'); box.checked = CFG[k];
   box.addEventListener('change', () => { CFG[k] = box.checked; saveCfg(); if (box.checked) loadHubs(true); draw(); }); }
+/* menu Galaxie : vue 2D (de dessus, à plat) ou 3D, noms des régions ON / OFF (boutons à deux choix, data-k = réglage, data-v = valeur) */
+const segs = [...document.querySelectorAll('.seg')];
+const showSegs = () => { for (const g of segs) for (const b of g.querySelectorAll('button')) b.classList.toggle('on', String(CFG[g.dataset.k]) === b.dataset.v);
+  document.getElementById('hint').textContent = CFG.flat ? 'Glisser : déplacer · Clic droit : tourner · Molette : zoom · Double-clic : recadrer' : 'Glisser : tourner · Clic droit : déplacer · Molette : zoom · Double-clic : recadrer'; };
+for (const g of segs) g.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  const k = g.dataset.k, v = b.dataset.v === 'true'; if (CFG[k] === v) return; CFG[k] = v; saveCfg(); showSegs();
+  if (k === 'flat'){ home(); reset(); } else draw(); });
+showSegs();
 document.getElementById('recenter').addEventListener('click', () => { reset(); openMenu(null, false); });
 
 /* ---------- New Eden (k-space seulement) ---------- */
@@ -135,19 +143,20 @@ const cam = { yaw:0, pitch:0.95, cx:0, cy:0, cz:0, s:0.1 };
 let HOME = null;
 function home(){
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, h0 = 1e9, h1 = -1e9;
-  for (let i = 0; i < N; i++) if (SHOW[i]){ x0 = Math.min(x0, G.x[i]); x1 = Math.max(x1, G.x[i]); y0 = Math.min(y0, G.y[i]); y1 = Math.max(y1, G.y[i]); h0 = Math.min(h0, G.h[i] * VEX); h1 = Math.max(h1, G.h[i] * VEX); }
-  const ex = (x1 - x0) / 2, ez = (y1 - y0) / 2, sp = Math.sin(0.95);
-  HOME = { cx:(x0 + x1) / 2, cy:(h0 + h1) / 2, cz:(y0 + y1) / 2, yaw:0, pitch:0.95, s:Math.min(W / 2 / ex, H / 2 / (ez * sp + (h1 - h0) / 2)) * 0.92 };
+  const hv = CFG.flat ? 0 : VEX, pitch = CFG.flat ? Math.PI / 2 : 0.95;   // 2D : vue de dessus
+  for (let i = 0; i < N; i++) if (SHOW[i]){ x0 = Math.min(x0, G.x[i]); x1 = Math.max(x1, G.x[i]); y0 = Math.min(y0, G.y[i]); y1 = Math.max(y1, G.y[i]); h0 = Math.min(h0, G.h[i] * hv); h1 = Math.max(h1, G.h[i] * hv); }
+  const ex = (x1 - x0) / 2, ez = (y1 - y0) / 2, sp = Math.sin(pitch);
+  HOME = { cx:(x0 + x1) / 2, cy:(h0 + h1) / 2, cz:(y0 + y1) / 2, yaw:0, pitch, s:Math.min(W / 2 / ex, H / 2 / (ez * sp + (h1 - h0) / 2)) * 0.92 };
 }
 function reset(){ Object.assign(cam, HOME); draw(); }
 
 const SX = new Float32Array(N), SY = new Float32Array(N), SD = new Float32Array(N), SOK = new Uint8Array(N);
 function project(){
   const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  const s = cam.s, D = 2.2 * Math.max(W, H), ox = W / 2, oy = H / 2;
+  const s = cam.s, D = 2.2 * Math.max(W, H), ox = W / 2, oy = H / 2, hv = CFG.flat ? 0 : VEX;   // 2D : tout à plat
   for (let i = 0; i < N; i++){
     if (!SHOW[i]){ SOK[i] = 0; continue; }
-    const dx = G.x[i] - cam.cx, up = G.h[i] * VEX - cam.cy, dz = G.y[i] - cam.cz;
+    const dx = G.x[i] - cam.cx, up = G.h[i] * hv - cam.cy, dz = G.y[i] - cam.cz;
     const x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp, f = D / Math.max(D * 0.25, D - d * s);
     const x = ox + x1 * s * f, y = oy + (z1 * sp - up * cp) * s * f;
     SX[i] = x; SY[i] = y; SD[i] = d * s / D; SOK[i] = x > -30 && x < W + 30 && y > -30 && y < H + 30 ? 1 : 0;
@@ -155,7 +164,7 @@ function project(){
 }
 function projAt(x, y, h){
   const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  const s = cam.s, D = 2.2 * Math.max(W, H), dx = x - cam.cx, up = h - cam.cy, dz = y - cam.cz;
+  const s = cam.s, D = 2.2 * Math.max(W, H), dx = x - cam.cx, up = (CFG.flat ? 0 : h) - cam.cy, dz = y - cam.cz;
   const x1 = dx * cyw - dz * syw, z1 = dx * syw + dz * cyw, d = z1 * cp + up * sp, f = D / Math.max(D * 0.25, D - d * s);
   return { x:W / 2 + x1 * s * f, y:H / 2 + (z1 * sp - up * cp) * s * f };
 }
@@ -195,7 +204,7 @@ function paint(){
   }
   ctx.font = '500 11px Inter,"Segoe UI",system-ui,sans-serif';
   const ra = s > 1.1 ? 0.2 : 0.38;
-  for (const rg of REG_C){ const p = projAt(rg.x, rg.y, rg.h); if (p.x < -60 || p.x > W + 60 || p.y < -20 || p.y > H + 20) continue;
+  if (CFG.regNames) for (const rg of REG_C){ const p = projAt(rg.x, rg.y, rg.h); if (p.x < -60 || p.x > W + 60 || p.y < -20 || p.y > H + 20) continue;
     const n = REGN[rg.k][0], w = ctx.measureText(n).width; if (!free(p.x, p.y, w + 10, 16)) continue;
     ctx.fillStyle = `rgba(170,180,196,${ra})`; ctx.fillText(n, p.x, p.y); }
   // système survolé
@@ -211,12 +220,12 @@ function pan(mx, my){
 }
 let drag = null;
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.clientY, mode:(e.button === 2 || e.shiftKey) ? 'pan' : 'rot' }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); hide(); });
+cv.addEventListener('pointerdown', e => { const alt = e.button === 2 || e.shiftKey; drag = { x:e.clientX, y:e.clientY, mode:(CFG.flat ? !alt : alt) ? 'pan' : 'rot' }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); hide(); });   // 2D : glisser = déplacer, clic droit = tourner
 cv.addEventListener('pointermove', e => {
   if (!drag){ hover(e); return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   if (drag.mode === 'pan') pan(dx, dy);
-  else { cam.yaw += dx * 0.005; cam.pitch = Math.max(0.15, Math.min(Math.PI / 2, cam.pitch + dy * 0.004)); }
+  else { cam.yaw += dx * 0.005; if (!CFG.flat) cam.pitch = Math.max(0.15, Math.min(Math.PI / 2, cam.pitch + dy * 0.004)); }
   draw();
 });
 const end = () => { drag = null; cv.classList.remove('drag'); };
