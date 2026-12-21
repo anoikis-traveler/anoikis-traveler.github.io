@@ -311,7 +311,6 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
         <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Character, corporation, alliance or ship" data-tp="Character, corporation, alliance or ship">
         <div id="sugg" hidden></div>
       </div>
-      <p class="hint" id="entHint" data-t="Type at least 3 letters, then pick a name. A zKillboard link works too.">Type at least 3 letters, then pick a name. A zKillboard link works too.</p>
       <div id="ents"></div>
 
       <h2 data-t="Alert zones">Alert zones</h2>
@@ -321,14 +320,12 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
         <button type="button" id="zAdd" data-t="Add">Add</button>
         <div id="zsugg" hidden></div>
       </div>
-      <p class="hint" data-t="Every player kill within range of a chosen system, from the live feed: message, sound and, if allowed, a desktop notification. You can also click a system on the map.">Every player kill within range of a chosen system, from the live feed: message, sound and, if allowed, a desktop notification. You can also click a system on the map.</p>
       <div id="zones"></div>
       <div class="opts">
         <label><input type="checkbox" id="zPods"> <span data-t="Pods too">Pods too</span></label>
         <label><input type="checkbox" id="zSound"> <span data-t="Alarm sound">Alarm sound</span></label>
         <label><input type="checkbox" id="zNotif"> <span data-t="Desktop notification">Desktop notification</span></label>
       </div>
-      <p class="hint" data-t="Alerts stay on while the page is in the background (the browser must stay open).">Alerts stay on while the page is in the background (the browser must stay open).</p>
       <div class="zlh"><b data-t="Intel chat">Intel chat</b></div>
       <div id="inSrc"></div>
       <div id="inChans"></div>
@@ -346,7 +343,6 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
       <div class="opts">
         <label><input type="checkbox" id="oDrops"> <span data-t="Droppers: black ops or capitals with a cyno ship">Droppers: black ops or capitals with a cyno ship</span></label>
         <label><input type="checkbox" id="oGanks"> <span data-t="Ganks: suicide ganks in high-sec">Ganks: suicide ganks in high-sec</span></label>
-        <p class="hint" style="margin:0 0 2px 22px" data-t="Droppers and ganks of all players are shown even without following anyone; the history loads them for the period too.">Droppers and ganks of all players are shown even without following anyone; the history loads them for the period too.</p>
         <label><input type="checkbox" id="oNpc"> <span data-t="Include losses to NPCs">Include losses to NPCs</span></label>
         <label><input type="checkbox" id="oOthers"> <span data-t="Other live kills in New Eden (faint dots)">Other live kills in New Eden (faint dots)</span></label>
         <label><input type="checkbox" id="oTop"> <span data-t="Top 3 most dangerous systems, hour by hour">Top 3 most dangerous systems, hour by hour</span></label>
@@ -363,14 +359,12 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
         <div class="lrow"><span data-t="Show the last">Show the last</span>
           <select id="liveMin"><option value="15">15 min</option><option value="60">1 h</option><option value="180">3 h</option><option value="720">12 h</option><option value="1440">24 h</option></select></div>
         <p class="hint" id="liveProg" hidden style="color:var(--accent)"></p>
-        <p class="hint" data-t="Live kills come from zKillboard as they are posted (usually within a minute). On opening, the latest kills of each one you follow are read first. They are kept 24 hours in this browser.">Live kills come from zKillboard as they are posted (usually within a minute). On opening, the latest kills of each one you follow are read first. They are kept 24 hours in this browser.</p>
       </div>
       <div id="histBox" hidden>
         <div class="lrow"><span data-t="Go back">Go back</span>
           <select id="period"><option value="1">24 h</option><option value="3">3 d</option><option value="7">7 d</option><option value="30">30 d</option><option value="90">90 d</option><option value="182" data-t="6 months">6 months</option><option value="365" data-t="1 year">1 year</option></select>
           <button type="button" id="bLoad" class="primary" data-t="Load">Load</button></div>
         <div id="hProg"></div>
-        <p class="hint" data-t="Read from zKillboard, 200 kills per request, one request a second: a very active alliance may not reach the whole period (the list tells you how far back it got).">Read from zKillboard, 200 kills per request, one request a second: a very active alliance may not reach the whole period (the list tells you how far back it got).</p>
       </div>
 
       <p class="credit"><span data-t="Kill data: zKillboard. Map: EVE Online static data. EVE Online and its logos are trademarks of CCP hf.">Kill data: zKillboard. Map: EVE Online static data. EVE Online and its logos are trademarks of CCP hf.</span> · <a href="/privacy/" data-t="Privacy">Privacy</a></p>
@@ -434,7 +428,7 @@ body:has(#adBox:not([hidden])) #legend{bottom:142px}
 <div id="toast" hidden></div>
 <script src="/v3/galaxy-data.js?v=2"></script>
 <script src="/zkill-feed.js?v=3"></script>
-<script src="killmap.js?v=29"></script>
+<script src="killmap.js?v=30"></script>
 <script src="/owner-live.js?v=2" data-after="#uses"></script>
 <script src="/ads.js?v=8"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>

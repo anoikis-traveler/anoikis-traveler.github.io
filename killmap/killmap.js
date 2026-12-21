@@ -1567,7 +1567,7 @@ function inRender(){
   $('#inChans').innerHTML = IN.timer ? (IN.list.length ? IN.list.map(ch => `<label class="${cfg.inChans.includes(ch) ? 'on' : ''}"><input type="checkbox" data-ch="${esc(ch)}"${cfg.inChans.includes(ch) ? ' checked' : ''}>${esc(ch)}</label>`).join('')
     : `<span class="hint">${esc(t('No chat log from the last 36 h in this folder.'))}</span>`) : '';
   const st = IN.err ? t(IN.err) : !IN.timer ? '' : !cfg.zones.length ? t('Add an alert zone: a system reported in the intel inside a zone raises the alarm.')
-    : !cfg.inChans.length ? t('Tick the intel channels to watch.') : t('A system reported in these channels inside an alert zone raises the alarm. Reported systems are marked on the map for 15 min.');
+    : !cfg.inChans.length ? t('Tick the intel channels to watch.') : '';   // plus d'explication permanente (21/12/2026, demande du propriétaire : panneau plus lisible)
   $('#inSt').textContent = st; $('#inSt').hidden = !st; inList();
 }
 function inTip(i){
