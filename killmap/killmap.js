@@ -22,7 +22,7 @@ const D = {
   'Kills and losses of the pilots, corporations and alliances you follow, live and in the past.':['Kills et pertes des pilotes, corporations et alliances que tu suis, en direct et dans le passé.','Kills und Verluste der verfolgten Piloten, Corporations und Allianzen, live und in der Vergangenheit.','Kills y pérdidas de los pilotos, corporaciones y alianzas que sigues, en directo y en el pasado.'],
   'Live feed':['Flux en direct','Live-Feed','Directo'],
   'Follow':['Suivre','Verfolgen','Seguir'],
-  'Character, corporation or alliance':['Perso, corporation ou alliance','Charakter, Corporation oder Allianz','Personaje, corporación o alianza'],
+  'Character, corporation, alliance or ship':['Perso, corporation, alliance ou vaisseau','Charakter, Corporation, Allianz oder Schiff','Personaje, corporación, alianza o nave'],
   'Type at least 3 letters, then pick a name. A zKillboard link works too.':['Tape au moins 3 lettres, puis choisis un nom. Un lien zKillboard marche aussi.','Mindestens 3 Buchstaben eingeben und einen Namen wählen. Ein zKillboard-Link geht auch.','Escribe al menos 3 letras y elige un nombre. Un enlace de zKillboard también sirve.'],
   'Show':['Afficher','Anzeigen','Mostrar'],
   'Kills and losses':['Kills et pertes','Kills und Verluste','Kills y pérdidas'],
@@ -57,6 +57,9 @@ const D = {
   'character':['perso','Charakter','personaje'],
   'corporation':['corporation','Corporation','corporación'],
   'alliance':['alliance','Allianz','alianza'],
+  'ship':['vaisseau','Schiff','nave'],
+  'ship class':['classe de vaisseau','Schiffsklasse','clase de nave'],
+  'losses only':['pertes seulement','nur Verluste','solo pérdidas'],
   'No match.':['Aucun résultat.','Kein Treffer.','Sin resultados.'],
   'Searching…':['Recherche…','Suche…','Buscando…'],
   'Search failed (zKillboard unreachable).':['Recherche impossible (zKillboard injoignable).','Suche fehlgeschlagen (zKillboard nicht erreichbar).','Búsqueda fallida (zKillboard no responde).'],
@@ -78,7 +81,7 @@ const D = {
   'Lost':['Perdu','Verloren','Perdido'],
   'more':['de plus','weitere','más'],
   'Open on zKillboard':['Ouvrir sur zKillboard','Auf zKillboard öffnen','Abrir en zKillboard'],
-  'Add a character, corporation or alliance first.':['Ajoute d\'abord un perso, une corporation ou une alliance.','Zuerst einen Charakter, eine Corporation oder Allianz hinzufügen.','Añade primero un personaje, corporación o alianza.'],
+  'Add a character, corporation, alliance or ship first.':['Ajoute d\'abord un perso, une corporation, une alliance ou un vaisseau.','Zuerst einen Charakter, eine Corporation, Allianz oder ein Schiff hinzufügen.','Añade primero un personaje, corporación, alianza o nave.'],
   'zKillboard is busy, retrying in':['zKillboard est occupé, nouvel essai dans','zKillboard ist ausgelastet, neuer Versuch in','zKillboard está ocupado, reintento en'],
   'Loading':['Chargement','Lade','Cargando'],
   'page':['page','Seite','página'],
@@ -254,8 +257,22 @@ const DEF = { ents:[], side:'both', npc:false, others:true, names:true, sound:fa
 const cfg = Object.assign({}, DEF, store.get('killmap.cfg', {})); cfg.zones = Array.isArray(cfg.zones) ? cfg.zones.slice(0, 5) : [];
 const saveCfg = () => store.set('killmap.cfg', cfg);
 const FIELD = { character:['vc', 'ac'], corporation:['vk', 'ak'], alliance:['va', 'aa'] };
+/* suivi d'un vaisseau (ship = type, group = classe ; 21/12/2026, demande du propriétaire) : seulement ses pertes (vaisseau de la victime) ;
+   classe d'un type lue dans roamer/dscan-types.json (t : type → groupe, g : groupe → [nom, catégorie]) */
+const SHIP_T = { ship:1, group:1 }, ETYPE = t => !!(FIELD[t] || SHIP_T[t]);
+let SHIPG = new Map(), SHIPGN = new Map();
+const API_K = { ship:'shipType', group:'group' }, apiKey = e => (API_K[e.t] || e.t) + 'ID';
+const sidesOf = e => SHIP_T[e.t] ? ['losses'] : ['kills', 'losses'];
+const groupRep = g => { for (const [ty, gg] of SHIPG) if (gg === g) return ty; return 0; };
+const entImg = (t, id) => IMG + '/' + (t === 'character' ? 'characters/' + id + '/portrait' : t === 'ship' ? 'types/' + id + '/icon' : t === 'group' ? 'types/' + (groupRep(id) || 670) + '/icon' : (t === 'corporation' ? 'corporations/' : 'alliances/') + id + '/logo');
+function hit(e, r){
+  if (e.t === 'ship') return { l:r.vs === e.id, w:false };
+  if (e.t === 'group') return { l:!!r.vs && SHIPG.get(r.vs) === e.id, w:false };
+  const [vf, af] = FIELD[e.t]; return { l:r[vf] === e.id, w:r[af].includes(e.id) };
+}
 const PALETTE = ['#7cc4ff', '#ffb547', '#c38bff', '#5ff29a', '#ff7ac2', '#f2ec6a', '#6f8cff', '#ff9a5c', '#4ee6e0', '#d6ff6a', '#ff6b6b', '#b8c2d6'];
 const ekey = e => e.t + ':' + e.id;
+const tyName = ty => t(ty === 'group' ? 'ship class' : ty);
 let EV = 1;   // version des suivis : les rôles des kills sont recalculés quand elle change
 
 /* ---------- New Eden ---------- */
@@ -334,13 +351,13 @@ function alerts(j, e, z){
 function roles(r){
   if (r._v === EV) return r._m;
   const m = [];
-  for (const e of cfg.ents){ if (!e.on) continue; const [vf, af] = FIELD[e.t];
-    const l = r[vf] === e.id, w = r[af].includes(e.id); if (l || w) m.push({ e, l, w }); }
+  for (const e of cfg.ents){ if (!e.on) continue;
+    const { l, w } = hit(e, r); if (l || w) m.push({ e, l, w }); }
   r._v = EV; r._m = m; return m;
 }
-const anyEnt = r => cfg.ents.some(e => { const [vf, af] = FIELD[e.t]; return r[vf] === e.id || r[af].includes(e.id); });
+const anyEnt = r => cfg.ents.some(e => { const h = hit(e, r); return h.l || h.w; });
 function shown(r){
-  const m = roles(r).filter(x => cfg.side === 'kills' ? x.w : cfg.side === 'losses' ? x.l : true);
+  const m = roles(r).filter(x => SHIP_T[x.e.t] || (cfg.side === 'kills' ? x.w : cfg.side === 'losses' ? x.l : true));   // un vaisseau suivi n'a que des pertes : toujours affichées
   return m.length ? m : null;
 }
 
@@ -532,7 +549,7 @@ const H = { from:0, to:0, T:0, ents:new Set(), run:null, rep:[], playing:false }
 
 /* ---------- suivis ---------- */
 function addEnt(type, id, name){
-  id = +id; if (!FIELD[type] || !id) return;
+  id = +id; if (!ETYPE(type) || !id) return;
   if (cfg.ents.some(e => e.t === type && e.id === id)){ toast(t('Already followed.')); return; }
   if (cfg.ents.length >= 12){ toast(t('At most 12 at a time.'), true); return; }
   const used = new Set(cfg.ents.map(e => e.c)), c = PALETTE.find(p => !used.has(p)) || PALETTE[cfg.ents.length % PALETTE.length];
@@ -543,12 +560,12 @@ function renderEnts(){
   const box = $('#ents'); if (!box) return;
   const st = entStats();
   box.innerHTML = cfg.ents.map((e, k) => {
-    const s = st.get(ekey(e)) || { k:0, l:0, d:0, x:0 }, img = IMG + '/' + (e.t === 'character' ? 'characters/' + e.id + '/portrait' : (e.t === 'corporation' ? 'corporations/' : 'alliances/') + e.id + '/logo') + '?size=64';
+    const s = st.get(ekey(e)) || { k:0, l:0, d:0, x:0 }, img = entImg(e.t, e.id) + '?size=64';
     const nmv = e.name || nm(e.id) || '#' + e.id;
     const miss = cfg.mode === 'hist' && H.from && !H.ents.has(ekey(e)) ? ' title="' + esc(t('History not loaded for') + ' ' + nmv + ' : ' + t('press Load')) + '"' : '';
     return `<div class="ent${e.on ? '' : ' off'}" data-k="${k}"${miss}><span class="bar" style="background:${e.c}"></span><img src="${img}" alt="" loading="lazy">
       <div style="min-width:0;cursor:pointer" title="${esc(t('Profile: hours, places, ships'))}"><div class="nm">${esc(nmv)}${miss ? ' <span style="color:var(--warn)">⚠</span>' : ''}</div>
-      <div class="st"><span class="ty">${esc(t(e.t))}</span> · <span class="k"><b>${s.k}</b> ${esc(t('kills'))}</span> · <span class="l"><b>${s.l}</b> ${esc(t('losses'))}</span>${s.d || s.x ? `<br>${esc(t('Destroyed'))} ${isk(s.d)} · ${esc(t('Lost'))} ${isk(s.x)}` : ''}</div></div>
+      <div class="st"><span class="ty">${esc(tyName(e.t))}${SHIP_T[e.t] ? ', ' + esc(t('losses only')) : ''}</span> · ${SHIP_T[e.t] ? '' : `<span class="k"><b>${s.k}</b> ${esc(t('kills'))}</span> · `}<span class="l"><b>${s.l}</b> ${esc(t('losses'))}</span>${s.d || s.x ? `<br>${SHIP_T[e.t] ? '' : esc(t('Destroyed')) + ' ' + isk(s.d) + ' · '}${esc(t('Lost'))} ${isk(s.x)}` : ''}</div></div>
       <div class="act"><button type="button" data-a="prof" title="${esc(t('Profile: hours, places, ships'))}">📊</button><button type="button" data-a="fit" title="${esc(t('Frame its kills'))}">◎</button><button type="button" data-a="eye" title="${esc(t(e.on ? 'Hide' : 'Show again'))}">${e.on ? '👁' : '⊘'}</button><button type="button" data-a="del" title="${esc(t('Remove'))}">×</button></div></div>`;
   }).join('');
   if (PROF && !$('#prof').hidden){ clearTimeout(profT); profT = setTimeout(profRender, 1500); }
@@ -571,13 +588,13 @@ const IDX_OF = { character:1, corporation:2, alliance:3 };
 function profOpen(e){ PROF = ekey(e); $('#prof').hidden = false; profRender(); }
 function profClose(){ PROF = null; $('#prof').hidden = true; }
 function profData(e){
-  const [vf, af] = FIELD[e.t], col = IDX_OF[e.t], src = cfg.mode === 'live' ? LIVE : HIST;
+  const col = IDX_OF[e.t] || 0, src = cfg.mode === 'live' ? LIVE : HIST;
   const [lo, hi] = cfg.mode === 'live' ? [Date.now() - LIVE_KEEP, Date.now() + 60e3] : windowOf();
   const D = { k:0, l:0, d:0, x:0, pods:0, grid:Array.from({ length:7 }, () => new Array(24).fill(0)), hours:new Array(24).fill(0),
     sys:new Map(), reg:new Map(), sec:{ hs:0, ls:0, ns:0, wh:0 }, used:new Map(), lost:new Map(), pilots:new Set(), t0:Infinity, t1:0, n:0, noShips:0 };
   for (const r of src.values()){
     if (r.t < lo || r.t > hi || (r.npc && !cfg.npc)) continue;
-    const l = r[vf] === e.id, w = r[af].includes(e.id); if (!l && !w) continue;
+    const { l, w } = hit(e, r); if (!l && !w) continue;
     D.n++; D.t0 = Math.min(D.t0, r.t); D.t1 = Math.max(D.t1, r.t);
     if (w){ D.k++; D.d += r.isk; } if (l){ D.l++; D.x += r.isk; }
     const dt = new Date(r.t); D.grid[(dt.getDay() + 6) % 7][dt.getHours()]++; D.hours[dt.getHours()]++;
@@ -594,9 +611,9 @@ function profData(e){
 }
 function profRender(){
   const e = cfg.ents.find(x => ekey(x) === PROF), box = $('#profBody'); if (!e){ profClose(); return; }
-  const D = profData(e), nmv = e.name || nm(e.id) || '#' + e.id, img = IMG + '/' + (e.t === 'character' ? 'characters/' + e.id + '/portrait' : (e.t === 'corporation' ? 'corporations/' : 'alliances/') + e.id + '/logo') + '?size=64';
-  const zl = ZKB + '/' + e.t + '/' + e.id + '/';
-  let h = `<div class="ph"><img src="${img}" alt=""><div style="min-width:0"><div class="pn" style="color:${e.c}">${esc(nmv)}</div><div class="ps">${esc(t(e.t))} · <a class="zkb" href="${zl}" target="_blank" rel="noopener">zKillboard ↗</a></div></div></div>`;
+  const D = profData(e), nmv = e.name || nm(e.id) || '#' + e.id, img = entImg(e.t, e.id) + '?size=64';
+  const zl = ZKB + '/' + e.t + '/' + e.id + '/';   // zKillboard : /ship/<type>/ et /group/<groupe>/ aussi
+  let h = `<div class="ph"><img src="${img}" alt=""><div style="min-width:0"><div class="pn" style="color:${e.c}">${esc(nmv)}</div><div class="ps">${esc(tyName(e.t))} · <a class="zkb" href="${zl}" target="_blank" rel="noopener">zKillboard ↗</a></div></div></div>`;
   if (!D.n){ box.innerHTML = h + `<p class="hint">${esc(t(cfg.mode === 'hist' && !H.from ? 'Load a period to replay it.' : 'No kill in this time window.'))}</p>`; return; }
   const eff = D.d + D.x ? Math.round(100 * D.d / (D.d + D.x)) : 0, span = D.t1 - D.t0, days = Math.max(1, span / 86400e3);
   h += `<div class="pp">${esc(cfg.mode === 'live' ? t('Last 24 hours (live)') : fmt().d.format(D.t0) + ' → ' + fmt().d.format(D.t1))} · ${D.n} ${esc(t('killmails'))}${D.pilots.size ? ' · ' + D.pilots.size + ' ' + esc(t('pilots seen')) : ''}</div>
@@ -642,12 +659,12 @@ const q = $('#q'), sugg = $('#sugg');
 function showSugg(html){ sugg.innerHTML = html; sugg.hidden = !html; }
 function renderSugg(){
   if (!SG.length){ showSugg(`<div class="none">${esc(t('No match.'))}</div>`); return; }
-  showSugg(SG.map((s, k) => `<button type="button" data-k="${k}" class="${k === sgSel ? 'sel' : ''}"><img src="${IMG}/${s.type === 'character' ? 'characters/' + s.id + '/portrait' : s.type + 's/' + s.id + '/logo'}?size=32" alt=""><span class="nm">${esc(s.name)}</span><span class="ty">${esc(t(s.type))}</span></button>`).join(''));
+  showSugg(SG.map((s, k) => `<button type="button" data-k="${k}" class="${k === sgSel ? 'sel' : ''}"><img src="${entImg(s.type, s.id)}?size=32" alt=""><span class="nm">${esc(s.name)}</span><span class="ty">${esc(tyName(s.type))}</span></button>`).join(''));
 }
 function pick(k){ const s = SG[k]; if (!s) return; addEnt(s.type, s.id, s.name); q.value = ''; showSugg(''); SG = []; }
 q.addEventListener('input', () => {
   clearTimeout(sgT); const v = q.value.trim(); sgSel = -1;
-  const m = v.match(/(character|corporation|alliance)\/(\d{4,})/i);
+  const m = v.match(/(character|corporation|alliance)\/(\d{4,})/i) || v.match(/zkillboard\.com\/(ship|group)\/(\d+)/i);
   if (m){ addEnt(m[1].toLowerCase(), m[2], ''); q.value = ''; showSugg(''); return; }
   if (v.length < 3){ showSugg(''); return; }
   showSugg(`<div class="none">${esc(t('Searching…'))}</div>`);
@@ -655,7 +672,9 @@ q.addEventListener('input', () => {
   sgT = setTimeout(async () => {
     try{ const r = await fetch(ZKB + '/autocomplete/' + encodeURIComponent(v) + '/'); const a = r.ok ? await r.json() : [];
       if (n !== sgN) return;
-      SG = (Array.isArray(a) ? a : []).filter(s => FIELD[s.type]).slice(0, 15); renderSugg();
+      SG = (Array.isArray(a) ? a : []).filter(s => FIELD[s.type] || s.type === 'ship' || (s.type === 'group' && (!SHIPGN.size || SHIPGN.has(+s.id)))).slice(0, 15);   // groupes : seulement les classes de vaisseaux
+      SG.sort((x, y) => (x.type === 'group' ? 0 : x.type === 'ship' ? 1 : 2) - (y.type === 'group' ? 0 : y.type === 'ship' ? 1 : 2) || (x.type === 'ship' && y.type === 'ship' ? x.name.length - y.name.length : 0));
+      renderSugg();
     }catch(e){ if (n === sgN) showSugg(`<div class="none">${esc(t('Search failed (zKillboard unreachable).'))}</div>`); }
   }, 350);
 });
@@ -1093,12 +1112,12 @@ async function alertFetch(since, cap, sig, say){
 const maxPages = () => cfg.period <= 30 ? 25 : cfg.period <= 90 ? 50 : 100;   // pages de 200 kills par côté et par suivi (6 mois et 1 an : 100 pages, ~2 min par côté)
 async function loadHistory(){
   if (H.run){ H.run.abort(); return; }
-  const ents = cfg.ents.filter(e => e.on); if (!ents.length && !cfg.drops && !cfg.ganks){ toast(t('Add a character, corporation or alliance first.'), true); return; }
+  const ents = cfg.ents.filter(e => e.on); if (!ents.length && !cfg.drops && !cfg.ganks){ toast(t('Add a character, corporation, alliance or ship first.'), true); return; }
   const ac = new AbortController(); H.run = ac; histUI();
   if (ZK && ZK.ready) await ZK.ready;   // classes des vaisseaux (droppers) chargées avant de lire les kills
   const from = Date.now() - cfg.period * 86400e3;
   HIST.clear(); H.ents = new Set(); H.from = from; H.to = Date.now(); H.T = H.to; H.rep = []; H.playing = false; EV++;
-  const jobs = []; for (const e of ents) for (const side of ['kills', 'losses']) jobs.push({ e, side }); if (cfg.drops || cfg.ganks) jobs.push({ alerts:true });
+  const jobs = []; for (const e of ents) for (const side of sidesOf(e)) jobs.push({ e, side }); if (cfg.drops || cfg.ganks) jobs.push({ alerts:true });
   let done = 0, cur = '';
   const prog = () => {
     const pct = Math.round(100 * done / jobs.length);
@@ -1107,11 +1126,11 @@ async function loadHistory(){
   try{
     for (const e of ents){
       const name = e.name || nm(e.id) || '#' + e.id, reach = {};
-      for (const side of ['kills', 'losses']){
+      for (const side of sidesOf(e)){
         let oldest = Infinity, got = 0, stop = '';
         for (let p = 1, MAXP = maxPages(); p <= MAXP; p++){
           cur = `${t('Loading')} ${name} · ${t(side)} · ${t('page')} ${p}`; prog();
-          const list = await zkGet(`${side}/${e.t}ID/${e.id}/page/${p}/`, ac.signal, s => { cur = s; prog(); });
+          const list = await zkGet(`${side}/${apiKey(e)}/${e.id}/page/${p}/`, ac.signal, s => { cur = s; prog(); });
           if (list == null){ stop = 'err'; break; }
           if (!list.length){ stop = 'end'; break; }
           for (const j of list){ const r = rec(j); if (!r) continue; oldest = Math.min(oldest, r.t); if (r.t < from) continue;
@@ -1125,7 +1144,7 @@ async function loadHistory(){
       }
       H.ents.add(ekey(e));
       const part = s => { const x = reach[s]; return `${x.got} ${esc(t(s))} (${x.stop === 'err' ? esc(t('zKillboard did not answer')) : x.stop === 'cap' && x.oldest > from ? esc(t('back to')) + ' ' + esc(fmt().dt.format(x.oldest)) : esc(t('whole period'))})`; };
-      H.rep.push(`<span style="color:${e.c}">●</span> <b>${esc(name)}</b> : ${part('kills')}, ${part('losses')}`); prog();
+      H.rep.push(`<span style="color:${e.c}">●</span> <b>${esc(name)}</b> : ${sidesOf(e).map(part).join(', ')}`); prog();
     }
     if (cfg.drops || cfg.ganks){   // droppers et ganks de tous les joueurs sur la période (25 pages au plus par source : ~75 jours de ganks, ~2 semaines de droppers)
       const rr = await alertFetch(from, 25, ac.signal, s => { cur = s; prog(); }); done++;
@@ -1286,9 +1305,9 @@ async function backfill(){
     for (const e of cfg.ents.slice()){
       const k = ekey(e); if (Date.now() - (BF.get(k) || 0) < 10 * 60e3) continue; BF.set(k, Date.now());
       const name = e.name || nm(e.id) || '#' + e.id;
-      for (const side of ['kills', 'losses']){
+      for (const side of sidesOf(e)){
         bfSay(t('Reading the latest kills from zKillboard:') + ' ' + name + ' · ' + t(side));
-        const list = await zkGet(`${side}/${e.t}ID/${e.id}/page/1/`, BF_AC.signal, bfSay);
+        const list = await zkGet(`${side}/${apiKey(e)}/${e.id}/page/1/`, BF_AC.signal, bfSay);
         if (!list) continue;
         let n = 0;
         for (const j of list){ const r = rec(j); if (!r || LIVE.has(r.id) || Date.now() - r.t > LIVE_KEEP) continue; LIVE.set(r.id, r); n++; want([r.vs, r.vc, r.va || r.vk]); }
@@ -1453,7 +1472,10 @@ zBuild();
 const INTEL_OK = typeof window.showDirectoryPicker === 'function';
 const IN = { dir:null, files:{}, list:[], timer:null, scanT:0, busy:false, rep:[] };
 const BYNAME = new Map(); for (let i = 0; i < N; i++){ const n = NAMES[i].toLowerCase(); BYNAME.set(n, i); BYNAME.set(n.replace(/\s+/g, ''), i); }
-let SHIPN = new Map(); fetch('/roamer/dscan-types.json').then(r => r.json()).then(d => { SHIPN = new Map(Object.entries(d.s || {})); }).catch(() => {});
+let SHIPN = new Map(); fetch('/roamer/dscan-types.json').then(r => r.json()).then(d => { SHIPN = new Map(Object.entries(d.s || {}));
+  SHIPGN = new Map(Object.entries(d.g || {}).filter(([, v]) => v[1] === 6).map(([k, v]) => [+k, v[0]]));
+  SHIPG = new Map(Object.entries(d.t || {}).filter(([, g]) => SHIPGN.has(g)).map(([k, g]) => [+k, g]));
+  if (cfg.ents.some(e => e.t === 'group')){ EV++; dirty = listDirty = true; renderEnts(); } }).catch(() => {});
 const IN_FN = /^(.+)_(\d{8})_(\d{6})(?:_(\d+))?\.txt$/i, IN_LINE = /^\s*\[\s*(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s*\]\s*(.+?)\s>\s(.*)$/;
 const IN_CLEAR = /\b(clr|clear|cleared|empty|nv|no ?vis(ual)?)\b/i, IN_KEEP = 15 * 60e3;
 const inWords = text => text.replace(/[*,;:!?()[\]{}<>"]/g, ' ').split(/\s+/).filter(Boolean);
