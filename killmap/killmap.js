@@ -894,12 +894,27 @@ function drawKills(now){
       anim = true; ctx.strokeStyle = `rgba(220,228,240,${0.5 * (1 - age / 3)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(SX[i], SY[i], 3 + age * 9, 0, 7); ctx.stroke(); }
   }
   const gs = [...GROUPS.values()].filter(g => SOK[g.i]).sort((a, b) => a.list.length - b.list.length);
+  // (21/12/2026) droppers et ganks dessinés AVANT les kills des suivis : un vaisseau suivi perdu dans un gank reste visible par-dessus les pastilles
+  // droppers : panneau danger au-dessus du système ; ganks : pastille « GANK » rose à gauche (comme Roamer)
+  BADGES = [];
+  const [lo, hi] = windowOf(), beat = 0.5 + 0.5 * Math.sin(now / 260), fresh = r => (cfg.mode === 'live' ? Date.now() - r.t : hi - r.t) < 3 * 60000;
+  for (const [i, ks] of DROPS){ if (!SOK[i]) continue; anim = true;
+    const g = GROUPS.get(i), r = g ? radius(g) : 2, s = 8 * (1 + 0.14 * beat), y = SY[i] - r - s * 0.9 - 5;
+    dangerSign(SX[i], y, s, beat, ks.length); BADGES.push({ x:SX[i], y, r:s + 4, i }); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const [i, ks] of GANKS){ if (!SOK[i]) continue;
+    const g = GROUPS.get(i), r = g ? radius(g) : 2, txt = 'GANK' + (ks.length > 1 ? ' ×' + ks.length : ''); ctx.font = '600 10px "IBM Plex Mono",monospace';
+    const w = ctx.measureText(txt).width + 10, h = 15, x = SX[i] - r - 7 - w / 2, y = SY[i];
+    if (fresh(ks[0])){ anim = true; const q = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(SX[i], y, r + 3 + q * 16, 0, 7); ctx.strokeStyle = `rgba(255,79,163,${0.85 * (1 - q)})`; ctx.lineWidth = 1.6; ctx.stroke(); }
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else ctx.rect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = 'rgba(70,6,38,.92)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff4fa3'; ctx.stroke(); ctx.fillStyle = '#ffd3ea'; ctx.fillText(txt, x, y + 0.5);
+    BADGES.push({ x, y, r:Math.max(h / 2 + 2, Math.min(w / 2, 20)), i }); }
+  ctx.textBaseline = 'alphabetic';
   // halos
   for (const g of gs){ const x = SX[g.i], y = SY[g.i], r = radius(g) * 2.6;
     const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, hexA(g.col, 0.42)); gr.addColorStop(1, hexA(g.col, 0));
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
   // pastilles
-  const [lo, hi] = windowOf();
   for (const g of gs){
     const x = SX[g.i], y = SY[g.i], r = radius(g);
     if (g.k){ ctx.fillStyle = g.col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(4,6,10,.9)'; ctx.lineWidth = 1.5; ctx.stroke(); }
@@ -916,21 +931,6 @@ function drawKills(now){
     if (pulse){ anim = true; const f = (now / 1400) % 1; ctx.strokeStyle = hexA(g.col, 0.7 * (1 - f)); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r + 4 + f * 14, 0, 7); ctx.stroke(); }
     if (g.i === HOT){ ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
   }
-  // droppers : panneau danger au-dessus du système ; ganks : pastille « GANK » rose à gauche (comme Roamer)
-  BADGES = [];
-  const beat = 0.5 + 0.5 * Math.sin(now / 260), fresh = r => (cfg.mode === 'live' ? Date.now() - r.t : hi - r.t) < 3 * 60000;
-  for (const [i, ks] of DROPS){ if (!SOK[i]) continue; anim = true;
-    const g = GROUPS.get(i), r = g ? radius(g) : 2, s = 8 * (1 + 0.14 * beat), y = SY[i] - r - s * 0.9 - 5;
-    dangerSign(SX[i], y, s, beat, ks.length); BADGES.push({ x:SX[i], y, r:s + 4, i }); }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const [i, ks] of GANKS){ if (!SOK[i]) continue;
-    const g = GROUPS.get(i), r = g ? radius(g) : 2, txt = 'GANK' + (ks.length > 1 ? ' ×' + ks.length : ''); ctx.font = '600 10px "IBM Plex Mono",monospace';
-    const w = ctx.measureText(txt).width + 10, h = 15, x = SX[i] - r - 7 - w / 2, y = SY[i];
-    if (fresh(ks[0])){ anim = true; const q = (now % 1400) / 1400; ctx.beginPath(); ctx.arc(SX[i], y, r + 3 + q * 16, 0, 7); ctx.strokeStyle = `rgba(255,79,163,${0.85 * (1 - q)})`; ctx.lineWidth = 1.6; ctx.stroke(); }
-    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else ctx.rect(x - w / 2, y - h / 2, w, h);
-    ctx.fillStyle = 'rgba(70,6,38,.92)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#ff4fa3'; ctx.stroke(); ctx.fillStyle = '#ffd3ea'; ctx.fillText(txt, x, y + 0.5);
-    BADGES.push({ x, y, r:Math.max(h / 2 + 2, Math.min(w / 2, 20)), i }); }
-  ctx.textBaseline = 'alphabetic';
   // noms des systèmes avec des kills (sans chevauchement, les plus gros d'abord)
   if (cfg.names){
     ctx.font = '600 11px "IBM Plex Sans",sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,6,10,.9)';
@@ -1117,6 +1117,7 @@ async function loadHistory(){
   if (ZK && ZK.ready) await ZK.ready;   // classes des vaisseaux (droppers) chargées avant de lire les kills
   const from = Date.now() - cfg.period * 86400e3;
   HIST.clear(); H.ents = new Set(); H.from = from; H.to = Date.now(); H.T = H.to; H.rep = []; H.playing = false; EV++;
+  cfg.win = 0; saveCfg(); winSel();   // toute la période affichée dès le début du chargement (une fenêtre de 6 h ne montrait presque rien pendant la lecture)
   const jobs = []; for (const e of ents) for (const side of sidesOf(e)) jobs.push({ e, side }); if (cfg.drops || cfg.ganks) jobs.push({ alerts:true });
   let done = 0, cur = '';
   const prog = () => {
@@ -1171,6 +1172,8 @@ function renderTl(){
   const box = $('#tl'); if (!box) return;
   box.hidden = cfg.mode !== 'hist'; document.documentElement.style.setProperty('--tlh', box.hidden ? '0px' : (box.offsetHeight + 10) + 'px');
   if (box.hidden) return;
+  { const tr = tlc.getBoundingClientRect(), tw = Math.round(tr.width * DPR), th = Math.round(tr.height * DPR);   // frise cachée au chargement (direct) : taille 0 tant qu'on ne la mesurait qu'au redimensionnement de la carte
+    if (tw && (tlc.width !== tw || tlc.height !== th)){ tlc.width = tw; tlc.height = th; } }
   const w = tlc.width, h = tlc.height; tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, w, h);
   const from = H.from || Date.now() - cfg.period * 86400e3, to = H.to || Date.now(), span = Math.max(1, to - from);
   const df = span > 60 * 86400e3 ? fmt().d : fmt().dt;   // longue période : date avec l'année
