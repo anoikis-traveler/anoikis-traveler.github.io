@@ -3,9 +3,6 @@ Disallow: /admin/
 Disallow: /private-stats/
 Disallow: /dons/
 Disallow: /v3/wallet/
-Disallow: /home/
-Disallow: /map/
-Disallow: /pay/
 Disallow: /wallpaper/
 
 Sitemap: https://anoikistraveler.com/sitemap.xml

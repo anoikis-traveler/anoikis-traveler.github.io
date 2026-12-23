@@ -80,7 +80,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 
 ## Google Search Console
 - Fichiers de vérification `googledc1d30a36613b139.html` à la racine et dans `guide/`. **Ne jamais les supprimer**.
-- `sitemap.xml` (pages publiques de la v3, du guide, fitting, mail, confidentialité) et `robots.txt` (exclut admin, private-stats, dons, wallet, et les redirections).
+- `sitemap.xml` (pages publiques de la v3, du guide, fitting, mail, confidentialité) et `robots.txt` (exclut admin, private-stats, dons, wallet ; pas les redirections, qui sont en `noindex` : Google doit pouvoir les lire pour le voir).
   Un nouvel outil = une ligne dans `sitemap.xml` (et mettre à jour `lastmod` des pages modifiées).
 
 ## Page d'accueil (`index.html`, refaite le 09/12/2026)
@@ -98,8 +98,12 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
 - Charge `site-nav.js` (bannière + compteur d'audience) et `/visit.js` (beacon de visite).
 
 ## Publicité Google AdSense (compte ca-pub-9320427071067417)
-- Tout est dans `/ads.js` (`?v=8`, rien sur `test.*`, jamais dans un cadre). Servis (17/12/2026, demande du propriétaire, après la restriction à l'accueil du 15/12) : `[data-ad="home"]` et le 300×100 `[data-ad="v3"]` des cartes (Traveler `#adZone`, Roamer `#adBox`, Kill Map `#adBox`) ; `[data-ad="tool"]` des pages outils reste sans annonces. Réglages : `CLIENT` et `SLOTS` (`home` = 1722630728, `v3` = 5546325665 en 300×100, `tool` réutilise le bloc de l'accueil).
-  Emplacements : `[data-ad="home"]` (accueil), `#adZone` `[data-ad="v3"]` (v3, fixe en bas à gauche), `[data-ad="tool"]` (mail, jump planner, asset route, appraisal, PI planner, WH residents).
+- **Refus du 23/12/2026 : « Contenu à faible valeur informative »** (écrans presque sans texte). Corrections du même jour, avec l'accord du propriétaire : plus d'annonces sur les cartes
+  (Traveler, Roamer, Kill Map ; à ne pas remettre avant l'acceptation du site, et seulement si le propriétaire le demande), annonces sur les pages de texte, textes sous les outils, anciennes redirections en `noindex`.
+- Tout est dans `/ads.js` (`?v=9`, rien sur `test.*`, jamais dans un cadre). Servis : `[data-ad="home"]` (accueil) et `[data-ad="text"]` (guide, cas pratiques en / fr, tutoriels Roamer et Kill Map ; libellé et boîte créés par `ads.js`).
+  Non servis : `[data-ad="v3"]` (`#adZone`, `#adBox`) et `[data-ad="tool"]`, qui restent cachés. Réglages : `CLIENT` et `SLOTS` (`home` = 1722630728, réutilisé par `text` et `tool` ; `v3` = 5546325665 en 300×100).
+- **Textes sous les outils** (`<section class="about">`, style `v3/tool-about.css`) : fonctionnement, exemple chiffré, limites, en 4 langues (français en « tu »). Textes dans `tools/tool-texts/content.py`, puis `python tools/tool-texts/build.py`
+  (réécrit le bloc `<!-- about -->` des 11 pages outils ; ne pas le modifier à la main). Le bloc est retiré dans les cadres de la v3 et, sur la page mail, caché une fois connecté. Un calcul d'outil changé = revoir son exemple. Un nouvel outil public = son texte.
 - Règles AdSense : pas de rafraîchissement des annonces, pas d'annonces automatiques sur la v3, consentement UE via le message RGPD d'AdSense.
 - Page `privacy/` (4 langues) liée en pied de l'accueil, du guide et de la v3.
 
@@ -417,7 +421,7 @@ Site statique **anoikistraveler.com** (ancienne adresse anoikis-traveler.github.
   Bilan (kills, pertes, ISK détruit / perdu, efficacité ISK, pilotes vus) ; heures d'activité en heure locale (grille jour × heure, barres par heure, créneau de 4 h le plus actif, 6 h le plus calme) ;
   lieux (base probable = système le plus actif avec kills ET pertes, part HS / LS / NS / W, systèmes cliquables, régions) ; vaisseaux dans leurs kills (`r.as` = [vaisseau, perso, corpo, alliance] des attaquants, 80 au plus, 25 gardés en direct) et dans leurs pertes (capsules à part).
 - Bouton **Aa** (`#bLabels`, `cfg.labels`) à côté du curseur ☀ : masque les noms des régions, « W-SPACE » et les noms des systèmes de près (les noms des systèmes avec des kills ont leur case).
-- Emplacement publicitaire 300×100 `#adBox` (`data-ad="v3"`, comme `#adBox` de Roamer et `#adZone` de la v3) en bas à gauche, caché tant qu'`/ads.js` (`?v=7`) ne le sert pas (servi depuis le 17/12/2026 comme Traveler et Roamer ; rien sur `test.*`) ; légende et panneau remontent au-dessus quand il est visible.
+- Emplacement publicitaire 300×100 `#adBox` (`data-ad="v3"`, comme `#adBox` de Roamer et `#adZone` de la v3) en bas à gauche, caché tant qu'`/ads.js` ne le sert pas (plus servi depuis le 23/12/2026, comme Traveler et Roamer) ; légende et panneau remontent au-dessus quand il est visible.
 - Compteur d'utilisation (17/12/2026, demande du propriétaire) : `#uses` à droite de « Live feed », **« 15/120 » sans légende** = visiteurs différents (premières venues d'un navigateur, `u`) / affichages au total (`n`) de la Kill Map (`usesLoad()`, GET `/uses?app=killmap` d'`anoikis-live`, lecture seule, toutes les 10 min, caché si le serveur ne répond pas).
 - **Zones d'alerte** (18/12/2026, demande du propriétaire, section « Alert zones » du panneau de gauche) : `cfg.zones` = `[{id, j, on, c}]` (5 au plus), système choisi par le champ `#zq` (recherche locale dans `galaxy-data.js`)
   ou par le clic sur n'importe quel système de la carte (menu `#kmenu`, bouton « Alert zone here » / « Remove the alert zone ») ; portée 0 à 10 sauts par les portes (`zBuild()`, `ADJ`, `ZSET` : index → [zone, sauts], la plus proche).

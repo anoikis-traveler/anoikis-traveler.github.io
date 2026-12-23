@@ -21,6 +21,7 @@ for sid, title, blocks in S:
             h.append(f'<figure><a href="{src}" target="_blank" rel="noopener"><img src="{src}" alt="{en(b[2])}" loading="lazy" data-i18n-alt="{b[2]}"></a>{tag("figcaption", b[2])}</figure>')
     h.append(f'<a class="up" href="#top" data-i18n="{HERO["top"]}">{en(HERO["top"])}</a></section>')
     body.append('\n'.join(h))
+    if len(body) == 5: body.append('<aside data-ad="text" aria-label="Advertisement" hidden></aside>')   # annonce AdSense (/ads.js)
 toc = ''.join(f'<li><a href="#{sid}" data-i18n="{title}">{en(title)}</a></li>' for sid, title, _ in S)
 L = {lang: {key: v[i + 1] for key, v in T.items()} for i, lang in enumerate(('fr', 'de', 'es'))}
 
@@ -109,6 +110,7 @@ for (const b of document.querySelectorAll('.langs button')){{
   b.onclick = () => {{ try{{ localStorage.setItem('at.lang', b.dataset.l); }}catch(e){{}} location.href = location.pathname + location.hash; }};
 }}
 </script>
+<script src="/ads.js?v=9"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 <script>
 // compteur à part du tutoriel (19/12/2026) : une fois par onglet (sessionStorage), même venu du bouton de la Kill Map ; « 1 » = premier passage de ce navigateur

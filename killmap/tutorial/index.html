@@ -91,6 +91,7 @@ footer{color:var(--dim);font-size:13px;text-align:center;padding:20px;border-top
 <figure><a href="img/list.jpg" target="_blank" rel="noopener"><img src="img/list.jpg" alt="The kill list: ship, victim, system, value, age and a link to zKillboard. Tags DROP and GANK mark the dangerous kills." loading="lazy" data-i18n-alt="f_list"></a><figcaption data-i18n="f_list">The kill list: ship, victim, system, value, age and a link to zKillboard. Tags DROP and GANK mark the dangerous kills.</figcaption></figure>
 <p data-i18n="lv6"><b>Click a line</b> of the list: the map centres on its system and the list keeps only the kills of that system (× to clear). The orange <b>zKillboard ↗</b> button opens the killmail.</p>
 <a class="up" href="#top" data-i18n="h_top">↑ Top</a></section>
+<aside data-ad="text" aria-label="Advertisement" hidden></aside>
 <section id="danger">
 <h2 data-i18n="s_danger">6. Droppers and ganks</h2>
 <p data-i18n="dg1">Shown for <b>all players</b>, even if you follow no one (boxes <b>Droppers</b> and <b>Ganks</b> of the Show section, ticked by default):</p>
@@ -175,6 +176,7 @@ for (const b of document.querySelectorAll('.langs button')){
   b.onclick = () => { try{ localStorage.setItem('at.lang', b.dataset.l); }catch(e){} location.href = location.pathname + location.hash; };
 }
 </script>
+<script src="/ads.js?v=9"></script>
 <script src="/visit.js?v=6" data-app="killmap"></script>
 <script>
 // compteur à part du tutoriel (19/12/2026) : une fois par onglet (sessionStorage), même venu du bouton de la Kill Map ; « 1 » = premier passage de ce navigateur
