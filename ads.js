@@ -4,15 +4,20 @@
    Règles AdSense : pas de rafraîchissement des annonces, pas d'incitation au clic, pas d'annonce sous un bouton de la carte. */
 (function(){
   const CLIENT = 'ca-pub-9320427071067417';                       // ex. 'ca-pub-1234567890123456'
-  const SLOTS = { home: '1722630728', v3: '5546325665', tool: '1722630728' };   // tool : mail, jump planner, asset route (réutilise le bloc responsive de l'accueil ; un bloc dédié possible plus tard)      // numéros d'emplacement créés dans AdSense > Annonces > Par bloc d'annonces
+  const SLOTS = { home: '1722630728', v3: '5546325665', tool: '1722630728', text: '1722630728' };   // tool : mail, jump planner, asset route (réutilise le bloc responsive de l'accueil ; un bloc dédié possible plus tard)      // numéros d'emplacement créés dans AdSense > Annonces > Par bloc d'annonces
   const preview = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]adpreview\b/.test(location.search);
-  // emplacements servis : l'accueil et le 300×100 des cartes (Traveler #adZone, Roamer #adBox, Kill Map #adBox ; réactivé le 17/12/2026, demande du propriétaire)
-  const SEL = '[data-ad="home"],[data-ad="v3"]';
+  // emplacements servis : l'accueil et les pages de texte (guide, cas pratiques, tutoriels). Les cartes ([data-ad="v3"]) et les outils ([data-ad="tool"])
+  // sont sans annonces depuis le refus AdSense « contenu à faible valeur informative » du 23/12/2026 (annonces interdites sur les écrans presque sans texte).
+  const SEL = '[data-ad="home"],[data-ad="text"]';
+  const LABEL = { fr:'Publicité', de:'Anzeige', es:'Publicidad' };
   function boxes(){ return [...document.querySelectorAll(SEL)]; }
   function run(){
-    // jamais dans un cadre (Roamer dans la v3, outils embarqués) ; les pages outils ([data-ad="tool"]) restent sans annonces
+    // jamais dans un cadre (Roamer dans la v3, outils embarqués)
     if (!document.querySelector(SEL) || window.top !== window.self) return;
     const list = boxes();
+    list.forEach(b => { if (b.dataset.ad !== 'text' || b.firstChild) return;   // pages de texte : libellé et boîte créés ici
+      b.style.cssText = 'margin:32px 0;padding:10px 0;text-align:center;clear:both';
+      b.innerHTML = `<span style="display:block;font:500 11px system-ui,sans-serif;color:#8e99ac;margin-bottom:6px">${LABEL[document.documentElement.lang] || 'Advertisement'}</span><div class="ad-in"></div>`; });
     if (!CLIENT || /^test\./.test(location.hostname)){   // version de test (test.anoikistraveler.com) : pas d'annonces
       list.forEach(b => { b.hidden = !preview; if (preview && !b.querySelector('.ad-ph')) b.insertAdjacentHTML('beforeend', '<div class="ad-ph">Ad slot · inactive</div>'); });
       return;

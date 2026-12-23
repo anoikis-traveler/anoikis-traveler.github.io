@@ -4,7 +4,9 @@
 <script src="/esi-en.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anoikis Traveler · Fitting</title>
+<title>EVE Online fitting tool · Anoikis Traveler</title>
+<meta name="description" content="EVE Online ship fitting in the browser: DPS, EHP, capacitor, speed and CPU with your own skills, wormhole effects, EFT import and share links.">
+<link rel="canonical" href="https://anoikistraveler.com/fitting/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -217,6 +219,7 @@ table.res col.l{width:17%} table.res col.e{width:19%}
 footer{padding:10px 16px 18px;color:var(--dim);font-size:11.5px;line-height:1.5;border-top:1px solid var(--line)}
 </style>
 <link rel="stylesheet" href="/v3/graphite.css?v=2"><script src="/v3/interface-colour.js?v=1"></script>
+<link rel="stylesheet" href="/v3/tool-about.css?v=1">
 </head>
 <body><script src="/site-nav.js?v=75"></script>
 <span class="ver" data-sitebar-right>Fitting · preview</span>
@@ -262,6 +265,26 @@ footer{padding:10px 16px 18px;color:var(--dim);font-size:11.5px;line-height:1.5;
     <section id="statsCol"></section>
   </div>
 </main>
+<!-- about --><section class="about" lang="en" data-noi18n>
+<h2 data-a="0">Testing a fit before you buy it</h2>
+<p data-a="1">A fit that looks strong on paper can run out of capacitor in a minute or miss 1 % of CPU with your skills. This page calculates a ship in your browser with the skills of your character, so you see its damage, tank, capacitor and speed before you spend any ISK. No login is needed to try a ship.</p>
+<ol>
+<li data-a="2"><b>Start from a ship or an existing fit.</b> Pick a hull in the browser, or copy a fit in EVE and press Ctrl + V on the page.</li>
+<li data-a="3"><b>Set realistic conditions:</b> your own skills and implants, the damage type you expect and, in wormhole space, the effect of the system.</li>
+<li data-a="4"><b>Take it with you:</b> copy the EFT text, share a link, save the fit in EVE or send it to the appraisal page for its price.</li>
+</ol>
+<h3 data-a="5">Worked example: why the damage profile matters</h3>
+<p class="ex" data-a="6">Take 10,000 armor with resistances of 50 % EM, 60 % thermal, 70 % kinetic and 80 % explosive. Against pure EM damage it absorbs 10,000 ÷ 0.5 = 20,000. Against explosive, 10,000 ÷ 0.2 = 50,000. With the four types in equal parts, 35 % gets through on average, so about 28,600. The same ship is 2.5 times tougher or weaker depending on who shoots it.</p>
+<h3 data-a="7">Paper numbers and real fights</h3>
+<p data-a="8">The damage shown supposes that every shot hits. In a fight, range, tracking and the size of the target lower it, and a neutraliser changes any capacitor estimate. Use the figures to compare two versions of the same fit rather than to predict a winner. The calculation engine comes from the open-source EVEShip.fit project.</p>
+<p class="lk" data-a="9">More: <a href="/guide/">the full guide</a> · <a href="/guide/cases/">worked examples</a> · <a href="/v3/">the wormhole map</a></p>
+</section>
+<script>(function(){var T={"fr":["Tester un fit avant de l’acheter","Un fit solide sur le papier peut vider son capacitor en une minute, ou manquer de 1 % de CPU avec tes compétences. Cette page calcule un vaisseau dans ton navigateur avec les compétences de ton personnage : tu vois ses dégâts, son tank, son capacitor et sa vitesse avant de dépenser le moindre ISK. Aucune connexion n’est nécessaire pour essayer un vaisseau.","<b>Pars d’un vaisseau ou d’un fit existant.<\/b> Choisis une coque dans la liste, ou copie un fit dans EVE et fais Ctrl + V sur la page.","<b>Mets des conditions réalistes :<\/b> tes compétences et implants, le type de dégâts attendu et, en espace wormhole, l’effet du système.","<b>Emporte-le :<\/b> copie le texte EFT, partage un lien, enregistre le fit dans EVE ou envoie-le à l’estimation pour connaître son prix.","Exemple : pourquoi le type de dégâts compte","Prends 10 000 d’armor avec 50 % de résistance EM, 60 % thermique, 70 % cinétique et 80 % explosif. Contre des dégâts purement EM, elle absorbe 10 000 ÷ 0,5 = 20 000. Contre de l’explosif, 10 000 ÷ 0,2 = 50 000. Avec les quatre types à parts égales, 35 % passent en moyenne, soit environ 28 600. Le même vaisseau est 2,5 fois plus ou moins solide selon qui lui tire dessus.","Chiffres et vrais combats","Les dégâts affichés supposent que chaque tir touche. En combat, la distance, le tracking et la taille de la cible les réduisent, et un neutraliseur fausse toute estimation du capacitor. Sers-toi des chiffres pour comparer deux versions d’un même fit, plutôt que pour prédire un vainqueur. Le moteur de calcul vient du projet libre EVEShip.fit.","Pour aller plus loin : <a href=\"/guide/\">le guide complet<\/a> · <a href=\"/guide/cases/fr/\">des cas pratiques<\/a> · <a href=\"/v3/\">la carte des wormholes<\/a>"],"de":["Ein Fit testen, bevor du es kaufst","Ein Fit, das auf dem Papier stark aussieht, kann nach einer Minute ohne Capacitor dastehen oder mit deinen Skills 1 % CPU zu wenig haben. Diese Seite berechnet ein Schiff im Browser mit den Skills deines Charakters: Du siehst Schaden, Tank, Capacitor und Geschwindigkeit, bevor du ISK ausgibst. Zum Ausprobieren ist kein Login nötig.","<b>Beginne mit einem Schiff oder einem vorhandenen Fit.<\/b> Wähle einen Rumpf in der Liste oder kopiere ein Fit in EVE und drücke auf der Seite Strg + V.","<b>Stelle realistische Bedingungen ein:<\/b> eigene Skills und Implantate, die erwartete Schadensart und im Wurmlochraum den Effekt des Systems.","<b>Nimm es mit:<\/b> Kopiere den EFT-Text, teile einen Link, speichere das Fit in EVE oder schicke es zur Preisbewertung.","Beispiel: warum die Schadensart zählt","Nimm 10.000 Panzerung mit 50 % EM-, 60 % Thermal-, 70 % Kinetik- und 80 % Explosiv-Resistenz. Gegen reinen EM-Schaden absorbiert sie 10.000 ÷ 0,5 = 20.000. Gegen Explosivschaden 10.000 ÷ 0,2 = 50.000. Bei allen vier Arten zu gleichen Teilen kommen im Schnitt 35 % durch, also rund 28.600. Dasselbe Schiff hält je nach Angreifer 2,5-mal mehr oder weniger aus.","Zahlen und echte Kämpfe","Der angezeigte Schaden setzt voraus, dass jeder Schuss trifft. Im Kampf senken ihn Entfernung, Tracking und Zielgröße, und ein Neutralizer macht jede Capacitor-Schätzung hinfällig. Vergleiche mit den Zahlen lieber zwei Versionen desselben Fits, statt einen Sieger vorherzusagen. Die Berechnung stammt vom Open-Source-Projekt EVEShip.fit.","Mehr dazu: <a href=\"/guide/\">der komplette Guide<\/a> · <a href=\"/guide/cases/\">Praxisbeispiele (EN)<\/a> · <a href=\"/v3/\">die Wurmlochkarte<\/a>"],"es":["Probar un fit antes de comprarlo","Un fit que parece fuerte sobre el papel puede quedarse sin capacitor en un minuto o faltarle un 1 % de CPU con tus habilidades. Esta página calcula una nave en tu navegador con las habilidades de tu personaje: ves su daño, su tanque, su capacitor y su velocidad antes de gastar ISK. No hace falta iniciar sesión para probar una nave.","<b>Parte de una nave o de un fit existente.<\/b> Elige un casco en la lista o copia un fit en EVE y pulsa Ctrl + V en la página.","<b>Pon condiciones realistas:<\/b> tus habilidades e implantes, el tipo de daño esperado y, en espacio wormhole, el efecto del sistema.","<b>Llévatelo:<\/b> copia el texto EFT, comparte un enlace, guarda el fit en EVE o envíalo a la valoración para saber su precio.","Ejemplo: por qué importa el tipo de daño","Toma 10.000 de blindaje con resistencias del 50 % EM, 60 % térmica, 70 % cinética y 80 % explosiva. Contra daño EM puro absorbe 10.000 ÷ 0,5 = 20.000. Contra explosivo, 10.000 ÷ 0,2 = 50.000. Con los cuatro tipos a partes iguales pasa un 35 % de media, unos 28.600. La misma nave resiste 2,5 veces más o menos según quién le dispare.","Números y combates reales","El daño mostrado supone que cada disparo acierta. En combate lo reducen la distancia, el tracking y el tamaño del objetivo, y un neutralizador cambia cualquier estimación del capacitor. Usa las cifras para comparar dos versiones del mismo fit más que para predecir un ganador. El motor de cálculo viene del proyecto de código abierto EVEShip.fit.","Más información: <a href=\"/guide/\">la guía completa<\/a> · <a href=\"/guide/cases/\">ejemplos prácticos (EN)<\/a> · <a href=\"/v3/\">el mapa de wormholes<\/a>"]};
+(function(){var s=document.querySelector('.about');if(window.top!==window.self){s.remove();return}
+var L=['fr','de','es'],l=null;try{l=localStorage.getItem('at.lang')}catch(e){}
+var q=new URLSearchParams(location.search).get('lang');if(q==='en'||L.indexOf(q)>=0)l=q;
+if(l!=='en'&&L.indexOf(l)<0){l='en';(navigator.languages||[navigator.language||'en']).some(function(x){x=String(x).slice(0,2).toLowerCase();if(x==='en'||L.indexOf(x)>=0){l=x;return true}})}
+var D=T[l];if(D){s.lang=l;s.querySelectorAll('[data-a]').forEach(function(e){e.innerHTML=D[+e.dataset.a]})}})();})();</script><!-- /about -->
 
 <dialog id="dlgFits">
   <div class="card" style="margin:0;border:0">
